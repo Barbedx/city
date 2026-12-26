@@ -10,3 +10,7 @@ Required Notice: Copyright (c) 2026 Volodymyr Lyshenko (https://github.com/vovch
 Survey OSM extracts in map/survey/inputs: © OpenStreetMap contributors, ODbL 1.0
 (https://www.openstreetmap.org/copyright). Other survey sources and their licences
 are listed in map/survey/targets/.
+
+Okhtyrka also includes terrain, canopy, satellite and photo inputs. Provider details are in
+map/AGENTS.md, the sidecar licence and provenance files under map/, and City's credits
+(https://github.com/vovche/city/blob/main/THIRD_PARTY.md).

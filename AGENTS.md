@@ -1,6 +1,6 @@
 # World
 
-Read [agent.json](agent.json) for task-specific paths. Python 3.10+ standard library. Run commands from the repository root. City owns the editor and the Okhtyrka build. World Builder builds the survey targets from this checkout.
+Read [agent.json](agent.json) for task-specific paths. Python 3.10+ standard library. Run commands from the repository root. City owns the editor. World Builder builds Okhtyrka and the survey targets from this checkout. See [Okhtyrka map data](map/AGENTS.md).
 
 ## Road review
 
