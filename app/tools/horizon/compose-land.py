@@ -6,7 +6,7 @@
                       blue = built-up land
 
 Run after raster-map.ts:
-    python tools/horizon/compose-land.py <repo> <map package> <raster dir> <out dir>
+    python tools/horizon/compose-land.py <world checkout> <map package> <raster dir> <out dir>
 
 No satellite picture goes into the inner square (map/AGENTS.md). Contains modified Copernicus
 Sentinel data 2025, processed by ESA; (c) OpenStreetMap contributors, ODbL.
@@ -135,10 +135,10 @@ def picture(a):
 
 
 def main():
-    repo, package, raster_dir, out = map(Path, sys.argv[1:5])
-    sentinel = Image.open(repo / 'map/region-inputs/region-sentinel.jpg').convert('RGB')
-    osm = json.loads((repo / 'map/region-inputs/osm-region.json').read_text(encoding='utf-8'))
-    town = json.loads((repo / 'map/inputs/osm.json').read_text(encoding='utf-8'))
+    world, package, raster_dir, out = map(Path, sys.argv[1:5])
+    sentinel = Image.open(world / 'map/region-inputs/region-sentinel.jpg').convert('RGB')
+    osm = json.loads((world / 'map/region-inputs/osm-region.json').read_text(encoding='utf-8'))
+    town = json.loads((world / 'map/inputs/osm.json').read_text(encoding='utf-8'))
     osm['elements'] += [e for e in town['elements'] if e['type'] != 'node']
     trees = json.loads((package / 'trees.json').read_text(encoding='utf-8'))['trees']
     kinds = []

@@ -1,6 +1,7 @@
 // Writes src/calendar/spots.json: places beside roads for the quests of the calendar, in parts of
 // Okhtyrka and the villages round it, out of the water (OSM) and reachable past fences and houses.
 // Run after a map change: `bun tools/quest-spots.ts`.
+import { worldRoot } from '../../scripts/world-paths';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { latLonToLocal } from '../src/app/geo';
@@ -77,9 +78,10 @@ function waterOf(element: Element): Water | null {
   return { segments, area, margin: tags.waterway === 'river' ? RIVER_M : SHORE_M };
 }
 
+const readWorld = (path: string) => JSON.parse(readFileSync(resolve(worldRoot, path), 'utf8'));
 const elements: Element[] = [
-  ...read('map/inputs/osm.json').elements,
-  ...read('map/region-inputs/osm-region.json').elements,
+  ...readWorld('map/inputs/osm.json').elements,
+  ...readWorld('map/region-inputs/osm-region.json').elements,
 ];
 const water = elements.map(waterOf).filter(w => w !== null && w.segments.length > 0) as Water[];
 

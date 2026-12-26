@@ -4,24 +4,33 @@
 //   bun scripts/check.ts client   the game without the server: app format, types, unit tests + the map tasks
 //   bun scripts/check.ts server   the server without the game: its format, types and tests (needs app/node_modules)
 // `--offline` (scripts/offline.ts): a missing node_modules is an error, not `bun install`.
-import { readdirSync } from 'node:fs';
+import { existsSync, readdirSync } from 'node:fs';
 import { availableParallelism } from 'node:os';
 import { join, resolve } from 'node:path';
 import { ensureInstalled } from './offline';
+import { worldBuilder, worldRoot } from './world-paths';
 
 const ROOT = resolve(import.meta.dir, '..');
 const APP = join(ROOT, 'app');
-const MAP = join(ROOT, 'map');
+const MAP = join(worldBuilder, 'map');
 const SERVER = join(ROOT, 'server');
 const UNIT_SHARDS = Math.min(4, availableParallelism());
 
 type Task = { name: string; cwd: string; cmd: string[] };
 
 const scope = process.argv[2];
-const withMap = scope !== 'server';
+const mapAvailable =
+  existsSync(join(MAP, 'generator/build_data.py')) && existsSync(join(worldRoot, 'map/inputs/osm.json'));
+const withMap = scope !== 'server' && mapAvailable;
+if (scope === 'map' && !mapAvailable) {
+  console.error('Set WORLD_ROOT and WORLD_BUILDER_ROOT to the Okhtyrka checkouts');
+  process.exit(2);
+}
+if (!withMap && scope !== 'server') console.log('Map checks skipped. World and World Builder are optional for City.');
+
 const withClient = scope !== 'server';
 try {
-  ensureInstalled(APP);
+  if (scope !== 'map') ensureInstalled(APP);
   if (withMap) ensureInstalled(MAP);
 } catch (e) {
   console.error(`${e instanceof Error ? e.message : e}`);
@@ -72,7 +81,7 @@ async function run(task: Task): Promise<string | null> {
     cwd: task.cwd,
     stdout: 'pipe',
     stderr: 'pipe',
-    env: { ...process.env, PYTHONDONTWRITEBYTECODE: '1' },
+    env: { ...process.env, WORLD_ROOT: worldRoot, CITY_ROOT: ROOT, PYTHONDONTWRITEBYTECODE: '1' },
   });
   const [out, err, code] = await Promise.all([
     new Response(proc.stdout).text(),

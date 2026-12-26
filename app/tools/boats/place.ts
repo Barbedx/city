@@ -1,4 +1,5 @@
 // Writes src/drive/boats.json from the river lines of the map:  bun tools/boats/place.ts
+import { worldRoot } from '../../../scripts/world-paths';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { placeBoats, type Point } from '../../src/drive/boat-spots';
@@ -18,7 +19,7 @@ interface Way {
   geometry?: { lat: number; lon: number }[];
 }
 
-const map = JSON.parse(readFileSync(`${APP}/../map/inputs/osm.json`, 'utf8')) as {
+const map = JSON.parse(readFileSync(`${worldRoot}/map/inputs/osm.json`, 'utf8')) as {
   elements: Way[];
 };
 const rivers = new Map<string, Point[][]>();

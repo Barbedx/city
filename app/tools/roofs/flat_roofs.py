@@ -14,8 +14,12 @@ import math
 import os
 import re
 import sys
+from pathlib import Path
 
 import numpy as np
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from world_paths import WORLD
 
 CELL_M = 40
 MIN_HEIGHT_M = 2.5
@@ -116,7 +120,7 @@ def rooms():
 
 def hero_rooms():
     """Lift rooms of the nine-storey hero blocks, laid out as map/assets/panel9/build_panel9.py."""
-    root = os.path.join(os.path.dirname(__file__), '../../../map/assets/panel9')
+    root = str(WORLD / 'map/assets/panel9')
     result = []
     for script in glob.glob(f'{root}/*/build.py'):
         folder = os.path.dirname(script)

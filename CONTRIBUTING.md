@@ -22,7 +22,7 @@ bun run map:build           # перезібрати карту з даних, �
 bun run check               # формат, типи, модульні тести, джерела карти
 ```
 
-`bun run map:build` бере всі вхідні дані з `map/inputs/` і `map/region-inputs/` (вони в git) і
+`bun run map:build` бере всі вхідні дані з `map/inputs/` і `map/region-inputs/` у [World](map/okhtyrka.md) і
 пише результат у `.map-work/` та `app/public/okhtyrka/` (ігноруються git). Перезбірка довга й
 потребує Blender 5.3; для правки одного асета її не обов'язково чекати, якщо ви можете перевірити
 модель окремо.
@@ -70,7 +70,7 @@ map/assets/civic/example-building/
    перевищувати бюджет тайла (`map/budgets.json`, low: 102 000 тр. і 2,55 МБ на тайл).
 6. **Перевірте:**
    ```bash
-   python3 map/generator/assets.py --check
+   bun run map:check
    bun run check
    ```
    Потім, якщо є Blender 5.3 і `uv`:
@@ -142,7 +142,7 @@ GLB:
 > `map/assets/<група>/<id>/` або в одному файлі генератора. Спочатку перевір наявність асета й
 > OSM id; якщо є вільні фото — додай `refs/` із `source.json`, якщо ні — `source.noRefs`. Модель
 > будуй детермінованим `build.py` з матеріалів палітри `build_glb.py`. Після змін запусти
-> `python3 map/generator/assets.py --check` і `bun run check`; якщо доступні `uv` і Blender 5.3 —
+> `bun run map:check` і `bun run check`; якщо доступні `uv` і Blender 5.3 —
 > `bun run map:build` і опиши, що перевірив візуально. У PR — один логічний об'єкт, короткий опис
 > джерел і скріншот.
 

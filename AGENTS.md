@@ -12,7 +12,7 @@ no real people's names; child characters are never hurt.
 | `scripts/` | `dev`, `check`, map download and upload; `offline.ts` is the `--offline` switch          |
 | `deploy/`  | release script and the Caddy site of the VPS; `deploy/fly/`: the copy on Fly.io         |
 
-The built Okhtyrka map (about 0.9 GB with the art library) is not in git: `map.lock.json` pins it, GitHub Releases hold it. Its source data is in `map/inputs/` and `map/region-inputs/`. The [Poltava and Sumy survey packages](map/survey/README.md) are built from World inputs by World Builder.
+The built Okhtyrka map (about 0.9 GB with the art library) is not in git: `map.lock.json` pins it, GitHub Releases hold it. World owns its source data, and World Builder runs the [Okhtyrka build](map/okhtyrka.md). The [Poltava and Sumy survey packages](map/survey/README.md) are built from World inputs by World Builder.
 
 ## Task → where → how to verify
 
@@ -45,7 +45,7 @@ bun run check          # format, types, unit tests, map sources; under 20 s; gre
 bun run check:client   # the same without the server;  bun run check:server: the server without the game
 bun run test:client   # app unit tests;  bun run test:server: server tests;  bun run test:browser: headless Chrome
 bun run build && bun run preview   # production build on http://localhost:41061/
-bun run map:build      # rebuild the map from map/ + map/inputs/ + map/region-inputs/ (needs uv and Blender 5.3)
+bun run map:build      # rebuild and install from World using World Builder (needs uv and Blender 5.3)
 bun run map:publish    # upload the local map, rewrite map.lock.json; then commit it
 bun run map:status     # does the local map match map.lock.json?
 bun run sources:pull   # originals of the generated art (1.9 GB), only to change it: map/art-sources.md

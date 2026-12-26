@@ -6,6 +6,8 @@ import { mkdirSync, readFileSync, rmSync, writeFileSync, existsSync } from 'node
 import { join, relative } from 'node:path';
 import { download, files, fileSha, pack, REPO, ROOT, run } from './releases';
 
+import { worldBuilder } from './world-paths';
+
 const LOCK = join(ROOT, 'sources.lock.json');
 const DIR = join(ROOT, '.sources');
 const CACHE = join(ROOT, '.cache/sources');
@@ -18,8 +20,8 @@ const readLock = (): Lock => (existsSync(LOCK) ? JSON.parse(readFileSync(LOCK, '
 function parts(): Record<string, string[]> {
   const list = join(CACHE, 'nb3-library.txt');
   // The packer itself says what it reads, so nothing else gets into the library archive.
-  run(['uv', 'run', '-q', '--no-project', '--python', '3.12', '--with-requirements', 'map/requirements.txt',
-    'python', '-B', 'map/generator/nb3_pack.py', '--source', NB3, '--out', join(CACHE, 'okh-nb3'), '--list', list]);
+  run(['uv', 'run', '-q', '--no-project', '--python', '3.12', '--with-requirements', join(worldBuilder, 'map/requirements.txt'),
+    'python', '-B', join(worldBuilder, 'map/generator/nb3_pack.py'), '--source', NB3, '--out', join(CACHE, 'okh-nb3'), '--list', list]);
   const library = readFileSync(list, 'utf8').trim().split('\n');
   const keys = JSON.parse(readFileSync(join(NB3, 'production/uses.json'), 'utf8')) as Record<string, { output: string }>;
   const originals = [

@@ -3,6 +3,7 @@ import { describe, expect, test } from 'bun:test';
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { worldBuilder, worldRoot } from '../../../scripts/world-paths';
 import raw from '../../src/build/tile-budget-index.json';
 import {
   checkTileBudgetIndex,
@@ -15,8 +16,8 @@ import {
 
 const PKG = 'public/okhtyrka';
 const hasPackage = existsSync(join(PKG, 'chunks.json'));
-const BUDGETS_JSON = '../map/budgets.json';
-const BUDGETS_PY = '../map/generator/budgets.py';
+const BUDGETS_JSON = join(worldRoot, 'map/budgets.json');
+const BUDGETS_PY = join(worldBuilder, 'map/generator/budgets.py');
 /** B4 acceptance: base error against budgets.py at most 20 % on at least 5 tiles. */
 const MAX_BASE_ERROR = 0.2;
 const ETALON_TILES = ['0_0', '2_8', '4_4', '5_5', '6_6', '7_2', '9_9'];
@@ -29,7 +30,7 @@ describe('B4 tile budget index', () => {
     expect(index).not.toBeNull();
     expect(index.tiles).toHaveLength(100);
     expect(index.limits).toMatchObject({ tier: 'low', meshes: null });
-    if (BUDGETS_JSON) {
+    if (existsSync(BUDGETS_JSON)) {
       const low = json(BUDGETS_JSON).tiers.low;
       expect(index.limits.bytes).toBe(low.tileNearBytesMax);
       expect(index.limits.triangles).toBe(low.tileNearTrianglesMax);
@@ -99,7 +100,7 @@ describe('B4 tile budget index', () => {
   });
 
   test(`base error ≤ ${MAX_BASE_ERROR * 100} % against budgets.py on ${ETALON_TILES.length} tiles`, () => {
-    if (!hasPackage || !BUDGETS_PY) return;
+    if (!hasPackage || !existsSync(BUDGETS_PY) || !existsSync(BUDGETS_JSON)) return;
     const manifest = json(join(PKG, 'chunks.json'));
     const dir = mkdtempSync(join(tmpdir(), 'b4-budget-'));
     const rows: string[] = [];
@@ -113,7 +114,7 @@ describe('B4 tile budget index', () => {
         );
         const run = Bun.spawnSync([
           'python3',
-          '-I',
+          '-B',
           BUDGETS_PY,
           '--package',
           dir,
@@ -143,7 +144,7 @@ describe('B4 tile budget index', () => {
   });
 
   test('reproducible from the package GLB headers (--check)', () => {
-    if (!hasPackage || !BUDGETS_JSON) return;
+    if (!hasPackage || !existsSync(BUDGETS_JSON)) return;
     const run = Bun.spawnSync(['bun', 'tools/city-tile-budget-index.ts', '--check']);
     expect(run.stderr.toString()).toBe('');
     expect(run.exitCode).toBe(0);
