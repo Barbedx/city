@@ -1,6 +1,6 @@
 # World Builder
 
-Python 3.10+ standard library. Run commands from the root. [agent.json](agent.json) maps each task to its files. This library proposes placements. City owns the interactive editor and world rebuild.
+Python 3.10+ standard library. Run commands from the root. [agent.json](agent.json) maps each task to its files. The frontage library proposes placements. The survey builder needs Python 3.12 and the pinned dependencies under map/. City owns the editor and the Okhtyrka build.
 
 ## Start
 
@@ -11,6 +11,12 @@ Read the input notes in [README.md](README.md). Run `python3 -B suggest.py examp
 - Placement — preserve deterministic IDs and results under input reordering and road reversal. Test any changed spacing and clearance thresholds on both sides of a street. Confidence estimates nearby context only.
 - Geometry — test intersections, concave footprints, invalid coordinates and boundary distances. Keep proposal corners consistent with yaw and dimensions after City import.
 - Review — preserve pending and rejected decisions. Only explicit acceptance permits export. Reserve existing edit IDs and reject stale or unknown decisions. An overlay is partial. Merge it with the complete session before City import to avoid unintended deletions.
+
+## Survey
+
+Use `map/survey/make.sh <target> --check` with the World checkout set through `WORLD_ROOT`.
+Use the shared `HEAVY_LOCK` for full builds. World owns source inputs, route manifests,
+road profiles, the format verifier and output locks.
 
 ## Finish
 
