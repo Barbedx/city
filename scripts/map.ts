@@ -1,6 +1,6 @@
-// Okhtyrka map data lives outside git, in GitHub Releases. map.lock.json pins the version.
+// City map packages live outside git, in GitHub Releases. map.lock.json pins the version.
 //   bun scripts/map.ts pull      download and unpack whatever differs from map.lock.json
-//   bun scripts/map.ts publish   pack the local map, upload changed parts, rewrite map.lock.json
+//   bun scripts/map.ts publish [poltava sumy]   upload changed parts of Okhtyrka or named packages
 //   bun scripts/map.ts status    say whether the local map matches map.lock.json
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
@@ -12,6 +12,8 @@ const CACHE = join(ROOT, '.cache/map');
 const PARTS: Record<string, string> = {
   tiles: 'app/public/okhtyrka',
   art: 'app/public/assets/okh-nb3',
+  poltava: 'app/public/poltava',
+  sumy: 'app/public/sumy',
 };
 
 type Lock = Record<string, { release: string; archive: string; sha256: string; content: string }>;
@@ -70,24 +72,36 @@ async function pull(): Promise<void> {
   }
 }
 
-function publish(): void {
+function publish(names: string[]): void {
+  const selected = names.length ? [...new Set(names)] : ['tiles', 'art'];
+  for (const name of selected) {
+    if (!Object.hasOwn(PARTS, name)) throw new Error(`unknown map package: ${name}`);
+  }
   const lock = readLock();
   mkdirSync(CACHE, { recursive: true });
   const stamp = new Date().toISOString().replace(/\D/g, '').slice(0, 14);
   const release = `map-${stamp}`;
   const changed: string[] = [];
-  for (const [name, path] of Object.entries(PARTS)) {
+  for (const name of selected) {
+    const path = PARTS[name]!;
     const dir = join(ROOT, path);
     const content = contentHash(dir);
     if (content === null) throw new Error(`${path} is missing`);
     if (lock[name]?.content === content) continue;
-    const archive = `okhtyrka-${name}-${content.slice(0, 12)}.tar`;
+    const prefix = name === 'poltava' || name === 'sumy' ? name : `okhtyrka-${name}`;
+    const archive = `${prefix}-${content.slice(0, 12)}.tar`;
     run(['tar', '--sort=name', '--mtime=@0', '--owner=0', '--group=0', '--numeric-owner', '-cf', portable(relative(ROOT, join(CACHE, archive))), '-C', portable(relative(ROOT, dir)), '.']);
     lock[name] = { release, archive, sha256: sha(readFileSync(join(CACHE, archive))), content };
     changed.push(join(CACHE, archive));
   }
   if (!changed.length) return console.log('map: nothing changed');
-  run(['gh', 'release', 'create', release, '-R', REPO, '--title', release, '--notes', 'Okhtyrka map data', ...changed]);
+  const surveyOnly = selected.every(name => name === 'poltava' || name === 'sumy');
+  const notes = surveyOnly ? 'Poltava and Sumy survey map packages.' : 'City map packages.';
+  const releaseOptions = surveyOnly ? ['--latest=false'] : [];
+  run([
+    'gh', 'release', 'create', release, '-R', REPO, '--title', release, '--notes', notes,
+    ...releaseOptions, ...changed,
+  ]);
   writeFileSync(LOCK, `${JSON.stringify(lock, null, 2)}\n`);
   console.log(`map: published ${release}; commit map.lock.json`);
 }
@@ -103,7 +117,7 @@ function status(): void {
 
 const command = process.argv[2];
 if (command === 'pull') await pull();
-else if (command === 'publish') publish();
+else if (command === 'publish') publish(process.argv.slice(3));
 else if (command === 'status') status();
 else {
   console.error('usage: bun scripts/map.ts pull|publish|status');

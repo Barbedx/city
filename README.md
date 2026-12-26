@@ -54,7 +54,8 @@ YouTube і радіо (`src/site/cinema`, `src/audio/radio-stations.ts`) — ц�
 лише з мережею.
 
 Для гри потрібні лише [Bun](https://bun.sh) і Git. Для перезбірки карти — ще `uv` (Python 3.12) і
-Blender 5.3 і два [репозиторії карти](map/okhtyrka.md). Як долучитися до
+Blender 5.3 і два [репозиторії карти](map/okhtyrka.md). `bun run dev` також завантажує
+готові пакети [Полтави й Сум](map/survey/README.md) для `/fly?corridor`. Як долучитися до
 моделей будівель — у [CONTRIBUTING.md](CONTRIBUTING.md), загальні правила розробки — в
 [AGENTS.md](AGENTS.md).
 

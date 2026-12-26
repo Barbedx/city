@@ -10,5 +10,17 @@
     "archive": "okhtyrka-art-2a53dcfbd98d.tar",
     "sha256": "5e53f954ba84eb84c0a804e7ef304f356ea31a4ed3f190c0cd4ec8d09080879f",
     "content": "2a53dcfbd98df700a26cdb8700fa8f27e979c87583b174182384bc65a947bea2"
+  },
+  "poltava": {
+    "release": "map-20261226211210",
+    "archive": "poltava-aaf314d1683a.tar",
+    "sha256": "697579ed0825b061a57c8390e1da48a4f16bc9fe6027879b795c2beb32a396ae",
+    "content": "aaf314d1683aae14e7a2bee3c01ed42ed8016512be8aa55769d5f073e3e643e1"
+  },
+  "sumy": {
+    "release": "map-20261226211210",
+    "archive": "sumy-fbc73f89631d.tar",
+    "sha256": "fc43528f45849dcea0226c0c509530708dbff0e2fe5d7edeb8211ad659328f0e",
+    "content": "fbc73f89631df5f2d48ea0e485b103cdc3387eb0137a77d6e3fde9939e41a82a"
   }
 }

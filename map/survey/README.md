@@ -6,6 +6,14 @@ owns the generator. City loads the resulting packages as static files and pins t
 World output manifests in [packages.sha256](packages.sha256). The City wrapper checks those
 pins before rebuilding with `--check`.
 
+## Play locally
+
+Run `bun run dev` and open `http://localhost:41060/fly?corridor`. City downloads
+the published packages pinned in `map.lock.json`. An offline launch needs the packages
+or their verified archives from an earlier download.
+
+## Rebuild and publish
+
 Check out World and World Builder side by side. Set `WORLD_ROOT` if World lives elsewhere.
 Run the following commands from City.
 
@@ -18,7 +26,9 @@ cp -a .survey/poltava/poltava/. app/public/poltava/
 cp -a .survey/sumy/sumy/. app/public/sumy/
 ```
 
-Open `/fly?corridor`. The default City output directory is `.survey/`. Set `HEAVY_LOCK`
+With both rebuilt packages installed in `app/public`, `bun run map:publish poltava sumy`
+publishes only the survey packages and updates `map.lock.json`.
+The default City output directory is `.survey/`. Set `HEAVY_LOCK`
 to the same path used by other heavy jobs. After an intentional map change, run the
 corresponding command without `--check` to update the output locks in World.
 To adopt the new packages in City, regenerate the two pins from the World checkout.
