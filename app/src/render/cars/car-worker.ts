@@ -141,7 +141,7 @@ async function make(
   if (!bodies.length) throw new Error('no body');
   const levels = bodies
     .map((body, level) =>
-      wheels ? withWheels(body, wheels, level, own[Math.min(level, own.length - 1)]) : body,
+      wheels ? withWheels(body, wheels, level, own[Math.min(level, own.length - 1)], id) : body,
     )
     .slice(Math.min(finest, bodies.length - 1));
   const radiusOf = (kind: number): number =>

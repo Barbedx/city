@@ -166,7 +166,7 @@ export async function loadCarLibrary(scene: Scene, deps: CarLibraryDeps = {}): P
         const levels = meshes
           .map(readGeometry)
           .map((geometry, level) =>
-            spec.wheels ? withWheels(geometry, spec.wheels, level) : geometry,
+            spec.wheels ? withWheels(geometry, spec.wheels, level, undefined, spec.id) : geometry,
           );
         const material = carMaterial(
           scene,

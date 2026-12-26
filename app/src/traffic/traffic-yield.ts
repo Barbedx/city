@@ -1,6 +1,7 @@
 // What makes a driver slow down or stop besides other cars: people on foot, zebras and traffic
 // lights. Pure; the look allocates nothing.
 import type { ImpactPoint } from '../drive/impact-geometry';
+import { ZEBRA_HALF_M } from '../drive/speed-bumps';
 import type { Gate, RoadRules } from './road-rules';
 import type { GridPerson, PeopleGrid } from './people-grid';
 import {
@@ -16,8 +17,7 @@ import { WALKER_BRAKE_MPS2, inBumperZone, ribbonDistance, walkerRoom } from './t
 /** Farthest a driver looks for people and gates, m. */
 const LOOK_MAX_M = 55;
 const LOOK_MIN_M = 14;
-/** Half length of the painted zebra and the gap a nose keeps before it, m. */
-const ZEBRA_HALF_M = 2.1;
+/** Gap a nose keeps before a zebra, m. */
 const ZEBRA_GAP_M = 0.8;
 /** Drivers come to an uncontrolled zebra no faster than this, m/s, braking this gently. */
 const ZEBRA_MPS = 7;

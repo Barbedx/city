@@ -1,5 +1,6 @@
 // Passers-by cross the streets on the zebras: from the pavement to the kerb, a wait for the green
 // man or for the cars to stop, straight over, and on along the pavement of the other side. Pure.
+import { ZEBRA_HALF_M } from '../drive/speed-bumps';
 import type { MovingBody } from '../drive/impact-geometry';
 import type { Gate, RoadRules } from '../traffic/road-rules';
 import { nearestLane } from './pedestrian-guests';
@@ -61,8 +62,21 @@ function side(network: SidewalkNetwork, zebra: Gate, sign: 1 | -1): Side | null 
 }
 
 /** No car is coming that could not stop before the zebra. */
-function roadClear(zebra: Gate, vehicles: readonly MovingBody[], dt: number): boolean {
-  for (const { from, to } of vehicles) {
+export function roadClear(zebra: Gate, vehicles: readonly MovingBody[], dt: number): boolean {
+  for (const { from, to, length, width } of vehicles) {
+    // Even a stationary or departing vehicle can still cover the stripes. Project its
+    // footprint onto both street axes so a bus's tail clears before anyone steps out.
+    const forward = Math.abs(Math.sin(to.yaw) * zebra.hx + Math.cos(to.yaw) * zebra.hz);
+    const side = Math.abs(Math.cos(to.yaw) * zebra.hx - Math.sin(to.yaw) * zebra.hz);
+    const x = to.x - zebra.x,
+      z = to.z - zebra.z;
+    if (
+      Math.abs(x * zebra.hx + z * zebra.hz) <
+        ZEBRA_HALF_M + (length * forward + width * side) / 2 &&
+      Math.abs(z * zebra.hx - x * zebra.hz) < zebra.half + (width * forward + length * side) / 2
+    )
+      return false;
+    if (dt <= 0) continue;
     const vx = (to.x - from.x) / dt;
     const vz = (to.z - from.z) / dt;
     const speed = Math.hypot(vx, vz);
