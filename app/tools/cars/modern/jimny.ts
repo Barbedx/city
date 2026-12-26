@@ -1,11 +1,11 @@
-// Suzuki Jimny, lime with a black livery.
+// Suzuki Jimny, factory two-tone Kinetic Yellow and black.
 import { BRIGHT, DARK, GREY, SEAM, SILVER } from './art';
 import { flares, mirrors } from './details';
 import { AMBER, BLACK, CHROME, lacquer, PLASTIC, TAILLAMP, TINT } from './soup';
 import type { Design } from './types';
 
 const INK = lacquer(0.05, 0.055, 0.05);
-const LIME = [126, 205, 22] as const;
+const LIME = [181, 208, 58] as const;
 
 /** 3.48 m plus the spare wheel × 1.65 × 1.72 m: a box on two rigid axles. */
 export const JIMNY: Design = {
@@ -146,30 +146,8 @@ export const JIMNY: Design = {
     // The spare wheel on the back door, in a black cover.
     soup.drum([0.06, 0.93, 1.825], 0.34, 0.17, 1, BLACK, PLASTIC, 24, 0.02);
     soup.drum([0.06, 0.93, 1.9], 0.17, 0.02, 1, CHROME, CHROME, 18, 0.1);
-    // Livery: black lower panels and three slashes climbing over the rear quarter.
-    side.rect(0, 3.48, 0.2, 0.66, DARK);
-    side.line(
-      [
-        [0, 0.68],
-        [3.48, 0.68],
-      ],
-      0.02,
-      SILVER,
-    );
-    for (const [d, w] of [
-      [2.02, 0.3],
-      [2.46, 0.18],
-      [2.78, 0.1],
-    ] as const)
-      side.poly(
-        [
-          [d, 0.66],
-          [d + w, 0.66],
-          [d + w + 0.45, 1.09],
-          [d + 0.45, 1.09],
-        ],
-        DARK,
-      );
+    // Stock moulded rocker trim under the colour-matched doors.
+    side.rect(0, 3.48, 0.2, 0.49, DARK);
     side.line(
       [
         [1.12, 1.07],
@@ -198,7 +176,6 @@ export const JIMNY: Design = {
     );
     side.ellipse(3.1, 0.94, 0.07, 0.07, GREY);
     rear.rect(-0.8, 0.8, 0.2, 0.62, DARK);
-    for (const x of [-0.16, 0.16]) soup.box([x, 1.095, -1.15], [0.1, 0.012, 0.95], INK);
     soup.box([0, 1.19, 1.77], [0.03, 0.03, 0.02], TINT);
     mirrors(soup, shape, 1.3, 1.2, 0.72, INK);
     flares(soup, shape, 0.74, 0.11, 0.085, BLACK);

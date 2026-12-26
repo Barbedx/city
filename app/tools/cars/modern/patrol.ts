@@ -144,6 +144,7 @@ function doors(
 
 export const DUSTER: Design = {
   name: 'Renault Duster II — поліція',
+  hoodArtwork: true,
   kind: 'hatchback',
   role: 'police',
   paint: WHITE,
@@ -212,6 +213,36 @@ export const DUSTER: Design = {
   },
   dress(kit) {
     const { front, rear, side, oppositeSide, soup, shape, lamp, both } = kit;
+    // The Renault Ukraine fleet photos show the blue panel and yellow stripes.
+    const { hood } = kit;
+    if (hood) {
+      const cowl = shape.screen[0];
+      hood.poly(
+        [
+          [-0.47, cowl],
+          [0.47, cowl],
+          [0.39, 0.62],
+          [-0.39, 0.62],
+        ],
+        BLUE,
+      );
+      for (const sign of [-1, 1])
+        hood.line(
+          [
+            [sign * 0.48, 0.17],
+            [sign * 0.55, cowl],
+          ],
+          0.039,
+          YELLOW,
+        );
+      const star: P2[] = Array.from({ length: 16 }, (_, i): P2 => {
+        const angle = (i * Math.PI) / 8;
+        const radius = i % 2 ? 0.062 : 0.109;
+        return [Math.cos(angle) * radius, 0.78 + Math.sin(angle) * radius];
+      });
+      hood.poly(star, WHITE);
+      policeText(hood, 0.37, 0.42, 0.116);
+    }
     for (const flank of [side, oppositeSide]) {
       flank.rect(0, shape.length, 0.19, 0.42, GREY);
       for (const d of shape.axles) {
@@ -410,6 +441,18 @@ export const COROLLA: Design = {
     front.ellipse(0, 0.596, 0.074, 0.048, SILVER);
     front.ellipse(0, 0.596, 0.056, 0.032, DARK);
     front.ellipse(0, 0.596, 0.022, 0.036, SILVER);
+    // Facelift Corolla: narrow swept chrome edge linking the lamps, visible
+    // on the Toyota Europe civilian reference for this same body.
+    for (const sign of [-1, 1])
+      front.line(
+        [
+          [sign * 0.3, 0.608],
+          [sign * 0.55, 0.667],
+          [sign * 0.74, 0.715],
+        ],
+        0.013,
+        SILVER,
+      );
     lamp(
       'front',
       [

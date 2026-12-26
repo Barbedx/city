@@ -138,6 +138,8 @@ export const PASSAT: Design = {
     rear.ellipse(0, 0.95, 0.042, 0.042, SILVER);
     rear.ellipse(0, 0.95, 0.03, 0.03, DARK);
     rear.rect(-0.9, 0.9, 0.42, 0.6, GREY);
+    // Period Volkswagen press photo: textured grey lower doors beneath the rubbing strip.
+    side.rect(0.2, 4.44, 0.21, 0.526, GREY);
     // The wide black rubbing strip and the upright door handles of the early nineties.
     side.line(
       [

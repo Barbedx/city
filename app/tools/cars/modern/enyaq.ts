@@ -10,7 +10,7 @@ export const ENYAQ: Design = {
   kind: 'hatchback',
   role: 'car',
   weight: 1,
-  paint: [233, 236, 239],
+  paint: [176, 196, 184],
   plates: { front: 0.5, rear: 0.78 },
   shape: {
     length: 4.649,
@@ -96,13 +96,13 @@ export const ENYAQ: Design = {
       ],
       DARK,
     );
-    for (let x = -0.28; x <= 0.281; x += 0.07)
+    for (let x = -0.28; x <= 0.281; x += 0.027)
       front.line(
         [
           [x, 0.59],
           [x * 1.2, 0.81],
         ],
-        0.012,
+        0.008,
         GREY,
       );
     front.ellipse(0, 0.885, 0.064, 0.064, SILVER);

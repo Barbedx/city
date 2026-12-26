@@ -61,10 +61,10 @@ export function jettaDetails({ shape, soup, patch }: Kit): void {
   pair(
     'front',
     [
-      [0.697, 0.597],
-      [0.735, 0.602],
-      [0.748, 0.687],
-      [0.711, 0.683],
+      [0.72, 0.591],
+      [0.745, 0.596],
+      [0.758, 0.687],
+      [0.735, 0.684],
     ],
     AMBER,
     0.023,
@@ -87,31 +87,31 @@ export function jettaDetails({ shape, soup, patch }: Kit): void {
     ] as const) {
       const x = centre * sign;
       ring(x, 0.636, 0, r, graphite, 0.024);
-      ring(x, 0.636, 0.78 * r, r, CHROME, 0.026);
+      ring(x, 0.636, 0.9 * r, r, reflector, 0.026);
       ring(x, 0.636, 0.48 * r, 0.76 * r, reflector, 0.028);
-      ring(x, 0.636, 0, 0.48 * r, HEADLAMP, 0.03);
+      ring(x, 0.636, 0, 0.32 * r, HEADLAMP, 0.03);
     }
   }
   // Bumper intake and two recessed fog lamps.
   patch(
     'front',
     [
-      [-0.47, 0.272],
-      [0.47, 0.272],
-      [0.397, 0.359],
-      [-0.397, 0.359],
+      [-0.716, 0.279],
+      [0.716, 0.279],
+      [0.627, 0.403],
+      [-0.627, 0.403],
     ],
     BLACK,
     0.01,
   );
-  for (const y of [0.286, 0.311, 0.336])
+  for (const y of [0.289, 0.323, 0.357, 0.391])
     patch(
       'front',
       [
-        [-0.42, y],
-        [0.42, y],
-        [0.42, y + 0.009],
-        [-0.42, y + 0.009],
+        [-0.6, y],
+        [0.6, y],
+        [0.6, y + 0.009],
+        [-0.6, y + 0.009],
       ],
       PLASTIC,
       0.018,
@@ -194,10 +194,10 @@ export function jettaDetails({ shape, soup, patch }: Kit): void {
   pair(
     'rear',
     [
-      [0.392, 0.894],
-      [0.57, 0.89],
-      [0.57, 0.929],
-      [0.387, 0.932],
+      [0.405, 0.883],
+      [0.553, 0.879],
+      [0.553, 0.904],
+      [0.398, 0.909],
     ],
     CHROME,
     0.021,
@@ -238,8 +238,8 @@ export function jettaDetails({ shape, soup, patch }: Kit): void {
   for (const sign of [-1, 1]) {
     // Arched handles above a shadow line and a bright rocker trim.
     for (const [d, y] of [
-      [2.38, 0.855],
-      [3.3, 0.887],
+      [2.38, 0.936],
+      [3.3, 0.965],
     ] as const) {
       const z = d - shape.length / 2;
       const x = p.half(d);

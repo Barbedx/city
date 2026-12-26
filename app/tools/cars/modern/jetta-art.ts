@@ -21,7 +21,7 @@ export function jettaArt({ front, rear, side, both }: Kit): void {
       [0.837, 0.705],
       [0.72, 0.705],
     ],
-    [230, 119, 34],
+    [84, 55, 45],
   );
   // The Volkswagen face: a wide grille of bright bars running into slim angular headlamps.
   front.poly(
@@ -91,18 +91,10 @@ export function jettaArt({ front, rear, side, both }: Kit): void {
     ],
     DARK,
   );
-  // Tail: two-part lamps over the corners, chrome strip on the lid, badge.
-  rear.line(
-    [
-      [-0.34, 0.935],
-      [0.34, 0.935],
-    ],
-    0.02,
-    SILVER,
-  );
+  // Tail: body-colour boot and bumper, with a narrow dark lower lip.
   rear.ellipse(0, 0.985, 0.045, 0.045, SILVER);
   rear.ellipse(0, 0.985, 0.03, 0.03, DARK);
-  rear.rect(-0.8, 0.8, 0.2, 0.46, DARK);
+  rear.rect(-0.69, 0.69, 0.2, 0.365, DARK);
   both(
     rear,
     [
@@ -215,30 +207,30 @@ export function jettaArt({ front, rear, side, both }: Kit): void {
   // Flank: chrome under the windows, doors, handles, the crease and the sill.
   side.line(
     [
-      [1.68, 0.945],
-      [2.5, 0.965],
-      [3.68, 1.03],
+      [1.47, 1.005],
+      [2.5, 1.036],
+      [3.59, 1.067],
     ],
     0.022,
     SILVER,
   );
   side.line(
     [
-      [1.55, 0.93],
+      [1.39, 0.992],
       [1.52, 0.32],
-      [2.6, 0.32],
-      [2.6, 0.95],
+      [2.52, 0.32],
+      [2.52, 1.04],
     ],
     0.011,
     SEAM,
   );
   side.line(
     [
-      [2.6, 0.32],
+      [2.52, 0.32],
       [3.15, 0.34],
       [3.3, 0.66],
       [3.66, 0.74],
-      [3.68, 1.0],
+      [3.59, 1.067],
     ],
     0.011,
     SEAM,

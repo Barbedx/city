@@ -11,6 +11,8 @@ export interface Kit {
   rear: Canvas;
   side: Canvas;
   oppositeSide: Canvas;
+  /** Bonnet plan, in lateral metres and distance from the nose. */
+  hood?: Canvas;
   /** A lamp on an end face, both sides, in a dark surround `rim` m wide. */
   lamp(end: 'front' | 'rear', corners: Quad, look: Look, rim?: number): void;
   roundHeadlights(x: number, y: number, radius: number): void;
@@ -34,6 +36,7 @@ export interface Design {
   plates: { front: number; rear: number; bumperDepth?: number };
   /** The number of the player's own car; others carry the plates of the game. */
   ownPlate?: string;
+  hoodArtwork?: boolean;
   dress(kit: Kit): void;
 }
 

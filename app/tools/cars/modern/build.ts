@@ -54,7 +54,7 @@ export async function buildDesign(id: string, gamePlate = 'ГЕРОЙ 01') {
   const profile = profileOf(shape);
   const soup = loft(profile);
   const atlas = atlasFor(design, profile, gamePlate);
-  const { front, rear, side, oppositeSide } = atlas;
+  const { front, rear, side, oppositeSide, hood } = atlas;
   const kit: Kit = {
     soup,
     shape,
@@ -62,6 +62,7 @@ export async function buildDesign(id: string, gamePlate = 'ГЕРОЙ 01') {
     rear,
     side,
     oppositeSide,
+    hood,
     patch: (end, corners, look, lift) => patch(soup, profile, end, corners, look, lift),
     roundHeadlights(x, y, radius) {
       const segments = 16;
