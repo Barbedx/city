@@ -1,6 +1,6 @@
 # World
 
-Read [agent.json](agent.json) for task-specific paths. Python 3.10+ standard library. Run commands from the repository root. City owns production map generation and its editor.
+Read [agent.json](agent.json) for task-specific paths. Python 3.10+ standard library. Run commands from the repository root. City owns the editor and the Okhtyrka build. World Builder builds the survey targets from this checkout.
 
 ## Road review
 
@@ -15,4 +15,4 @@ Read [survey instructions](map/survey/README.md) and [format](map/survey/SPEC.md
 
 ## Finish
 
-Run `./check`. Report which targets and any built tiles you verified. Keep captured data, real identities and generated previews outside the commit.
+Run `./check`. Report which targets and any built tiles you verified. Keep captured review data, real identities, generated previews and built survey tiles outside the commit.

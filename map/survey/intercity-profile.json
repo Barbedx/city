@@ -1,0 +1,12 @@
+{
+  "main": {
+    "height": 2.0,
+    "halfWidth": 4.5,
+    "shoulder": 2.5
+  },
+  "minor": {
+    "height": 2.0,
+    "halfWidth": 3.0,
+    "shoulder": 1.2
+  }
+}

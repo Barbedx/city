@@ -1,7 +1,7 @@
 # Survey Map Specification (`map/survey/`)
 
 Portable, standalone specification and stdlib-only verifier for deterministic 1 km survey tile
-packages, formalized from `map/poltava/` and `map/sumy/`. It has no dependency on `app/` or
+packages, formalized from the Poltava and Sumy survey builders. It has no dependency on `app/` or
 `server/`.
 
 ## Contents
@@ -12,6 +12,16 @@ packages, formalized from `map/poltava/` and `map/sumy/`. It has no dependency o
 - [check.py](check.py) — pure-Python (stdlib only) target validator and package verifier CLI.
 - [targets/poltava.json](targets/poltava.json) — Okhtyrka → Н-12 → Poltava target config.
 - [targets/sumy.json](targets/sumy.json) — Okhtyrka → Н-12 → Trostianets → Boromlya → Sumy target config.
+
+- [sources.lock.json](sources.lock.json) — checked-in input paths and public downloads pinned by SHA-256.
+- [inputs/](inputs/) — OSM extracts and source manifests.
+- [intercity-profile.json](intercity-profile.json) — raised road profile for the two corridors,
+  based on the City R-46 and Vysoke road presets.
+- [outputs/](outputs/) — expected size and SHA-256 for each generated file.
+
+Build with [World Builder](https://github.com/vovche/world-builder), passing this checkout as
+`WORLD_ROOT`. It ran the same generator previously hosted by City. Commit intentional changes
+to output locks in World after rebuilding. Keep generated tiles in the builder's data directory.
 
 ## Quick start
 

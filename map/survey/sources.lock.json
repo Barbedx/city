@@ -1,0 +1,107 @@
+{
+  "schema": 1,
+  "note": "Pinned data for the Okhtyrka→Poltava and Okhtyrka→Sumy survey packages. Repo paths are relative to World. Builder paths and the fetch_inputs.py tool are in World Builder. Downloaded files must match sha256.",
+  "osm_source": {
+    "url": "https://download.geofabrik.de/europe/ukraine/ukraine-261225.osm.pbf",
+    "sha256": "31a69733da4093f5e3daa3af1163592768bd3aa1328640ef9c9427a4bcdfe488",
+    "bytes": 888869516,
+    "note": "only for re-extracting local.osm.pbf; not needed when committed extracts are used"
+  },
+  "targets": {
+    "sumy": {
+      "builder": "map/sumy/build.py",
+      "files": {
+        "local.osm.pbf": {
+          "repo": "map/survey/inputs/sumy/local.osm.pbf",
+          "sha256": "9f7c73027bb4f9dc820123c4f5dba2b48f5862d538a2fc156119650a4626974a",
+          "bytes": 7565817
+        },
+        "Copernicus_DSM_COG_10_N50_00_E034_00_DEM.tif": {
+          "url": "https://copernicus-dem-30m.s3.amazonaws.com/Copernicus_DSM_COG_10_N50_00_E034_00_DEM/Copernicus_DSM_COG_10_N50_00_E034_00_DEM.tif",
+          "sha256": "25dff2836e716e22ebc63625e7346e34ef9d90226fefd3b1a247b0a9f0088a11",
+          "bytes": 30047481
+        },
+        "Copernicus_DSM_COG_10_N50_00_E035_00_DEM.tif": {
+          "url": "https://copernicus-dem-30m.s3.amazonaws.com/Copernicus_DSM_COG_10_N50_00_E035_00_DEM/Copernicus_DSM_COG_10_N50_00_E035_00_DEM.tif",
+          "sha256": "7cb7d338662aecd6de52ee0b91b28065d55a81526b0ece28312d45671f45ef1e",
+          "bytes": 29760711
+        },
+        "ms/manifest.txt": {
+          "repo": "map/survey/inputs/sumy/ms/manifest.txt",
+          "sha256": "7b86a4929ca62f5ed94102bdf505879b8f7c8d89ebf7eccb94243fa6a624e8f4",
+          "bytes": 180
+        },
+        "ms/quadkeys.txt": {
+          "repo": "map/survey/inputs/sumy/ms/quadkeys.txt",
+          "sha256": "09ed31ae1447e6c140ff4a4a69c65d00fbc93b6c15502dea9432ae8071e66622",
+          "bytes": 30
+        },
+        "ms/part-00115-6362069d-6eea-4a1e-8c47-524b38a5fb20.c000.csv.gz": {
+          "url": "https://bfppub.z5.web.core.windows.net/2026-07-24/global-buildings.geojsonl/RegionName=Ukraine/quadkey=120312023/part-00115-6362069d-6eea-4a1e-8c47-524b38a5fb20.c000.csv.gz",
+          "sha256": "98b5bdbbf6f2dc7b7f58b189e71ff167b32a9b8c8734d22ca67d3d0f19f9c8fd",
+          "bytes": 13473256
+        },
+        "ms/part-00142-6362069d-6eea-4a1e-8c47-524b38a5fb20.c000.csv.gz": {
+          "url": "https://bfppub.z5.web.core.windows.net/2026-07-24/global-buildings.geojsonl/RegionName=Ukraine/quadkey=120312203/part-00142-6362069d-6eea-4a1e-8c47-524b38a5fb20.c000.csv.gz",
+          "sha256": "3de9eabc726571a08bf2e46b0e7515cc2e6c15f4add30ee9a984cb489673097e",
+          "bytes": 7910781
+        },
+        "ms/part-00177-6362069d-6eea-4a1e-8c47-524b38a5fb20.c000.csv.gz": {
+          "url": "https://bfppub.z5.web.core.windows.net/2026-07-24/global-buildings.geojsonl/RegionName=Ukraine/quadkey=120312201/part-00177-6362069d-6eea-4a1e-8c47-524b38a5fb20.c000.csv.gz",
+          "sha256": "4561318b559f3030e098b9b7eec7aa238e8eb88770cccb22f01e14da0a4771bf",
+          "bytes": 10608801
+        }
+      }
+    },
+    "poltava": {
+      "builder": "map/poltava/build.py",
+      "files": {
+        "local.osm.pbf": {
+          "repo": "map/survey/inputs/poltava/local.osm.pbf",
+          "sha256": "424aabc86210914343ff286bce6defcb258699051cbb45a5bd709e9a4f5f83fd",
+          "bytes": 7319844
+        },
+        "49.tif": {
+          "url": "https://copernicus-dem-30m.s3.amazonaws.com/Copernicus_DSM_COG_10_N49_00_E034_00_DEM/Copernicus_DSM_COG_10_N49_00_E034_00_DEM.tif",
+          "sha256": "2faca645a7c920fd0653aa13ad8d2f03b9c88fe3e5c62ad8a27964d214d544d8",
+          "bytes": 43529730
+        },
+        "50.tif": {
+          "url": "https://copernicus-dem-30m.s3.amazonaws.com/Copernicus_DSM_COG_10_N50_00_E034_00_DEM/Copernicus_DSM_COG_10_N50_00_E034_00_DEM.tif",
+          "sha256": "25dff2836e716e22ebc63625e7346e34ef9d90226fefd3b1a247b0a9f0088a11",
+          "bytes": 30047481
+        },
+        "ms/part-00008-6362069d-6eea-4a1e-8c47-524b38a5fb20.c000.csv.gz": {
+          "url": "https://bfppub.z5.web.core.windows.net/2026-07-24/global-buildings.geojsonl/RegionName=Ukraine/quadkey=120312200/part-00008-6362069d-6eea-4a1e-8c47-524b38a5fb20.c000.csv.gz",
+          "sha256": "dc37abbb41b67f1307a39f9972a3f1942e8beae8976201a842d1f5b53a2d9164",
+          "bytes": 8101212
+        },
+        "ms/part-00032-6362069d-6eea-4a1e-8c47-524b38a5fb20.c000.csv.gz": {
+          "url": "https://bfppub.z5.web.core.windows.net/2026-07-24/global-buildings.geojsonl/RegionName=Ukraine/quadkey=120312220/part-00032-6362069d-6eea-4a1e-8c47-524b38a5fb20.c000.csv.gz",
+          "sha256": "8f59b0c1b5259f4546002a9ff69392f2a32ff8bd6d6f5e51b5e8c5d02969674c",
+          "bytes": 7439390
+        },
+        "ms/part-00077-6362069d-6eea-4a1e-8c47-524b38a5fb20.c000.csv.gz": {
+          "url": "https://bfppub.z5.web.core.windows.net/2026-07-24/global-buildings.geojsonl/RegionName=Ukraine/quadkey=120312202/part-00077-6362069d-6eea-4a1e-8c47-524b38a5fb20.c000.csv.gz",
+          "sha256": "c1fd875f9e7bd99929b86fe6b073e33b6484d6855e0280068eae4b26ab863771",
+          "bytes": 6714082
+        },
+        "ms/part-00142-6362069d-6eea-4a1e-8c47-524b38a5fb20.c000.csv.gz": {
+          "url": "https://bfppub.z5.web.core.windows.net/2026-07-24/global-buildings.geojsonl/RegionName=Ukraine/quadkey=120312203/part-00142-6362069d-6eea-4a1e-8c47-524b38a5fb20.c000.csv.gz",
+          "sha256": "3de9eabc726571a08bf2e46b0e7515cc2e6c15f4add30ee9a984cb489673097e",
+          "bytes": 7910781
+        },
+        "ms/part-00177-6362069d-6eea-4a1e-8c47-524b38a5fb20.c000.csv.gz": {
+          "url": "https://bfppub.z5.web.core.windows.net/2026-07-24/global-buildings.geojsonl/RegionName=Ukraine/quadkey=120312201/part-00177-6362069d-6eea-4a1e-8c47-524b38a5fb20.c000.csv.gz",
+          "sha256": "4561318b559f3030e098b9b7eec7aa238e8eb88770cccb22f01e14da0a4771bf",
+          "bytes": 10608801
+        },
+        "ms/part-00196-6362069d-6eea-4a1e-8c47-524b38a5fb20.c000.csv.gz": {
+          "url": "https://bfppub.z5.web.core.windows.net/2026-07-24/global-buildings.geojsonl/RegionName=Ukraine/quadkey=120312221/part-00196-6362069d-6eea-4a1e-8c47-524b38a5fb20.c000.csv.gz",
+          "sha256": "0d9b08ab90307b9590ccac39aebe880ff16d3aebb99848476a45ae139da81aed",
+          "bytes": 14969997
+        }
+      }
+    }
+  }
+}
