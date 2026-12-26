@@ -14,6 +14,7 @@ import { setCarRenderer } from '../../traffic/car-renderer';
 import { CYBERTRUCK_SIZE } from '../../drive/hero/cybertruck-geometry';
 import { CYBERTRUCK_MODEL } from '../../drive/water-rules';
 import { getHeightfieldState } from '../city-heightfield';
+import { publicUrl } from '../public-url';
 import type { CityContext } from '../city/city-layer';
 import { textureBytes } from '../city/memory-ledger';
 import { createCarLayer, type CarLayer } from './car-layer';
@@ -54,7 +55,7 @@ interface NamedPicture {
 const farId = (kind: CarKind): string => `far/${kind}`;
 
 async function loadSpecs(): Promise<CarModelSpec[]> {
-  const response = await fetch(CAR_MANIFEST_URL, { cache: 'no-cache' });
+  const response = await fetch(publicUrl(CAR_MANIFEST_URL), { cache: 'no-cache' });
   if (!response.ok) throw new Error(`car manifest: HTTP ${response.status}`);
   const specs = parseCarManifest(await response.json());
   if (!specs) throw new Error('car manifest is malformed');
@@ -89,7 +90,7 @@ function ordersOf(specs: readonly CarModelSpec[]): CarOrder[] {
       .sort((a, b) => Number(b.role === 'hero') - Number(a.role === 'hero'))
       .map(({ id, file, wheels, length, width, height }): CarOrder => {
         const size = { length, width, height };
-        return { id, url: `${root}/${file}`, size, ...(wheels && { wheels }) };
+        return { id, url: publicUrl(`${root}/${file}`), size, ...(wheels && { wheels }) };
       }),
   ];
 }

@@ -34,7 +34,13 @@ export interface BellDebug {
   ready: Promise<void>;
   /** Resolves when the whole visual world is in: `ready` is the first chunk, this is the last one (or its failure). */
   worldComplete: Promise<void>;
-  version: { worldHash: string | null };
+  version: {
+    game: string;
+    map: string | null;
+    cars: string | null;
+    people: string | null;
+    worldHash: string | null;
+  };
   stats(): BellStats;
   world: {
     /**

@@ -1,6 +1,7 @@
 // Loads the licensed car GLBs (public/assets/cars) and hands out meshes that share one material and
 // WebP atlas per model. A file holds the levels of detail, finest first; the turning wheels are
 // added here. Every consumer gets its own Mesh, so thin instances stay per mesh.
+import { publicUrl } from '../render/public-url';
 import { VertexBuffer } from '@babylonjs/core/Buffers/buffer';
 import type { Material } from '@babylonjs/core/Materials/material';
 import { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial';
@@ -153,13 +154,13 @@ export async function loadCarLibrary(scene: Scene, deps: CarLibraryDeps = {}): P
   const base = baseUrlOf(deps);
   const raw = await (deps.fetchManifest
     ? deps.fetchManifest(`${base}/manifest.json`)
-    : fetchJson(`${base}/manifest.json`));
+    : fetchJson(publicUrl(`${base}/manifest.json`)));
   const manifest = parseCarManifest(raw);
   if (!manifest) throw new Error('car manifest is malformed');
   const importMesh = deps.importMesh ?? importCarGlb;
   const results = await Promise.allSettled(
     manifest.map(async spec => {
-      const meshes = [await importMesh(`${base}/${spec.file}`, scene)].flat();
+      const meshes = [await importMesh(publicUrl(`${base}/${spec.file}`), scene)].flat();
       const [mesh] = meshes;
       try {
         if (!mesh) throw new Error('no mesh');

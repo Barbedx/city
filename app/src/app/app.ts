@@ -223,6 +223,7 @@ export async function startApp(canvas: HTMLCanvasElement): Promise<void> {
     initial: diag,
     engineNote: created.note ?? s.classicReason,
     getTown: () => townRows(s),
+    getMapVersion: () => s.worldSource?.packageVersion ?? null,
   });
   s.diagnostics = diagnostics;
   const locate = createLocate({

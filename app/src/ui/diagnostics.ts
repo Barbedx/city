@@ -4,7 +4,7 @@ import type { Engine } from '@babylonjs/core/Engines/engine';
 import type { Scene } from '@babylonjs/core/scene';
 import type { BellStats } from '../debug/bell-debug';
 import type { ShaderErrorEntry } from '../render/shader-guard';
-import { BUILD_LABEL } from './build-info';
+import { BUILD_LABEL, MODEL_VERSIONS } from './build-info';
 import { anyDiagEnabled, type DiagSettings } from './diag-settings';
 import { mountHud, unmountHud } from './hud-regions';
 import { DiagChart } from './diag-chart';
@@ -21,6 +21,7 @@ export interface DiagnosticsOptions {
   getStats(): BellStats;
   getShaderErrors?: () => readonly ShaderErrorEntry[];
   initial: DiagSettings;
+  getMapVersion?: () => string | null;
   /** Why WebGPU was asked for and not used; appended to the engine line. */
   engineNote?: string | null;
   /** More rows of the extended numbers: the town and its memory. */
@@ -65,7 +66,14 @@ export function createDiagnostics(options: DiagnosticsOptions): Diagnostics {
   const engineRow = element('div', 'bell-diag__row bell-diag__engine');
 
   const buildRow = element('div', 'bell-diag__row bell-diag__build');
-  buildRow.textContent = `Версія ${BUILD_LABEL}`;
+  const game = element('div', '');
+  const map = element('div', '');
+  const cars = element('div', '');
+  const people = element('div', '');
+  game.textContent = `Гра ${BUILD_LABEL}`;
+  cars.textContent = `Машини ${MODEL_VERSIONS.cars ?? '—'}`;
+  people.textContent = `Персонажі й одяг ${MODEL_VERSIONS.people ?? '—'}`;
+  buildRow.append(game, map, cars, people);
 
   const extended = element('dl', 'bell-diag__ext');
   const extRows: Record<string, { row: HTMLElement; value: HTMLElement }> = {};
@@ -155,6 +163,7 @@ export function createDiagnostics(options: DiagnosticsOptions): Diagnostics {
     const frameMs = avg ?? lastFrameMs ?? (fps > 0 ? 1000 / fps : 0);
     fpsRow.textContent = `${Math.round(fps)} кадрів/с · ${frameMs.toFixed(1)} мс`;
     engineRow.textContent = engineLabel();
+    map.textContent = `Карта ${options.getMapVersion?.() ?? '—'}`;
 
     const stats = options.getStats();
     extRows.p95!.value.textContent = p95 === null ? '—' : `${p95.toFixed(1)} мс`;

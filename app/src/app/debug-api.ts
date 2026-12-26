@@ -1,4 +1,5 @@
 // `window.__bell`: the only supported way for tests, tools and agents to inspect and drive the game.
+import { BUILD_LABEL, MODEL_VERSIONS } from '../ui/build-info';
 import { type BellDebug, collectStats, teleportYaw } from '../debug/bell-debug';
 import { createWorldDebug, inspectActiveCamera } from '../debug/world-debug';
 import { TICK_DT, type PlayerState } from '../game/state';
@@ -100,6 +101,11 @@ export function installDebugApi(s: Session, options: DebugApiOptions): BellDebug
     ready: options.ready,
     worldComplete: options.worldComplete,
     version: {
+      game: BUILD_LABEL,
+      ...MODEL_VERSIONS,
+      get map() {
+        return s.worldSource?.packageVersion ?? null;
+      },
       get worldHash() {
         return s.worldSource?.hash ?? null;
       },

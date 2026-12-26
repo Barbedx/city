@@ -76,10 +76,12 @@ export async function resolveCitySource(root = '/okhtyrka') {
         .catch(() => null)
     : undefined;
   const tiles = splitWorldChunks(manifest);
+  const packageVersion = versionText.trim() || manifest.world;
   return {
-    cityPackage: { worldVersion: versionText.trim() || manifest.world, manifest, budgetIndex },
+    cityPackage: { worldVersion: packageVersion, manifest, budgetIndex },
     source: {
       cityRoot: root,
+      packageVersion,
       glbUrl: versioned(`${root}/${tiles.first.glb}`),
       glbBytes: tiles.first.bytes,
       bctBytes: tiles.first.bctBytes,
