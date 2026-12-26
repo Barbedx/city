@@ -1,5 +1,7 @@
 # Cars
 
+[Agent guide](AGENTS.md) · [Task index](agent.json) · [llms.txt](llms.txt)
+
 [Open the 3D playground](https://vovche.github.io/cars/) · [Catalog JSON](catalog.json) · [Model credits](models/CARS-CREDITS.txt)
 
 Explore 19 City vehicles. Orbit and zoom, compare body LODs, change paint, inspect wireframes and bounding boxes. Models face −Z with +Y up. Dimensions are in metres. Wheels are placed separately from the body GLB.
