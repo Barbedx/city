@@ -1,0 +1,21 @@
+# Cars
+
+[Open the 3D playground](https://vovche.github.io/cars/) · [Catalog JSON](catalog.json) · [Model credits](models/CARS-CREDITS.txt)
+
+Explore 19 City vehicles. Orbit and zoom, compare body LODs, change paint, inspect wireframes and bounding boxes. Models face −Z with +Y up. Dimensions are in metres. Wheels are placed separately from the body GLB.
+
+## Build locally
+
+```sh
+bun install --frozen-lockfile
+bun run typecheck
+bun test
+bun run build
+python3 -m http.server 8080
+```
+
+Open http://localhost:8080/. GitHub Pages serves the root of main. Commit the regenerated catalog.json and viewer.js with source changes.
+
+The TypeScript adapter in src/index.ts combines models/manifest.json with src/car-specs.ts and src/car-doors.ts. The exported box is a coarse bound. Cabin metadata describes driver door anchors. Driving data includes estimates. A missing electric flag means unknown fuel. Optional powertrains need a source for each specific variant.
+
+Derived from [City](https://github.com/vovche/city). See [NOTICE](NOTICE), [code license](LICENSE), [model attribution and adaptations](models/CARS-CREDITS.txt) and [viewer dependencies](THIRD_PARTY.txt).

@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="uk">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Cars · Автомобільна студія</title>
+  <link rel="stylesheet" href="playground/style.css" />
+  <header>
+    <strong><i>///</i> CARS</strong><span>3D СТУДІЯ</span
+    ><a href="https://github.com/vovche/cars">GitHub ↗</a>
+  </header>
+  <main>
+    <section>
+      <div id="stage">
+        <div class="caption">
+          <small id="number"></small>
+          <h1 id="title"></h1>
+        </div>
+        <canvas aria-label="Тривимірна модель автомобіля"></canvas>
+        <p id="message" role="status">Завантаження…</p>
+        <div class="toolbar">
+          <button id="spin" aria-pressed="false">↻ Обертати</button
+          ><button id="reset">Початковий ракурс</button>
+        </div>
+      </div>
+      <footer>
+        <span>Перетягніть для огляду · Коліщатко для масштабу</span
+        ><a href="models/CARS-CREDITS.txt">Автори моделей ↗</a>
+      </footer>
+    </section>
+    <aside>
+      <label for="model">Модель</label>
+      <div class="row">
+        <button id="prev" aria-label="Попередня модель">←</button
+        ><select id="model"></select
+        ><button id="next" aria-label="Наступна модель">→</button>
+      </div>
+      <label for="color">Фарба кузова</label>
+      <div class="row" id="paints">
+        <input type="color" id="color" title="Власний колір" />
+      </div>
+      <label for="lod">Деталізація кузова</label>
+      <div class="row">
+        <select id="lod"></select
+        ><span id="tri"></span>
+      </div>
+      <div class="toggles">
+        <label><input type="checkbox" id="box" /> Габарити</label
+        ><label><input type="checkbox" id="wire" /> Сітка</label>
+      </div>
+      <hr />
+      <small>ХАРАКТЕРИСТИКИ</small>
+      <dl id="data"></dl>
+      <a id="download" download>Завантажити GLB ↓</a>
+      <p>Параметри для гри містять оцінки. Колеса додаються у студії окремо.</p>
+    </aside>
+  </main>
+  <script type="module" src="viewer.js"></script>
+</html>
