@@ -6,8 +6,10 @@
 
 [Open the 3D playground](https://vovche.github.io/cars/) · [Catalog JSON](catalog.json) · [Model credits](models/CARS-CREDITS.txt)
 
-Explore 19 City vehicles. Orbit and zoom, compare body LODs, change paint, inspect wireframes and bounding boxes. Models face −Z with +Y up. Dimensions are in metres. Wheels are placed separately from the body GLB.
+Explore 21 City vehicles. Orbit and zoom, compare body LODs, change paint, inspect wireframes and bounding boxes. Models face −Z with +Y up. Dimensions are in metres. The traffic models use separate wheels.
 Use the controls below the car to toggle individual doors, all doors together, the hood or the luggage compartment where available. Close everything with **Close all**. The playground splits each closed shell on demand and adds simplified interiors. Hinge locations and opening shapes are approximate. The original GLBs and catalog triangle counts describe the closed bodies.
+
+The GAZelle has a separate sliding passenger door. The scheduled city and intercity buses come from the City route renderer, with their original interiors, wheels, liveries and sliding door animations. Both route buses have one level of detail and are listed separately from the traffic catalog in [models/route-buses.json](models/route-buses.json). To refresh them from City, run `bun scripts/export-route-buses.js /path/to/city` with the City client dependencies installed. Set `BELL_CHROME_PATH` if Chrome is installed outside `/usr/bin/google-chrome`.
 
 The ten original bodies use a neutral paint mask. Set the per-instance colour from `asset.paintSrgb` or override it with a custom sRGB colour. The factory button restores the model default. Glass, lights, plates and livery keep their own colours. Body budgets are 14,000 / 4,500 / 1,500 triangles for LOD 0 / 1 / 2.
 

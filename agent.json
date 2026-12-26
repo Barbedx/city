@@ -28,6 +28,8 @@
       "playground/cut.js",
       "playground/interior.js",
       "playground/openings.js",
+      "scripts/export-route-buses.js",
+      "models/route-buses.json",
       "tests/openings.test.js"
     ],
     "playground UI, wheels, materials and camera": [

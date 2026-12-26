@@ -111,3 +111,10 @@ Skoda Octavia Combi 2017 (octavia-combi.glb)
 Volkswagen Passat B3 (passat-b3.glb)
 Renault Duster II — поліція (police-duster.glb)
 Toyota Corolla 2017 — поліція (police-corolla.glb)
+
+Scheduled buses (original assets from City)
+------------------------------------------
+City route bus (route-bus-city.glb) and intercity route bus (route-bus-intercity.glb):
+Volodymyr Lyshenko, «Місто-герой», CC BY-NC 4.0. Exported from the City route renderer with
+its original meshes, signs and door movements.
+Source: https://github.com/vovche/city/blob/64689e3/app/src/render/bus-mesh.ts

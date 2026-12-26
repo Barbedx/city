@@ -1,0 +1,40 @@
+[
+  {
+    "id": "route-bus-city",
+    "dimensionsM": {
+      "length": 10.5,
+      "width": 2.5,
+      "height": 3.05
+    },
+    "asset": {
+      "file": "route-bus-city.glb",
+      "bytes": 280352,
+      "sha256": "f8de2405c4901deb74d1a492d684b30be687df44e1ceee46e2b2def62d43dec0",
+      "lod": [
+        {
+          "level": 0,
+          "triangles": 3126
+        }
+      ]
+    }
+  },
+  {
+    "id": "route-bus-intercity",
+    "dimensionsM": {
+      "length": 11.2,
+      "width": 2.5,
+      "height": 3.25
+    },
+    "asset": {
+      "file": "route-bus-intercity.glb",
+      "bytes": 283680,
+      "sha256": "d314e13eb20e4d3eb0406d3c59a1ec604fbfd736c88bcb02639b85a3005fa9f9",
+      "lod": [
+        {
+          "level": 0,
+          "triangles": 3162
+        }
+      ]
+    }
+  }
+]

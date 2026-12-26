@@ -4,14 +4,7 @@ import { splitShell } from './cut.js';
 import { inserts } from './interior.js';
 import { setText } from './i18n.js';
 
-export function createOpenings(root, body, car, camera) {
-  const profile = layout(car),
-    { parts, doors } = profile;
-  const compact = car.dimensionsM.length < 3;
-  camera.zoom = 1;
-  camera.updateProjectionMatrix();
-  const states = parts.map(() => ({ target: false, t: 0 }));
-  const cache = new Map();
+function openingControls(keys, doors, states) {
   const panel = document.getElementById('openings');
   panel.replaceChildren();
   function button(id, action) {
@@ -21,7 +14,7 @@ export function createOpenings(root, body, car, camera) {
     panel.append(el);
     return el;
   }
-  const buttons = parts.map(({ key }, i) =>
+  const buttons = keys.map((key, i) =>
     button(key, () => {
       states[i].target = !states[i].target;
       update();
@@ -49,6 +42,19 @@ export function createOpenings(root, body, car, camera) {
     close.disabled = !states.some(s => s.target);
   }
   update();
+}
+
+const smooth = t => t * t * (3 - 2 * t);
+
+export function createOpenings(root, body, car, camera) {
+  const profile = layout(car),
+    { parts, doors } = profile;
+  const compact = car.dimensionsM.length < 3;
+  camera.zoom = 1;
+  camera.updateProjectionMatrix();
+  const states = parts.map(() => ({ target: false, t: 0 }));
+  const cache = new Map();
+  openingControls(parts.map(({ key }) => key), doors, states);
   let cabin, active, previous, lastWire;
   function build(mesh) {
     const group = new T.Group();
@@ -113,10 +119,44 @@ export function createOpenings(root, body, car, camera) {
       lastWire = wire;
     }
     active.joints.forEach((joint, i) => {
-      const { t } = states[i],
-        { axis, angle } = parts[i];
-      joint.rotation[axis] = angle * t * t * (3 - 2 * t);
+      const { t } = states[i];
+      const { axis, angle, pivot, slide } = parts[i];
+      if (slide) {
+        joint.position.set(
+          pivot[0] + slide[0] * smooth(Math.min(1, t * 3)),
+          pivot[1],
+          pivot[2] + slide[1] * smooth(t),
+        );
+      } else {
+        joint.rotation[axis] = angle * smooth(t);
+      }
     });
     return moving;
+  };
+}
+
+// The scheduled buses already have real cutouts, interiors and independent door clips.
+export function createBusOpenings(body, clips, camera) {
+  camera.zoom = 1;
+  camera.updateProjectionMatrix();
+  const states = clips.map(() => ({ target: false, t: 0 }));
+  openingControls(clips.map(clip => clip.name), clips.length, states);
+  const mixer = new T.AnimationMixer(body);
+  const actions = clips.map(clip => {
+    const action = mixer.clipAction(clip).play();
+    action.paused = true;
+    return action;
+  });
+  let previous;
+  return now => {
+    const dt = Math.min(0.2, (now - (previous ?? now - 16)) / 1000);
+    previous = now;
+    if (!states.some(state => state.t !== Number(state.target))) return false;
+    states.forEach((state, i) => {
+      state.t = T.MathUtils.clamp(state.t + ((state.target ? 1 : -1) * dt) / 0.62, 0, 1);
+      actions[i].time = clips[i].duration * state.t;
+    });
+    mixer.update(0);
+    return true;
   };
 }

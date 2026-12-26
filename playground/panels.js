@@ -81,6 +81,25 @@ export function layout(car) {
         ]);
       }
     }
+  if (van) {
+    // On the right, just behind the front passenger door and ahead of the rear wheel.
+    const front = -0.55;
+    const back = 0.63;
+    const sill = 0.38;
+    const header = 1.76;
+    parts.push({
+      key: 'slidingDoor',
+      pivot: [w, 0, front],
+      slide: [0.09, back - front - 0.06],
+      planes: [
+        x => x - 0.64,
+        (x, y) => y - sill,
+        (x, y) => header - y,
+        (x, y, z) => z - front,
+        (x, y, z) => back - z,
+      ],
+    });
+  }
   const doors = parts.length;
   if (nose !== null) {
     part('hood', [0, top, nose], 'x', 1.04, [

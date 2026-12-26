@@ -1,4 +1,4 @@
-import { createOpenings } from './openings.js';
+import { createBusOpenings, createOpenings } from './openings.js';
 import { addWheels } from './wheels.js';
 import { createSceneControls } from './scene.js';
 import { applyStatic, getLang, setText, switchLang, t } from './i18n.js';
@@ -7,6 +7,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { MeshoptDecoder } from 'meshoptimizer/decoder';
+import routeBuses from '../models/route-buses.json';
 
 const $ = id => document.getElementById(id);
 applyStatic();
@@ -28,7 +29,8 @@ const lighting = createSceneControls(scene, renderer, () => {
   dirty = true;
 });
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
-const { cars } = await (await fetch('catalog.json')).json();
+const catalog = await (await fetch('catalog.json')).json();
+const cars = [...catalog.cars, ...routeBuses.map(bus => ({ ...bus, routeBus: true }))];
 const model = $('model'),
   lod = $('lod'),
   color = $('color'),
@@ -84,10 +86,16 @@ function display() {
   dirty = true;
   if (!body) return;
   const level = lod.selectedIndex;
-  body.children.forEach((mesh, i) => {
-    mesh.visible = i === level;
-    mesh.material.wireframe = $('wire').checked;
-  });
+  if (car.routeBus) {
+    body.traverse(mesh => {
+      if (mesh.isMesh) mesh.material.wireframe = $('wire').checked;
+    });
+  } else {
+    body.children.forEach((mesh, i) => {
+      mesh.visible = i === level;
+      mesh.material.wireframe = $('wire').checked;
+    });
+  }
   bounds.visible = $('box').checked;
   showTriangles();
 }
@@ -121,6 +129,52 @@ async function load() {
   scene.add(root);
   body = result.scene;
   root.add(body);
+  if (car.routeBus) {
+    tickOpenings = createBusOpenings(body, result.animations, camera);
+  } else {
+    prepareCarBody();
+    tickOpenings = createOpenings(root, body, car, camera);
+    addWheels(root, car.asset.wheelsM);
+  }
+  root.traverse(o => {
+    if (o.isMesh && (!car.routeBus || !o.material.transparent)) o.castShadow = true;
+  });
+  lighting.fit(car.dimensionsM);
+  const shadow = new T.Mesh(
+    new T.PlaneGeometry(width * 2, length * 1.6),
+    new T.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      vertexShader:
+        'varying vec2 p;void main(){p=uv*2.-1.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+      fragmentShader:
+        'varying vec2 p;void main(){gl_FragColor=vec4(.03,.04,.06,.58*(1.-smoothstep(.2,1.,length(p))));}',
+    }),
+  );
+  shadow.rotation.x = -Math.PI / 2;
+  root.add(shadow);
+  bounds = new T.Box3Helper(
+    new T.Box3(
+      new T.Vector3(-width / 2, 0, -length / 2),
+      new T.Vector3(width / 2, height, length / 2),
+    ),
+    0xe0471b,
+  );
+  root.add(bounds);
+  $('factory').disabled = car.routeBus === true;
+  for (const control of $('paints').children) control.disabled = car.routeBus === true;
+  if (!car.routeBus) setPaint(factoryPaint());
+  lod.replaceChildren(...car.asset.lod.map(({ level }) => new Option('LOD ' + level, level)));
+  lod.disabled = car.asset.lod.length === 1;
+  $('number').textContent = String(model.selectedIndex + 1).padStart(2, '0') + ' / ' + cars.length;
+  $('download').href = url;
+  showSpecs();
+  display();
+  reset();
+  delete $('message').dataset.i18n;
+  $('message').textContent = '';
+}
+function prepareCarBody() {
   for (const mesh of body.children) {
     const mat = mesh.material;
     mat.roughness = 0.32;
@@ -172,42 +226,6 @@ async function load() {
           );
     };
   }
-  tickOpenings = createOpenings(root, body, car, camera);
-  addWheels(root, car.asset.wheelsM);
-  root.traverse(o => {
-    if (o.isMesh) o.castShadow = true;
-  });
-  lighting.fit(car.dimensionsM);
-  const shadow = new T.Mesh(
-    new T.PlaneGeometry(width * 2, length * 1.6),
-    new T.ShaderMaterial({
-      transparent: true,
-      depthWrite: false,
-      vertexShader:
-        'varying vec2 p;void main(){p=uv*2.-1.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-      fragmentShader:
-        'varying vec2 p;void main(){gl_FragColor=vec4(.03,.04,.06,.58*(1.-smoothstep(.2,1.,length(p))));}',
-    }),
-  );
-  shadow.rotation.x = -Math.PI / 2;
-  root.add(shadow);
-  bounds = new T.Box3Helper(
-    new T.Box3(
-      new T.Vector3(-width / 2, 0, -length / 2),
-      new T.Vector3(width / 2, height, length / 2),
-    ),
-    0xe0471b,
-  );
-  root.add(bounds);
-  setPaint(factoryPaint());
-  lod.replaceChildren(...car.asset.lod.map(({ level }) => new Option('LOD ' + level, level)));
-  $('number').textContent = String(model.selectedIndex + 1).padStart(2, '0') + ' / ' + cars.length;
-  $('download').href = url;
-  showSpecs();
-  display();
-  reset();
-  delete $('message').dataset.i18n;
-  $('message').textContent = '';
 }
 const carName = car => t(car.id, car.name);
 function showSpecs() {
@@ -216,14 +234,17 @@ function showSpecs() {
   const d = car.driving;
   const measure = (value, unit) => value.toLocaleString(getLang()) + ' ' + t(unit);
   $('data').replaceChildren();
+  setText($('spec-note'), car.routeBus ? 'routeBusNote' : 'note');
   for (const [k, v] of [
     [t('length'), measure(length, 'metre')],
     [t('width'), measure(width, 'metre')],
     [t('height'), measure(height, 'metre')],
-    [t('mass'), measure(d.mass, 'kilogram')],
-    [t('drive'), d.drive.toUpperCase()],
-    ['0–' + measure(d.sprint[0], 'kmh'), measure(d.sprint[1], 'second')],
-    [t('speed'), measure(d.top, 'kmh')],
+    ...(d ? [
+      [t('mass'), measure(d.mass, 'kilogram')],
+      [t('drive'), d.drive.toUpperCase()],
+      ['0–' + measure(d.sprint[0], 'kmh'), measure(d.sprint[1], 'second')],
+      [t('speed'), measure(d.top, 'kmh')],
+    ] : []),
   ]) {
     for (const [tag, value] of [
       ['dt', k],
