@@ -15,7 +15,7 @@ import {
   type Index,
   type Point,
   type Tile,
-} from './poltava';
+} from './survey-tile';
 
 // One continuous survey world: Poltava, Okhtyrka and Sumy share the Okhtyrka origin, so their
 // 1 km tiles and routes join without any transform. The route runs Poltava → origin → Sumy.

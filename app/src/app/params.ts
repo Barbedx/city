@@ -38,6 +38,8 @@ export function parseModePath(pathname: string): CityMode {
 
 export interface AppParams {
   mode: CityMode;
+  /** `?route=poltava`: drivable pilot on the Н-12 beyond the city package. */
+  poltavaExit?: boolean;
   /** `?drive=0` on the drive page: start on foot (G still enters a car) */
   startInCar: boolean;
   /** `?freecam=x,y,z,yaw,pitch`: start with the free camera at this pose */
@@ -118,6 +120,7 @@ export function parseParams(search: string, pathname = '/', saved: SavedParams =
   const camera = q.get('camera');
   return {
     mode,
+    ...(mode === 'drive' && q.get('route') === 'poltava' ? { poltavaExit: true } : {}),
     startInCar: mode === 'drive' && freecam === null && q.get('drive') !== '0',
     freecam,
     at: parseSpot(q.get('at')),

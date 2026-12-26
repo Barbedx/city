@@ -12,6 +12,14 @@ Run `bun run dev` and open `http://localhost:41060/fly?corridor`. City downloads
 the published packages pinned in `map.lock.json`. An offline launch needs the packages
 or their verified archives from an earlier download.
 
+### Н-12 driving pilot
+
+Open `/drive?route=poltava&camera=third` to start in a car just before the southern
+edge of the Okhtyrka package. The next 1.3 km uses loaded Poltava survey tiles for
+the road and ground under the car. The pilot uses the existing City car physics,
+stops at missing surfaces or the end of the section, and leaves traffic and building
+collision beyond the city boundary for the extended route.
+
 ## Rebuild and publish
 
 Check out World and World Builder side by side. Set `WORLD_ROOT` if World lives elsewhere.

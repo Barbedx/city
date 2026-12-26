@@ -1,5 +1,6 @@
 // The one mutable state of a running game, shared by the small modules in this folder.
 // Nothing here has behaviour beyond trivial queries: look for that in the module named after it.
+import type { PoltavaExit } from './poltava-exit';
 import type { Engine } from '@babylonjs/core/Engines/engine';
 import type { Mesh } from '@babylonjs/core/Meshes/mesh';
 import type { Scene } from '@babylonjs/core/scene';
@@ -217,6 +218,7 @@ export class Session {
   streetLocator: StreetLocator | null = null;
   /** Rendered ground/road/track surfaces of the loaded tiles, shared by parked and traffic cars. */
   readonly surfaceIndex = createSurfaceIndex();
+  poltavaExit: PoltavaExit | null = null;
   streamer: TileStreamer | null = null;
   /** Lazy full hero models swapped against tile LODs; null when the package has no heroes. */
   heroes: HeroLodManager | null = null;

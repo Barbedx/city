@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
-import { groundAt, POLTAVA_SURVEY, SUMY_SURVEY } from '../../src/poltava';
+import { POLTAVA_SURVEY, SUMY_SURVEY } from '../../src/poltava';
+import { groundAt } from '../../src/survey-tile';
 
 test('survey uses the clipped terrain for both height and access west of the origin', () => {
   const data = new Uint16Array([0, 10000, 0, 5000, 11000, 0, 0, 12000, 5000]);

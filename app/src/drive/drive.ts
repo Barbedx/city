@@ -199,6 +199,8 @@ interface DriveOptions {
   hud?: boolean;
   /** Rejects a resolved substep before its position and heading are committed. */
   canMove?: (x: number, z: number, yaw: number) => boolean;
+  /** Terrain under the chase camera beyond the city elevation grid. */
+  cameraGround?: (x: number, z: number) => number | null;
   /** Cars and street furniture that give way when they are hit; without it cars are walls. */
   contacts?: VehicleContacts;
   roomContact?: (at: { x: number; y: number; z: number }, car: VehicleState, dt: number) => void;
@@ -212,7 +214,7 @@ export function createDriveMode(
   sharedCollision?: CityCollision,
   hudOptions?: DriveHudOptions,
   groundSurface: SurfaceHeightSource | null = null,
-  { hud: showHud = true, canMove, contacts, roomContact, onStuck }: DriveOptions = {},
+  { hud: showHud = true, canMove, cameraGround, contacts, roomContact, onStuck }: DriveOptions = {},
 ): DriveMode {
   const collision = sharedCollision ?? createCityCollision(surface);
   const heightAt = (x: number, z: number): number => collision.heightAt(x, z);
@@ -276,7 +278,7 @@ export function createDriveMode(
   const motion: DriveMotion = { travel: 0, slipAngle: 0, slide: 0, steer: 0 };
   const inHouse = (x: number, z: number, radius: number): boolean =>
     collision.collideCircle(x, z, radius, undefined, true).hit;
-  const chase = createChaseCamera(heightAt, inHouse);
+  const chase = createChaseCamera((x, z) => cameraGround?.(x, z) ?? heightAt(x, z), inHouse);
   const shake = createCameraShake();
   const at = { x: 0, z: 0 };
   let y = supportAt(x, z);

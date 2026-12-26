@@ -83,6 +83,8 @@ export async function startApp(canvas: HTMLCanvasElement): Promise<void> {
     location.replace('/');
     return;
   }
+  const poltavaExit = params.poltavaExit && !friends ? await import('./poltava-exit') : null;
+  if (poltavaExit && params.freecam === null) params.at ??= poltavaExit.POLTAVA_EXIT_START;
   const s = new Session(canvas, params);
   s.friends = friends;
   if (friends) s.onDispose(friends.close);
@@ -116,6 +118,12 @@ export async function startApp(canvas: HTMLCanvasElement): Promise<void> {
   s.shaderErrors = () => shaderGuard.getErrors().length;
   s.engine = engine;
   s.scene = scene;
+  if (poltavaExit) {
+    const exit = poltavaExit.createPoltavaExit(scene, s.surfaceIndex);
+    s.poltavaExit = exit;
+    if (params.at) exit.update(params.at.x, params.at.z);
+    s.onDispose(exit.dispose);
+  }
   s.lighting = createLighting(scene);
   s.audio = getAudioEngine();
   s.restart = createRestart(s, overlay);

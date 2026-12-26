@@ -129,6 +129,7 @@ export function stepDrivenCar(
   if (s.impacts.kind()) return;
   applyPhysics(s, car);
   const before = drivenPose(car);
+  s.poltavaExit?.update(before.x, before.z);
   car.update(dt, throttle, steer, boost, handbrake, nitro);
   if (s.driveActive && isElectric(s.drivenCar?.model)) playEvHum(s.audio, dt, car.pose().speed);
   if (s.driveActive) s.impacts.recordDrive(before, drivenPose(car), drivenSize(s), dt);
@@ -218,6 +219,9 @@ export function createDriving(s: Session, options: DrivingOptions): Driving {
       s.surfaceIndex,
       {
         ...(crashes ? { contacts: crashes.contacts } : {}),
+        ...(s.poltavaExit
+          ? { canMove: s.poltavaExit.canMove, cameraGround: s.poltavaExit.heightAt }
+          : {}),
         ...(roomContact && {
           roomContact(at, state, dt) {
             const others = s.friends?.roadCars();
