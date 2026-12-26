@@ -1,15 +1,19 @@
 # Cars
 
+**English** · [Українська](README.uk.md)
+
 [Agent guide](AGENTS.md) · [Task index](agent.json) · [llms.txt](llms.txt)
 
 [Open the 3D playground](https://vovche.github.io/cars/) · [Catalog JSON](catalog.json) · [Model credits](models/CARS-CREDITS.txt)
 
 Explore 19 City vehicles. Orbit and zoom, compare body LODs, change paint, inspect wireframes and bounding boxes. Models face −Z with +Y up. Dimensions are in metres. Wheels are placed separately from the body GLB.
-Use the controls below the car to toggle individual doors, all doors together, the hood or the luggage compartment where available. Close everything with **Закрити все**. The playground splits each closed shell on demand and adds simplified interiors. Hinge locations and opening shapes are approximate. The original GLBs and catalog triangle counts describe the closed bodies.
+Use the controls below the car to toggle individual doors, all doors together, the hood or the luggage compartment where available. Close everything with **Close all**. The playground splits each closed shell on demand and adds simplified interiors. Hinge locations and opening shapes are approximate. The original GLBs and catalog triangle counts describe the closed bodies.
 
 The ten original bodies use a neutral paint mask. Set the per-instance colour from `asset.paintSrgb` or override it with a custom sRGB colour. The factory button restores the model default. Glass, lights, plates and livery keep their own colours. Body budgets are 14,000 / 4,500 / 1,500 triangles for LOD 0 / 1 / 2.
 
 Choose asphalt, paving stones, dirt, grass or snow below the viewport. Dawn, day, evening and night adjust illumination and shadows. Evening and night also enable headlight beams. These controls change only the preview.
+
+The playground offers English and Ukrainian. Ukrainian or Russian in the browser’s preferred languages selects Ukrainian. The language button saves your choice for future visits.
 
 ## Build locally
 

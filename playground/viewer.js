@@ -1,6 +1,7 @@
 import { createOpenings } from './openings.js';
 import { addWheels } from './wheels.js';
 import { createSceneControls } from './scene.js';
+import { applyStatic, getLang, setText, switchLang, t } from './i18n.js';
 import * as T from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -8,6 +9,7 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { MeshoptDecoder } from 'meshoptimizer/decoder';
 
 const $ = id => document.getElementById(id);
+applyStatic();
 const canvas = document.querySelector('canvas');
 const renderer = new T.WebGLRenderer({ canvas, alpha: true, antialias: true });
 renderer.toneMapping = T.NeutralToneMapping;
@@ -87,7 +89,11 @@ function display() {
     mesh.material.wireframe = $('wire').checked;
   });
   bounds.visible = $('box').checked;
-  $('tri').textContent = car.asset.lod[level].triangles.toLocaleString('uk') + ' трикут.';
+  showTriangles();
+}
+function showTriangles() {
+  const count = car.asset.lod[lod.selectedIndex].triangles;
+  $('tri').textContent = count.toLocaleString(getLang()) + ' ' + t('triangles');
 }
 function dispose(group) {
   group.traverse(o => {
@@ -100,7 +106,7 @@ function dispose(group) {
 async function load() {
   const request = ++serial;
   const selected = cars[model.selectedIndex];
-  $('message').textContent = 'Завантаження…';
+  setText($('message'), 'loading');
   const url = 'models/' + selected.asset.file + '?v=' + selected.asset.sha256.slice(0, 12);
   const result = await loader.loadAsync(url);
   if (request !== serial) {
@@ -196,18 +202,28 @@ async function load() {
   setPaint(factoryPaint());
   lod.replaceChildren(...car.asset.lod.map(({ level }) => new Option('LOD ' + level, level)));
   $('number').textContent = String(model.selectedIndex + 1).padStart(2, '0') + ' / ' + cars.length;
-  $('title').textContent = car.name;
   $('download').href = url;
+  showSpecs();
+  display();
+  reset();
+  delete $('message').dataset.i18n;
+  $('message').textContent = '';
+}
+const carName = car => t(car.id, car.name);
+function showSpecs() {
+  $('title').textContent = carName(car);
+  const { length, width, height } = car.dimensionsM;
   const d = car.driving;
+  const measure = (value, unit) => value.toLocaleString(getLang()) + ' ' + t(unit);
   $('data').replaceChildren();
   for (const [k, v] of [
-    ['Довжина', length + ' м'],
-    ['Ширина', width + ' м'],
-    ['Висота', height + ' м'],
-    ['Маса', d.mass + ' кг'],
-    ['Привід', d.drive.toUpperCase()],
-    ['0–' + d.sprint[0] + ' км/год', d.sprint[1] + ' с'],
-    ['Макс. швидкість', d.top + ' км/год'],
+    [t('length'), measure(length, 'metre')],
+    [t('width'), measure(width, 'metre')],
+    [t('height'), measure(height, 'metre')],
+    [t('mass'), measure(d.mass, 'kilogram')],
+    [t('drive'), d.drive.toUpperCase()],
+    ['0–' + measure(d.sprint[0], 'kmh'), measure(d.sprint[1], 'second')],
+    [t('speed'), measure(d.top, 'kmh')],
   ]) {
     for (const [tag, value] of [
       ['dt', k],
@@ -218,15 +234,21 @@ async function load() {
       $('data').append(el);
     }
   }
-  display();
-  reset();
-  $('message').textContent = '';
 }
-model.replaceChildren(...cars.map(c => new Option(c.name, c.id)));
+model.replaceChildren(...cars.map(c => new Option(carName(c), c.id)));
 model.value = cars.find(c => c.id === location.hash.slice(1))?.id ?? cars[0].id;
+$('lang').onclick = () => {
+  switchLang();
+  applyStatic();
+  for (const [i, option] of Array.from(model.options).entries()) option.text = carName(cars[i]);
+  if (car) {
+    showSpecs();
+    showTriangles();
+  }
+};
 model.onchange = () =>
   load().catch(e => {
-    $('message').textContent = 'Помилка завантаження';
+    setText($('message'), 'loadError');
     console.error(e);
   });
 for (const [id, n] of [

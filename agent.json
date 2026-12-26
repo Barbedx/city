@@ -34,6 +34,7 @@
       "index.html",
       "playground/style.css",
       "playground/viewer.js",
+      "playground/i18n.js",
       "playground/scene.js",
       "playground/grass.js",
       "playground/wheels.js"

@@ -37,11 +37,11 @@ export function layout(car) {
   const w = micro ? 0.65 : d.side;
   const edge = half - (van ? 0.215 : id === 'nexia' ? 0.35 : id === 'jimny' ? 0.22 : 0.235);
   const parts = [];
-  function part(key, label, pivot, axis, angle, planes) {
-    parts.push({ key, label, pivot, axis, angle, planes });
+  function part(key, pivot, axis, angle, planes) {
+    parts.push({ key, pivot, axis, angle, planes });
   }
   if (micro) {
-    part('front', 'Передні двері', [0.61, 0, -1.03], 'y', -1.18, [
+    part('front', [0.61, 0, -1.03], 'y', -1.18, [
       (x, y, z) => -z - 0.97 + 0.67 * Math.max(0, (y - 0.8) / 0.62),
       (x, y) => y - 0.32,
       (x, y) => roof - y,
@@ -56,9 +56,8 @@ export function layout(car) {
           stop = rear ? end : van ? -0.58 : id === 'jimny' ? 0.55 : d.end;
         const axle = wheelsM.rear;
         const key = (rear ? 'rear' : 'front') + (left ? 'Left' : 'Right');
-        const label = (rear ? 'Задні ' : 'Передні ') + (left ? 'ліві' : 'праві');
         // Stay outside the roof, leave the A pillar and follow the wheel arch.
-        part(key, label, [sign * w, 0, start], 'y', sign * 1.13, [
+        part(key, [sign * w, 0, start], 'y', sign * 1.13, [
           (x, y) => sign * x - w * 0.68,
           (x, y) => sign * x - w * 0.85 + 0.33 * (y - d.sill),
           (x, y) => y - d.sill,
@@ -84,7 +83,7 @@ export function layout(car) {
     }
   const doors = parts.length;
   if (nose !== null) {
-    part('hood', 'Капот', [0, top, nose], 'x', 1.04, [
+    part('hood', [0, top, nose], 'x', 1.04, [
       (x, y, z) => nose - z,
       (x, y, z) => z + edge,
       (x, y, z) => y - top + 0.09 - (z - nose) * 0.134,
@@ -99,7 +98,6 @@ export function layout(car) {
     const slope = side ? 0.085 : id === 'octavia' ? 1.51 : micro ? 0.5 : 0.32;
     part(
       'boot',
-      'Багажник',
       side ? [span, 0, half - 0.25] : [0, lid, tail],
       side ? 'y' : 'x',
       side ? 1.35 : hatch ? -1.15 : -1.13,

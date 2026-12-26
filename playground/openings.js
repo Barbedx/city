@@ -2,6 +2,7 @@ import * as T from 'three';
 import { layout } from './panels.js';
 import { splitShell } from './cut.js';
 import { inserts } from './interior.js';
+import { setText } from './i18n.js';
 
 export function createOpenings(root, body, car, camera) {
   const profile = layout(car),
@@ -13,16 +14,15 @@ export function createOpenings(root, body, car, camera) {
   const cache = new Map();
   const panel = document.getElementById('openings');
   panel.replaceChildren();
-  function button(id, text, action) {
+  function button(id, action) {
     const el = document.createElement('button');
     el.id = id;
-    el.textContent = text;
     el.onclick = action;
     panel.append(el);
     return el;
   }
-  const buttons = parts.map(({ key, label }, i) =>
-    button(key, label, () => {
+  const buttons = parts.map(({ key }, i) =>
+    button(key, () => {
       states[i].target = !states[i].target;
       update();
     }),
@@ -30,22 +30,22 @@ export function createOpenings(root, body, car, camera) {
   const doorStates = states.slice(0, doors);
   const all =
     doors > 1
-      ? button('doors', '', () => {
+      ? button('doors', () => {
           const open = !doorStates.every(s => s.target);
           for (const s of doorStates) s.target = open;
           update();
         })
       : null;
-  const close = button('closeAll', 'Закрити все', () => {
+  const close = button('closeAll', () => {
     for (const s of states) s.target = false;
     update();
   });
+  buttons.forEach(b => setText(b, b.id));
+  setText(close, 'closeAll');
   function update() {
     buttons.forEach((b, i) => b.setAttribute('aria-pressed', states[i].target));
     if (all)
-      all.textContent = doorStates.every(s => s.target)
-        ? 'Закрити всі двері'
-        : 'Відкрити всі двері';
+      setText(all, doorStates.every(s => s.target) ? 'closeDoors' : 'openDoors');
     close.disabled = !states.some(s => s.target);
   }
   update();
