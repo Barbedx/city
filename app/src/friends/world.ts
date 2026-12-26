@@ -6,6 +6,7 @@ import type { RoomLink } from '../net/room-link';
 import { lookForRoom } from '../render/avatars/player-look';
 import { carDimensions } from '../traffic/car-model';
 import { createFriendsActors } from './actors';
+import { encodeCarModel } from './car-key';
 import { createFriendsCars, resolveCar, type FriendsCars } from './cars';
 import { createFriendsCombat, type FriendsCombat } from './combat';
 import { capture } from './motion-capture';
@@ -111,7 +112,11 @@ export async function world(s: Session, link: RoomLink, driving: Driving): Promi
   cars.reconcile();
   if (s.driveActive && s.drivenCar) {
     const owned = [...link.cars.values()].find(car => car.by === link.you);
-    if (owned) cars.rememberKey(s.drivenCar.mesh, owned.key);
+    if (
+      owned?.car.model === encodeCarModel(s.drivenCar.model) &&
+      owned.car.kind === s.drivenCar.kind
+    )
+      cars.rememberKey(s.drivenCar.mesh, owned.key);
     else cars.onDrive(s.drivenCar, s.drivenCar.source);
   }
   document.addEventListener('visibilitychange', visibility);

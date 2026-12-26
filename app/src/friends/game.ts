@@ -8,7 +8,8 @@ import { setBusClock } from '../bus/network';
 import { findSafeLandingSpot } from '../drive/city-places';
 import { RoomLink } from '../net/room-link';
 import { roomPanel } from '../ui/friends/panel';
-import type { FriendsCars } from './cars';
+import { carModelForRoomStart, HERO_CAR_MODEL } from '../traffic/car-catalog';
+import { resolveCar, type FriendsCars } from './cars';
 import type { FriendsPassenger } from './passenger';
 import { world } from './world';
 
@@ -56,6 +57,13 @@ export async function enter(params: AppParams) {
     roadCars: (): readonly RoomRoadCar[] => [],
     custodyCar: (_spot: Spot | null) => {},
     passenger: null as FriendsPassenger | null,
+    starterCar(s: Session) {
+      const active = link.players.get(link.you)?.car;
+      const existing = active && active.model !== HERO_CAR_MODEL && resolveCar(s, active);
+      if (existing) return existing;
+      const spec = carModelForRoomStart(s.carLibrary?.specs ?? [], link.room.seed, link.you);
+      return spec ? { kind: spec.kind, model: spec.id, paint: 0 } : null;
+    },
     spawn(s: Session, start: { x: number; z: number; yaw: number }) {
       // When both leave the lobby at once, neither has sent a position yet.
       const gap = params.at ? 0 : SPAWN_GAP_M * link.you;

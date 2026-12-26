@@ -8,6 +8,7 @@ import {
   assignTrafficModels,
   carModelForFleet,
   carModelForParked,
+  carModelForRoomStart,
   HERO_CAR_MODEL,
   parkedScale,
   parseCarManifest,
@@ -46,6 +47,17 @@ describe('modern cars', () => {
       for (const kind of ['sedan', 'hatchback', 'van'] as const)
         expect(carModelForFleet(specs, kind, i)!.id).not.toBe('jetta');
     }
+  });
+
+  test('room starters vary across rooms and give each seat a different ordinary car', () => {
+    const lineup = (seed: number) =>
+      Array.from({ length: 8 }, (_, seat) => carModelForRoomStart(specs, seed, seat)!);
+    const room = lineup(23);
+    expect(room.every(car => car.role === 'car')).toBe(true);
+    expect(new Set(room.map(car => car.id)).size).toBe(8);
+    expect(lineup(23)).toEqual(room);
+    expect(lineup(24)).not.toEqual(room);
+    expect(carModelForRoomStart([spec('jetta')], 23, 0)).toBeNull();
   });
 
   test('modern cars are a minority in traffic, and all of them appear', () => {

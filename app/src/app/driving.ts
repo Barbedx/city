@@ -493,18 +493,21 @@ export function createDriving(s: Session, options: DrivingOptions): Driving {
   const start = (): Promise<void> =>
     boardOnce(async () => {
       const car = await ensureDrive();
-      // The player's own car; without the car files the game's plain sedan stands in.
       const library = await loadCars(s).catch(() => null);
-      const model = library?.spec(HERO_CAR_MODEL) ? HERO_CAR_MODEL : undefined;
+      const soloModel = s.friends ? null : library?.spec(HERO_CAR_MODEL);
+      const { kind, paint, model } = s.friends?.starterCar(s) ?? {
+        kind: 'sedan' as const,
+        paint: soloModel ? 0 : FALLBACK_PAINT,
+        model: soloModel?.id,
+      };
       // No car appears on a roof.
       if (s.law?.detained() || s.walker?.aloft()) return;
       const at = s.walker!.get();
-      const paint = model ? 0 : FALLBACK_PAINT;
-      const mesh = s.fleet!.createMesh('sedan', paint, model);
+      const mesh = s.fleet!.createMesh(kind, paint, model);
       board(
         car,
         {
-          kind: 'sedan',
+          kind,
           paint,
           ...(model ? { model } : {}),
           mesh,
