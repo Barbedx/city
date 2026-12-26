@@ -1,4 +1,5 @@
 import * as T from "three";
+import { createGrassBlades, createGrassTexture } from "./grass.js";
 
 // One 4 m tile. Reuse the canvas and texture across surface changes.
 function drawTile(canvas, kind) {
@@ -11,7 +12,6 @@ function drawTile(canvas, kind) {
     asphalt: "#505359",
     pavers: "#484443",
     dirt: "#a27951",
-    grass: "#566d35",
     snow: "#e3ebf4",
   };
   ctx.fillStyle = colors[kind];
@@ -28,14 +28,14 @@ function drawTile(canvas, kind) {
         ctx.fillRect(x + 4, y + 2, 56, 1);
       }
   }
-  if (kind === "grass" || kind === "dirt") {
+  if (kind === "dirt") {
     for (let i = 0; i < 32000; i++) {
       ctx.fillStyle = rand() < 0.5 ? "#22200665" : "#f2df8466";
       ctx.fillRect(
         rand() * size,
         rand() * size,
         1 + rand() * 2,
-        rand() * (kind === "grass" ? 9 : 3),
+        rand() * 3,
       );
     }
   }
@@ -102,9 +102,11 @@ export function createSceneControls(scene, renderer, invalidate) {
   texture.wrapS = texture.wrapT = T.RepeatWrapping;
   texture.repeat.set(60, 60);
   texture.offset.set(0.5, 0);
-  texture.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  const anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  texture.anisotropy = anisotropy;
+  const groundSize = 240;
   const ground = new T.Mesh(
-    new T.PlaneGeometry(240, 240),
+    new T.PlaneGeometry(groundSize, groundSize),
     new T.MeshStandardMaterial({
       map: texture,
       roughness: 1,
@@ -129,9 +131,22 @@ export function createSceneControls(scene, renderer, invalidate) {
     return light;
   });
   const surface = document.getElementById("surface");
+  let grassTexture;
+  let grassBlades;
   surface.onchange = () => {
-    drawTile(tile, surface.value);
-    texture.needsUpdate = true;
+    const grass = surface.value === "grass";
+    if (grass) {
+      grassTexture ??= createGrassTexture(groundSize, anisotropy);
+      if (!grassBlades) {
+        grassBlades = createGrassBlades(ground.position.y);
+        scene.add(grassBlades);
+      }
+    } else {
+      drawTile(tile, surface.value);
+      texture.needsUpdate = true;
+    }
+    ground.material.map = grass ? grassTexture : texture;
+    if (grassBlades) grassBlades.visible = grass;
     invalidate();
   };
   surface.onchange();
