@@ -48,3 +48,22 @@ Note: legacy `map/poltava/fetch.sh` did not pass `--strategy=smart` to `osmium e
 5. Run `python3 -B map/survey/check.py validate-target map/survey/targets/<name>.json`, build the
    package inside a locked data directory (`flock "$HEAVY_LOCK" ...`), and pass `verify-package`
    before copying into a viewer.
+
+## Reproduce a package from the repository
+
+Everything a package needs is named in [sources.lock.json](sources.lock.json): committed extracts
+under `inputs/` (`"repo"`), and public downloads with a pinned sha256 (`"url"`). No file is trusted by
+name. A fresh checkout builds the same bytes as the committed output lock:
+
+```sh
+map/survey/make.sh sumy              # fetch, build in .survey/sumy, verify, write outputs/sumy.json
+map/survey/make.sh sumy --check      # rebuild and compare with outputs/sumy.json (must match)
+HEAVY_LOCK=/path/to/shared.lock map/survey/make.sh poltava --check
+```
+
+Needs `uv` (Python 3.12, deps from `requirements.txt` of the builder) and `flock`. No Blender, no
+network when the upstream files are already in `.survey/`. `fetch_inputs.py <target> --offline`
+fails instead of downloading.
+
+To change an input, update its entry in `sources.lock.json` (new sha256 and url), rebuild, and
+regenerate `outputs/<target>.json`. Output locks are written, never edited by hand.

@@ -4,7 +4,7 @@ import { frontWheelAngle } from '../drive/hero/hero-car';
 import { MOTION_FLAG, type Motion } from '../net/motion';
 import type { Player } from '../net/protocol';
 import type { RoomLink } from '../net/room-link';
-import { normalizeLook } from '../render/avatars/player-look';
+import { lookForRoom, normalizeLook } from '../render/avatars/player-look';
 import { carKind } from '../replay/kind-car';
 import { heliKind } from '../replay/kind-craft';
 import { heroKind } from '../replay/kind-hero';
@@ -191,10 +191,10 @@ export async function world(s: Session, link: RoomLink): Promise<FriendsWorld> {
     if (now < next) return;
     next = now + link.motionInterval();
     seq++;
-    const appearance = JSON.stringify(s.look);
+    const appearance = `${link.connectionGeneration}:${JSON.stringify(s.look)}`;
     if (look !== appearance) {
       look = appearance;
-      lookId = link.event({ k: 'look', look: { ...s.look } });
+      lookId = link.event({ k: 'look', look: lookForRoom(s.look, link.wardrobeArt) });
     }
     if (link.players.size > 1) link.move(m);
     last = m;

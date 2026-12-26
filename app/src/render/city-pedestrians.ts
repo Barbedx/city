@@ -83,7 +83,7 @@ export interface CityPedestrians {
   /** The player says boo: they jump and run off. */
   scare(id: number, from: Spot): void;
   /** The driver of a car, for the scene that takes it; null where nobody can appear. */
-  addDriver(seed: number, x: number, z: number): Guest | null;
+  addDriver(seed: number, x: number, z: number, police?: boolean): Guest | null;
   /** Another time of day: shadows at once; fewer people and other clothes for those who come from now on. */
   setTime(time: PedestrianOptions['time']): void;
   dispose(): void;

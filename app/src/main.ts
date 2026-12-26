@@ -8,7 +8,10 @@ if (location.pathname === '/drive' && location.hash.startsWith('#room='))
 const params = new URLSearchParams(location.search);
 
 // `/` greets the player; the mode pages load the engine and go straight to the city.
-if (location.pathname === '/fly' && (params.has('poltava') || params.has('sumy'))) {
+if (location.pathname === '/fly' && params.has('corridor')) {
+  const { corridor } = await import('./corridor');
+  await corridor(document.querySelector('canvas')!);
+} else if (location.pathname === '/fly' && (params.has('poltava') || params.has('sumy'))) {
   const { survey, POLTAVA_SURVEY, SUMY_SURVEY } = await import('./poltava');
   await survey(
     document.querySelector('canvas')!,

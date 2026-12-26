@@ -25,8 +25,6 @@ const BRAKE_MPS2 = 5;
 const TURN_MIN_MPS = 3.5;
 const AHEAD_M = 30;
 const AHEAD_STEP_M = 3;
-/** The fastest a car turns its nose, rad/s. */
-export const MAX_YAW_RATE = 1.8;
 
 /** The point at `s` on `points`, whose distances along the way are `marks`. */
 export function pointOn(points: readonly Point[], marks: readonly number[], s: number): Point {
@@ -81,9 +79,6 @@ export function headingAt(line: Line, s: number): number | null {
 /** The shortest turn from one heading to another. */
 export const turnBy = (from: number, to: number): number =>
   Math.atan2(Math.sin(to - from), Math.cos(to - from));
-
-export const turnToward = (from: number, to: number, most: number): number =>
-  from + Math.max(-most, Math.min(most, turnBy(from, to)));
 
 /** The speed at `s` that still lets the car slow for every turn ahead, at most `top`. */
 export function cornerSpeed(line: Line, s: number, top: number): number {

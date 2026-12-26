@@ -16,6 +16,9 @@ export const SHAPES: Record<BusKind, BusShape> = {
   intercity: { length: 11.2, width: 2.5, height: 3.25, floor: 0.8, doors: [-4.2] },
 };
 export const DOOR_WIDTH_M = 1.2;
+export const routeBusModel = (kind: BusKind): string => `route-bus-${kind}`;
+export const routeBusKind = (model?: string): BusKind | null =>
+  model === 'route-bus-city' ? 'city' : model === 'route-bus-intercity' ? 'intercity' : null;
 
 export interface Place {
   x: number;

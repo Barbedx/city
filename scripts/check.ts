@@ -1,9 +1,13 @@
 // `bun run check`: every fast check of the repository, in parallel. Failures print their output at the end.
-//   bun scripts/check.ts        app and server (format, types, unit tests) + map sources, edits and tiler tests
-//   bun scripts/check.ts map    everything about the map, with the Python generator tests (needs uv)
-import { existsSync, readdirSync } from 'node:fs';
+//   bun scripts/check.ts          app and server (format, types, unit tests) + map sources, edits and tiler tests
+//   bun scripts/check.ts map      everything about the map, with the Python generator tests (needs uv)
+//   bun scripts/check.ts client   the game without the server: app format, types, unit tests + the map tasks
+//   bun scripts/check.ts server   the server without the game: its format, types and tests (needs app/node_modules)
+// `--offline` (scripts/offline.ts): a missing node_modules is an error, not `bun install`.
+import { readdirSync } from 'node:fs';
 import { availableParallelism } from 'node:os';
 import { join, resolve } from 'node:path';
+import { ensureInstalled } from './offline';
 
 const ROOT = resolve(import.meta.dir, '..');
 const APP = join(ROOT, 'app');
@@ -13,11 +17,16 @@ const UNIT_SHARDS = Math.min(4, availableParallelism());
 
 type Task = { name: string; cwd: string; cmd: string[] };
 
-for (const dir of [APP, MAP])
-  if (!existsSync(join(dir, 'node_modules'))) {
-    const r = Bun.spawnSync(['bun', 'install', '--frozen-lockfile'], { cwd: dir, stdio: ['ignore', 'inherit', 'inherit'] });
-    if (r.exitCode !== 0) process.exit(1);
-  }
+const scope = process.argv[2];
+const withMap = scope !== 'server';
+const withClient = scope !== 'server';
+try {
+  ensureInstalled(APP);
+  if (withMap) ensureInstalled(MAP);
+} catch (e) {
+  console.error(`${e instanceof Error ? e.message : e}`);
+  process.exit(1);
+}
 
 const uv = ['uv', 'run', '-q', '--no-project', '--python', '3.12', '--with-requirements', 'requirements.txt'];
 
@@ -36,7 +45,7 @@ const generatorTasks: Task[] = [
   },
 ];
 
-function appTasks(): Task[] {
+function clientTasks(): Task[] {
   const files = readdirSync(join(APP, 'tests/unit')).filter(name => name.endsWith('.test.ts'));
   const shards = Array.from({ length: UNIT_SHARDS }, (_, i) =>
     files.filter((_, index) => index % UNIT_SHARDS === i).map(name => `./tests/unit/${name}`),
@@ -44,11 +53,16 @@ function appTasks(): Task[] {
   return [
     { name: 'app format', cwd: APP, cmd: ['bunx', 'prettier', '--check', '--log-level', 'warn', '.'] },
     { name: 'app types', cwd: APP, cmd: ['bunx', 'tsc', '-p', 'tsconfig.json'] },
-    // The server has no packages of its own: it borrows the tools of the game.
-    { name: 'server format', cwd: APP, cmd: ['bunx', 'prettier', '--check', '--log-level', 'warn', '../server/{src,tests}/**/*.ts', '../server/*.ts'] },
+    ...shards.map((shard, i) => ({ name: `app unit tests ${i + 1}/${UNIT_SHARDS}`, cwd: APP, cmd: ['bun', 'test', ...shard] })),
+  ];
+}
+
+// The server has no packages of its own: it borrows the tools of the game (app/node_modules).
+function serverTasks(): Task[] {
+  return [
+    { name: 'server format', cwd: APP, cmd: ['bunx', 'prettier', '--check', '--log-level', 'warn', '../server/{src,tests,local}/**/*.ts', '../server/*.ts'] },
     { name: 'server types', cwd: APP, cmd: ['bunx', 'tsc', '-p', '../server/tsconfig.json'] },
     { name: 'server tests', cwd: SERVER, cmd: ['bun', 'test', './tests'] },
-    ...shards.map((shard, i) => ({ name: `app unit tests ${i + 1}/${UNIT_SHARDS}`, cwd: APP, cmd: ['bun', 'test', ...shard] })),
   ];
 }
 
@@ -80,8 +94,10 @@ function interesting(text: string): string {
   return lines.filter((_, i) => marks.some(mark => i >= mark - 6 && i <= mark + 14)).slice(0, 200).join('\n');
 }
 
-const scope = process.argv[2];
-const tasks = scope === 'map' ? [...mapTasks, ...generatorTasks] : [...appTasks(), ...mapTasks];
+const tasks =
+  scope === 'map'
+    ? [...mapTasks, ...generatorTasks]
+    : [...(withClient ? clientTasks() : []), ...serverTasks(), ...(withMap ? mapTasks : [])];
 const failures = (await Promise.all(tasks.map(run))).filter(Boolean);
 if (failures.length) {
   console.error(failures.join('\n'));

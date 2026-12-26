@@ -2,6 +2,7 @@
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import type { Session } from '../app/session';
 import { forwardFromYawPitch } from '../camera/pose';
+import { boardsAsPassenger } from '../drive/boarding-choice';
 import { carFootprintDistance } from '../drive/car-fleet';
 import { findExitPlacement, type Ride } from '../drive/onfoot';
 import type { Motion } from '../net/motion';
@@ -24,6 +25,7 @@ const OUTSIDE_AIM_M = 1.4;
 const EXIT_SIDE_GAP_M = 0.85;
 
 export interface PassengerCandidate {
+  right: boolean;
   driverId: number;
   nick: string;
   kind: CarKind;
@@ -146,9 +148,10 @@ export function createFriendsPassenger(
       const model = decodeCarModel(player.car.model);
       const dist = carFootprintDistance(me.x, me.z, pose, kind, model || undefined);
       if (dist > BOARD_DIST_M) continue;
+      const right = boardsAsPassenger(pose, me);
       const place = freeSeat(link.players.values(), id, compactCar(model) ? 1 : 3);
-      if (place !== null && (!best || dist < best.dist)) {
-        best = { driverId: id, nick: player.nick, kind, model, dist, place };
+      if ((!right || place !== null) && (!best || dist < best.dist)) {
+        best = { driverId: id, nick: player.nick, kind, model, dist, right, place: place ?? 0 };
       }
     }
     return best;
@@ -158,6 +161,7 @@ export function createFriendsPassenger(
     near,
     board(candidate) {
       if (active || pendingSit) return;
+      if (!candidate.right) return notify('За кермом інший гравець');
       const id = link.event({ k: 'sit', driver: candidate.driverId, place: candidate.place });
       pendingSit = {
         id,
@@ -252,7 +256,9 @@ export function createFriendsPassenger(
       const text = active
         ? `У машині (${active.nick}) · G — вийти · V — вид`
         : candidate
-          ? `G — сісти до ${candidate.nick}`
+          ? candidate.right
+            ? `G — сісти пасажиром до ${candidate.nick}`
+            : 'За кермом інший гравець'
           : '';
       if (!text) return;
       if (hint.textContent !== text) hint.textContent = text;

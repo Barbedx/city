@@ -13,6 +13,7 @@ import {
   type Passenger,
 } from '../bus/ride';
 import { placesOf, SHAPES } from '../bus/seats';
+import { boardsAsPassenger } from '../drive/boarding-choice';
 import { findExitPlacement, type Ride } from '../drive/onfoot';
 import { BUTTON } from '../game/state';
 import type { BusAt, BusPose, BusWorld } from './buses';
@@ -49,7 +50,8 @@ export interface BusRide {
   sealed(): boolean;
   /** G: gets on or off. False when there is no bus to do that with. */
   toggle(): boolean;
-  frame(): void;
+  frame(dt?: number): void;
+  boardPassenger(at: BusAt): void;
   prompt(hint: HTMLElement | null): void;
 }
 
@@ -89,15 +91,16 @@ export function createBusRide(s: Session, world: BusWorld): BusRide {
   };
 
   /** The bus with open doors within reach of the walker. */
-  const atDoor = (): { at: BusAt; pose: BusPose } | null => {
+  const atDoor = (wanted?: BusAt): { at: BusAt; pose: BusPose } | null => {
     const { walker } = s;
     if (!walker || !s.onFoot() || walker.aloft() || walker.riding()) return null;
     const { x, z } = walker.get();
     let best: { at: BusAt; pose: BusPose } | null = null;
     let far = DOOR_REACH_M;
     for (const at of world.near()) {
+      if (wanted && (at.line !== wanted.line || at.bus !== wanted.bus)) continue;
       const pose = world.pose(at, busTime());
-      if (!pose || pose.state.doors < 0.5) continue;
+      if (!pose || pose.state.doors < 0.5 || !boardsAsPassenger(pose, { x, z })) continue;
       const { doors, width } = SHAPES[at.line.route.kind];
       for (const door of doors) {
         const spot = inBus(pose, width / 2 + 0.3, door);
@@ -233,8 +236,8 @@ export function createBusRide(s: Session, world: BusWorld): BusRide {
     const model = world.model(ride);
     model.root.position.set(bus.x, bus.y, bus.z);
     model.root.rotation.set(bus.pitch, bus.yaw, 0);
-    const state = ride.line.state(ride.bus, busTime());
-    model.set(state.doors, state.s);
+    const state = world.pose(ride, busTime())!.state;
+    model.set(state.doors, state.s, world.pose(ride, busTime())!.steer);
     // The view comes round with the bus.
     const look = s.input.getLook();
     const round = yaw - ride.shownYaw;
@@ -246,7 +249,7 @@ export function createBusRide(s: Session, world: BusWorld): BusRide {
   };
 
   const onBoardText = (ride: Riding): string => {
-    const state = ride.line.state(ride.bus, busTime());
+    const state = world.pose(ride, busTime())!.state;
     const entry = ride.line.route.stops[state.next]!;
     const head = `№${ride.line.route.number} → ${entry.towards}`;
     const seated = placesOf(ride.line.route.kind)[ride.place]!.seated;
@@ -303,15 +306,18 @@ export function createBusRide(s: Session, world: BusWorld): BusRide {
       };
     },
     where: () => riding,
-    sealed: () => riding !== null && !mayAlight(riding.line.state(riding.bus, busTime())),
+    sealed: () => riding !== null && !mayAlight(world.pose(riding, busTime())!.state),
+    boardPassenger(at) {
+      const door = atDoor(at);
+      if (door) board(door);
+      else say('Для посадки підійдіть до відчинених дверей автобуса');
+    },
     toggle() {
       if (riding) {
         getOff();
         return true;
       }
-      const door = atDoor();
-      if (door) board(door);
-      return door !== null;
+      return false;
     },
     frame,
     prompt(hint) {
@@ -320,7 +326,7 @@ export function createBusRide(s: Session, world: BusWorld): BusRide {
       let canAct = false;
       if (riding) {
         text = onBoardText(riding);
-        canAct = mayAlight(riding.line.state(riding.bus, busTime()));
+        canAct = mayAlight(world.pose(riding, busTime())!.state);
       } else if (s.onFoot() && s.walker && !s.walker.aloft()) {
         const door = atDoor();
         const { x, z } = s.walker.get();

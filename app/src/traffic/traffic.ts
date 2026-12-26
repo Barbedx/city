@@ -60,6 +60,7 @@ export interface Traffic {
     cameraPosition: TrafficPoint & { y?: number },
     walker?: ImpactPoint | null,
     player?: RoadBody | null,
+    buses?: readonly RoadBody[],
   ): void;
   /** Sweeps of cars near the camera that moved in the last update; bodies are reused by the next one. */
   forEachMovingCar(visit: (body: MovingBody) => void): void;
@@ -302,7 +303,7 @@ export function createTraffic(
       }
     },
     crash: path.crash,
-    update(dt, cameraPosition, walker = null, player = null) {
+    update(dt, cameraPosition, walker = null, player = null, buses = []) {
       if (disposed) return;
       moving.fill(0);
       lamps?.update();
@@ -310,7 +311,7 @@ export function createTraffic(
       // Cars change places first: a jump to another street is not a movement.
       path.populate(dt, viewer);
       for (let i = 0; i < cars.length; i++) copyPose(cars[i]!, sweeps[i]!.from);
-      path.update(dt, viewer, walker, player);
+      path.update(dt, viewer, walker, player, buses);
       if (batches.length === 0) return;
       if (dt > 0) clock = (clock + dt) % BLINK_S;
       const lit = clock < BLINK_S / 2;

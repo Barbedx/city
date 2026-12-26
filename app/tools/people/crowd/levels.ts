@@ -44,7 +44,18 @@ const LISTS: [Kind, string][] = [
   ['back', 'backpack catpack cape wings'],
 ];
 for (const [kind, names] of LISTS) for (const name of names.split(' ')) KIND_OF[name] = kind;
-export const kindOf = (part: string): Kind => KIND_OF[part] ?? 'hair';
+export function kindOf(part: string): Kind {
+  const name = part.replace(/-(under-outer|over-outer|bare-waist)$/, '');
+  if (name === 'hands' || name === 'base-top' || /^(outer-|gloves-|police-shirt)/.test(name))
+    return 'top';
+  if (name === 'base-bottom' || name === 'swimsuit-legs' || /^(bottom-|police-cargo)/.test(name))
+    return 'bottom';
+  if (name === 'police-boots' || name === 'bare-feet') return 'shoes';
+  if (name === 'police-cap' || /^(mask-|neck-)/.test(name)) return 'hat';
+  if (name.startsWith('glasses-')) return 'glasses';
+  if (name.startsWith('bag-')) return 'back';
+  return KIND_OF[name] ?? 'hair';
+}
 
 /** Bent for the simplifier only: a head is worth more triangles than a hand. */
 const HEAD_DETAIL = 1.9;

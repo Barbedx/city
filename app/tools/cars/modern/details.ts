@@ -4,7 +4,7 @@ import { PLATE_MATERIAL } from '../details';
 import type { ModelTriangle } from '../mesh';
 import type { Vec3 } from '../soup';
 import { ARCH_GAP_M, type Profile, type Shape } from './loft';
-import { BLACK, type Look, PLASTIC, type Soup } from './soup';
+import { BLACK, CHROME, type Look, PLASTIC, type Soup } from './soup';
 
 export type P2 = readonly [number, number];
 export type End = 'front' | 'rear';
@@ -90,18 +90,44 @@ export function flares(
       }
 }
 
-/** A box with slanted front, for the mirror heads. */
+/** Rounded mirror shell with a rubber gasket and recessed reflective face. */
 function head(soup: Soup, [x, y, z]: Vec3, side: number, cap: Look): void {
-  const at = (i: number, j: number, k: number): Vec3 => [
-    x + side * i * 0.085,
-    y + j * (i > 0 ? 0.045 : 0.065),
-    z + k * 0.065 + (i > 0 ? 0.035 : 0),
-  ];
-  soup.quad(at(-1, -1, -1), at(1, -1, -1), at(1, 1, -1), at(-1, 1, -1), [0, 0, -1], cap);
-  soup.quad(at(-1, -1, 1), at(1, -1, 1), at(1, 1, 1), at(-1, 1, 1), [0, 0, 1], BLACK);
-  soup.quad(at(-1, 1, -1), at(1, 1, -1), at(1, 1, 1), at(-1, 1, 1), [0, 1, 0], cap);
-  soup.quad(at(-1, -1, -1), at(1, -1, -1), at(1, -1, 1), at(-1, -1, 1), [0, -1, 0], BLACK);
-  soup.quad(at(1, -1, -1), at(1, 1, -1), at(1, 1, 1), at(1, -1, 1), [side, 0, 0], cap);
+  const segments = 16;
+  const ring = (i: number, size: number, depth: number): Vec3 => {
+    const angle = (i * 2 * Math.PI) / segments;
+    const u = Math.cos(angle);
+    return [
+      x + side * 0.085 * u * size,
+      y + 0.059 * Math.sin(angle) * size - 0.009 * u * size,
+      z + depth + u * 0.022 * size,
+    ];
+  };
+  const rings = [
+    [0, -0.074],
+    [0.64, -0.062],
+    [0.92, -0.035],
+    [1, 0.012],
+    [0.98, 0.041],
+    [0.84, 0.044],
+    [0.8, 0.036],
+    [0, 0.04],
+  ] as const;
+  for (let i = 0; i < segments; i++) {
+    const a = ((i + 0.5) * 2 * Math.PI) / segments;
+    for (let j = 1; j < rings.length; j++) {
+      const [r0, z0] = rings[j - 1]!,
+        [r1, z1] = rings[j]!;
+      const shell = j <= 3 && Math.sin(a) > -0.35 ? cap : BLACK;
+      soup.quad(
+        ring(i, r0, z0),
+        ring(i + 1, r0, z0),
+        ring(i + 1, r1, z1),
+        ring(i, r1, z1),
+        [side * Math.cos(a) * (z1 - z0), Math.sin(a) * (z1 - z0), r0 - r1],
+        j === 7 ? CHROME : shell,
+      );
+    }
+  }
 }
 
 /** Wing mirrors on stalks; `d`: distance from the nose. */

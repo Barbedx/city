@@ -10,6 +10,7 @@ import type { CarKind } from '../traffic/car-model';
 import { angle, metres, NEAR_M, POSE, ratio, type ActorKind, type Puppet } from './kinds';
 
 const POLICE = 'police';
+const LEGACY_POLICE_CAR = 'vaz2107';
 const AMBULANCE = 'ambulance';
 
 const infoOf = (kind: CarKind, paint: number, model?: string): string =>
@@ -69,7 +70,8 @@ export const carKind: ActorKind = {
         still(`f${car.id}`, infoOf(car.kind, car.paint, car.model), car.x, car.y, car.z, car.yaw);
     }
     (s.law?.policeCars() ?? []).forEach((car, i) => {
-      if (near(car.x, car.z)) still(`p${i}`, POLICE, car.x, car.mesh.position.y, car.z, car.yaw);
+      if (near(car.x, car.z))
+        still(`p${i}`, `${POLICE}|${car.spec.id}`, car.x, car.mesh.position.y, car.z, car.yaw);
     });
     const van = s.rescue?.van()?.mesh;
     if (van && near(van.position.x, van.position.z)) {
@@ -99,9 +101,15 @@ export const carKind: ActorKind = {
       puppet(info): Puppet | null {
         const fleet = s.fleet;
         if (!fleet) return null;
-        if (info === POLICE || info === AMBULANCE) {
+        if (info === POLICE || info.startsWith(`${POLICE}|`) || info === AMBULANCE) {
           const style = info === AMBULANCE ? 'ambulance' : 'police';
-          const car = createPoliceCar(s.scene, fleet, s.carLibrary?.specs ?? [], style);
+          const car = createPoliceCar(
+            s.scene,
+            fleet,
+            s.carLibrary?.specs ?? [],
+            style,
+            info === POLICE ? LEGACY_POLICE_CAR : info.split('|')[1],
+          );
           if (!car) return null;
           police.push(car);
           return {

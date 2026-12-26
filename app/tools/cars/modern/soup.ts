@@ -17,7 +17,7 @@ const rgb = (part: PartClass, r: number, g: number, b: number): Look => ({
 });
 
 /** Painted sheet: lacquer whose colour and lines come from the picture of the car. */
-export const BODY: Look = { part: 'gloss', colour: [1, 1, 1], pictured: true };
+export const BODY: Look = { part: 'body', colour: [1, 1, 1], pictured: true };
 /** Lacquer of a fixed colour. */
 export const lacquer = (r: number, g: number, b: number): Look => rgb('gloss', r, g, b);
 export const BLACK = rgb('trim', 0.055, 0.057, 0.06);

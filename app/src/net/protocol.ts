@@ -148,6 +148,7 @@ export type FromRoom =
       cars: MovedCar[];
       /** Motion packets a second that the room passes on for a player without a direct way. */
       relayHz: number;
+      wardrobeArt?: true;
       race?: RoomRace | null;
     }
   | { t: 'refused'; why: Refusal }
@@ -207,8 +208,10 @@ export function cleanChat(text: unknown): string | null {
 function readLook(value: unknown): Look | null {
   if (!isObject(value)) return null;
   const entries = Object.entries(value);
-  const valid = entries.every(
-    ([key, v]) => NAME.test(key) && (matches(v, /^[\w-]{0,24}$/) || isWhole(v, 0, 999)),
+  const valid = entries.every(([key, v]) =>
+    key === 'dyes' || key === 'art'
+      ? typeof v === 'string' && v.length <= 1800
+      : NAME.test(key) && (matches(v, /^[\w-]{0,24}$/) || isWhole(v, 0, 999)),
   );
   return valid && entries.length <= 24 ? (Object.fromEntries(entries) as Look) : null;
 }

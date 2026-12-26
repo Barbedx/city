@@ -1,4 +1,4 @@
-// Appearance editor (Ukrainian UI): who the player is, clothes, head and things in four tabs, ready
+// Appearance editor (Ukrainian UI): who the player is, clothes, accessories and prints in tabs, ready
 // looks and a live 3D preview that can be turned by dragging.
 import { UniversalCamera } from '@babylonjs/core/Cameras/universalCamera';
 import { Engine } from '@babylonjs/core/Engines/engine';

@@ -19,7 +19,10 @@ import { createWantedHud } from '../ui/wanted-hud';
 import { createCustody } from './custody';
 import { createGunplay } from './gunplay';
 import { createTownPanic } from './panic';
-import type { Driving } from './driving';
+import { drivenSize, type Driving } from './driving';
+import { PEOPLE_VARIANTS } from '../render/avatars/people-variants';
+import { playsRough } from '../render/avatars/player-wardrobe';
+import type { EscortOfficer } from './custody-scene';
 import type { Session } from './session';
 import { playerOnWater, wetAt } from './wet';
 
@@ -29,7 +32,7 @@ export interface Law {
   knocked(at: Point, officer: boolean): void;
   update(dt: number): void;
   /** Detains the player, as after a successful hold; false where that cannot be. */
-  arrest(): boolean;
+  arrest(officer?: EscortOfficer): boolean;
   /** The player has been knocked out: the police forget them. */
   forget(): void;
   /** Detained: no car, no fight, no travel. */
@@ -37,6 +40,7 @@ export interface Law {
   inCell(): boolean;
   stars(): number;
   /** The chasing cars, for the replays. */
+  forEachMovingCar: PoliceCars['forEachMovingCar'];
   policeCars(): ReturnType<PoliceCars['positions']>;
   /** For tests and scripted runs. */
   state(): LawState;
@@ -102,7 +106,28 @@ export function createLaw(s: Session, driving: () => Driving): Law {
     way,
     fleet: () => s.fleet,
     models: () => s.carLibrary?.specs ?? [],
-    heightAt: (x, z) => s.surfaceIndex.heightAt(x, z) ?? s.collision?.walkHeight(x, z) ?? 0,
+    surface: () => s.surface,
+    collision: () => s.collision,
+    ground: s.surfaceIndex,
+    physics: () => s.physics,
+    obstacles: () => s.crossings?.obstacles ?? null,
+    nearbyCars(x, z, reach, visit) {
+      s.traffic?.forEachNearbyCar(x, z, reach, visit);
+      const pose = s.driveActive ? s.drive?.pose() : null;
+      if (pose && Math.hypot(x - pose.x, z - pose.z) <= reach)
+        visit({ from: pose, to: pose, ...drivenSize(s) });
+    },
+    protectedPeople(x, z, reach) {
+      const people = [];
+      const walker = s.walkerOnRoad();
+      if (walker && !playsRough(s.look.body)) people.push(walker);
+      for (const ped of s.pedestrians?.people() ?? []) {
+        if (Math.hypot(ped.x - x, ped.z - z) > reach) continue;
+        const category = PEOPLE_VARIANTS[ped.variantId]?.category;
+        if (category === 'boy' || category === 'girl') people.push(ped);
+      }
+      return people;
+    },
   });
 
   /** The officers live among the passers-by, who are made anew with the town. */
@@ -159,10 +184,10 @@ export function createLaw(s: Session, driving: () => Driving): Law {
     hud.show(0, false);
   };
 
-  const arrest = (): boolean => {
+  const arrest = (officer?: EscortOfficer): boolean => {
     if (!s.policeOn || custody.active() || s.impacts.kind()) return false;
     forget();
-    return custody.begin();
+    return custody.begin(officer);
   };
 
   const held = (stars: number): boolean => {
@@ -246,12 +271,13 @@ export function createLaw(s: Session, driving: () => Driving): Law {
         standOffM: gunplay.standOff(),
       });
       gunplay.update({ dt, stars: now, officers: squad.officers(), player: at, clear });
-      cars.update(dt, at, s.driveActive, PATROL_CARS[now]!, now, shore);
+      if (!s.patrolAttempt) cars.update(dt, at, s.driveActive, PATROL_CARS[now]!, now, shore);
       hud.show(now, seen);
       if (stepHold(hold, dt, held(now))) arrest();
     },
     stars: () => starsOf(wanted.heat),
     policeCars: () => cars.positions(),
+    forEachMovingCar: cars.forEachMovingCar,
     state: () => ({
       heat: wanted.heat,
       stars: starsOf(wanted.heat),

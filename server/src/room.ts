@@ -230,6 +230,7 @@ export function createRoom(saved: Saved, deps: RoomDeps): Room {
         players: everybody(),
         cars: [...cars.values()],
         relayHz: RELAY_HZ,
+        wardrobeArt: true,
         race: saved.race ?? null,
       },
     });

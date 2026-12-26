@@ -18,10 +18,27 @@ fight, and a child character (passer-by or player) is never shot, hit or hurt.
 
 - One officer for every block of 4×2 city tiles; the block of the player has theirs nearby, plus one
   more for every two stars (rounded up). Officers are figures of the crowd renderer: no extra draw calls.
+- The officers use the Humans outfit: a light blue shirt, navy vest labelled «ПОЛІЦІЯ», cargo
+  trousers, boots, cap and tie. The station and street officers use the same outfit.
+- The labelled vest and the service preset are unavailable in the civilian editor, presets, saved
+  looks and room looks. Gameplay can issue or remove the outfit on an adult player using
+  `playerCamera.setServiceUniform('police')` or `playerCamera.setServiceUniform(null)`. This override
+  does not replace the saved outfit or confer police powers. No existing quest issues the uniform.
 - An offence counts when the victim, a passer-by (30 m) or an officer sees it; buildings hide.
 - Unseen for a few seconds the level cools, faster inside the school, lyceum or cathedral.
 - Police cars appear from two stars while the player drives, and follow the way the player drove.
-  Their turns are rounded and taken slower (`src/police/smooth-way.ts`), the ride to the station too.
+  The patrol is a Renault Duster II and a Toyota Corolla 2017. Both cars also stand in the station
+  yard. The older sedans stay in the car library and can stand in if a patrol model fails to load.
+  `pursuit.ts` steers, accelerates and brakes through the same `DriveMode` as the player's car, with
+  the current driving physics, road grip and ordinary city collision. Patrol bodies block walkers
+  and other patrol vehicles. Their movement uses the same swept impacts as traffic for grown
+  characters, and the patrol brakes for children. The scripted detention ride still follows its
+  staged route.
+- Rebuild the patrol models from `app/` with
+  `bun tools/cars/modern/build.ts police-duster police-corolla`.
+- G on the driver's side of a patrol car starts a failed takeover. The officer comes out, counters
+  the adult player's attempt and restrains them. The same officer can escort the player into
+  custody. The player cannot acquire a patrol car. Approaching its right side finds it locked.
 - Arrest: an officer (or car) holds the player for a moment, then the detention below.
 - Menu → «Гра» → «Поліція» switches it off. `window.__bell.law()`, `offend(kind)`, `arrest()` for tests.
 

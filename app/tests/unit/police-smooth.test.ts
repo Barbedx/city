@@ -1,8 +1,9 @@
+import { pursuitDrive } from '../fixtures/pursuit-drive';
 // A police car takes a sharp corner without a snap of its heading, and slows for it.
 import { expect, test } from 'bun:test';
 import { createTrail, driveWay, roadFrom, type Chaser } from '../../src/police/pursuit';
 import { lanePose } from '../../src/police/route';
-import { MAX_YAW_RATE, turnBy } from '../../src/police/smooth-way';
+import { turnBy } from '../../src/police/smooth-way';
 
 const DT = 1 / 60;
 /** East for 60 m, then a right angle to the south for 60 m. */
@@ -28,12 +29,14 @@ function record(car: Chaser, step: () => void): { turn: number; slowest: number;
 
 test('by road: the nose turns gradually, the car slows and stays near the road', () => {
   const car = { x: 0, z: 0, yaw: -Math.PI / 2, speed: 0, s: 0 };
+  using motor = pursuitDrive(car);
   const road = roadFrom(car, CORNER);
-  const seen = record(car, () => driveWay(car, road, 24, DT, () => false));
-  expect(seen.turn).toBeLessThanOrEqual(MAX_YAW_RATE * DT + 1e-9);
+  const seen = record(car, () => driveWay(car, motor.drive, road, 24, DT));
+  expect(seen.turn).toBeLessThanOrEqual(0.03);
   expect(seen.slowest).toBeLessThan(9);
   expect(seen.off).toBeLessThan(3);
-  expect(car.z).toBeCloseTo(60, 1);
+  expect(car.z).toBeGreaterThan(59);
+  expect(car.z).toBeLessThan(60.2);
   expect(Math.abs(turnBy(car.yaw, Math.PI))).toBeLessThan(0.05);
 });
 
@@ -42,8 +45,9 @@ test('on the trail of the player: the same', () => {
   for (let x = 0; x <= 60; x += 3) trail.add(x, 0);
   for (let z = 3; z <= 60; z += 3) trail.add(60, z);
   const car = { ...trail.start(0)!, x: 0, z: 0, s: 0, yaw: -Math.PI / 2 };
-  const seen = record(car, () => trail.drive(car, { x: 60, z: 60 }, 24, DT));
-  expect(seen.turn).toBeLessThanOrEqual(MAX_YAW_RATE * DT + 1e-9);
+  using motor = pursuitDrive(car);
+  const seen = record(car, () => trail.drive(car, motor.drive, { x: 60, z: 60 }, 24, DT));
+  expect(seen.turn).toBeLessThanOrEqual(0.03);
   expect(seen.slowest).toBeLessThan(9);
   expect(car.z).toBeGreaterThan(50);
 });
@@ -61,4 +65,16 @@ test('the ride to the station turns without steps', () => {
   // A right angle spread over metres: a few degrees at every 20 cm.
   expect(most).toBeLessThan(0.08);
   expect(jump).toBeLessThan(0.4);
+});
+
+test('pursuit does not advance through a wall even with a clear trail ahead', () => {
+  const car = { x: 0, z: 0, yaw: -Math.PI / 2, speed: 0, s: 0 };
+  const wall = [15, -20, 17, -20, 17, 20, 15, 20, -1, 10];
+  using motor = pursuitDrive(car, { buildings: [wall] });
+  const road = roadFrom(car, [{ x: 45, z: 0 }]);
+  record(car, () => driveWay(car, motor.drive, road, 24, DT));
+  expect(car.x).toBeGreaterThan(12);
+  expect(car.x).toBeLessThan(15);
+  expect(car.s).toBeLessThan(15);
+  expect(car.speed).toBeLessThan(0.5);
 });

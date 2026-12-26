@@ -9,7 +9,7 @@ import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { mountHud } from './ui/hud-regions';
 import './ui/hud-regions.css';
 
-const tileM = 1000;
+export const tileM = 1000;
 const palette = [
   '#a4b779',
   '#487949',
@@ -21,10 +21,10 @@ const palette = [
   '#d6c5ab',
   '#846f55',
 ];
-type Point = [number, number];
-type Index = { tiles: string[]; route: Point[] };
-type Tile = { mesh: Mesh; ground: Uint16Array; bed: Uint16Array };
-const keyAt = (x: number, z: number) => Math.floor(x / tileM) + '_' + Math.floor(z / tileM);
+export type Point = [number, number];
+export type Index = { tiles: string[]; route: Point[] };
+export type Tile = { mesh: Mesh; ground: Uint16Array; bed: Uint16Array };
+export const keyAt = (x: number, z: number) => Math.floor(x / tileM) + '_' + Math.floor(z / tileM);
 
 // The clipped ground triangles also define the navigable area, including holes.
 export function groundAt(data: Uint16Array, x: number, z: number) {
@@ -46,7 +46,12 @@ export function groundAt(data: Uint16Array, x: number, z: number) {
   }
 }
 
-function decode(buffer: ArrayBuffer, key: string, scene: Scene, material: StandardMaterial): Tile {
+export function decode(
+  buffer: ArrayBuffer,
+  key: string,
+  scene: Scene,
+  material: StandardMaterial,
+): Tile {
   const view = new DataView(buffer),
     positions: number[] = [],
     colors: number[] = [],

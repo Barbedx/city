@@ -53,6 +53,9 @@ export const CAR_SPECS: Readonly<Record<string, CarSpec>> = {
   'octavia-combi': row(10.4, 2.68, 1.54, 1370, [100, 10.5], 200, 39, 1, 'fwd'),
   // circle: workshop-manuals.com; top: thecarspec.com; mass, sprint, braking ~
   'passat-b3': row(10.7, 2.62, 1.48, 1200, [100, 12], 173, 45, 0.9, 'fwd'),
+  // Gameplay estimates for the petrol Corolla 1.6 and the Duster 1.6 4×2.
+  'police-duster': row(10.7, 2.67, 1.55, 1255, [100, 11.9], 172, 42, 0.9, 'fwd'),
+  'police-corolla': row(10.8, 2.7, 1.51, 1280, [100, 10], 195, 39, 0.95, 'fwd'),
   // circle, mass, sprint: cars.com, edmunds.com; top, braking ~
   jetta: row(11.1, 2.65, 1.54, 1333, [100, 8.6], 200, 38, 1, 'fwd'),
   // circle: carwow.co.uk; mass, sprint, top: driveduel; braking ~
@@ -69,6 +72,8 @@ export const CAR_SPECS: Readonly<Record<string, CarSpec>> = {
   gazelle: row(11, 2.9, 1.7, 2100, [100, 26], 130, 58, 0.75, 'rwd'),
   // mass: en.avtotachki.com (5500 kg); the rest ~
   bogdan: row(16, 3.86, 1.9, 5500, [60, 20], 90, 70, 0.6, 'rwd'),
+  'route-bus-city': row(19, 5.2, 2.04, 11000, [60, 24], 85, 72, 0.72, 'rwd'),
+  'route-bus-intercity': row(21, 5.7, 2.06, 12600, [60, 24], 105, 70, 0.74, 'rwd'),
   // circle: Tesla owner's manual; mass: kbb.com; sprint, top: kbb.com; braking ~
   cybertruck: row(13.3, 3.64, 1.72, 3000, [100, 4.3], 180, 42, 0.9, 'awd', true),
 };

@@ -1,3 +1,4 @@
+import { pursuitDrive } from '../fixtures/pursuit-drive';
 import { describe, expect, test } from 'bun:test';
 import { createGrit } from '../../src/app/brawl-grit';
 import { ARREST_HOLD_S, stepHold } from '../../src/police/arrest';
@@ -86,7 +87,8 @@ test('a police car follows the trail and stops short of the player', () => {
   expect(trail.start(0)).toBeNull();
   for (let x = 0; x <= 90; x += 3) trail.add(x, 0);
   const car = trail.start(0)!;
-  for (let i = 0; i < 600; i++) trail.drive(car, { x: 90, z: 0 }, 15, 1 / 60);
+  using motor = pursuitDrive(car);
+  for (let i = 0; i < 600; i++) trail.drive(car, motor.drive, { x: 90, z: 0 }, 15, 1 / 60);
   expect(car.x).toBeGreaterThan(80);
   expect(car.x).toBeLessThanOrEqual(86);
 });

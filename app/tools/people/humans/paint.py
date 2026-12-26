@@ -10,6 +10,25 @@ from PIL import Image
 
 SKIN, SHIRT, PANTS, SHOES, HAIR, ACCENT, PROP, TRIM, OUTER, IRIS, LIPS, EXTRA = range(12)
 WHITE, DARK, METAL, LEAF, PAPER, STRAW = range(12, 18)
+GLOVES, MASK, BAG, FRAMES = range(18, 22)
+POLICE_VEST = 24
+SHIRT_TRIM, PANTS_TRIM, SHOE_TRIM, SHOE_SOLE, SHOE_LACES, OUTER_TRIM, HAT_TRIM = range(25, 32)
+GLOVES_TRIM, MASK_TRIM, BAG_TRIM, NECK_TRIM, GLASSES_LENS = range(32, 37)
+PLAYER_TRIM = {
+    "top_b": SHIRT_TRIM,
+    "bottom_b": PANTS_TRIM,
+    "shoes_b": SHOE_TRIM,
+    "shoes_sole": SHOE_SOLE,
+    "shoes_lace": SHOE_LACES,
+    "outer_b": OUTER_TRIM,
+    "hat_b": HAT_TRIM,
+    "hat_c": HAT_TRIM,
+    "gloves_b": GLOVES_TRIM,
+    "mask_b": MASK_TRIM,
+    "bag_b": BAG_TRIM,
+    "neck_b": NECK_TRIM,
+    "glasses_lens": GLASSES_LENS,
+}
 
 # material -> slot, second slot, share of the second one, light
 FLAT = {
@@ -21,6 +40,16 @@ FLAT = {
     "bottom_a": (PANTS, PANTS, 0, 1),
     "bottom_b": (PANTS, DARK, 0.3, 1),
     "base_a": (PANTS, PANTS, 0, 0.9),
+    "base_b": (PANTS, PAPER, 0.35, 0.9),
+    "gloves_a": (GLOVES, GLOVES, 0, 1),
+    "gloves_b": (GLOVES, DARK, 0.25, 1),
+    "gloves_c": (METAL, METAL, 0, 1),
+    "mask_a": (MASK, MASK, 0, 1),
+    "mask_b": (MASK, DARK, 0.25, 1),
+    "mask_c": (MASK, PAPER, 0.5, 1),
+    "bag_a": (BAG, BAG, 0, 1),
+    "bag_b": (BAG, DARK, 0.3, 1),
+    "bag_c": (METAL, METAL, 0, 1),
     "shoes_a": (SHOES, SHOES, 0, 1),
     "shoes_b": (SHOES, PAPER, 0.6, 1),
     "shoes_sole": (PAPER, PAPER, 0, 0.95),
@@ -30,13 +59,14 @@ FLAT = {
     "hat_a": (ACCENT, ACCENT, 0, 1),
     "hat_b": (ACCENT, DARK, 0.25, 1),
     "hat_c": (PAPER, PAPER, 0, 1),
-    "glasses_frame": (DARK, DARK, 0, 1),
-    "glasses_temple": (DARK, DARK, 0, 1),
+    "glasses_frame": (FRAMES, FRAMES, 0, 1),
+    "glasses_temple": (FRAMES, FRAMES, 0, 1),
     "back_a": (PROP, PROP, 0, 1),
     "back_b": (TRIM, TRIM, 0, 1),
     "back_c": (STRAW, STRAW, 0, 1),
     "neck_a": (EXTRA, EXTRA, 0, 1),
     "neck_b": (EXTRA, PAPER, 0.7, 1),
+    "neck_c": (METAL, METAL, 0, 1),
 }
 DARK_SOLE = {"boots", "shoes"}
 # Radius in the eye texture: pupil, iris.
@@ -72,7 +102,7 @@ def head(repo, uv, face):
     return np.full(len(uv), SKIN), tint, np.maximum(share, line)
 
 
-def paint(mesh, repo, wear, face):
+def paint(mesh, repo, wear, face, player=False):
     n, material, uv = len(mesh["v"]), mesh["material"], mesh["uv"]
     if material == "skin_head":
         region, tint, share = head(repo, uv, face)
@@ -81,9 +111,26 @@ def paint(mesh, repo, wear, face):
         r = np.linalg.norm(uv - 0.5, axis=1)
         region = np.where(r < PUPIL_UV, DARK, np.where(r < IRIS_UV, IRIS, WHITE))
         return dict(region=region, tint=region, mix=np.zeros(n), shade=np.ones(n))
+    if material == "glasses_lens":
+        return dict(
+            region=np.full(n, GLASSES_LENS), tint=np.full(n, GLASSES_LENS),
+            mix=np.zeros(n), shade=np.ones(n),
+        )
     slot, second, share, shade = FLAT[material.removesuffix("_metal")]
+    if wear.get("police") and material == "outer_a":
+        slot = second = POLICE_VEST
+    if material.startswith("base_") and wear.get("baseTop"):
+        slot = SHIRT
+        if second == PANTS:
+            second = SHIRT
     if material == "shoes_sole" and wear.get("shoes") in DARK_SOLE:
         slot = second = DARK
+    if material == "glasses_frame" or material == "glasses_temple":
+        if not player:
+            slot = second = DARK
+    if player and not wear.get("police") and material in PLAYER_TRIM:
+        slot = second = PLAYER_TRIM[material]
+        share = 0
     return dict(
         region=np.full(n, slot), tint=np.full(n, second), mix=np.full(n, share), shade=np.full(n, shade)
     )

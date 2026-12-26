@@ -44,6 +44,15 @@ describe('numbers the car shader unpacks', () => {
     expect(Math.floor(packLamps(false, 0, 1) / SIGNAL_UNIT)).toBe(2);
   });
 
+  test('hero and service cars keep the specified finish while traffic reuses palette slots', () => {
+    const factory = [0.933, 0.941, 0.953] as const;
+    expect(lacquerOf(3, 'police', factory)).toBe(factory);
+    expect(lacquerOf(0, 'hero', factory)).toBe(factory);
+    expect(lacquerOf(3, 'hero', factory)).toBe(CAR_LACQUERS[3]!);
+    expect(lacquerOf(0, 'car', factory)).toBe(factory);
+    expect(lacquerOf(3, 'car', factory)).toBe(CAR_LACQUERS[3]!);
+  });
+
   test('every map paint has a lacquer, any index gives one', () => {
     expect(CAR_LACQUERS).toHaveLength(CAR_PAINTS.length);
     expect(lacquerOf(-1)).toEqual(lacquerOf(CAR_LACQUERS.length - 1));

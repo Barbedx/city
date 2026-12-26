@@ -19,6 +19,7 @@ import type { Ink } from './art';
 import { mirrored, patch, plate, type P2 } from './details';
 import { loft, profileOf } from './loft';
 import { MICROLINO } from './microlino';
+import { COROLLA, DUSTER } from './patrol';
 import { SMART } from './smart';
 import { BLACK, HEADLAMP } from './soup';
 import type { Design, Kit } from './types';
@@ -32,6 +33,8 @@ export const DESIGNS: Record<string, Design> = {
   smart: SMART,
   'octavia-combi': COMBI,
   'passat-b3': PASSAT,
+  'police-duster': DUSTER,
+  'police-corolla': COROLLA,
 };
 
 const CREDITS = 'Original model of the game, made in code by app/tools/cars/modern';
@@ -51,13 +54,14 @@ export async function buildDesign(id: string, gamePlate = 'ГЕРОЙ 01') {
   const profile = profileOf(shape);
   const soup = loft(profile);
   const atlas = atlasFor(design, profile, gamePlate);
-  const { front, rear, side } = atlas;
+  const { front, rear, side, oppositeSide } = atlas;
   const kit: Kit = {
     soup,
     shape,
     front,
     rear,
     side,
+    oppositeSide,
     patch: (end, corners, look, lift) => patch(soup, profile, end, corners, look, lift),
     roundHeadlights(x, y, radius) {
       const segments = 16;

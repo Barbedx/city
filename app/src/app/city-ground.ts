@@ -29,7 +29,7 @@ import { createFireLadders } from '../render/fire-ladders';
 import { loadCarLibrary, type CarLibrary } from '../traffic/car-library';
 import { createCathedralSite } from '../site/cathedral/site';
 import { createCinema } from './cinema';
-import { createPoliceCar } from '../police/police-car-mesh';
+import { createPoliceCar, PATROL_MODELS } from '../police/police-car-mesh';
 import { createLyceumSite } from '../site/lyceum/site';
 import { createStationSite } from '../site/police/site';
 import { createSchoolSite } from '../site/school-site';
@@ -180,8 +180,24 @@ export async function ensureCityGround(
       detained: () => s.law?.detained() ?? false,
       night: () => (s.dayCycle?.state().time ?? s.params.time) === 'night',
       cars: {
-        createCar: () => s.fleet && createPoliceCar(s.scene, s.fleet, s.carLibrary?.specs ?? []),
-        placeCar: (car, x, y, z, yaw) => s.fleet!.setPose(car.mesh, x, y, z, yaw),
+        createCar: index =>
+          s.fleet &&
+          createPoliceCar(
+            s.scene,
+            s.fleet,
+            s.carLibrary?.specs ?? [],
+            'police',
+            PATROL_MODELS[index % PATROL_MODELS.length],
+          ),
+        placeCar(car, x, y, z, yaw) {
+          s.fleet!.setPose(car.mesh, x, y, z, yaw);
+          const parked = { car, x, y, z, yaw };
+          s.stationPatrols.push(parked);
+          car.mesh.onDisposeObservable.addOnce(() => {
+            const index = s.stationPatrols.indexOf(parked);
+            if (index >= 0) s.stationPatrols.splice(index, 1);
+          });
+        },
       },
     });
     s.station = station;

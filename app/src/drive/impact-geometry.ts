@@ -20,6 +20,8 @@ export interface MovingBody {
   index?: number;
   /** Nobody drives it any more. */
   wrecked?: boolean;
+  /** A patrol driver, never the player. */
+  police?: boolean;
   from: ImpactPose;
   to: ImpactPose;
   length: number;
@@ -31,6 +33,21 @@ export const PERSON_RADIUS = 0.38;
 export const PERSON_HEIGHT = 1.75;
 /** Ground speed below which a car is treated as stationary, m/s. */
 export const MIN_IMPACT_SPEED_MPS = 0.3;
+/** Vertical settlement is not motion; a turn counts by the travel of the footprint corners. */
+export function movesForImpact(
+  from: ImpactPose,
+  to: ImpactPose,
+  { length, width }: Pick<MovingBody, 'length' | 'width'>,
+  dt: number,
+): boolean {
+  if (!(dt > 0)) return false;
+  const least = MIN_IMPACT_SPEED_MPS * dt;
+  return (
+    Math.hypot(to.x - from.x, to.z - from.z) >= least ||
+    Math.abs(turn(from.yaw, to.yaw)) * (Math.hypot(length, width) / 2) >= least
+  );
+}
+
 /** A gap this small counts as contact (m). */
 const CONTACT = 0.005;
 /** Bounds the advancement loop; only long grazing passes a few millimetres off get near it. */

@@ -1,18 +1,19 @@
-// A police car follows the way the player has driven: what one car could pass, another can. Turns are
-// rounded and taken slower, see smooth-way.ts. Pure.
+// Pursuit supplies steering and pedals to the ordinary car simulation along a rounded route.
 import {
   cornerSpeed,
   createLine,
   headingAt,
-  MAX_YAW_RATE,
   pointOn,
   smoothAt,
-  turnToward,
+  turnBy,
   type Line,
   type Point,
 } from './smooth-way';
 
+import type { DriveMode } from '../drive/drive';
+
 export type TrailPoint = Point;
+export type PursuitDrive = Pick<DriveMode, 'update' | 'pose'>;
 
 export interface Chaser {
   x: number;
@@ -30,42 +31,62 @@ const KEPT = 400;
 const START_BEHIND_M = 45;
 /** It stops this near to the player, m. */
 export const STOP_SHORT_M = 5;
-const ACCEL_MPS2 = 8;
+/** Steering looks further ahead as speed rises. Progress is measured from the resolved pose. */
+const LOOK_MIN_M = 2.6;
+const LOOK_PER_MPS_S = 0.36;
+const PROGRESS_STEP_M = 0.35;
+const PROGRESS_PROBE_M = 3;
+const BRAKE_MPS2 = 4.4;
+const STOP_M = 0.45;
+const PEDAL_PER_MPS = 0.52;
+const STEER_PER_RAD = 2.5;
 
-/**
- * One step along `line`, braking to stop `room` metres on and before turns. `blocked` ground is
- * never entered.
- */
-function advance(
+function follow(
   car: Chaser,
-  line: Line,
+  drive: PursuitDrive,
+  line: Line | null,
   topMps: number,
   room: number,
   dt: number,
-  blocked?: (x: number, z: number) => boolean,
 ): void {
-  const wanted = Math.min(
-    cornerSpeed(line, car.s, topMps),
-    Math.sqrt(2 * ACCEL_MPS2 * Math.max(0, room)),
-  );
-  car.speed += Math.max(-2 * ACCEL_MPS2 * dt, Math.min(ACCEL_MPS2 * dt, wanted - car.speed));
-  const s = Math.min(line.end, car.s + car.speed * dt);
-  const to = smoothAt(line, s);
-  if (blocked?.(to.x, to.z)) return void (car.speed = 0);
-  if (s > car.s) {
-    const heading = headingAt(line, s);
-    if (heading !== null) car.yaw = turnToward(car.yaw, heading, MAX_YAW_RATE * dt);
+  if (line) {
+    car.s = Math.min(line.end, Math.max(car.s, line.start));
+    let distance = Infinity;
+    const end = Math.min(line.end, car.s + PROGRESS_PROBE_M);
+    for (let s = car.s; s <= end; s += PROGRESS_STEP_M) {
+      const point = smoothAt(line, s);
+      const gap = Math.hypot(point.x - car.x, point.z - car.z);
+      if (gap >= distance) break;
+      car.s = s;
+      distance = gap;
+    }
   }
-  car.s = s;
-  car.x = to.x;
-  car.z = to.z;
+  const next = line ? smoothAt(line, car.s + LOOK_MIN_M + car.speed * LOOK_PER_MPS_S) : car;
+  const far = Math.hypot(next.x - car.x, next.z - car.z);
+  const angle = far > STOP_M ? turnBy(car.yaw, Math.atan2(car.x - next.x, car.z - next.z)) : 0;
+  const roomM = line ? Math.min(room, line.end - car.s) : 0;
+  const wanted =
+    line && roomM > STOP_M && far > STOP_M
+      ? Math.min(cornerSpeed(line, car.s, topMps), Math.sqrt(2 * BRAKE_MPS2 * (roomM - STOP_M))) *
+        Math.max(0.22, Math.cos(angle))
+      : 0;
+  const clamp = (n: number): number => Math.max(-1, Math.min(1, n));
+  const throttle = clamp((wanted - car.speed) * PEDAL_PER_MPS);
+  drive.update(
+    dt,
+    throttle,
+    clamp(-angle * STEER_PER_RAD),
+    false,
+    wanted === 0 || (car.speed < 0.5 && throttle < 0),
+  );
+  Object.assign(car, drive.pose());
 }
 
 export interface Trail {
   add(x: number, z: number): void;
   /** A car at the given place in the queue; null while the trail is too short. */
   start(place: number): Chaser | null;
-  drive(car: Chaser, target: TrailPoint, topMps: number, dt: number): void;
+  drive(car: Chaser, motor: PursuitDrive, target: TrailPoint, topMps: number, dt: number): void;
   clear(): void;
 }
 
@@ -109,12 +130,10 @@ export function createTrail(): Trail {
       const from = smoothAt(line, s);
       return { x: from.x, z: from.z, yaw: headingAt(line, s) ?? 0, speed: 0, s };
     },
-    drive(car, target, topMps, dt) {
-      if (points.length < 2) return void (car.speed = 0);
-      car.s = Math.max(car.s, line.start);
+    drive(car, motor, target, topMps, dt) {
       // Brakes in time to stop short of the target.
       const gap = Math.hypot(target.x - car.x, target.z - car.z);
-      advance(car, line, topMps, gap - STOP_SHORT_M, dt);
+      follow(car, motor, points.length >= 2 ? line : null, topMps, gap - STOP_SHORT_M, dt);
     },
     clear,
   };
@@ -131,14 +150,13 @@ export function roadFrom(car: Chaser, way: readonly TrailPoint[]): Line | null {
   return createLine([{ x: car.x, z: car.z }, ...ahead]);
 }
 
-/** Drives along a road from `roadFrom` and stops at its end; never onto `wet` ground. */
+/** Follows the road from `roadFrom` and brakes at the end. */
 export function driveWay(
   car: Chaser,
+  motor: PursuitDrive,
   road: Line | null,
   topMps: number,
   dt: number,
-  wet: (x: number, z: number) => boolean,
 ): void {
-  if (!road) return void (car.speed = 0);
-  advance(car, road, topMps, road.end - car.s, dt, wet);
+  follow(car, motor, road, topMps, Infinity, dt);
 }

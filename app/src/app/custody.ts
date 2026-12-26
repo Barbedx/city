@@ -11,7 +11,7 @@ import {
 import { stationDoor, type StationSite } from '../site/police/site';
 import { createCustodyHud } from '../ui/custody-hud';
 import { createInside, type Inside } from './custody-inside';
-import { createCustodyScene, type CustodyScene } from './custody-scene';
+import { createCustodyScene, type CustodyScene, type EscortOfficer } from './custody-scene';
 import type { Driving } from './driving';
 import { tabStorage } from './restart';
 import type { Session } from './session';
@@ -41,7 +41,7 @@ export interface Custody {
   inCell(): boolean;
   phase(): Phase | null;
   leftS(): number;
-  begin(): boolean;
+  begin(officer?: EscortOfficer): boolean;
   update(dt: number): void;
   /** Lets the player go at once. */
   release(): void;
@@ -171,12 +171,12 @@ export function createCustody(s: Session, driving: () => Driving): Custody {
     inCell,
     phase: () => detention?.phase ?? null,
     leftS: () => (detention ? sentenceLeft(detention) : 0),
-    begin() {
+    begin(officer) {
       if (detention || resume > 0 || !s.walker || s.heliActive || s.editor || !s.walk) return false;
       takeOver();
       s.playerCamera.body.cuff(true);
       detention = beginDetention();
-      scene = createCustodyScene(s, hud.blink);
+      scene = createCustodyScene(s, hud.blink, officer);
       remember();
       show();
       return true;

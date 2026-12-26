@@ -32,11 +32,17 @@ export interface CustodyScene {
   dispose(): void;
 }
 
-export function createCustodyScene(s: Session, blink: () => void): CustodyScene {
+export type EscortOfficer = Pick<Officer, 'place' | 'remove'>;
+
+export function createCustodyScene(
+  s: Session,
+  blink: () => void,
+  arresting?: EscortOfficer,
+): CustodyScene {
   const walker = s.walker!;
   const from = walker.get();
   let { x, z, yaw } = from;
-  let officer: Officer | null = null;
+  let officer: EscortOfficer | null = arresting ?? null;
   let car: PoliceCar | null = null;
   let timeS = 0;
   const DOOR = stationDoor();

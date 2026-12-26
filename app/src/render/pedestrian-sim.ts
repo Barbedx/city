@@ -176,7 +176,7 @@ export interface PedestrianSim {
   /** A driver at (x, z) for a scene; null where nobody could ever walk away. */
   /** The player says boo. */
   scare(id: number, from: Spot): void;
-  addDriver(seed: number, x: number, z: number): Guest | null;
+  addDriver(seed: number, x: number, z: number, police?: boolean): Guest | null;
   /** A police officer on the pavement nearest to (x, z). */
   addOfficer(seed: number, x: number, z: number, role?: 'medic'): Officer | null;
   /** Shooting at `at`: people round it panic; null when it is over. */
@@ -714,6 +714,8 @@ export function createPedestrianSim(
         refresh(viewerX, viewerZ, viewerYaw);
       }
       for (const ped of peds.values()) {
+        const fromS = ped.s;
+        const fromDistance = ped.distanceWalked;
         stepFrom.x = ped.x;
         stepFrom.y = ped.y;
         stepFrom.z = ped.z;
@@ -739,14 +741,40 @@ export function createPedestrianSim(
         }
         // A paused step carries no motion, so it cannot knock anyone down.
         if (step > 0 && vehicles?.length && (ped.officer || ped.deed?.kind !== 'scene')) {
-          const stood = !ped.knock;
-          detectKnockdown(ped, stepFrom, ped, heightOf(ped), vehicles);
-          if (stood && ped.knock) deeds.onKnock?.(ped);
+          const category = categoryOf(ped);
+          const hitter = detectKnockdown(
+            ped,
+            stepFrom,
+            ped,
+            heightOf(ped),
+            vehicles,
+            category === 'boy' || category === 'girl',
+          );
+          if (hitter && !hitter.police) deeds.onKnock?.(ped);
           if (ped.knock && !ped.officer) {
             interrupt(ped.mood);
             if (ped.deed) leaveLane(ped);
             ped.deed = null;
           }
+        }
+        if (step <= 0 || ped.knock || ped.deed?.kind === 'scene') continue;
+        const contact = collision.collideVehicles?.(ped.x, ped.y, ped.z, DEED_RADIUS_M);
+        if (!contact?.hit) continue;
+        // Regular walkers turn back if their lane runs into a car. Crossing and scripted
+        // movement retain their target, but may only advance as far as the body permits.
+        const inside = collision.collideVehicles(
+          stepFrom.x,
+          stepFrom.y,
+          stepFrom.z,
+          DEED_RADIUS_M,
+        ).hit;
+        if (!inside && !ped.officer && !ped.crossing && !ped.deed && !ped.offX && !ped.offZ) {
+          Object.assign(ped, stepFrom, { s: fromS, distanceWalked: fromDistance });
+          ped.dir = ped.dir === 1 ? -1 : 1;
+          ped.mood.follows = false;
+        } else {
+          Object.assign(ped, { x: contact.x, z: contact.z, y: groundAt(contact.x, contact.z) });
+          if (!ped.officer && !ped.crossing && !ped.deed) leaveLane(ped);
         }
       }
     },
@@ -800,7 +828,7 @@ export function createPedestrianSim(
       const ped = peds.get(id);
       if (ped && !ped.officer && !ped.knock && !ped.deed) startle(ped, from);
     },
-    addDriver(seed, x, z) {
+    addDriver(seed, x, z, police = false) {
       const lane = nearestLane(network, x, z);
       if (disposed || !lane) return null;
       samplePathAt(lane.path, lane.s, sampleScratch);
@@ -810,7 +838,9 @@ export function createPedestrianSim(
       ped.key = driverKey(seed, used);
       ped.variantId = Math.floor(ped.key / 2);
       ped.look = ped.key % 2 === 1 ? 'b' : 'a';
-      return createGuest(ped, groundDeeds.placeIn);
+      ped.officer = police;
+      const guest = createGuest(ped, groundDeeds.placeIn);
+      return { ...guest, remove: () => void peds.delete(ped.id) };
     },
     calm: () => calm(peds.values()),
     casualties: () => [...peds.values()].filter(ped => ped.knock?.held),

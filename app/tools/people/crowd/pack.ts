@@ -36,13 +36,15 @@ function packVertex(v: Vertex, out: Uint32Array, at: number): void {
     b0 |
     (b1 << 5) |
     (b2 << 10) |
-    (v.region << 15) |
+    ((v.region & 31) << 15) |
     (w0 << 20) |
     (Math.min(w1, WEIGHT_STEPS - w0) << 26);
   out[at + 3] =
     Math.round(clamp01(v.shade) * 255) |
-    ((v.tint ?? 0) << 8) |
-    (Math.round(clamp01(v.mix ?? 0) * MIX_STEPS) << 13);
+    (((v.tint ?? 0) & 31) << 8) |
+    (Math.round(clamp01(v.mix ?? 0) * MIX_STEPS) << 13) |
+    ((v.region >> 5) << 19) |
+    (((v.tint ?? 0) >> 5) << 20);
 }
 
 export interface Packer {

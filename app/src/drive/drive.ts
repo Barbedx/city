@@ -115,6 +115,8 @@ export interface DriveMode {
   setOffroad(offroad: boolean): void;
   /** Pull, top speed, turning and size of the boarded model. */
   setHandling(handling: Handling): void;
+  /** Additional collision probes on the nose and tail of a long vehicle. */
+  setLongBody(length: number, width?: number): void;
   /** Realistic figures of the boarded car; null = the arcade physics. */
   setReal(real: RealCar | null): void;
   /** Current pose for parking the car on exit. */
@@ -284,6 +286,8 @@ export function createDriveMode(
   /** Downward speed after leaving a bridge through its railing, m/s. */
   let fallMps = 0;
   let radius = CAR_RADIUS;
+  let endOffset = 0;
+  let endRadius = 0;
 
   const hud = showHud ? createDriveHud(surface, hudOptions) : null;
   const hint = showHud ? document.createElement('div') : null;
@@ -321,6 +325,13 @@ export function createDriveMode(
       if (Math.abs(along) <= bump.hu + 0.45 && Math.abs(across) <= bump.hv + 0.2) return true;
     }
     return false;
+  };
+
+  const overlap = (cx: number, cz: number, heading: number, offset: number): number => {
+    const px = cx + Math.sin(heading) * offset;
+    const pz = cz + Math.cos(heading) * offset;
+    const touch = collision.collideCar(px, pz, endRadius, false);
+    return Math.hypot(touch.x - px, touch.z - pz);
   };
 
   /** One substep with every collision; false when `canMove` refused it. */
@@ -367,6 +378,17 @@ export function createDriveMode(
     // Only the part of the speed that pushes into the arm is lost; reversing stays free.
     if (arms.stopped) crashed = true;
     if (arms.stopped) scaleVelocity(car, travelSpeed(car) < ARM_STOP_MPS ? 0 : ARM_KEEP);
+    if (
+      endOffset > 0 &&
+      [-endOffset, endOffset].some(
+        offset => overlap(arms.x, arms.z, car.yaw, offset) > overlap(x, z, yaw, offset) + 0.001,
+      )
+    ) {
+      stopVehicle(car);
+      car.yaw = yaw;
+      crashed = true;
+      return false;
+    }
     if (canMove && !canMove(arms.x, arms.z, car.yaw)) {
       stopVehicle(car);
       car.yaw = yaw;
@@ -392,6 +414,10 @@ export function createDriveMode(
     setHandling(handling) {
       input.handling = handling;
       radius = handling.radius;
+    },
+    setLongBody(length, width = 0) {
+      endRadius = width / 2;
+      endOffset = Math.max(0, length / 2 - endRadius);
     },
     setReal(real) {
       if (real) input.real = real;

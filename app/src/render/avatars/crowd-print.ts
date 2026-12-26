@@ -21,6 +21,29 @@ float bellSegment(vec2 p, vec2 a, vec2 b) {
   vec2 ab = b - a;
   return length(p - a - ab * clamp(dot(p - a, ab) / dot(ab, ab), 0.0, 1.0));
 }
+/** Front breast label and a larger label across the back, on service vests only. */
+float bellPolice(vec3 p) {
+  bool front = p.z > 0.0;
+  float height = front ? 0.014 : 0.022;
+  vec2 at = vec2(front ? p.x + 0.049 : -p.x, p.y - (front ? 0.742 : 0.737)) / height;
+  at.x += 2.64;
+  if (abs(at.y) > 0.86 || at.x < -0.13 || at.x > 5.45 || abs(p.z) < 0.035) return 0.0;
+  int index = int(floor((at.x + 0.12) / 0.79));
+  vec2 q = vec2(at.x - float(index) * 0.79, at.y);
+  float l = bellSegment(q, vec2(0.0, -0.48), vec2(0.0, 0.48));
+  float r = bellSegment(q, vec2(0.55, -0.48), vec2(0.55, 0.48));
+  float t = bellSegment(q, vec2(0.0, 0.48), vec2(0.55, 0.48));
+  float b = bellSegment(q, vec2(0.0, -0.48), vec2(0.55, -0.48));
+  float i = bellSegment(q, vec2(0.25, -0.48), vec2(0.25, 0.48));
+  float d = min(min(l, r), t);
+  if (index == 1) d = min(d, b);
+  if (index == 2) d = min(min(r, t), bellSegment(q, vec2(0.0, -0.48), vec2(0.18, 0.48)));
+  if (index == 3 || index == 5) d = i;
+  if (index == 4) d = min(min(l, r), min(b, bellSegment(q, vec2(0.61, -0.48), vec2(0.61, -0.7))));
+  if (index == 6) d = min(min(r, t), min(bellSegment(q, vec2(0.0, 0.13), vec2(0.55, 0.13)),
+    min(bellSegment(q, vec2(0.0, 0.13), vec2(0.0, 0.48)), bellSegment(q, vec2(0.0, -0.48), vec2(0.34, 0.13)))));
+  return bellDisc(d, 0.063);
+}
 /** Unrolls the cloth: around the body and down it, or around a sleeve and along it. */
 vec2 bellCloth(vec3 p) {
   if (abs(p.x) > 0.115 && p.y > 0.6) return vec2(p.z, p.x);

@@ -14,6 +14,7 @@ import type { Design } from './types';
 
 const SIZE = { width: 1024, height: 512 };
 const SIDE = { x: 0, y: 0, width: 1024, height: 288 };
+const OPPOSITE = { ...SIDE, y: 512 };
 const FRONT = { x: 0, y: 296, width: 384, height: 216 };
 const REAR = { x: 392, y: 296, width: 384, height: 216 };
 const PLATE = { x: 784, y: 296, width: 236, height: 53 };
@@ -28,18 +29,24 @@ const ENDWARD = 0.55;
 
 export function atlasFor(design: Design, profile: Profile, gamePlate: string) {
   const alpha = Math.round(ATLAS_SURFACE.plain * 255);
+  const paint = Math.round(ATLAS_SURFACE.paint * 255);
+  // Neutral sheet reflects the per-instance lacquer. Artwork covers its paint mask.
+  const neutral = [248, 248, 248] as const;
   const { length } = profile.shape;
   const top = profile.height + 0.05;
   const canvas = (box: typeof SIDE, left: number, right: number): Canvas =>
-    new Canvas(box.width, box.height, left, right, top, design.paint, alpha);
+    new Canvas(box.width, box.height, left, right, top, neutral, paint);
   const side = canvas(SIDE, 0, length);
+  const police = design.role === 'police';
+  const oppositeSide = police ? canvas(OPPOSITE, length, 0) : side;
+  const height = police ? 1024 : SIZE.height;
   // Looking at the nose, the car's +x is on the left.
   const front = canvas(FRONT, END_HALF_M, -END_HALF_M);
   const rear = canvas(REAR, -END_HALF_M, END_HALF_M);
 
   const inside = (box: typeof SIDE, u: number, v: number): [number, number] => [
     (box.x + Math.min(1, Math.max(0, u)) * box.width) / SIZE.width,
-    (box.y + Math.min(1, Math.max(0, v)) * box.height) / SIZE.height,
+    (box.y + Math.min(1, Math.max(0, v)) * box.height) / height,
   ];
 
   /** Sets where on the picture every corner of the triangle lies. */
@@ -53,6 +60,7 @@ export function atlasFor(design: Design, profile: Profile, gamePlate: string) {
       else if (n[1] > UPWARD) uv = inside(PAINT_SWATCH, 0.5, 0.5);
       else if (Math.abs(n[2]) > ENDWARD)
         uv = inside(n[2] < 0 ? FRONT : REAR, ...(n[2] < 0 ? front : rear).share(x, y));
+      else if (police && n[0] > 0) uv = inside(OPPOSITE, ...oppositeSide.share(z + length / 2, y));
       else uv = inside(SIDE, ...side.share(z + length / 2, y));
       return { ...corner, uv };
     });
@@ -60,8 +68,9 @@ export function atlasFor(design: Design, profile: Profile, gamePlate: string) {
   }
 
   function encode(): Uint8Array {
-    const pixels = blank(SIZE.width, SIZE.height, [...design.paint, alpha]);
+    const pixels = blank(SIZE.width, height, [...neutral, paint]);
     side.drawInto(pixels, SIDE.x, SIDE.y);
+    if (police) oppositeSide.drawInto(pixels, OPPOSITE.x, OPPOSITE.y);
     front.drawInto(pixels, FRONT.x, FRONT.y);
     rear.drawInto(pixels, REAR.x, REAR.y);
     const picture = design.ownPlate
@@ -73,5 +82,5 @@ export function atlasFor(design: Design, profile: Profile, gamePlate: string) {
     return encodeWebp(pixels);
   }
 
-  return { side, front, rear, place, encode };
+  return { side, oppositeSide, front, rear, place, encode };
 }

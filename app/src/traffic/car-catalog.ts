@@ -5,7 +5,7 @@ import { CAR_KINDS, type CarKind } from './car-model';
 import type { WheelSpec } from './car-wheels';
 
 /** `hero`: the player's own car; never in traffic or at the kerb. */
-export type CarRole = 'car' | 'bus' | 'hero';
+export type CarRole = 'car' | 'bus' | 'hero' | 'police';
 
 /** One optimised GLB from public/assets/cars/manifest.json. */
 export interface CarModelSpec {
@@ -117,7 +117,7 @@ export function parseCarManifest(value: unknown): CarModelSpec[] | null {
       !nonEmptyString(file) ||
       file.includes('/') ||
       !CAR_KINDS.includes(kind as CarKind) ||
-      (role !== 'car' && role !== 'bus' && role !== 'hero') ||
+      (role !== 'car' && role !== 'bus' && role !== 'hero' && role !== 'police') ||
       !positiveNumber(length) ||
       !positiveNumber(width) ||
       !positiveNumber(height) ||
@@ -245,7 +245,7 @@ export function carModelForFleet(
     const slot = ((paint % preferred.length) + preferred.length) % preferred.length;
     return preferred[slot]!;
   }
-  const others = specs.filter(spec => spec.role !== 'hero');
+  const others = specs.filter(spec => spec.role === 'car' || spec.role === 'bus');
   const sameKind = others.filter(spec => spec.kind === kind);
   const pool = sameKind.length > 0 ? sameKind : others.length > 0 ? others : specs;
   const slot = ((paint % pool.length) + pool.length) % pool.length;

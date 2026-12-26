@@ -387,6 +387,9 @@ export function createCityWalker(
         )
           resolved = collision.collideCircle(resolved.x, resolved.z, WALKER_RADIUS_M);
       }
+      if (!above || state.y - groundAt(resolved.x, resolved.z) < STREET_REACH_M) {
+        resolved = collision.collideVehicles(resolved.x, state.y, resolved.z, WALKER_RADIUS_M);
+      }
       state.x = resolved.x;
       state.z = resolved.z;
       const street = groundAt(state.x, state.z);

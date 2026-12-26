@@ -1,5 +1,9 @@
 import { describe, expect, test } from 'bun:test';
-import type { CityCollision } from '../../src/drive/city-collision';
+import {
+  boxFromPose,
+  createCityCollision,
+  type CityCollision,
+} from '../../src/drive/city-collision';
 import { hitsPerson, type MovingBody } from '../../src/drive/impact-geometry';
 import { rotate } from '../../src/render/avatars/crowd-math';
 import { fallAmount, RISE_S } from '../../src/drive/run-over';
@@ -42,6 +46,32 @@ function carThrough(ped: SimPed, sign: 1 | -1): MovingBody {
 function run(sim: ReturnType<typeof spawn>['sim'], seconds: number, bodies?: MovingBody[]): void {
   for (let t = 0; t < seconds; t += STEP_S) sim.update(STEP_S, 50, 0, 0, bodies);
 }
+
+test('an NPC steps outside both a parked runtime car and a live traffic body', () => {
+  const world = createCityCollision({
+    terrain: {
+      x0: -100,
+      z0: -100,
+      cell: 200,
+      n: 1,
+      heights: [
+        [0, 0],
+        [0, 0],
+      ],
+    },
+    buildings: [],
+  });
+  const { sim, ped } = spawn(world);
+  for (const live of [false, true]) {
+    const to = { x: ped.x, y: ped.y, z: ped.z, yaw: 0 };
+    if (live) world.setWalkingVehicles([{ to, length: 4, width: 2, height: 1.5 }]);
+    else world.addRuntime(5, boxFromPose(to.x, to.z, to.yaw, 2, 1));
+    run(sim, 0.6);
+    expect(Math.abs(ped.x - to.x) >= 1.2 || Math.abs(ped.z - to.z) >= 2.2).toBe(true);
+    world.removeRuntime(5);
+  }
+  sim.dispose();
+});
 
 describe('pedestrian knockdown', () => {
   for (const sign of [1, -1] as const) {

@@ -16,3 +16,6 @@ __pycache__/
 /.sources/
 /app/public/poltava/
 /app/public/sumy/
+
+# Survey package builds: rebuilt by map/survey/make.sh, outside git
+/.survey/

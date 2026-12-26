@@ -1,7 +1,7 @@
 // The drivable car: getting in and out, one driving step, and the hint that a car can be entered.
 import type { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { boxFromPose, carHalfExtents } from '../drive/city-collision';
-import { ENTER_DISTANCE_M, nearestEnterCandidate, type EnterCandidate } from '../drive/city-enter';
+import type { EnterCandidate } from '../drive/city-enter';
 import { createDriftEffects } from '../drive/drift-effects';
 import { createDriveMode, type DriveMode, type DriveMotion } from '../drive/drive';
 import { frontWheelAngle } from '../drive/hero/hero-car';
@@ -32,14 +32,19 @@ import { START_CAR_KEY, type DrivenCar, type Session } from './session';
 import { createHeliBoarding } from './heli-boarding';
 import { createLadderClimb } from './ladder-climb';
 import { createRides } from './rides';
-import { createBuses } from './buses';
+import { createBuses, type BusTarget } from './buses';
+import { createCarPassenger } from './car-passenger';
+import type { FleetCar } from '../drive/car-fleet';
+import { routeBusKind, routeBusModel } from '../bus/seats';
+import { attemptPatrol } from './patrol-entry';
+import { roadBoardingTarget } from './road-boarding-target';
 import { createSchoolTest } from './school-test';
 import { createVending } from './vending';
 import { createGliderPlay } from './glider-play';
 import { createVitals } from './vitals';
 
-/** Paint index of the red sedan the drive page starts in. */
-const START_PAINT = 3;
+/** The personal car uses its factory finish. Keep the fallback sedan red. */
+const FALLBACK_PAINT = 3;
 
 /** Smoke puffs alive at once: every one covers a good part of a small screen. */
 const PUFFS = { low: 10, medium: 24, high: 32 } as const;
@@ -151,6 +156,7 @@ export function createDriving(s: Session, options: DrivingOptions): Driving {
   s.vitals = vitals;
   /** A car keeps its body through parking and driving off again, and its key with it. */
   const carKeys = new WeakMap<Mesh, string>();
+  let ownParked: FleetCar | null = null;
   const hint = document.createElement('div');
   hint.id = 'bell-foot-hint';
   hint.className = 'bell-chip';
@@ -187,6 +193,8 @@ export function createDriving(s: Session, options: DrivingOptions): Driving {
   s.rides = rides;
   const buses = createBuses(s);
   s.buses = buses;
+  const passenger = createCarPassenger(s);
+  s.localCarPassenger = passenger.riding;
   const vending = createVending(s);
   const schoolTest = createSchoolTest(s);
 
@@ -264,6 +272,9 @@ export function createDriving(s: Session, options: DrivingOptions): Driving {
     carKeys.set(driven.mesh, driven.key);
     car.setOffroad(isOffroadModel(driven.model));
     car.setHandling(handlingOf(driven.model));
+    const size = drivenSize(s);
+    const long = routeBusKind(driven.model) !== null || driven.model === 'bogdan';
+    car.setLongBody(long ? size.length : 0, size.width);
     car.setFloat(floats(driven.model) ? (wx, wz) => s.water?.surfaceAt(wx, wz) ?? null : null);
     car.place(x, z, yaw);
     car.setActive(true);
@@ -370,6 +381,49 @@ export function createDriving(s: Session, options: DrivingOptions): Driving {
     }
   };
 
+  const enterClaimed = async (
+    claimed: DrivenCar & { x: number; z: number; y?: number; yaw: number; speed: number },
+    driver: number | null,
+  ): Promise<void> => {
+    // The vehicle stays in the fleet and collision index while the player reaches its door.
+    const { x, z, yaw, y, speed, ...driven } = claimed;
+    const { kind, paint, model, mesh } = driven;
+    const door = doorOf(model ?? `hero/${kind}`) ?? doorOf(`hero/${kind}`)!;
+    const height = y ?? s.surfaceIndex.heightAt(x, z) ?? s.walker!.groundAt(x, z);
+    const car = s.fleet!.park({
+      kind,
+      paint,
+      ...(model ? { model } : {}),
+      mesh,
+      x,
+      y: height,
+      z,
+      yaw,
+    });
+    const { halfLength, halfWidth } = carHalfExtents(kind, model);
+    s.collision!.addRuntime(car.id, boxFromPose(x, z, yaw, halfLength, halfWidth));
+    carKeys.set(mesh, driven.key);
+    s.friends?.cars?.setEnteringMesh(mesh);
+    let seated = false;
+    try {
+      seated = await playCarEntry(s, { car, door, driver, speed }, aftermath);
+    } finally {
+      s.friends?.cars?.setEnteringMesh(null);
+    }
+    if (!seated || !s.onFoot()) return;
+    const drive = await ensureDrive();
+    if (s.friends?.cars && !s.friends.cars.canClaim(driven.source, driven.key, driven.mesh)) {
+      if (s.fleet!.remove(car.id)) {
+        s.collision!.removeRuntime(car.id);
+        car.mesh.dispose();
+      }
+      return;
+    }
+    if (!s.onFoot() || !s.fleet!.remove(car.id)) return;
+    s.collision!.removeRuntime(car.id);
+    board(drive, driven, car.x, car.z, car.yaw);
+  };
+
   const enter = (candidate: EnterCandidate): Promise<void> =>
     boardOnce(async () => {
       if (s.friends?.cars) {
@@ -387,41 +441,31 @@ export function createDriving(s: Session, options: DrivingOptions): Driving {
       if (!claimed) return;
       if (claimed.source === 'traffic') s.law?.offence('stealDriven');
       else if (claimed.source === 'parked') s.law?.offence('takeParked');
-      const { x, z, yaw, y, speed, ...driven } = claimed;
-      const door = doorOf(driven.model ?? 'hero/sedan');
-      if (!door) {
-        board(await ensureDrive(), driven, x, z, yaw);
-        return;
-      }
-      // Until somebody sits in it, it is a parked car like others: all others see it.
-      const { kind, paint, model, mesh } = driven;
-      const height = y ?? s.surfaceIndex.heightAt(x, z) ?? s.walker!.groundAt(x, z);
-      const parked = { kind, paint, ...(model ? { model } : {}), mesh, x, y: height, z, yaw };
-      const car = s.fleet!.park(parked);
-      const { halfLength, halfWidth } = carHalfExtents(kind, model);
-      s.collision!.addRuntime(car.id, boxFromPose(x, z, yaw, halfLength, halfWidth));
-      carKeys.set(mesh, driven.key);
-      const ready = ensureDrive();
-      ready.catch(() => undefined);
-      const driver = candidate.source === 'traffic' ? candidate.index : null;
-      s.friends?.cars?.setEnteringMesh(mesh);
-      let seated = false;
-      try {
-        seated = await playCarEntry(s, { car, door, driver, speed }, aftermath);
-      } finally {
-        s.friends?.cars?.setEnteringMesh(null);
-      }
-      const drive = await ready;
-      if (s.friends?.cars && !s.friends.cars.canClaim(candidate.source, driven.key, driven.mesh)) {
-        if (s.fleet!.remove(car.id)) {
-          s.collision!.removeRuntime(car.id);
-          car.mesh.dispose();
-        }
-        return;
-      }
-      if (!seated || !s.onFoot() || !s.fleet!.remove(car.id)) return;
-      s.collision!.removeRuntime(car.id);
-      board(drive, driven, car.x, car.z, car.yaw);
+      await enterClaimed(claimed, candidate.source === 'traffic' ? candidate.index : null);
+    });
+
+  const enterBus = (candidate: BusTarget): Promise<void> =>
+    boardOnce(async () => {
+      const bus = buses.take(candidate);
+      if (!bus) return;
+      s.law?.offence('stealDriven');
+      const { x, y, z, yaw, state } = bus.pose;
+      await enterClaimed(
+        {
+          kind: 'van',
+          paint: 0,
+          model: routeBusModel(candidate.line.route.kind),
+          mesh: bus.model.root,
+          source: 'traffic',
+          key: bus.key,
+          x,
+          y,
+          z,
+          yaw,
+          speed: Math.max(0, state.speed),
+        },
+        bus.driver,
+      );
     });
 
   const start = (): Promise<void> =>
@@ -433,12 +477,13 @@ export function createDriving(s: Session, options: DrivingOptions): Driving {
       // No car appears on a roof.
       if (s.law?.detained() || s.walker?.aloft()) return;
       const at = s.walker!.get();
-      const mesh = s.fleet!.createMesh('sedan', START_PAINT, model);
+      const paint = model ? 0 : FALLBACK_PAINT;
+      const mesh = s.fleet!.createMesh('sedan', paint, model);
       board(
         car,
         {
           kind: 'sedan',
-          paint: START_PAINT,
+          paint,
           ...(model ? { model } : {}),
           mesh,
           source: 'free',
@@ -472,6 +517,7 @@ export function createDriving(s: Session, options: DrivingOptions): Driving {
     s.driveActive = false;
     const { kind, paint, model, mesh } = drivenCar;
     const parked = fleet.park({ kind, paint, ...(model ? { model } : {}), mesh, x, y, z, yaw });
+    ownParked = parked;
     // The car stays parked where it stopped and blocks walking and driving.
     collision.addRuntime(parked.id, boxFromPose(x, z, yaw, halfLength, halfWidth));
     s.drivenCar = null;
@@ -523,7 +569,8 @@ export function createDriving(s: Session, options: DrivingOptions): Driving {
     boating.frame();
     ladderClimb.animate();
     rides.frame();
-    buses.frame();
+    buses.frame(dt);
+    passenger.frame();
     vending.frame();
     s.holiday?.frame();
     if (s.stage || s.impacts.kind() || !s.onFoot() || !collision || !fleet) {
@@ -537,7 +584,8 @@ export function createDriving(s: Session, options: DrivingOptions): Driving {
     if (s.walker!.riding()) {
       s.heliCandidate = null;
       setCandidate(null);
-      if (rides.riding()) rides.prompt(hint);
+      if (passenger.riding()) passenger.prompt(hint);
+      else if (rides.riding()) rides.prompt(hint);
       else if (buses.aboard()) buses.prompt(hint);
       else if (s.friends?.passenger?.riding()) s.friends.passenger.prompt(hint);
       else gliderPlay.prompt(hint);
@@ -550,35 +598,37 @@ export function createDriving(s: Session, options: DrivingOptions): Driving {
       return;
     }
     const { x, y, z } = s.walker!.get();
-    // No car is within reach from a roof.
-    const candidate = s.walker!.aloft()
-      ? null
-      : nearestEnterCandidate({
-          collision,
-          fleet,
-          traffic: s.traffic,
-          x,
-          z,
-          maxDist: ENTER_DISTANCE_M,
-        });
-    const friendCar =
-      !s.walker!.aloft() && s.friends?.passenger ? s.friends.passenger.near() : null;
-    const preferFriend = friendCar !== null && (!candidate || friendCar.dist <= candidate.dist);
-    const carDist = preferFriend ? friendCar!.dist : candidate?.dist;
+    const target = roadBoardingTarget(s, buses, ownParked);
+    const carDist = target?.dist;
     const near = heliBoarding.near(x, y, z);
     s.heliCandidate = near && !(carDist !== undefined && carDist <= near.dist) ? near : null;
-    setCandidate(s.heliCandidate || preferFriend ? null : candidate);
-    if (!s.heliCandidate && preferFriend) s.friends!.passenger!.prompt(hint, friendCar!);
-    // A ladder within reach goes before a car beside it, not before the helicopter.
+    setCandidate(!s.heliCandidate && target?.type === 'car' ? target.car : null);
+    if (!s.heliCandidate && target) {
+      if (target.type === 'friend') s.friends!.passenger!.prompt(hint, target.friend);
+      else {
+        hint.textContent =
+          target.type === 'patrol'
+            ? target.passenger
+              ? 'Поліцейська машина замкнена'
+              : 'G — спробувати відібрати патрульну машину'
+            : target.passenger
+              ? 'G — сісти пасажиром'
+              : 'G — сісти за кермо';
+        hint.style.display = '';
+        s.touchControls.setCanEnter(true);
+      }
+    }
     ladderClimb.frame(s.heliCandidate ? null : hint);
     if (!s.heliCandidate) gliderPlay.prompt(hint);
     const bike = rides.reach();
     if (!s.heliCandidate && bike !== null && !(carDist !== undefined && carDist < bike))
       rides.prompt(hint);
-    if (!s.heliCandidate && !(carDist !== undefined && carDist < 1.5)) vending.prompt(hint);
-    if (!s.heliCandidate && !(carDist !== undefined && carDist < 1.5)) s.holiday?.prompt(hint);
-    if (!s.heliCandidate && !(carDist !== undefined && carDist < 1.5)) buses.prompt(hint);
-    if (!candidate && !friendCar && !near && !s.walker!.aloft() && boating.near(x, z))
+    if (!s.heliCandidate && !target) {
+      vending.prompt(hint);
+      s.holiday?.prompt(hint);
+      buses.prompt(hint);
+    }
+    if (!target && !near && !s.walker!.aloft() && boating.near(x, z))
       s.touchControls.setCanEnter(true);
   };
 
@@ -594,30 +644,32 @@ export function createDriving(s: Session, options: DrivingOptions): Driving {
       else if (s.cinema && s.site === s.cinema) s.cinema.action();
       else if (boating.aboard()) boating.leave();
       else if (rides.riding()) rides.leave();
+      else if (passenger.riding()) passenger.leave();
       else if (s.friends?.passenger?.riding()) s.friends.passenger.leave();
-      else if (!s.driveActive && !s.heliActive && buses.toggle()) return;
+      else if (buses.aboard()) buses.toggle();
       else if (s.driveActive) leave();
       else if (s.heliActive) heliBoarding.leave();
       else {
-        const friendCar =
-          s.onFoot() && !s.walker?.aloft() ? (s.friends?.passenger?.near() ?? null) : null;
-        const preferFriend =
-          friendCar !== null && (!s.enterCandidate || friendCar.dist <= s.enterCandidate.dist);
-        const nearCarDist = preferFriend ? friendCar!.dist : s.enterCandidate?.dist;
+        if (busy) return;
+        const target = roadBoardingTarget(s, buses, ownParked);
+        const reach = rides.reach();
         if (s.onFoot() && s.heliCandidate) heliBoarding.board();
         else if (s.onFoot() && gliderPlay.toggle()) return;
         else if (s.onFoot() && ladderClimb.toggle()) return;
-        else if (!(nearCarDist !== undefined && nearCarDist < 1.5) && vending.toggle()) return;
-        else if (!(nearCarDist !== undefined && nearCarDist < 1.5) && s.holiday?.toggle()) return;
-        else if (
-          s.onFoot() &&
-          rides.reach() !== null &&
-          !(nearCarDist !== undefined && nearCarDist < rides.reach()!)
-        )
-          rides.mount();
-        else if (s.onFoot() && preferFriend) s.friends!.passenger!.board(friendCar!);
-        else if (s.onFoot() && s.enterCandidate) void enter(s.enterCandidate);
-        else if (s.onFoot() && !s.walker!.aloft() && boating.near(s.current!.x, s.current!.z))
+        else if (!target && vending.toggle()) return;
+        else if (!target && s.holiday?.toggle()) return;
+        else if (s.onFoot() && reach !== null && (!target || reach < target.dist)) rides.mount();
+        else if (target?.type === 'friend') s.friends!.passenger!.board(target.friend);
+        else if (target?.type === 'patrol') {
+          if (target.passenger) s.economy?.say('Поліцейська машина замкнена');
+          else void boardOnce(() => attemptPatrol(s, target.patrol, aftermath));
+        } else if (target?.type === 'bus') {
+          if (target.passenger) buses.boardPassenger(target.bus);
+          else void enterBus(target.bus);
+        } else if (target?.type === 'car') {
+          if (target.passenger) passenger.board(target.car);
+          else void enter(target.car);
+        } else if (s.onFoot() && !s.walker!.aloft() && boating.near(s.current!.x, s.current!.z))
           boating.board();
         // The start car failed to load: G tries again.
         else if (!s.drive && s.walker && s.params.startInCar) void start();

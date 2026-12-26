@@ -1,5 +1,6 @@
 // Painting on a picture of the car in metres: grilles, seams, badges and livery stay crisp there,
 // where thin triangles would shimmer and crack.
+import { ATLAS_SURFACE } from '../../../src/traffic/car-parts';
 import { blank, drawScaled, type Pixels } from '../image';
 import { distanceToLine, type Point } from '../picture-tools';
 
@@ -57,6 +58,9 @@ export class Canvas {
       ) {
         if (!inside([x + 0.5, y + 0.5])) continue;
         const at = (y * width + x) * 4;
+        // Fixed trim, lamps, badges and livery keep their own colour. A translucent
+        // dark seam still shades the paint underneath.
+        if (opacity >= 0.85) data[at + 3] = Math.round(255 * ATLAS_SURFACE.plain);
         for (let c = 0; c < 3; c++)
           data[at + c] = data[at + c]! * (1 - opacity) + ink[c]! * opacity;
       }

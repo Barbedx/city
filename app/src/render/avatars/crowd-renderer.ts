@@ -1,4 +1,5 @@
 // Draws the crowd: one row of the bone texture per person or animal, one index list for everybody.
+import type { BaseTexture } from '@babylonjs/core/Materials/Textures/baseTexture';
 import { Constants } from '@babylonjs/core/Engines/constants';
 import type { ThinEngine } from '@babylonjs/core/Engines/thinEngine';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
@@ -35,6 +36,7 @@ export interface CrowdRenderer {
     look: { palette: readonly number[]; pattern: number; patternColor: number },
     shape: { heightM: number; chestM: number },
   ): void;
+  setArt(texture: BaseTexture | null): void;
   setGround(row: number, x: number, y: number, z: number, radiusM: number): void;
   uploadRows(from: number, to: number): void;
   /** The index list is rebuilt between `beginList` and `endList`. */
@@ -96,7 +98,7 @@ export function createCrowdRenderer(
   const material = new StandardMaterial(name, scene);
   material.specularColor = Color3.Black();
   material.backFaceCulling = false;
-  new CrowdPlugin(material, { geometry, rows: rowTexture });
+  const plugin = new CrowdPlugin(material, { geometry, rows: rowTexture });
 
   let list = new Uint32Array(FIRST_INDEX_CAPACITY);
   let count = 0;
@@ -117,6 +119,7 @@ export function createCrowdRenderer(
       rows[at + PRINT_TEXEL * 4 + 2] = 1 / heightM;
       rows[at + PRINT_TEXEL * 4 + 3] = chestM;
     },
+    setArt: texture => plugin.setArt(texture),
     setGround(row, x, y, z, radiusM) {
       const at = row * ROW_FLOATS + GROUND_TEXEL * 4;
       rows[at] = x;

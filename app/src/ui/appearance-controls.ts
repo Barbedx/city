@@ -11,16 +11,18 @@ import {
   type PlayerLook,
 } from '../render/avatars/player-look';
 import {
-  BACKS,
-  GLASSES,
   HAIR_TONES,
   HAT_TONES,
+  ITEM_NAMES,
   PLAYER_BODIES,
   PLAYER_BODY_KEYS,
+  type WardrobeLane,
 } from '../render/avatars/player-wardrobe';
+import { civilianLettering, type ArtSlot } from '../render/avatars/wardrobe-art';
+import { artControls, colorField } from './appearance-art-controls';
 
 const NAMES: Record<string, string> = {
-  youth: 'Юнак', girl13: 'Дівчина', boy: 'Хлопчик', girl: 'Дівчинка',
+  youth: 'Юнак', girl13: 'Дівчина', boy: 'Хлопчик', girl: 'Дівчинка', man: 'Чоловік', woman: 'Жінка',
   tee: 'Футболка', hoodie: 'Худі', oversize: 'Оверсайз', longsleeve: 'Лонгслів',
   jacket: 'Куртка', shirt: 'Сорочка',
   jeans: 'Джинси', baggy: 'Широкі', cargo: 'Карго', sweatpants: 'Спортивні', shorts: 'Шорти',
@@ -39,7 +41,7 @@ const PRINT_NAMES = [
   'Без малюнка', 'Зірка', 'Серце', 'Блискавка', 'Котик', 'Усмішка', '67', 'Смужки', 'Вишивка',
 ]; // prettier-ignore
 
-type NameLane = 'body' | 'top' | 'bottom' | 'shoes' | 'hair' | 'hat' | 'glasses' | 'back';
+type NameLane = 'body' | WardrobeLane;
 type IndexLane = 'shirt' | 'pants' | 'skin' | 'hairTone' | 'hatTone' | 'print';
 
 function button(text: string, pressed: boolean | null, onClick: () => void): HTMLButtonElement {
@@ -72,9 +74,11 @@ export function createLookControls(
   const element = document.createElement('div');
   let look = initial;
   let tab = 0;
+  let artSlot: ArtSlot = 'top';
+  let artNotice = '';
 
   const choose = (next: PlayerLook): void => {
-    look = next;
+    look = normalizeLook(next);
     draw();
     onChange(look);
   };
@@ -83,7 +87,7 @@ export function createLookControls(
       label,
       items.map(item =>
         // Another body may not have the clothes: normalizing replaces what it lacks.
-        button(NAMES[item] ?? item, look[lane] === item, () =>
+        button(NAMES[item] ?? ITEM_NAMES[item] ?? item, look[lane] === item, () =>
           choose(normalizeLook({ ...look, [lane]: item })),
         ),
       ),
@@ -92,7 +96,19 @@ export function createLookControls(
     group(
       label,
       tones.map((tone, index) => {
-        const swatch = button('', look[lane] === index, () => choose({ ...look, [lane]: index }));
+        const key =
+          lane === 'shirt'
+            ? 'top'
+            : lane === 'pants'
+              ? 'bottom'
+              : lane === 'hairTone'
+                ? 'hair'
+                : null;
+        const swatch = button('', look[lane] === index && !(key && look.dyes?.[key]), () => {
+          const dyes = { ...look.dyes };
+          if (key) delete dyes[key];
+          choose({ ...look, [lane]: index, dyes });
+        });
         swatch.className = 'bell-appearance__swatch';
         swatch.style.background = tone;
         swatch.setAttribute('aria-label', `${label} ${index + 1}`);
@@ -107,6 +123,40 @@ export function createLookControls(
       button('Випадково', null, () => choose(randomLook())),
     ]);
 
+  const dye = (label: string, lane: WardrobeLane, fallback: string): HTMLElement =>
+    colorField(label, look.dyes?.[lane] ?? fallback, color =>
+      choose({ ...look, dyes: { ...look.dyes, [lane]: color } }),
+    );
+  const lane = (label: string, key: WardrobeLane, defaultColor: string): HTMLElement[] => [
+    names(label, key, PLAYER_BODIES[look.body].items[key]),
+    ...(look[key] === 'none'
+      ? []
+      : [
+          dye(
+            key === 'glasses' ? 'Колір оправи' : `Колір · ${label.toLocaleLowerCase('uk')}`,
+            key,
+            defaultColor,
+          ),
+          colorField(
+            key === 'glasses' ? 'Колір лінз' : `Деталі · ${label.toLocaleLowerCase('uk')}`,
+            look.trims?.[key] ??
+              (key === 'glasses' ? '#dfe8ee' : (look.dyes?.[key] ?? defaultColor)),
+            color => choose({ ...look, trims: { ...look.trims, [key]: color } }),
+          ),
+        ]),
+  ];
+  const glassOpacity = (): HTMLElement => {
+    const label = document.createElement('label');
+    label.className = 'bell-appearance__field';
+    const input = document.createElement('input');
+    input.type = 'range';
+    input.max = '100';
+    input.value = String(look.glassOpacity ?? (look.trims?.glasses ? 80 : 14));
+    input.addEventListener('change', () => choose({ ...look, glassOpacity: input.valueAsNumber }));
+    label.append('Непрозорість лінз', input);
+    return label;
+  };
+
   const TABS: readonly [name: string, rows: () => HTMLElement[]][] = [
     [
       'Хто',
@@ -118,37 +168,73 @@ export function createLookControls(
     ],
     [
       'Одяг',
-      () => {
-        const { tops, bottoms, shoes } = PLAYER_BODIES[look.body];
-        return [
-          names('Верх', 'top', tops),
-          colors('Колір верху', 'shirt', APPEARANCE_SHIRTS),
-          group(
-            'Малюнок',
-            PRINT_NAMES.map((name, index) =>
-              button(name, look.print === index, () => choose({ ...look, print: index })),
-            ),
-          ),
-          names('Низ', 'bottom', bottoms),
-          colors('Колір низу', 'pants', APPEARANCE_PANTS),
-          names('Взуття', 'shoes', shoes),
-        ];
-      },
+      () => [
+        ...lane('Верх', 'top', APPEARANCE_SHIRTS[look.shirt]!),
+        colors('Палітра верху', 'shirt', APPEARANCE_SHIRTS),
+        ...lane('Верхній одяг', 'outer', APPEARANCE_SHIRTS[look.shirt]!),
+        ...lane('Низ', 'bottom', APPEARANCE_PANTS[look.pants]!),
+        colors('Палітра низу', 'pants', APPEARANCE_PANTS),
+        ...lane('Взуття', 'shoes', '#f2f0ea'),
+        ...(look.shoes === 'none'
+          ? []
+          : [
+              colorField('Підошва', look.shoeSole ?? '#f2f0ea', shoeSole =>
+                choose({ ...look, shoeSole }),
+              ),
+              colorField('Шнурки', look.shoeLaces ?? '#f2f0ea', shoeLaces =>
+                choose({ ...look, shoeLaces }),
+              ),
+            ]),
+      ],
     ],
     [
       'Зачіска',
       () => [
         names('Зачіска', 'hair', PLAYER_BODIES[look.body].hairs),
         colors('Колір волосся', 'hairTone', HAIR_TONES),
+        dye('Свій колір волосся', 'hair', HAIR_TONES[look.hairTone]!),
       ],
     ],
     [
       'Речі',
       () => [
-        names('На голову', 'hat', PLAYER_BODIES[look.body].hats),
-        names('Окуляри', 'glasses', GLASSES),
-        names('На спину', 'back', BACKS),
-        colors('Колір речей', 'hatTone', HAT_TONES),
+        ...lane('На голову', 'hat', HAT_TONES[look.hatTone]!),
+        ...lane('Окуляри', 'glasses', '#23262d'),
+        ...(look.glasses === 'none' ? [] : [glassOpacity()]),
+        ...lane('На спину', 'back', HAT_TONES[look.hatTone]!),
+        ...lane('Сумка', 'bag', HAT_TONES[look.hatTone]!),
+        ...lane('Рукавички', 'gloves', '#23262d'),
+        ...lane('На шию', 'neck', HAT_TONES[look.hatTone]!),
+        ...lane('Маска', 'mask', '#23262d'),
+        colors('Спільна палітра речей', 'hatTone', HAT_TONES),
+      ],
+    ],
+    [
+      'Принти',
+      () => [
+        ...artControls(
+          look,
+          artSlot,
+          next => {
+            artSlot = next;
+            artNotice = '';
+            draw();
+          },
+          art => {
+            artNotice = [art.frontText, art.backText].some(
+              text => text.trim() && !civilianLettering(text),
+            )
+              ? 'Цей напис недоступний у цивільному гардеробі.'
+              : '';
+            choose({ ...look, art: { ...look.art, [artSlot]: art } });
+          },
+        ),
+        group(
+          'Малюнки City на верх',
+          PRINT_NAMES.map((name, index) =>
+            button(name, look.print === index, () => choose({ ...look, print: index })),
+          ),
+        ),
       ],
     ],
   ];
@@ -165,6 +251,13 @@ export function createLookControls(
       ),
     );
     element.replaceChildren(tabs, ...TABS[tab]![1]());
+    if (TABS[tab]![0] === 'Принти' && artNotice) {
+      const notice = document.createElement('p');
+      notice.className = 'bell-appearance__label';
+      notice.setAttribute('role', 'status');
+      notice.textContent = artNotice;
+      tabs.after(notice);
+    }
   }
   draw();
   return element;

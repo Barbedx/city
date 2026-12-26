@@ -146,7 +146,12 @@ card, gets the classic town, and the diagnostics say why (`app/page-support.ts`)
 - The player is drawn by the same renderer with one row and a finer cut of the body:
   `render/avatars/player-figure.ts`, moved by `player-motion.ts` and dressed by `player-outfit.ts` from the
   look of the editor (`player-look.ts`, choices in `player-wardrobe.ts`). `public/people/player/<body>.bin` is
-  fetched when the body is first seen, so first person and driving never pay for it.
+  fetched when the body is first seen, so first person and driving never pay for it. The editor
+  offers the Humans wardrobe for each age, including coats, bags, dyes, trim, prints and patterns.
+  Civilian looks are validated on load, in replays and when received from friends. Older room
+  servers still receive the base look, while a room advertising wardrobe art also gets the dyes and artwork.
+  Eyewear stores the frame color in `dyes.glasses`, the lens tint in `trims.glasses` and lens
+  opacity in `glassOpacity` (0–100).
 - Everybody shares `clips.bin`; `moves.bin` (blows, falls, car scenes, dances) follows once a body is there.
   `player-jump.ts` plays the jump by the walker's vertical speed: a crouch, the flight, bent knees, or a leap from
   a run. `player-motion.ts` plays single moves (`act`) and holds a moment of a clip for a scene (`hold`).
@@ -160,14 +165,18 @@ card, gets the classic town, and the diagnostics say why (`app/page-support.ts`)
   to the nose. `app/car-exit.ts` reverses the boarding motion if the driver’s landing is clear. Forced exits
   and blocked landings keep the safe placement chosen by `drive/onfoot.ts`.
 - `app/brawl.ts` turns a click or tap on somebody into a run-up and a blow; `render/pedestrian-deeds.ts` is what
-  they do about it (stagger, fall, hit back, scold, run). Only grown men and women are ever hit, only the two
-  older bodies of the player hit and pull (`playsRough`); for everybody else it is a loud «Бу!».
+  they do about it (stagger, fall, hit back, scold, run). Only grown men and women are ever hit, only the older bodies of the player hit and pull (`playsRough`); for everybody else it is a loud «Бу!».
 - `app/emotes.ts` and `ui/emotes-panel.ts` are the panel of moves (E, or «Рухи» on touch). A new one is a line in
   `EMOTES` and, when it is not baked yet, in `tools/people/humans/export.py`.
 - Bodies, clothes and motions are baked from a checkout of Humans by
-  `HUMANS=<checkout> bun tools/people/crowd/bake.ts` (`--keep <dir>`, then `preview-cast.ts <dir> <file.ppm>`
-  draws them without a browser). `cast.ts` says who is baked, with which face and wardrobe; a new item also
-  goes to `crowd-wardrobe.ts` or `player-wardrobe.ts`. Run it after changing anything in `tools/people/`.
+  `HUMANS=<checkout> bun tools/people/crowd/bake.ts` from `app/`. When updating Humans, first run
+  `HUMANS=<checkout> bun tools/people/crowd/wardrobe-catalog.ts` to refresh the item lists, Ukrainian
+  labels and canvas artwork. Use `bake.ts --wardrobe-only` to keep the motion files and `--keep <dir>`
+  to retain intermediate meshes. `cast.ts` selects the crowd's smaller wardrobes and bakes all the
+  editor choices. `preview-cast.ts <dir> <file.ppm>` draws the baked bodies without a browser.
+  City uses its own packed meshes and animation clips. The Humans `high` and `ultra` live
+  motion and the morph animation in its standalone `_mid` and `_low` GLBs require an integration
+  in the City exporter and renderer.
 - `traffic/traffic-walker.ts` stops cars about 1.5 m before a player on foot.
 - `drive/impact-geometry.ts` checks contact by the relative motion inside a frame, so a teleporting
   vehicle never hits anybody. `app/city-impacts.ts` decides the consequence: a car knocks the player down

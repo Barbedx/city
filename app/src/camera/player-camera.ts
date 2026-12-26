@@ -308,6 +308,7 @@ export function createPlayerCamera(scene: Scene) {
     setLook(next: PlayerLook) {
       body.setLook(next);
     },
+    setServiceUniform: body.setServiceUniform,
     /** Whether the own body is loaded and shown. */
     bodyReady: body.ready,
     get: () => ({

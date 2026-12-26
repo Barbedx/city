@@ -15,6 +15,7 @@ import { createCarMotion, type CarMotion } from './car-motion';
 export interface CarBodySize {
   kind: CarKind;
   role?: CarModelSpec['role'];
+  paint?: CarModelSpec['paint'];
   length: number;
   width: number;
   height: number;
@@ -78,7 +79,7 @@ export function createCarBodies(scene: Scene): CarBodies {
   return {
     adopt(mesh, size, paint, model) {
       const look = new Float32Array([
-        packPaint(lacquerOf(paint, size.role)),
+        packPaint(lacquerOf(paint, size.role, size.paint)),
         0,
         0,
         packLamps(true, 0, 0),
