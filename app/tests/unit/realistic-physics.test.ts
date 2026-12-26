@@ -85,6 +85,27 @@ describe('the realistic car keeps the figures of its table', () => {
     }
   });
 
+  test('more weight with the same power delays acceleration and turn-in', () => {
+    const base = CAR_SPECS.jetta!;
+    const loaded = { ...base, mass: base.mass + 400 };
+    expect(secondsTo(loaded, 100)).toBeGreaterThan(secondsTo(base, 100) * 1.2);
+    const turn = (spec: CarSpec) => {
+      const { state, input } = car(spec, { steer: 1 }, 12);
+      for (let i = 0; i < 20; i++) stepVehicle(state, input, DT);
+      return Math.abs(state.yawRate);
+    };
+    expect(turn(loaded)).toBeLessThan(turn(base));
+  });
+
+  test('braking uses some of the grip available to turn', () => {
+    const turn = (throttle: number) => {
+      const { state, input } = car(CAR_SPECS.jetta!, { steer: 1, throttle }, 20);
+      for (let i = 0; i < 30; i++) stepVehicle(state, input, DT);
+      return Math.abs(state.yawRate);
+    };
+    expect(turn(-1)).toBeLessThan(turn(0) * 0.6);
+  });
+
   test('sprint within 3 %', () => {
     for (const [id, spec] of ALL) {
       const [kmh, seconds] = spec.sprint;

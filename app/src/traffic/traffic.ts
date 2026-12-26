@@ -50,6 +50,7 @@ export interface TrafficCarInfo {
 
 /** A car's footprint over the last step; `index` names it for `crash` and `take`. */
 export interface TrafficBody extends MovingBody {
+  model?: string;
   index?: number;
 }
 
@@ -340,6 +341,7 @@ export function createTraffic(
         if (Math.abs(car.x - x) > radius || Math.abs(car.z - z) > radius) continue;
         copyPose(car, nearby.to);
         copyPose(sweeps[i]!.from, nearby.from);
+        nearby.model = spec.id;
         nearby.length = spec.length;
         nearby.width = spec.width;
         nearby.height = spec.height;

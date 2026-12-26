@@ -131,12 +131,15 @@ void main() {
   if (painted) {
     albedo = texel.rgb * vTint.rgb * vPaint.rgb;
     coat = 1.0;
-    rough = 0.55;
+    // Subtle edge tint in the base coat and a tighter reflection along the shoulder.
+    float graze = 1.0 - clamp(dot(N,V),0.0,1.0);
+    albedo *= 1.0 - 0.23 * graze * graze;
+    rough = 0.46;
     if (vPaint.a > 0.5) {
       // Flakes under the lacquer: the sheet itself answers the light from one side.
       f0 = albedo * 0.5 + 0.02;
       albedo *= 0.6;
-      rough = 0.5;
+      rough = 0.41;
     }
   } else if (pane) {
     coat = 1.6;
@@ -266,6 +269,17 @@ void main() {
 #endif
     light = inside * mix(vec3(0.62, 0.7, 0.66), vec3(0.3), step(0.8, fract(seed * 0.27)));
 #endif
+    // A graduated sun strip at the top of the windscreen, fine heater wires in rear glass.
+    float paneY = (vLocal.y - vBoxMin.y) / max(vBoxMax.y - vBoxMin.y, 0.01);
+    vec3 paneNormal = cross(dFdx(vLocal.xyz), dFdy(vLocal.xyz));
+    float forward = smoothstep(0.25, 0.72, abs(paneNormal.z) / max(length(paneNormal), 1e-10));
+    if (vLocal.z < 0.0)
+      light *= mix(vec3(1.0), vec3(0.42, 0.63, 0.71), forward * smoothstep(0.72, 0.98, paneY));
+    else {
+      float line = abs(fract(vLocal.y * 22.0) - 0.5);
+      float wire = (1.0 - smoothstep(0.01, 0.075, line)) * (1.0 - smoothstep(0.003,0.017,fwidth(vLocal.y)));
+      light *= 1.0 - wire * forward * 0.43;
+    }
     light = mix(light, vec3(0.5) * (ambient + sun * 0.3), worn * 0.7);
   } else {
     light = albedo * (ambient * shade + sun * lit + lampLight(P, N));

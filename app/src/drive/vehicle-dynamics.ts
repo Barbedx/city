@@ -3,7 +3,7 @@
 // body can point away from where it travels. Every rate is integrated in closed form or slewed
 // linearly: 30 and 144 frames per second give the same drive.
 import type { Handling } from './handling';
-import type { RealCar } from './realistic';
+import { driveAcceleration, type RealCar } from './realistic';
 import type { Traction } from './traction';
 
 export interface VehicleInput {
@@ -60,8 +60,6 @@ const MAX_SOFT_SLOWING_MPS2 = 9;
 const REVERSE_BELOW_MPS = 0.2;
 /** Coasting loss, 1/s. */
 const DRAG_PER_S = 0.7;
-/** Realistic coasting: air drag per (m/s)², 1/m. */
-const AIR_PER_M = 0.0005;
 /** Realistic ground below this share of the dry brake counts as slippery. */
 const SLICK_BELOW = 0.6;
 /** Realistic keys turn the wheel slower the faster the car goes: half as fast at this speed. */
@@ -170,22 +168,37 @@ function stepEngine(s: VehicleState, input: VehicleInput, dt: number): void {
     else {
       // Past the top speed (nitro released) the same formula slows the car down smoothly.
       const engine = handbrake ? HANDBRAKE_ENGINE : 1;
-      let pull = nitro ? NITRO_ACCEL_MPS2 : boost ? BOOST_ACCEL_MPS2 : ACCEL_MPS2;
-      let share = input.handling?.accel ?? 1;
+      const pedal = throttle * engine * (traction?.accel ?? 1);
       if (real && !nitro) {
-        pull = real.pull;
-        share = 1;
+        const accel = driveAcceleration(real, s.speed, pedal, traction?.grip ?? 1);
+        // The limiter cuts thrust. A lower limit on soft ground must never snap the speed down.
+        const limit = Math.max(top, s.speed - MAX_SOFT_SLOWING_MPS2 * dt);
+        s.speed = clamp(s.speed + accel * dt, 0, limit);
+      } else {
+        const pull = nitro ? NITRO_ACCEL_MPS2 : boost ? BOOST_ACCEL_MPS2 : ACCEL_MPS2;
+        const accel = pedal * pull * (input.handling?.accel ?? 1);
+        s.speed += Math.max(accel * (1 - s.speed / top), -MAX_SOFT_SLOWING_MPS2) * dt;
       }
-      let accel = throttle * pull * engine * (traction?.accel ?? 1) * share;
-      // Wheelspin: the driven wheels put down no more than the ground holds.
-      if (real && !nitro) accel = Math.min(accel, real.wheels * (traction?.grip ?? 1));
-      // Soft ground slows a fast car firmly, not like a wall.
-      s.speed += Math.max(accel * (1 - s.speed / top), -MAX_SOFT_SLOWING_MPS2) * dt;
     }
   } else if (throttle < 0) {
     if (s.speed > REVERSE_BELOW_MPS) s.speed = Math.max(0, s.speed + throttle * brake * dt);
-    else if (!handbrake) s.speed = s.speed - REVERSE_ACCEL_MPS2 * dt;
-  } else if (real) s.speed = approach(s.speed, 0, (real.coast + AIR_PER_M * s.speed ** 2) * dt);
+    else if (!handbrake) {
+      const reverse = real
+        ? clamp(
+            driveAcceleration(
+              real,
+              Math.abs(s.speed),
+              -throttle * (traction?.accel ?? 1),
+              traction?.grip ?? 1,
+            ),
+            0,
+            REVERSE_ACCEL_MPS2,
+          )
+        : REVERSE_ACCEL_MPS2;
+      s.speed -= reverse * dt;
+    }
+  } else if (real)
+    s.speed = approach(s.speed, 0, (real.coast + (real.drag * s.speed ** 2) / real.mass) * dt);
   else s.speed *= Math.exp(-DRAG_PER_S * dt);
   if (traction) s.speed *= Math.exp(-traction.drag * dt);
   if (handbrake) s.speed = approach(s.speed, 0, HANDBRAKE_MPS2 * dt);
@@ -216,6 +229,7 @@ function stepSlide(s: VehicleState, input: VehicleInput, dt: number): void {
 
 /** One step: changes the velocity and the heading; the caller moves the car and collides it. */
 export function stepVehicle(s: VehicleState, input: VehicleInput, dt: number): void {
+  const before = s.speed;
   stepEngine(s, input, dt);
   const centring = input.steer * s.steer <= 0 && s.steer !== 0;
   const { real } = input;
@@ -232,12 +246,18 @@ export function stepVehicle(s: VehicleState, input: VehicleInput, dt: number): v
   const steered = real
     ? along / real.radius
     : TURN_RATE * (input.handling?.turn ?? 1) * Math.min(1, along / TURN_FULL_MPS);
+  // Combined tyre forces: a hard stop or a powered launch leaves less grip for turning.
+  if (real && dt > 0 && !input.handbrake && !input.nitro) {
+    const budget = input.throttle < 0 && before > 0 ? real.brake : real.lateral;
+    const used = Math.abs(s.speed - before) / (dt * budget * Math.max(holds, 0.01));
+    holds *= Math.sqrt(1 - Math.min(used * used, 0.95));
+  }
   const held = Math.min(steered, ((real ? real.lateral : TURN_GRIP_MPS2) * holds) / along);
   const holdRate = along > 0 ? -s.steer * forwards * held : 0;
   const wide = clamp(SLIDE_FULL_MPS / Math.max(travelSpeed(s), 1), SLIDE_WIDEST, 1);
   const slideRate = -(s.steer * SLIDE_TURN_RATE + slipAngle(s) * SLIDE_ALIGN_PER_S) * wide;
   const wanted = holdRate + (slideRate - holdRate) * s.slide;
-  s.yawRate += (wanted - s.yawRate) * (1 - Math.exp(-YAW_FOLLOW_PER_S * dt));
+  s.yawRate += (wanted - s.yawRate) * (1 - Math.exp(-(real?.yawFollow ?? YAW_FOLLOW_PER_S) * dt));
 
   // The body turns, the momentum does not: part of the speed becomes sideways motion.
   const turn = s.yawRate * dt;

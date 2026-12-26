@@ -18,7 +18,10 @@ describe.each(specs.map(spec => [spec.id, spec] as const))('%s', (id, spec) => {
     const { file, wheels, length, width, height } = spec;
     const glb = await Bun.file(`${root}/${file}`).arrayBuffer();
     const { levels: bodies, picture } = readCarFile(await decodeMeshoptGlb(glb, MeshoptDecoder));
-    const levels = bodies.map((body, i) => (wheels ? withWheels(body, wheels, i) : body));
+    const levels = bodies.map((body, i) =>
+      wheels ? withWheels(body, wheels, i, undefined, id) : body,
+    );
+    expect(levels[0]!.normals.every(Number.isFinite)).toBe(true);
     const car = packCar(levels, {
       id,
       size: { length, width, height },
