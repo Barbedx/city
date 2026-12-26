@@ -1,5 +1,7 @@
 # World
 
+[Agent guide](AGENTS.md) · [Task index](agent.json) · [llms.txt](llms.txt)
+
 Map contracts and district review for [City](https://github.com/vovche/city).
 
 - [Road review pilot](map/review/README.md) — compare two editor sessions, check adjacent districts, export SVG.
