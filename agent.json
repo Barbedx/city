@@ -26,7 +26,8 @@
       "index.html",
       "playground/style.css",
       "playground/viewer.js",
-      "playground/scene.js"
+      "playground/scene.js",
+      "playground/wheels.js"
     ]
   },
   "generated": [

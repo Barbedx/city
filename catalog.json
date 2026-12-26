@@ -840,20 +840,20 @@
       },
       "asset": {
         "file": "jetta.glb",
-        "bytes": 68872,
-        "sha256": "06e2268030f5218243a0c36691cd2641530f12af88243f234dff6eb0b808e04b",
+        "bytes": 146536,
+        "sha256": "cd31a248f0f4bf2a261010807f4d6a9a34e6aa9113fddf957bab169dedff2d0c",
         "lod": [
           {
             "level": 0,
-            "triangles": 3620
+            "triangles": 9588
           },
           {
             "level": 1,
-            "triangles": 3620
+            "triangles": 4500
           },
           {
             "level": 2,
-            "triangles": 1500
+            "triangles": 1499
           }
         ],
         "paintSrgb": [
@@ -931,16 +931,16 @@
       },
       "asset": {
         "file": "inster.glb",
-        "bytes": 66348,
-        "sha256": "dc0a77f9709493f294777386e02678e71cb975ecac51d6b420d7e3c6db31c772",
+        "bytes": 123932,
+        "sha256": "fbc85d9e592a768f892553585cb0b69e209c94befc6f5f6602220850dca113da",
         "lod": [
           {
             "level": 0,
-            "triangles": 3428
+            "triangles": 7704
           },
           {
             "level": 1,
-            "triangles": 3428
+            "triangles": 4500
           },
           {
             "level": 2,
@@ -1023,16 +1023,16 @@
       },
       "asset": {
         "file": "enyaq.glb",
-        "bytes": 76780,
-        "sha256": "c28ad24f67a35f484f87f2a9616e5451f45c1467c62141a2a7cb3c30ac3d0079",
+        "bytes": 138744,
+        "sha256": "08be8fd3c1f0a4428f1b754c2a000cfcb2b49fee60adda52744d7a8fc860d476",
         "lod": [
           {
             "level": 0,
-            "triangles": 4108
+            "triangles": 8936
           },
           {
             "level": 1,
-            "triangles": 4108
+            "triangles": 4500
           },
           {
             "level": 2,
@@ -1115,20 +1115,20 @@
       },
       "asset": {
         "file": "jimny.glb",
-        "bytes": 67108,
-        "sha256": "b7fac3db3dc65e774d15d7ac7cf52ce15f2933766398fb985dc0c69b50e693ad",
+        "bytes": 116632,
+        "sha256": "1c7875b27b20bf8f7c283c2d322ec037754f2c936688559edfddd1c3871d1c48",
         "lod": [
           {
             "level": 0,
-            "triangles": 3570
+            "triangles": 7342
           },
           {
             "level": 1,
-            "triangles": 3570
+            "triangles": 4499
           },
           {
             "level": 2,
-            "triangles": 1499
+            "triangles": 1500
           }
         ],
         "paintSrgb": [
@@ -1207,16 +1207,16 @@
       },
       "asset": {
         "file": "microlino.glb",
-        "bytes": 50928,
-        "sha256": "bab36a0925af3cd35d76639c61f2c03f32303352615d0448152f0fc30940f7fc",
+        "bytes": 103792,
+        "sha256": "1dc7297ab61d81b43d74588a5acd3fedaf0a2cd9931844dc5a6d9bc41bd04e02",
         "lod": [
           {
             "level": 0,
-            "triangles": 2272
+            "triangles": 5508
           },
           {
             "level": 1,
-            "triangles": 2272
+            "triangles": 4499
           },
           {
             "level": 2,
@@ -1299,16 +1299,16 @@
       },
       "asset": {
         "file": "smart.glb",
-        "bytes": 57424,
-        "sha256": "9c2fcd8342fe0b7b96a8c27f2c236dea2f80c808e2731d8f49d06df100576558",
+        "bytes": 112316,
+        "sha256": "e130437262e747dcde1a4d1c87c9f794a63786ceeefbb41b8245fddfbd243055",
         "lod": [
           {
             "level": 0,
-            "triangles": 2432
+            "triangles": 6044
           },
           {
             "level": 1,
-            "triangles": 2432
+            "triangles": 4499
           },
           {
             "level": 2,
@@ -1391,16 +1391,16 @@
       },
       "asset": {
         "file": "octavia-combi.glb",
-        "bytes": 71848,
-        "sha256": "442f8c5a7353d3d668eba4a2c390ef0fd260f1f7c92bdf9ed784e7741ef9edef",
+        "bytes": 134040,
+        "sha256": "b4b4d63c7c16eeab29a9c0f5fc5fbcafc58a49b4be6228c7a9157ff6e853c3a9",
         "lod": [
           {
             "level": 0,
-            "triangles": 3772
+            "triangles": 8408
           },
           {
             "level": 1,
-            "triangles": 3772
+            "triangles": 4500
           },
           {
             "level": 2,
@@ -1482,16 +1482,16 @@
       },
       "asset": {
         "file": "passat-b3.glb",
-        "bytes": 68908,
-        "sha256": "1181eef678f9d0bd51be0f81e429986cca0d4bbf05dd5e4853e06d3ca342cd72",
+        "bytes": 125124,
+        "sha256": "6e9a4e1adf6998e2c1e0a5dca1676cacedeea263c941b8e48bce55ced8a570bb",
         "lod": [
           {
             "level": 0,
-            "triangles": 3748
+            "triangles": 8000
           },
           {
             "level": 1,
-            "triangles": 3748
+            "triangles": 4500
           },
           {
             "level": 2,
@@ -1572,16 +1572,16 @@
       },
       "asset": {
         "file": "police-duster.glb",
-        "bytes": 79768,
-        "sha256": "4d3a672f02c24dd776111d9efe8e79083ca4f42c1068bf06dd02e187592262b0",
+        "bytes": 142972,
+        "sha256": "0514534532b811c27ea8fc2610361c6a009e23f9e7947f73fe1cbc4812bf649b",
         "lod": [
           {
             "level": 0,
-            "triangles": 3656
+            "triangles": 8256
           },
           {
             "level": 1,
-            "triangles": 3656
+            "triangles": 4500
           },
           {
             "level": 2,
@@ -1663,20 +1663,20 @@
       },
       "asset": {
         "file": "police-corolla.glb",
-        "bytes": 78824,
-        "sha256": "e409e2469f9a22b1c53b334749a4ca3bfc4888c36782e888b4def5884cae9c00",
+        "bytes": 147772,
+        "sha256": "0e296641d931eb22dd377f4d983aa86f963e52ca0bfaf372d80b5908f3b23976",
         "lod": [
           {
             "level": 0,
-            "triangles": 3640
+            "triangles": 8520
           },
           {
             "level": 1,
-            "triangles": 3640
+            "triangles": 4499
           },
           {
             "level": 2,
-            "triangles": 1500
+            "triangles": 1499
           }
         ],
         "paintSrgb": [

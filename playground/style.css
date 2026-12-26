@@ -123,7 +123,7 @@ button:hover,
 select:hover {
   border-color: #78869c;
 }
-button[aria-pressed="true"],
+button[aria-pressed='true'],
 #download {
   background: #ff875c;
   color: #16181e;
@@ -143,22 +143,22 @@ aside > label {
   gap: 12px;
 }
 #paints button,
-input[type="color"] {
+input[type='color'] {
   width: 28px;
   height: 28px;
   border-radius: 50%;
   padding: 0;
   cursor: pointer;
 }
-#paints button[aria-pressed="true"] {
+#paints button[aria-pressed='true'] {
   outline: 2px solid #ff875c;
   outline-offset: 3px;
 }
-input[type="color"] {
+input[type='color'] {
   border: none;
   background: transparent;
 }
-input[type="checkbox"] {
+input[type='checkbox'] {
   accent-color: #ff875c;
 }
 hr {
@@ -224,7 +224,7 @@ footer {
   }
 }
 #stage::after {
-  content: "";
+  content: '';
   position: absolute;
   inset: 0;
   pointer-events: none;
@@ -244,7 +244,7 @@ footer {
 .caption {
   text-shadow: 0 2px 10px #0006;
 }
-.toolbar button[aria-pressed="false"],
+.toolbar button[aria-pressed='false'],
 #reset {
   background: #121720df;
   border-color: #ffffff38;
@@ -299,7 +299,7 @@ legend {
 #time button:hover {
   background: #2b313b;
 }
-#time button[aria-pressed="true"] {
+#time button[aria-pressed='true'] {
   background: #ff875c;
   color: #19191c;
 }
@@ -334,4 +334,22 @@ legend {
   .toolbar button {
     padding: 9px;
   }
+}
+.paint-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+#factory {
+  font-size: 12px;
+  background: none;
+  border: 0;
+  color: #ff9966;
+  padding: 4px 0;
+}
+#factory:disabled {
+  color: #95a0b0;
+  cursor: default;
 }
