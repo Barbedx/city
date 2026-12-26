@@ -6,7 +6,16 @@ import { Color3, Color4 } from '@babylonjs/core/Maths/math.color';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { mountHud } from './ui/hud-regions';
 import './ui/hud-regions.css';
-import { decode, groundAt, keyAt, tileM, type Index, type Point, type Tile } from './poltava';
+import {
+  decode,
+  groundAt,
+  keyAt,
+  surfaceAt,
+  tileM,
+  type Index,
+  type Point,
+  type Tile,
+} from './poltava';
 
 // One continuous survey world: Poltava, Okhtyrka and Sumy share the Okhtyrka origin, so their
 // 1 km tiles and routes join without any transform. The route runs Poltava → origin → Sumy.
@@ -150,15 +159,35 @@ export async function corridor(canvas: HTMLCanvasElement) {
     return Math.atan2(b[0] - a[0], b[1] - a[1]);
   };
 
+  const params = new URLSearchParams(location.search);
+  const km = Number(params.get('km'));
+  // `?x=&z=` starts at a world point; the nearest route distance sets the W/S position.
+  const at =
+    params.has('x') && params.has('z') ? [Number(params.get('x')), Number(params.get('z'))] : null;
+  const nearest = (u: number, v: number) => {
+    let best = 0,
+      bestD = Infinity;
+    route.forEach((p, i) => {
+      const d = Math.hypot(p[0] - u, p[1] - v);
+      if (d < bestD) {
+        bestD = d;
+        best = distances[i]!;
+      }
+    });
+    return best;
+  };
   // `?km=` starts at that distance from the Poltava end of the route (default: Okhtyrka).
-  const km = Number(new URLSearchParams(location.search).get('km'));
-  let m = Number.isFinite(km) && km >= 0 ? clamp(km * 1000) : originM,
-    [x, z] = point(m),
+  let m = at
+      ? nearest(at[0]!, at[1]!)
+      : Number.isFinite(km) && km >= 0
+        ? clamp(km * 1000)
+        : originM,
+    [x, z] = at ? [at[0]!, at[1]!] : point(m),
     yaw = bearing(m),
-    height = 110;
+    height = Number(params.get('h')) || 110;
   const terrain = (u: number, v: number) => {
     const tile = loaded.get(keyAt(u, v));
-    return tile && groundAt(tile.ground, u, v);
+    return tile && surfaceAt(tile, u, v);
   };
 
   engine.runRenderLoop(() => {

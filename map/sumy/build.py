@@ -1,6 +1,7 @@
 """Build Sumy + N-12 survey tiles. Run from the directory containing local.osm.pbf and DEM tiles."""
 
 import heapq
+import sys
 import itertools
 import json
 import math
@@ -16,6 +17,8 @@ from rasterio.enums import Resampling
 from rasterio.merge import merge as merge_rasters
 from scipy.ndimage import map_coordinates
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "survey"))
+import intercity  # noqa: E402
 from geo_layers import (
     SIZE,
     build_tile,
@@ -246,7 +249,19 @@ def main():
     mask, path = extent()
     s.prepare(mask)
 
-    rows = [row for row in features(PBF, counts) if mask.intersects(row[0])]
+    sample = load_dem(mask.bounds)
+
+    def ground(x, z):
+        return float(sample(np.array([x], dtype=float), np.array([z], dtype=float))[0])
+
+    # The DEM mosaic covers the mask's bounding box (plus a margin): sample only inside it.
+    x0, z0, x1, z1 = mask.bounds
+    dem_box = s.box(x0 + 150, z0 + 150, x1 - 150, z1 - 150)
+    skip, solids, entries = intercity.plan(
+        PBF, project, ground, inside=lambda x, z: dem_box.contains(s.Point(x, z))
+    )
+    print(f"Intercity embankments: {entries} road(s), {len(skip)} way(s)", flush=True)
+    rows = [row for row in features(PBF, counts, skip) if mask.intersects(row[0])]
     osm_houses_in_mask = sum(1 for _, kind, _ in rows if kind == "house")
     ms_added = fill_buildings(mask, rows, counts)
     print(
@@ -256,7 +271,6 @@ def main():
     )
 
     tree = s.STRtree([row[0] for row in rows])
-    sample = load_dem(mask.bounds)
 
     tiles = []
     x0, z0, x1, z1 = mask.bounds
@@ -269,7 +283,7 @@ def main():
             part = mask.intersection(square)
             if part.area < 0.01:
                 continue
-            build_tile(x, z, part, [rows[k] for k in sorted(tree.query(square))], sample, OUT, counts)
+            build_tile(x, z, part, [rows[k] for k in sorted(tree.query(square))], sample, OUT, counts, solids)
             tiles.append(f"{i}_{j}")
             if len(tiles) % 25 == 0:
                 print(len(tiles), dict(counts), flush=True)

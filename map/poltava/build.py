@@ -3,6 +3,7 @@
 import itertools
 import json
 import math
+import sys
 from collections import Counter
 from pathlib import Path
 
@@ -16,6 +17,9 @@ from shapely.ops import transform
 LAT, LON = 50.3115386, 34.8868923
 DX, DZ = 111320 * math.cos(math.radians(LAT)), 110574
 SIZE, STEP = 1000, 25
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "survey"))
+import intercity  # noqa: E402
+
 OUT = Path("poltava")
 WIDTH = {
     "trunk": 9,
@@ -83,11 +87,13 @@ def classify(tags, area):
             return "channel", number(tags.get("width", ""), 25 if tags["waterway"] == "river" else 2)
 
 
-def features():
+def features(skip=frozenset()):
     factory = osmium.geom.WKBFactory()
     for obj in osmium.FileProcessor("local.osm.pbf").with_areas():
         area = obj.is_area()
         if not area and not obj.is_way():
+            continue
+        if obj.is_way() and obj.id in skip:
             continue
         item = classify(obj.tags, area)
         if not item:
@@ -130,7 +136,7 @@ def triangles(geoms):
     return s.get_coordinates(parts).reshape(-1, 4, 2)[:, :3, :]
 
 
-def tile(x, z, mask, rows, sample):
+def tile(x, z, mask, rows, sample, solids=None):
     # All surface layers intersect the same terrain triangles to prevent buried paths.
     axis = np.arange(0, SIZE + STEP, STEP)
     xx, zz = np.meshgrid(axis + x, axis + z)
@@ -203,6 +209,10 @@ def tile(x, z, mask, rows, sample):
         if name in layers:
             p = np.concatenate(layers[name])
             result[name] = np.column_stack((p, elevation(p) + offset))
+    for name, tris in (solids or {}).items():
+        clipped = intercity.clip_to_square(tris, x, z)
+        if len(clipped):
+            result[name] = np.concatenate((result.get(name, np.empty((0, 3))), clipped))
     for name, arrays in [("house", buildings), ("bed", depths)]:
         if arrays:
             result[name] = np.concatenate(arrays)
@@ -307,11 +317,22 @@ def main():
     (OUT / "CDLA.txt").write_bytes(Path(__file__).with_name("CDLA.txt").read_bytes())
     mask, path = extent()
     s.prepare(mask)
-    rows = [row for row in features() if mask.intersects(row[0])]
+    sample = dem()
+
+    def ground(x, z):
+        return float(sample(np.array([x], dtype=float), np.array([z], dtype=float))[0])
+
+    # The DEM covers lon 34-35, lat 49-51 (49.tif, 50.tif): embankments stay inside it.
+    (xa, za), (xb, zb) = project(34.01, 49.01), project(34.99, 50.99)
+    dem_box = s.box(min(xa, xb), min(za, zb), max(xa, xb), max(za, zb))
+    skip, solids, entries = intercity.plan(
+        "local.osm.pbf", project, ground, inside=lambda x, z: dem_box.contains(s.Point(x, z))
+    )
+    print(f"Intercity embankments: {entries} road(s), {len(skip)} way(s)", flush=True)
+    rows = [row for row in features(skip) if mask.intersects(row[0])]
     fill_buildings(mask, rows)
     print("features", len(rows), flush=True)
     tree = s.STRtree([row[0] for row in rows])
-    sample = dem()
     tiles = []
     x0, z0, x1, z1 = mask.bounds
     for i in range(math.floor(x0 / SIZE), math.ceil(x1 / SIZE)):
@@ -323,7 +344,7 @@ def main():
             part = mask.intersection(square)
             if part.area < 0.01:
                 continue
-            tile(x, z, part, [rows[k] for k in sorted(tree.query(square))], sample)
+            tile(x, z, part, [rows[k] for k in sorted(tree.query(square))], sample, solids)
             tiles.append(f"{i}_{j}")
             if len(tiles) % 25 == 0:
                 print(len(tiles), counts, flush=True)

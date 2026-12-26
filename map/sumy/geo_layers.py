@@ -9,6 +9,8 @@ import numpy as np
 import osmium
 import shapely as s
 
+from intercity import clip_to_square
+
 # Shared Okhtyrka world frame (must match map/poltava/build.py and build_region.py).
 LAT0, LON0 = 50.3115386, 34.8868923
 DX = 111320.0 * math.cos(math.radians(LAT0))
@@ -116,13 +118,15 @@ def classify(tags, area, counts):
             return "channel", number(tags.get("width", ""), 25 if tags["waterway"] == "river" else 2)
 
 
-def features(pbf_path, counts):
+def features(pbf_path, counts, skip=frozenset()):
     factory = osmium.geom.WKBFactory()
     for obj in osmium.FileProcessor(str(pbf_path)).with_areas():
         area = obj.is_area()
         if obj.tags.get("man_made") == "chimney" and (area or obj.is_node() or (obj.is_way() and not obj.is_closed())):
             counts["chimney"] += 1
         if not area and not obj.is_way():
+            continue
+        if obj.is_way() and obj.id in skip:
             continue
         item = classify(obj.tags, area, counts)
         if not item:
@@ -197,7 +201,7 @@ def fill_buildings(mask, rows, counts, ms_dir=Path("ms")):
     return added_total
 
 
-def build_tile(x, z, mask, rows, sample, out_dir, counts):
+def build_tile(x, z, mask, rows, sample, out_dir, counts, solids=None):
     # All surface layers intersect the same terrain triangles to prevent buried paths.
     axis = np.arange(0, SIZE + STEP, STEP)
     xx, zz = np.meshgrid(axis + x, axis + z)
@@ -273,6 +277,10 @@ def build_tile(x, z, mask, rows, sample, out_dir, counts):
             p = np.concatenate(layers[name])
             if len(p):
                 result[name] = np.column_stack((p, elevation(p) + offset))
+    for name, tris in (solids or {}).items():
+        clipped = clip_to_square(tris, x, z)
+        if len(clipped):
+            result[name] = np.concatenate((result.get(name, np.empty((0, 3))), clipped))
     for name, arrays in [("house", buildings), ("bed", depths)]:
         if arrays:
             result[name] = np.concatenate(arrays)

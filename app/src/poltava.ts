@@ -23,7 +23,7 @@ const palette = [
 ];
 export type Point = [number, number];
 export type Index = { tiles: string[]; route: Point[] };
-export type Tile = { mesh: Mesh; ground: Uint16Array; bed: Uint16Array };
+export type Tile = { mesh: Mesh; ground: Uint16Array; bed: Uint16Array; surface: Uint16Array[] };
 export const keyAt = (x: number, z: number) => Math.floor(x / tileM) + '_' + Math.floor(z / tileM);
 
 // The clipped ground triangles also define the navigable area, including holes.
@@ -46,6 +46,17 @@ export function groundAt(data: Uint16Array, x: number, z: number) {
   }
 }
 
+// The driving surface under a point: the highest drivable triangle there, so a raised road deck
+// carries the car and the fields around it carry the rest.
+export function surfaceAt(tile: Tile, x: number, z: number) {
+  let top: number | undefined;
+  for (const data of tile.surface) {
+    const y = groundAt(data, x, z);
+    if (y !== undefined && (top === undefined || y > top)) top = y;
+  }
+  return top;
+}
+
 export function decode(
   buffer: ArrayBuffer,
   key: string,
@@ -59,12 +70,15 @@ export function decode(
   let offset = 0,
     ground = new Uint16Array(0),
     bed = new Uint16Array(0);
+  // Drivable layers: fields (0), paths and shoulders (4), road decks (5) and their slopes (0).
+  const surface: Uint16Array[] = [];
   for (const [layer, hex] of palette.entries()) {
     const count = view.getUint32(offset, true);
     offset += 4;
     const data = new Uint16Array(buffer, offset, count * 3);
     offset += count * 6;
     if (layer === 0) ground = data;
+    if (layer === 0 || layer === 4 || layer === 5) surface.push(data);
     if (layer === 8) {
       bed = data;
       continue;
@@ -91,7 +105,7 @@ export function decode(
   vertices.applyToMesh(mesh);
   mesh.material = material;
 
-  return { mesh, ground, bed };
+  return { mesh, ground, bed, surface };
 }
 
 export interface SurveyConfig {
@@ -223,7 +237,7 @@ export async function survey(canvas: HTMLCanvasElement, config: SurveyConfig = P
   yaw = bearing(m);
   const terrain = (u: number, v: number) => {
     const tile = loaded.get(keyAt(u, v));
-    return tile && groundAt(tile.ground, u, v);
+    return tile && surfaceAt(tile, u, v);
   };
   engine.runRenderLoop(() => {
     const dt = Math.min(0.05, engine.getDeltaTime() / 1000);
