@@ -5,17 +5,19 @@ import { CreateBox } from '@babylonjs/core/Meshes/Builders/boxBuilder';
 import type { Mesh } from '@babylonjs/core/Meshes/mesh';
 import type { Scene } from '@babylonjs/core/scene';
 import type { CarFleet } from '../drive/car-fleet';
-import { carModelForFleet, type CarModelSpec } from '../traffic/car-catalog';
+import { carModelForFleet, findCarSpec, type CarModelSpec } from '../traffic/car-catalog';
 
 /** White in CAR_PAINTS. */
 const PAINT = 0;
 const FLASH_HZ = 3;
 /** Lamps above the roof and the band on the sides, m. */
-const ROOF_M = 0.1;
+const ROOF_M = 0.085;
+export const PATROL_MODELS = ['police-duster', 'police-corolla'] as const;
 const BAND = { height: 0.16, up: 0.75 };
 
 export interface PoliceCar {
   readonly mesh: Mesh;
+  readonly spec: CarModelSpec;
   /** Flashes the lamps; `timeS` is any running clock. */
   flash(timeS: number): void;
   dispose(): void;
@@ -27,10 +29,14 @@ export function createPoliceCar(
   fleet: CarFleet,
   models: readonly CarModelSpec[],
   style: 'police' | 'ambulance' = 'police',
+  preferred: string = PATROL_MODELS[0],
 ): PoliceCar | null {
   const ambulance = style === 'ambulance';
-  const kind = ambulance ? 'van' : 'sedan';
-  const spec = carModelForFleet(models, kind, PAINT);
+  const spec = ambulance
+    ? carModelForFleet(models, 'van', PAINT)
+    : (findCarSpec(models, preferred) ??
+      PATROL_MODELS.map(id => findCarSpec(models, id)).find(Boolean) ??
+      carModelForFleet(models, 'sedan', PAINT));
   if (!spec) return null;
   const colour = (name: string, r: number, g: number, b: number): StandardMaterial => {
     const found = scene.getMaterialByName(`police/${name}`) as StandardMaterial | null;
@@ -42,31 +48,46 @@ export function createPoliceCar(
     return material;
   };
   const blue = ambulance ? colour('red', 0.85, 0.1, 0.08) : colour('blue', 0.1, 0.25, 0.85);
-  const light = ambulance ? colour('amber', 1, 0.6, 0.15) : colour('light', 0.35, 0.8, 1);
-  const mesh = fleet.createMesh(kind, PAINT, spec.id);
-  const box = (width: number, height: number, depth: number, x: number, y: number): Mesh => {
+  const light = ambulance ? colour('amber', 1, 0.6, 0.15) : colour('light', 0.12, 0.46, 1);
+  const mesh = fleet.createMesh(spec.kind, PAINT, spec.id);
+  const box = (
+    width: number,
+    height: number,
+    depth: number,
+    x: number,
+    y: number,
+    z = 0.1,
+  ): Mesh => {
     const part = CreateBox('police/part', { width, height, depth }, scene);
     part.parent = mesh;
-    part.position.set(x, y, 0.1);
+    part.position.set(x, y, z);
     part.isPickable = false;
     return part;
   };
   const half = spec.width / 2;
-  const bands = [-1, 1].map(side =>
-    box(0.03, BAND.height, spec.length * 0.62, side * half, BAND.up),
-  );
-  const lamps = [-1, 1].map(side => box(0.42, 0.14, 0.28, side * 0.24, spec.height + ROOF_M));
+  const bands =
+    spec.role === 'police'
+      ? []
+      : [-1, 1].map(side => box(0.03, BAND.height, spec.length * 0.62, side * half, BAND.up));
   for (const band of bands) band.material = blue;
-  lamps[0]!.material = blue;
+  const barZ = spec.id === 'police-duster' ? 0.02 : 0.23;
+  const base = box(1.08, 0.045, 0.29, 0, spec.height + 0.025, barZ);
+  base.material = colour('lightbar-base', 0.027, 0.034, 0.046);
+  const lamps = [-1, 1].map(side =>
+    box(0.48, 0.095, 0.26, side * 0.27, spec.height + ROOF_M, barZ),
+  );
+  lamps[0]!.material = ambulance ? blue : colour('lightbar-red', 1, 0.045, 0.06);
   lamps[1]!.material = light;
+  const parts = [...bands, base, ...lamps];
   return {
     mesh,
+    spec,
     flash(timeS) {
       const on = Math.floor(timeS * FLASH_HZ * 2) % 2;
       lamps.forEach((lamp, i) => void (lamp.visibility = i === on ? 1 : 0.35));
     },
     dispose() {
-      for (const part of [...bands, ...lamps]) part.dispose();
+      for (const part of parts) part.dispose();
       mesh.dispose();
     },
   };

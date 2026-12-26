@@ -49,6 +49,7 @@ Lada Samara / VAZ-2109 (samara.glb)
   License: CC BY 4.0
 
 ZAZ Tavria (tavria.glb)
+  Playground adaptation: LOD 2 rebuilt from LOD 1 with lamp vertices locked to keep the atlas seams.
   "ZAZ Tavria" by 01eksandr (Sketchfab: SOSHA)
   Source: https://sketchfab.com/3d-models/84616620ca984f908daab7a3aab1bb29
   Original file: https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-142/84616620ca984f908daab7a3aab1bb29.glb
@@ -56,6 +57,7 @@ ZAZ Tavria (tavria.glb)
   License: CC BY 4.0
 
 Daewoo Nexia / Cielo (nexia.glb)
+  Playground adaptation: separated rear lens and body UVs, rebuilt the lamp texture and preserved lens boundaries across LODs.
   "Daewoo - Nexia/Cielo" by sMoKi (Sketchfab: vsevolod_smoki)
   Source: https://sketchfab.com/3d-models/90006f59fd594d2b95f1469f651491f1
   Original file: https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-028/90006f59fd594d2b95f1469f651491f1.glb
@@ -107,3 +109,5 @@ Microlino (microlino.glb)
 smart fortwo (smart.glb)
 Skoda Octavia Combi 2017 (octavia-combi.glb)
 Volkswagen Passat B3 (passat-b3.glb)
+Renault Duster II — поліція (police-duster.glb)
+Toyota Corolla 2017 — поліція (police-corolla.glb)

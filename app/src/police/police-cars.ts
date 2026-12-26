@@ -2,7 +2,7 @@
 import type { Scene } from '@babylonjs/core/scene';
 import type { CarFleet } from '../drive/car-fleet';
 import type { CarModelSpec } from '../traffic/car-catalog';
-import { createPoliceCar, type PoliceCar } from './police-car-mesh';
+import { createPoliceCar, PATROL_MODELS, type PoliceCar } from './police-car-mesh';
 import { createTrail, driveWay, roadFrom, type Chaser, type TrailPoint } from './pursuit';
 import type { Line } from './smooth-way';
 
@@ -51,7 +51,8 @@ export function createPoliceCars(scene: Scene, ports: PoliceCarPorts): PoliceCar
   const build = (place: number): Car | null => {
     const fleet = ports.fleet();
     const start = trail.start(place);
-    const car = fleet && start && createPoliceCar(scene, fleet, ports.models());
+    const model = PATROL_MODELS[place % PATROL_MODELS.length];
+    const car = fleet && start && createPoliceCar(scene, fleet, ports.models(), 'police', model);
     return car ? { ...start!, ...car } : null;
   };
 

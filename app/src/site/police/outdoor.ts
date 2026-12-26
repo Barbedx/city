@@ -46,7 +46,7 @@ export interface OutdoorOptions {
   scene: Scene;
   groundAt(x: number, z: number): number;
   /** Null until the car models are there. */
-  createCar(): PoliceCar | null;
+  createCar(index: number): PoliceCar | null;
   placeCar(car: PoliceCar, x: number, y: number, z: number, yaw: number): void;
 }
 
@@ -190,7 +190,7 @@ export function createOutdoor(options: OutdoorOptions, groundY: number) {
   const cars: PoliceCar[] = [];
   const park = (): void => {
     for (const { u, v } of PARKED.slice(cars.length)) {
-      const car = options.createCar();
+      const car = options.createCar(cars.length);
       if (!car) return;
       const at = toWorld(u, v);
       options.placeCar(car, at.x, options.groundAt(at.x, at.z), at.z, yawOf(0, -1));
