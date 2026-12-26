@@ -2,12 +2,14 @@ import hashlib
 import json
 import math
 from pathlib import Path
+import os
 import runpy
 from types import SimpleNamespace
 import unittest
 
 from footprint_geometry import ring_distance, ring_segment_distance
 from frontage import SOURCE, suggest_frontage
+from suggest import preview
 from review import export_accepted, review_suggestions
 
 ROAD = ['residential', [[0, 0], [60, 0]], 'osm/42']
@@ -98,15 +100,26 @@ class FrontageTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'duplicate suggestion'):
             export_accepted([accepted, accepted], {})
 
+    def test_preview_never_accepts_decisions(self):
+        data = json.loads(Path(__file__).with_name('example.json').read_text())
+        result = preview(data)
+        self.assertTrue(result['proposals'])
+        self.assertEqual({row['status'] for row in result['proposals']}, {'pending'})
+        self.assertEqual(preview(data), result)
+        with self.assertRaises(ValueError):
+            preview({**data, 'decisions': {}})
+
     def test_city_generator_imports_exported_pose(self):
         road = ['residential', [[0, 0], [60, 60]], 'osm/99']
         proposals = suggest_frontage([road], OCCUPIED)
         picked = proposals[0]
         payload = json.dumps(export_accepted(proposals, {picked.id: 'accepted'})).encode()
         osm = {'elements': []}
-        stage = Path(__file__).resolve().parents[1] / 'bell/city/map/generator/stages/05_session_edits.py'
-        if not stage.exists():
-            self.skipTest('optional City checkout missing')
+        root = os.environ.get('CITY_ROOT')
+        if not root:
+            self.skipTest('set CITY_ROOT to a trusted City checkout')
+        stage = Path(root) / 'map/generator/stages/05_session_edits.py'
+        self.assertTrue(stage.is_file(), str(stage))
         result = runpy.run_path(str(stage), init_globals={
             'math': math, 'hashlib': hashlib, 'json': json,
             'edits': SimpleNamespace(session_bytes=lambda: payload),
