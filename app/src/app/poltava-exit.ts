@@ -11,15 +11,17 @@ import type { SurfaceIndex } from '../drive/surface-index';
 import { decode, keyAt, tileM, type Index } from '../survey-tile';
 import { mountHud, unmountHud } from '../ui/hud-regions';
 
-/** Pilot on Н-12, at the southern edge of the published Okhtyrka region. All distances in metres. */
+/** Н-12 at the southern edge of the published Okhtyrka region. All distances in metres. */
 export const POLTAVA_EXIT_START = { x: -9301.4, z: 15580, yaw: Math.PI - 0.336 };
 export const POLTAVA_EXIT_SEAM_Z = 15640;
-const END_Z = 16940;
-const END_NOTICE_M = 8;
 const PRELOAD_M = 850;
-const LOOK_AHEAD_M = 350;
+const STREAM_RADIUS_TILES = 1;
+const RETRY_MS = 1500;
+const ARRIVAL_M = 100;
 const RAMP_M = 160;
 const NOSE_M = 3;
+/** Support across the quantisation margin left by the asphalt cut, m. */
+const EDGE_PROBE_M = 0.07;
 const BASE = '/poltava';
 // The city DEM's datum shift (build_region.py). At the seam the two DEMs and road profiles
 // also disagree locally. Match the baked r3_16 terrain and road there, then blend to the datum.
@@ -80,7 +82,8 @@ export function createPoltavaExit(scene: Scene, surface: SurfaceIndex): PoltavaE
   material.emissiveColor = Color3.White();
   const abort = new AbortController();
   const tiles = new Set<string>();
-  const pending = new Set<string>();
+  const pending = new Map<string, AbortController>();
+  const retry = new Map<string, number>();
   const loaded = new Map<
     string,
     { mesh: ReturnType<typeof decode>['mesh']; ground: PreparedSurface | null }
@@ -92,33 +95,57 @@ export function createPoltavaExit(scene: Scene, surface: SurfaceIndex): PoltavaE
   hud.textContent = label;
   let focus = { x: POLTAVA_EXIT_START.x, z: POLTAVA_EXIT_START.z };
   let previousCell = '';
-  let error = false;
+  let wanted = new Set<string>();
+  let destination: Index['route'][number] | undefined;
+  let indexFailed = false;
   const show = (message: string) => {
     if (hud.textContent !== message) hud.textContent = message;
   };
 
+  const status = () => {
+    if (destination && Math.hypot(focus.x - destination[0], focus.z - destination[1]) < ARRIVAL_M)
+      return 'Н-12 · Полтава';
+    return label;
+  };
+
   function update(x: number, z: number) {
     focus = { x, z };
-    if (z < POLTAVA_EXIT_SEAM_Z - PRELOAD_M || !tiles.size || abort.signal.aborted) return;
+    if (!tiles.size || abort.signal.aborted) return;
     const cell = keyAt(x, z);
-    if (cell === previousCell) return;
-    previousCell = cell;
-    const wanted = new Set<string>();
-    for (const dx of [-tileM, 0, tileM])
-      for (const dz of [0, LOOK_AHEAD_M, tileM + LOOK_AHEAD_M]) {
-        const key = keyAt(x + dx, z + dz);
-        if (tiles.has(key)) wanted.add(key);
+    if (cell !== previousCell) {
+      previousCell = cell;
+      wanted = new Set();
+      if (z >= POLTAVA_EXIT_SEAM_Z - PRELOAD_M)
+        for (let dx = -STREAM_RADIUS_TILES; dx <= STREAM_RADIUS_TILES; dx++)
+          for (let dz = -STREAM_RADIUS_TILES; dz <= STREAM_RADIUS_TILES; dz++) {
+            const key = keyAt(x + dx * tileM, z + dz * tileM);
+            if (tiles.has(key)) wanted.add(key);
+          }
+      for (const [key, request] of pending) {
+        if (wanted.has(key)) continue;
+        request.abort();
+        pending.delete(key);
       }
+      for (const [key, { mesh }] of loaded) {
+        if (wanted.has(key)) continue;
+        surface.removeTile(`poltava-exit:${key}`);
+        mesh.dispose();
+        loaded.delete(key);
+      }
+      for (const key of retry.keys()) if (!wanted.has(key)) retry.delete(key);
+    }
+    const now = performance.now();
     for (const key of wanted) {
-      if (loaded.has(key) || pending.has(key)) continue;
-      pending.add(key);
-      void fetch(`${BASE}/${key}.bin`, { signal: abort.signal })
+      if (loaded.has(key) || pending.has(key) || (retry.get(key) ?? 0) > now) continue;
+      const request = new AbortController();
+      pending.set(key, request);
+      void fetch(`${BASE}/${key}.bin`, { cache: 'no-cache', signal: request.signal })
         .then(response => {
           if (!response.ok) throw new Error(key);
           return response.arrayBuffer();
         })
         .then(bytes => {
-          if (abort.signal.aborted) return;
+          if (request.signal.aborted || abort.signal.aborted) return;
           const [i, j] = key.split('_').map(Number) as [number, number];
           const x0 = i * tileM,
             z0 = j * tileM;
@@ -148,18 +175,21 @@ export function createPoltavaExit(scene: Scene, surface: SurfaceIndex): PoltavaE
           const ground = buildGroundTile(layers);
           surface.installPreparedTile?.(`poltava-exit:${key}`, ground);
           loaded.set(key, { mesh, ground });
-          if (!error) show(label);
+          retry.delete(key);
+          show(status());
         })
         .catch(() => {
-          if (abort.signal.aborted) return;
-          error = true;
-          show('Н-12 · Не вдалося завантажити продовження дороги');
+          if (request.signal.aborted || abort.signal.aborted) return;
+          retry.set(key, performance.now() + RETRY_MS);
+          show('Н-12 · Повторне завантаження тайла');
         })
-        .finally(() => pending.delete(key));
+        .finally(() => {
+          if (pending.get(key) === request) pending.delete(key);
+        });
     }
   }
 
-  void fetch(`${BASE}/index.json`, { signal: abort.signal })
+  void fetch(`${BASE}/index.json`, { cache: 'no-cache', signal: abort.signal })
     .then(response => {
       if (!response.ok) throw new Error(BASE);
       return response.json() as Promise<Index>;
@@ -167,20 +197,35 @@ export function createPoltavaExit(scene: Scene, surface: SurfaceIndex): PoltavaE
     .then(index => {
       if (abort.signal.aborted) return;
       for (const key of index.tiles) {
-        const [i, j] = key.split('_').map(Number) as [number, number];
-        if (i >= -11 && i <= -9 && j >= 15 && j <= 17) tiles.add(key);
+        const row = Number(key.split('_')[1]);
+        if ((row + 1) * tileM > POLTAVA_EXIT_SEAM_Z) tiles.add(key);
       }
+      destination = index.route.at(-1);
       update(focus.x, focus.z);
     })
     .catch(() => {
       if (abort.signal.aborted) return;
-      error = true;
+      indexFailed = true;
       show('Н-12 · Пакет Полтави недоступний');
     });
 
   function heightAt(x: number, z: number): number | null {
     const ground = loaded.get(keyAt(x, z))?.ground;
-    return ground ? surfaceHeightAt(ground, x, z) : null;
+    if (!ground || z < POLTAVA_EXIT_SEAM_Z) return null;
+    const direct = surfaceHeightAt(ground, x, z);
+    if (direct !== null) return direct;
+    let edge: number | null = null;
+    for (const [dx, dz] of [
+      [-EDGE_PROBE_M, 0],
+      [EDGE_PROBE_M, 0],
+      [0, -EDGE_PROBE_M],
+      [0, EDGE_PROBE_M],
+    ] as const) {
+      const across = loaded.get(keyAt(x + dx, z + dz))?.ground;
+      const height = across && surfaceHeightAt(across, x + dx, z + dz);
+      if (height != null && (edge === null || height > edge)) edge = height;
+    }
+    return edge;
   }
 
   return {
@@ -189,25 +234,22 @@ export function createPoltavaExit(scene: Scene, surface: SurfaceIndex): PoltavaE
     canMove(x, z, yaw) {
       const frontX = x - Math.sin(yaw) * NOSE_M;
       const frontZ = z - Math.cos(yaw) * NOSE_M;
-      if (Math.max(z, frontZ) > END_Z) {
-        show('Н-12 · Кінець відкритої ділянки');
-        return false;
-      }
       for (const [px, pz] of [
         [x, z],
         [frontX, frontZ],
       ] as const) {
         if (pz < POLTAVA_EXIT_SEAM_Z) continue;
         if (heightAt(px, pz) === null) {
-          if (!error) show('Н-12 · Дорога ще завантажується або ви поза ділянкою');
+          if (!indexFailed) show('Н-12 · Дорога ще завантажується або ви поза ділянкою');
           return false;
         }
       }
-      if (!error) show(z >= END_Z - END_NOTICE_M ? 'Н-12 · Кінець відкритої ділянки' : label);
+      if (!indexFailed) show(status());
       return true;
     },
     dispose() {
       abort.abort();
+      for (const request of pending.values()) request.abort();
       for (const [key, { mesh }] of loaded) {
         surface.removeTile(`poltava-exit:${key}`);
         mesh.dispose();

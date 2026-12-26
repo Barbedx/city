@@ -12,13 +12,13 @@ Run `bun run dev` and open `http://localhost:41060/fly?corridor`. City downloads
 the published packages pinned in `map.lock.json`. An offline launch needs the packages
 or their verified archives from an earlier download.
 
-### Н-12 driving pilot
+### Drive to Poltava on Н-12
 
 Open `/drive?route=poltava&camera=third` to start in a car just before the southern
-edge of the Okhtyrka package. The next 1.3 km uses loaded Poltava survey tiles for
-the road and ground under the car. The pilot uses the existing City car physics,
-stops at missing surfaces or the end of the section, and leaves traffic and building
-collision beyond the city boundary for the extended route.
+edge of the Okhtyrka package. The route then streams Poltava survey tiles as the car
+moves. City uses the road and bridge surfaces for physical support and stops the car
+if it reaches an unloaded or unmapped section. Traffic and building collisions are
+currently limited to the Okhtyrka package.
 
 ## Rebuild and publish
 

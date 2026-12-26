@@ -12,10 +12,10 @@
     "content": "2a53dcfbd98df700a26cdb8700fa8f27e979c87583b174182384bc65a947bea2"
   },
   "poltava": {
-    "release": "map-20261226211210",
-    "archive": "poltava-aaf314d1683a.tar",
-    "sha256": "697579ed0825b061a57c8390e1da48a4f16bc9fe6027879b795c2beb32a396ae",
-    "content": "aaf314d1683aae14e7a2bee3c01ed42ed8016512be8aa55769d5f073e3e643e1"
+    "release": "map-20261226222958",
+    "archive": "poltava-69682f58fb83.tar",
+    "sha256": "606fd3bd5a8d435e71828da16ef462e073456c7229b1197f4f668409839beaba",
+    "content": "69682f58fb837ebe0a723d8cd19dafc7654a5260fd654f376df6756a3f05f33b"
   },
   "sumy": {
     "release": "map-20261226211210",

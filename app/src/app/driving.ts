@@ -216,7 +216,13 @@ export function createDriving(s: Session, options: DrivingOptions): Driving {
       surface,
       s.collision ?? undefined,
       { onOpenMap: options.openMap },
-      s.surfaceIndex,
+      s.poltavaExit
+        ? {
+            heightAt: (x, z) =>
+              s.surfaceIndex.heightAt(x, z) ?? s.poltavaExit?.heightAt(x, z) ?? null,
+            kindAt: s.surfaceIndex.kindAt,
+          }
+        : s.surfaceIndex,
       {
         ...(crashes ? { contacts: crashes.contacts } : {}),
         ...(s.poltavaExit
