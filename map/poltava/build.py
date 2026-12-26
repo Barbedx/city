@@ -19,6 +19,7 @@ DX, DZ = 111320 * math.cos(math.radians(LAT)), 110574
 SIZE, STEP = 1000, 25
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "survey"))
 import intercity  # noqa: E402
+from road_clearance import LAYERS, open_asphalt  # noqa: E402
 
 OUT = Path("poltava")
 WIDTH = {
@@ -216,9 +217,10 @@ def tile(x, z, mask, rows, sample, solids=None):
     for name, arrays in [("house", buildings), ("bed", depths)]:
         if arrays:
             result[name] = np.concatenate(arrays)
+    result = open_asphalt(result)
     # Each layer stores vertex count followed by XYZ triples, local centimetres / 2 horizontally.
     with (OUT / f"{x // SIZE}_{z // SIZE}.bin").open("wb") as f:
-        for name in ("ground", "wood", "channel", "water", "path", "road", "bridge", "house", "bed"):
+        for name in LAYERS:
             p = result.get(name, np.empty((0, 3)))
             q = np.rint((p[:, [0, 2, 1]] - [x, 0, z]) * [50, 100, 50])
             assert np.all((q >= 0) & (q <= 65535))

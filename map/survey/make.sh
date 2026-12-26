@@ -44,6 +44,9 @@ cd "$DATA"
 # Shared lock: the build is heavy (Blender-free, but GB of memory and CPU).
 $RUN -u "$BUILDER" > "$DATA/build.log" 2>&1
 python3 -B "$WORLD_SURVEY/check.py" verify-package "$WORLD_SURVEY/targets/$TARGET.json" "$DATA/$TARGET"
+if [[ $TARGET == poltava ]]; then
+  $RUN -B "$MAP_SURVEY/check_road.py" "$DATA/$TARGET"
+fi
 
 LOCK_OUT="$WORLD_SURVEY/outputs/$TARGET.json"
 python3 - "$DATA/$TARGET" "$LOCK_OUT" "$MODE" <<'PY'
