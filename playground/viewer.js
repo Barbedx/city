@@ -134,7 +134,8 @@ async function load() {
   } else {
     prepareCarBody();
     tickOpenings = createOpenings(root, body, car, camera);
-    addWheels(root, car.asset.wheelsM);
+    addWheels(root, car.asset.wheelsM, car.id);
+    if (car.id === 'police-duster') addDusterLightbar(root, height);
   }
   root.traverse(o => {
     if (o.isMesh && (!car.routeBus || !o.material.transparent)) o.castShadow = true;
@@ -173,6 +174,21 @@ async function load() {
   reset();
   delete $('message').dataset.i18n;
   $('message').textContent = '';
+}
+function addDusterLightbar(group, roofY) {
+  // Renault Ukraine fleet front view. Blue on the vehicle's right, red on the left.
+  const add = (width, height, depth, x, y, color) => {
+    const part = new T.Mesh(
+      new T.BoxGeometry(width, height, depth),
+      new T.MeshStandardMaterial({ color, roughness: 0.34 }),
+    );
+    part.position.set(x, roofY + y, -0.32);
+    group.add(part);
+  };
+  add(1.06, 0.042, 0.27, 0, 0.02, 0x252b34);
+  add(0.42, 0.06, 0.24, 0.30, 0.066, 0x234da5);
+  add(0.42, 0.06, 0.24, -0.30, 0.066, 0xb51d2e);
+  add(0.18, 0.06, 0.24, 0, 0.066, 0xc6cbd1);
 }
 function prepareCarBody() {
   for (const mesh of body.children) {

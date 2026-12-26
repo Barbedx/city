@@ -102,15 +102,35 @@ Modern cars (original models of the game)
 Modelled in code by app/tools/cars/modern from published dimensions and the look of the real
 cars; no outside model, scan or picture is used.
 Volkswagen Jetta 2017 US (jetta.glb): the player's own car, plate «ВМ 6114 ЕО» (the owner's wish)
+  Body and trim reference: Volkswagen of America 2017 Jetta order guide and retail brochure.
+  https://di-uploads-pod16.s3.us-east-1.amazonaws.com/emichvw/uploads/2018/09/2017_VW_Jetta_order_guide.pdf
 Hyundai Inster (inster.glb)
+  Factory reference for the body and trim:
+  https://www.hyundai.news/uk/models/electrified/inster/images.html
 Skoda Enyaq (enyaq.glb)
+  Factory reference for the body and trim:
+  https://www.skoda-storyboard.com/en/press-kits/skoda-enyaq-iv-press-kit-2/images/
 Suzuki Jimny (jimny.glb)
+  Factory reference for the body and trim:
+  https://www.globalsuzuki.com/automobile/lineup/jimny/index.html
 Microlino (microlino.glb)
+  Factory reference for the body and trim:
+  https://microlino-car.com/en-uk/microlino
 smart fortwo (smart.glb)
+  Factory reference: third-generation fortwo electric drive launch car.
+  https://media.mercedes-benz.it/nuova-smart-electric-drive/
 Skoda Octavia Combi 2017 (octavia-combi.glb)
+  Factory reference for the body and trim:
+  https://www.skoda-storyboard.com/en/press-kits/skoda-octavia-bestseller-comprehensive-upgrade/
 Volkswagen Passat B3 (passat-b3.glb)
+  Factory reference for the body and trim:
+  https://www.volkswagen-newsroom.com/de/passat-b3-19881993-19540
 Renault Duster II — поліція (police-duster.glb)
+  Bonnet markings: official Renault Ukraine photos of the National Police fleet.
+  https://www.renault.ua/news/renault-duster-for-national-police.html
 Toyota Corolla 2017 — поліція (police-corolla.glb)
+  Factory reference for the civilian body only. The police markings are the game design.
+  https://www.toyota.is/content/dam/toyota/nmsc/iceland/pdf-skjol/brocure-older-cars/toyota-corolla-07-2016.pdf
 
 Scheduled buses (original assets from City)
 ------------------------------------------

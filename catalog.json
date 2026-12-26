@@ -834,18 +834,18 @@
       "kind": "sedan",
       "role": "hero",
       "dimensionsM": {
-        "length": 4.659,
+        "length": 4.664,
         "width": 2.04,
         "height": 1.48
       },
       "asset": {
         "file": "jetta.glb",
-        "bytes": 146536,
-        "sha256": "cd31a248f0f4bf2a261010807f4d6a9a34e6aa9113fddf957bab169dedff2d0c",
+        "bytes": 146256,
+        "sha256": "650c1b7525536f4234f5f7f2ed2a3cc49953cdecb63f93db4a3993822e396786",
         "lod": [
           {
             "level": 0,
-            "triangles": 9588
+            "triangles": 9720
           },
           {
             "level": 1,
@@ -902,7 +902,7 @@
         "sizeM": [
           2.04,
           1.48,
-          4.659
+          4.664
         ]
       },
       "cabin": {
@@ -931,8 +931,8 @@
       },
       "asset": {
         "file": "inster.glb",
-        "bytes": 123932,
-        "sha256": "fbc85d9e592a768f892553585cb0b69e209c94befc6f5f6602220850dca113da",
+        "bytes": 123904,
+        "sha256": "e6c67c0106a5300c9b8ffd2504c62c06e17f58ba35ff66a499b363f3a0e6ffc7",
         "lod": [
           {
             "level": 0,
@@ -948,9 +948,9 @@
           }
         ],
         "paintSrgb": [
-          0.337,
-          0.463,
-          0.298
+          0.667,
+          0.698,
+          0.561
         ],
         "wheelsM": {
           "front": {
@@ -1023,8 +1023,8 @@
       },
       "asset": {
         "file": "enyaq.glb",
-        "bytes": 138744,
-        "sha256": "08be8fd3c1f0a4428f1b754c2a000cfcb2b49fee60adda52744d7a8fc860d476",
+        "bytes": 139088,
+        "sha256": "17bd7ec5381a87fd239186d73a147fa76724036f669c5e52e27a55e72eaaab2e",
         "lod": [
           {
             "level": 0,
@@ -1040,9 +1040,9 @@
           }
         ],
         "paintSrgb": [
-          0.914,
-          0.925,
-          0.937
+          0.69,
+          0.769,
+          0.722
         ],
         "wheelsM": {
           "front": {
@@ -1115,12 +1115,12 @@
       },
       "asset": {
         "file": "jimny.glb",
-        "bytes": 116632,
-        "sha256": "1c7875b27b20bf8f7c283c2d322ec037754f2c936688559edfddd1c3871d1c48",
+        "bytes": 113916,
+        "sha256": "1eac9f24d34448fab4362412f581f121fdf89461013ccac637a136d68002eefc",
         "lod": [
           {
             "level": 0,
-            "triangles": 7342
+            "triangles": 7318
           },
           {
             "level": 1,
@@ -1128,13 +1128,13 @@
           },
           {
             "level": 2,
-            "triangles": 1500
+            "triangles": 1499
           }
         ],
         "paintSrgb": [
-          0.494,
-          0.804,
-          0.086
+          0.71,
+          0.816,
+          0.227
         ],
         "wheelsM": {
           "front": {
@@ -1207,8 +1207,8 @@
       },
       "asset": {
         "file": "microlino.glb",
-        "bytes": 103792,
-        "sha256": "1dc7297ab61d81b43d74588a5acd3fedaf0a2cd9931844dc5a6d9bc41bd04e02",
+        "bytes": 103728,
+        "sha256": "df86a205a338540896c80d3262b096392160ac3cea44f5932830269583e1ec66",
         "lod": [
           {
             "level": 0,
@@ -1224,9 +1224,9 @@
           }
         ],
         "paintSrgb": [
-          0.502,
-          0.8,
-          0.722
+          0.173,
+          0.278,
+          0.227
         ],
         "wheelsM": {
           "front": {
@@ -1299,8 +1299,8 @@
       },
       "asset": {
         "file": "smart.glb",
-        "bytes": 112316,
-        "sha256": "e130437262e747dcde1a4d1c87c9f794a63786ceeefbb41b8245fddfbd243055",
+        "bytes": 112792,
+        "sha256": "4f0c309049fa32760683d1ecc48c56989d6a7474ed342bc2fb3dd82b0d345afd",
         "lod": [
           {
             "level": 0,
@@ -1316,9 +1316,9 @@
           }
         ],
         "paintSrgb": [
-          0.941,
-          0.714,
-          0.094
+          0.149,
+          0.184,
+          0.231
         ],
         "wheelsM": {
           "front": {
@@ -1391,12 +1391,12 @@
       },
       "asset": {
         "file": "octavia-combi.glb",
-        "bytes": 134040,
-        "sha256": "b4b4d63c7c16eeab29a9c0f5fc5fbcafc58a49b4be6228c7a9157ff6e853c3a9",
+        "bytes": 136032,
+        "sha256": "139f75ab46dbca3e30901ebcae35501cfb2db265e293b16e9d99b704879a508f",
         "lod": [
           {
             "level": 0,
-            "triangles": 8408
+            "triangles": 8572
           },
           {
             "level": 1,
@@ -1404,13 +1404,13 @@
           },
           {
             "level": 2,
-            "triangles": 1500
+            "triangles": 1499
           }
         ],
         "paintSrgb": [
-          0.322,
-          0.424,
-          0.549
+          0.341,
+          0.404,
+          0.439
         ],
         "wheelsM": {
           "front": {
@@ -1482,8 +1482,8 @@
       },
       "asset": {
         "file": "passat-b3.glb",
-        "bytes": 125124,
-        "sha256": "6e9a4e1adf6998e2c1e0a5dca1676cacedeea263c941b8e48bce55ced8a570bb",
+        "bytes": 124832,
+        "sha256": "9e4a79359d74879ac67df66f7dafd58e3fc16a759dd98d51cf2bb81051c3ff0a",
         "lod": [
           {
             "level": 0,
@@ -1572,8 +1572,8 @@
       },
       "asset": {
         "file": "police-duster.glb",
-        "bytes": 142972,
-        "sha256": "0514534532b811c27ea8fc2610361c6a009e23f9e7947f73fe1cbc4812bf649b",
+        "bytes": 149168,
+        "sha256": "b7adc771f6fa616a7cc1812907025f09d834279b0cdea34f19c863f95cb6ba5f",
         "lod": [
           {
             "level": 0,
@@ -1585,7 +1585,7 @@
           },
           {
             "level": 2,
-            "triangles": 1499
+            "triangles": 1500
           }
         ],
         "paintSrgb": [
@@ -1663,8 +1663,8 @@
       },
       "asset": {
         "file": "police-corolla.glb",
-        "bytes": 147772,
-        "sha256": "0e296641d931eb22dd377f4d983aa86f963e52ca0bfaf372d80b5908f3b23976",
+        "bytes": 147888,
+        "sha256": "3ab42d023a4281a3b9b1228f7a6d4ba319ee3c16e8abef39fbdf3d8f073e0178",
         "lod": [
           {
             "level": 0,
