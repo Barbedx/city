@@ -14,6 +14,8 @@ export const MOTION_FLAG = {
   BRAKE: 8,
   HORN: 16,
   INSIDE: 32,
+  CUFFED: 64,
+  CUSTODY_RIDE: 128,
 } as const;
 
 const POSITION_STEP_M = 0.02;

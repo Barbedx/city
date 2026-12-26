@@ -31,6 +31,8 @@ export interface FriendsCars {
   onDrive(driven: DrivenCar, source: CarSource, abort?: () => void): void;
   onPark(spot: Spot, mesh?: Mesh): void;
   onWreck(): void;
+  keyOf(mesh: Mesh): string | undefined;
+  rememberKey(mesh: Mesh, key: string): void;
   onEvent(by: number, e: GameEvent, key?: string): void;
   onDenied(id: number, why: Denial): void;
   reset(): void;
@@ -54,7 +56,7 @@ interface ResolvedCar {
   model: string | undefined;
 }
 
-function resolveCar(s: Session, car: Car): ResolvedCar | null {
+export function resolveCar(s: Session, car: Car): ResolvedCar | null {
   if (!CAR_KINDS.some(k => k === car.kind)) return null;
   const count = CAR_PAINTS.length;
   const paint = ((Math.trunc(car.paint) % count) + count) % count;
@@ -164,7 +166,7 @@ export function createFriendsCars(
     for (const entry of link.cars.values()) {
       const spot = entry.spot;
       if (spot === null) continue;
-      // PROTOCOL_VERSION = 1 has no wreck event yet; keep the base car hidden instead of spawning it underwater.
+      // Keep a submerged car hidden instead of spawning it underwater.
       if (isSubmerged(spot)) continue;
       const spec = resolveCar(s, entry.car);
       if (!spec) continue;
@@ -272,7 +274,21 @@ export function createFriendsCars(
       if (!wasDriving) return;
       link.event({ k: 'wreck' });
     },
+    keyOf: mesh => sharedKeys.get(mesh),
+    rememberKey: (mesh, key) => {
+      sharedKeys.set(mesh, key);
+    },
     onEvent(by, e, key) {
+      if (e.k === 'takeCar' && e.driver === link.you) {
+        // A local exit can start while the request to pull us out is in flight.
+        // In that case the room rejects the park, and the local parked mesh is obsolete.
+        const pending = pendingParks.find(p => p.mesh && sharedKeys.get(p.mesh) === e.key);
+        const parked = pending && s.fleet?.list().find(car => car.mesh === pending.mesh);
+        if (parked && s.fleet?.remove(parked.id)) {
+          s.collision?.removeRuntime(parked.id);
+          parked.mesh.dispose();
+        }
+      }
       if (by !== link.you) return;
       if (e.k === 'drive') {
         const pending = pendingDrives.shift();

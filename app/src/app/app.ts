@@ -266,7 +266,7 @@ export async function startApp(canvas: HTMLCanvasElement): Promise<void> {
       initialLayers: layers.initial,
       renderOnce: () => frame.renderOnce(),
       onReady() {
-        void friends?.start(s);
+        void friends?.start(s, driving);
         carRadio.begin();
         s.stats?.ready();
         ready.resolve();

@@ -30,6 +30,7 @@ import {
   MAX_ACCEL_MPS2,
   NITRO_ACCEL_MPS2,
   type VehicleInput,
+  type VehicleState,
 } from './vehicle-dynamics';
 import type { VehicleContacts } from './vehicle-contacts';
 import type { StuckIn } from './bog';
@@ -200,6 +201,7 @@ interface DriveOptions {
   canMove?: (x: number, z: number, yaw: number) => boolean;
   /** Cars and street furniture that give way when they are hit; without it cars are walls. */
   contacts?: VehicleContacts;
+  roomContact?: (at: { x: number; y: number; z: number }, car: VehicleState, dt: number) => void;
   /** The car has got stuck there, or is towed away from there. */
   onStuck?: (what: StuckIn | 'tow', x: number, z: number) => void;
 }
@@ -210,7 +212,7 @@ export function createDriveMode(
   sharedCollision?: CityCollision,
   hudOptions?: DriveHudOptions,
   groundSurface: SurfaceHeightSource | null = null,
-  { hud: showHud = true, canMove, contacts, onStuck }: DriveOptions = {},
+  { hud: showHud = true, canMove, contacts, roomContact, onStuck }: DriveOptions = {},
 ): DriveMode {
   const collision = sharedCollision ?? createCityCollision(surface);
   const heightAt = (x: number, z: number): number => collision.heightAt(x, z);
@@ -373,6 +375,12 @@ export function createDriveMode(
     const speedBefore = car.speed;
     const slipBefore = car.slip;
     contacts?.resolve(at, car, dt);
+    if (roomContact) {
+      const pose = { ...at, y };
+      roomContact(pose, car, dt);
+      at.x = pose.x;
+      at.z = pose.z;
+    }
     if (Math.hypot(car.speed - speedBefore, car.slip - slipBefore) > CRASH_MPS) crashed = true;
     const arms = arm.collide(x, z, at.x, at.z);
     // Only the part of the speed that pushes into the arm is lost; reversing stays free.

@@ -105,6 +105,7 @@ export function createCustody(s: Session, driving: () => Driving): Custody {
     s.playerCamera.standUp();
     s.playerCamera.body.stop();
     if (s.driveActive) driving().eject();
+    s.friends?.passenger?.leave();
     s.pedestrians?.calm();
     s.playerCamera.borrow('third');
     s.stage = { step: () => undefined, skip: () => undefined };

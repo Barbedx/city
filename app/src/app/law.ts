@@ -38,6 +38,7 @@ export interface Law {
   /** Detained: no car, no fight, no travel. */
   detained(): boolean;
   inCell(): boolean;
+  custodyPhase: ReturnType<typeof createCustody>['phase'];
   stars(): number;
   /** The chasing cars, for the replays. */
   forEachMovingCar: PoliceCars['forEachMovingCar'];
@@ -218,6 +219,7 @@ export function createLaw(s: Session, driving: () => Driving): Law {
     forget,
     detained: custody.active,
     inCell: custody.inCell,
+    custodyPhase: custody.phase,
     knocked(at, officer) {
       const me = s.driveActive ? s.drive?.pose() : null;
       if (!me || Math.hypot(me.x - at.x, me.z - at.z) > OWN_CAR_M) return;

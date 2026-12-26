@@ -5,8 +5,10 @@ import { forwardFromYawPitch } from '../camera/pose';
 import { boardsAsPassenger } from '../drive/boarding-choice';
 import { carFootprintDistance } from '../drive/car-fleet';
 import { findExitPlacement, type Ride } from '../drive/onfoot';
+import type { Driving } from '../app/driving';
+import { playsRough } from '../render/avatars/player-wardrobe';
 import type { Motion } from '../net/motion';
-import type { Denial, GameEvent } from '../net/protocol';
+import { TAKE_CAR_SPEED_MPS, type Denial, type GameEvent } from '../net/protocol';
 import type { RoomLink } from '../net/room-link';
 import { CAR_KINDS, carDimensions, type CarKind } from '../traffic/car-model';
 import {
@@ -19,6 +21,8 @@ import {
 } from './car-key';
 
 const BOARD_DIST_M = 3.5;
+const SAME_FLOOR_M = 1.3;
+const REQUEST_MS = 3000;
 const SEAT_CAMERA_OFFSET_M = -0.8;
 const OUTSIDE_M = 7.5;
 const OUTSIDE_AIM_M = 1.4;
@@ -32,6 +36,7 @@ export interface PassengerCandidate {
   model: string;
   dist: number;
   place: number;
+  canTake: boolean;
 }
 
 export interface FriendsPassenger {
@@ -87,9 +92,12 @@ export function createFriendsPassenger(
   link: RoomLink,
   getDriverPose: (id: number) => Motion | null,
   notify: (text: string) => void,
+  driving: Driving,
+  report: () => void,
 ): FriendsPassenger {
   let pendingSit: PendingSit | null = null;
   let active: ActiveRide | null = null;
+  let pendingTake: { id: number; until: number } | null = null;
 
   const outsideView = (on: boolean, pose?: CarPose3): void => {
     if (!on || !pose) return s.playerCamera.setScene(null);
@@ -137,21 +145,33 @@ export function createFriendsPassenger(
   };
 
   const near = (): PassengerCandidate | null => {
-    if (active || !s.onFoot() || !s.walker || s.walker.aloft() || s.walker.riding()) return null;
-    const me = s.walker.get();
+    if (active || link.status || !s.walkerOnRoad() || s.walker?.riding()) return null;
+    const me = s.walker!.get();
+    if (me.swimming) return null;
     let best: PassengerCandidate | null = null;
     for (const [id, player] of link.players) {
-      if (id === link.you || !player.car) continue;
+      if (id === link.you || !player.car || player.away || player.lost) continue;
       const kind = resolveKind(player.car.kind);
       const pose = kind ? getDriverPose(id) : null;
-      if (!kind || !pose) continue;
+      if (!kind || !pose || Math.abs(me.y - pose.y) > SAME_FLOOR_M) continue;
       const model = decodeCarModel(player.car.model);
       const dist = carFootprintDistance(me.x, me.z, pose, kind, model || undefined);
       if (dist > BOARD_DIST_M) continue;
       const right = boardsAsPassenger(pose, me);
       const place = freeSeat(link.players.values(), id, compactCar(model) ? 1 : 3);
       if ((!right || place !== null) && (!best || dist < best.dist)) {
-        best = { driverId: id, nick: player.nick, kind, model, dist, right, place: place ?? 0 };
+        const canTake =
+          playsRough(s.look.body) && Math.hypot(pose.vx, pose.vz) <= TAKE_CAR_SPEED_MPS;
+        best = {
+          driverId: id,
+          nick: player.nick,
+          kind,
+          model,
+          dist,
+          right,
+          place: place ?? 0,
+          canTake,
+        };
       }
     }
     return best;
@@ -160,8 +180,23 @@ export function createFriendsPassenger(
   return {
     near,
     board(candidate) {
-      if (active || pendingSit) return;
-      if (!candidate.right) return notify('За кермом інший гравець');
+      if (active || pendingSit || pendingTake) return;
+      if (!candidate.right) {
+        if (!candidate.canTake) return;
+        const car = [...link.cars.values()].find(c => c.by === candidate.driverId);
+        const pose = getDriverPose(candidate.driverId);
+        if (!car || !pose) return;
+        const { x, y, z, yaw } = pose;
+        report();
+        const id = link.event({
+          k: 'takeCar',
+          driver: candidate.driverId,
+          key: car.key,
+          spot: { x, y, z, yaw },
+        });
+        pendingTake = { id, until: performance.now() + REQUEST_MS };
+        return;
+      }
       const id = link.event({ k: 'sit', driver: candidate.driverId, place: candidate.place });
       pendingSit = {
         id,
@@ -171,6 +206,25 @@ export function createFriendsPassenger(
       };
     },
     onEvent(by, e) {
+      if (e.k === 'takeCar') {
+        if (e.driver === link.you) {
+          driving.loseSharedCar(e.key);
+          notify('Тебе викинули з машини');
+        }
+        if (by === link.you) {
+          pendingTake = null;
+          const car = link.players.get(by)?.car;
+          if (car)
+            void driving
+              .takeSharedCar(car, e.spot, e.key)
+              .catch(() => false)
+              .then(took => {
+                if (!took && link.cars.get(e.key)?.by === link.you)
+                  link.event({ k: 'park', spot: e.spot });
+              });
+        }
+        return;
+      }
       if (by !== link.you || e.k !== 'sit') return;
       pendingSit = null;
       const driver = link.players.get(e.driver);
@@ -215,6 +269,11 @@ export function createFriendsPassenger(
       if (outside) outsideView(true, startPose);
     },
     onDenied(id, why) {
+      if (pendingTake?.id === id) {
+        pendingTake = null;
+        notify('Не вдалося забрати машину');
+        return;
+      }
       if (!pendingSit || id !== pendingSit.id) return;
       if (why !== 'busy') return void (pendingSit = null);
       const driver = link.players.get(pendingSit.driver);
@@ -233,6 +292,7 @@ export function createFriendsPassenger(
       notify('Місце зайнято');
     },
     frame() {
+      if (pendingTake && performance.now() > pendingTake.until) pendingTake = null;
       const ride = active;
       if (!ride) return;
       if (!s.walker?.riding()) return finishRide(true, false);
@@ -258,20 +318,22 @@ export function createFriendsPassenger(
         : candidate
           ? candidate.right
             ? `G — сісти пасажиром до ${candidate.nick}`
-            : 'За кермом інший гравець'
+            : candidate.canTake
+              ? 'G — викинути водія й сісти за кермо'
+              : 'За кермом інший гравець'
           : '';
       if (!text) return;
       if (hint.textContent !== text) hint.textContent = text;
       hint.style.display = '';
-      s.touchControls.setCanEnter(true);
+      s.touchControls.setCanEnter(!!active || !!candidate?.right || !!candidate?.canTake);
     },
     riding: () => active !== null,
     reset() {
-      pendingSit = null;
+      pendingSit = pendingTake = null;
       if (active) finishRide(false, true);
     },
     dispose() {
-      pendingSit = null;
+      pendingSit = pendingTake = null;
       if (active) finishRide(false, true);
     },
   };

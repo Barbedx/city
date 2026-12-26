@@ -7,6 +7,10 @@ import { createDriveMode, type DriveMode, type DriveMotion } from '../drive/driv
 import { frontWheelAngle } from '../drive/hero/hero-car';
 import type { ImpactPose } from '../drive/impact-geometry';
 import { findExitPlacement } from '../drive/onfoot';
+import { createRoomCarContacts } from '../friends/road-cars';
+import { resolveCar } from '../friends/cars';
+import type { Car, Spot } from '../net/protocol';
+import { playsRough } from '../render/avatars/player-wardrobe';
 import { parkedKey } from '../friends/car-key';
 import { CYBERTRUCK_SIZE } from '../drive/hero/cybertruck-geometry';
 import { handlingOf, isElectric } from '../drive/handling';
@@ -135,6 +139,8 @@ export interface Driving {
   toggle(): void;
   /** Out of the car wherever it stands, for the police. */
   eject(): void;
+  loseSharedCar(key: string): void;
+  takeSharedCar(wire: Car, spot: Spot, key: string): Promise<boolean>;
   /** Puts the player into a new car where the walker stands. */
   start(): Promise<void>;
   /** The river takes the driven car: gone for good, the player on foot where it was. */
@@ -203,6 +209,7 @@ export function createDriving(s: Session, options: DrivingOptions): Driving {
     const { surface } = await ensureCityGround(s);
     // The city collision exists from here on; without it cars stay walls.
     const crashes = ensureCrashes(s);
+    const roomContact = s.friends ? createRoomCarContacts() : null;
     const car = createDriveMode(
       s.scene,
       surface,
@@ -211,6 +218,14 @@ export function createDriving(s: Session, options: DrivingOptions): Driving {
       s.surfaceIndex,
       {
         ...(crashes ? { contacts: crashes.contacts } : {}),
+        ...(roomContact && {
+          roomContact(at, state, dt) {
+            const others = s.friends?.roadCars();
+            if (!others?.length) return;
+            const { height, width, length } = drivenSize(s);
+            roomContact(at, height, width, length, state, dt, others);
+          },
+        }),
         onStuck(what, x, z) {
           if (what !== 'tow') return s.stats?.stuck(x, z, what);
           s.stats?.deed('tow');
@@ -266,7 +281,14 @@ export function createDriving(s: Session, options: DrivingOptions): Driving {
 
   /** Everything that changes when the player sits down behind the wheel. */
   const cybertruckHint = createCybertruckHint();
-  const board = (car: DriveMode, driven: DrivenCar, x: number, z: number, yaw: number): void => {
+  const board = (
+    car: DriveMode,
+    driven: DrivenCar,
+    x: number,
+    z: number,
+    yaw: number,
+    announce = true,
+  ): void => {
     s.drivenCar = driven;
     if (driven.model === CYBERTRUCK_MODEL) cybertruckHint();
     carKeys.set(driven.mesh, driven.key);
@@ -293,7 +315,7 @@ export function createDriving(s: Session, options: DrivingOptions): Driving {
     s.input.setLook(yaw, s.pitch);
     setCandidate(null);
     options.onCar(driven.key);
-    s.friends?.cars?.onDrive(driven, driven.source, () => abortDrive(driven));
+    if (announce) s.friends?.cars?.onDrive(driven, driven.source, () => abortDrive(driven));
   };
 
   /** Takes the candidate car out of its owner; null when it is gone or has no model. */
@@ -634,6 +656,35 @@ export function createDriving(s: Session, options: DrivingOptions): Driving {
 
   return {
     wreck,
+    loseSharedCar(key) {
+      if (!s.drivenCar || !s.driveActive || s.friends?.cars?.keyOf(s.drivenCar.mesh) !== key)
+        return;
+      abortDrive(s.drivenCar);
+      if (playsRough(s.look.body)) s.playerCamera.body.act('hit_body', { firm: true });
+    },
+    async takeSharedCar(wire, spot, key) {
+      const spec = resolveCar(s, wire);
+      if (!spec || busy) return false;
+      let took = false;
+      await boardOnce(async () => {
+        const drive = await ensureDrive();
+        if (!s.walkerOnRoad() || s.stage || s.impacts.kind() || s.law?.detained()) return;
+        const { kind, paint, model } = spec;
+        const mesh = s.fleet!.createMesh(kind, paint, model);
+        s.friends?.cars?.rememberKey(mesh, key);
+        board(
+          drive,
+          { kind, paint, ...(model && { model }), mesh, source: 'runtime', key },
+          spot.x,
+          spot.z,
+          spot.yaw,
+          false,
+        );
+        s.law?.offence('stealDriven');
+        took = true;
+      });
+      return took;
+    },
     eject() {
       if (s.driveActive && !sinking.active()) leave(true);
     },

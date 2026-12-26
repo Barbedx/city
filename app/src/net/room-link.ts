@@ -187,8 +187,8 @@ export class RoomLink {
   private pingTime() {
     this.send({ t: 'time', c: performance.now() });
   }
-  seen(x: number, z: number, mode: string): void {
-    this.send({ t: 'seen', x, z, mode });
+  seen(x: number, z: number, mode: string, y?: number, speed?: number): void {
+    this.send({ t: 'seen', x, z, mode, y, speed });
   }
   motionInterval(): number {
     const mask = this.remoteMask();
@@ -375,7 +375,17 @@ export class RoomLink {
             else if (e.k === 'away') p.away = e.on;
             else if (e.k === 'sit') p.seat = { driver: e.driver, place: e.place };
             else if (e.k === 'stand') p.seat = null;
-            else if (e.k === 'drive') {
+            else if (e.k === 'custodyCar') p.custodyCar = e.spot;
+            else if (e.k === 'takeCar') {
+              const victim = this.players.get(e.driver);
+              const car = victim?.car ?? this.cars.get(e.key)?.car;
+              if (!victim || !car) return;
+              victim.car = null;
+              this.clearSeats(e.driver);
+              p.car = car;
+              this.rememberCar({ key: e.key, car, spot: null, by: msg.by });
+              carsChanged = true;
+            } else if (e.k === 'drive') {
               this.dropCarBy(msg.by);
               this.clearSeats(msg.by);
               p.car = e.car;

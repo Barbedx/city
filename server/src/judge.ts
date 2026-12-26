@@ -1,6 +1,15 @@
 // The one place that decides whether what a player says has happened. Enforces ownership, seat
 // rules, race state transitions, and generous lag-safe distance checks from recent `seen` reports.
-import type { Denial, GameEvent, MovedCar, Player, RoomRace } from '../../app/src/net/protocol';
+import {
+  FIGHT_RANGE_M,
+  TAKE_CAR_RANGE_M,
+  TAKE_CAR_SPEED_MPS,
+  type Denial,
+  type GameEvent,
+  type MovedCar,
+  type Player,
+  type RoomRace,
+} from '../../app/src/net/protocol';
 
 export const SEEN_MAX_AGE_MS = 15_000;
 export const PARK_MAX_DIST_M = 300;
@@ -11,6 +20,8 @@ export interface Witnessed {
   z: number;
   mode: string;
   at: number;
+  y?: number;
+  speed?: number;
 }
 
 export interface Case {
@@ -35,12 +46,78 @@ const freshSeen = (
 const tooFar = (a: { x: number; z: number }, b: { x: number; z: number }, limit: number): boolean =>
   Math.hypot(a.x - b.x, a.z - b.z) > limit;
 
+const INTERACTION_AGE_MS = 1500;
+const SAME_FLOOR_M = 1.3;
+
+const available = (p: Player): boolean => !p.away && !p.lost;
+const rough = (p: Player): boolean => p.look.body !== 'boy' && p.look.body !== 'girl';
+const onFoot = (p: Player): boolean => available(p) && !p.car && !p.seat;
+
+function nearby(
+  a: Witnessed | undefined,
+  b: Witnessed | undefined,
+  now: number | undefined,
+  range: number,
+): boolean {
+  return (
+    !!a &&
+    !!b &&
+    now !== undefined &&
+    now - Math.min(a.at, b.at) <= INTERACTION_AGE_MS &&
+    a.y !== undefined &&
+    b.y !== undefined &&
+    Math.abs(a.y - b.y) <= SAME_FLOOR_M &&
+    !tooFar(a, b, range)
+  );
+}
+
 /** Null: it has happened. */
 export function judge(
   event: GameEvent,
   { by, players, cars, seen, now, race }: Case,
 ): Denial | null {
   switch (event.k) {
+    case 'takeCar': {
+      const other = players.find(p => p.id === event.driver);
+      const car = cars.get(event.key);
+      const from = seen.get(by.id);
+      const to = seen.get(event.driver);
+      if (!other?.car || !available(other) || car?.by !== other.id) return 'busy';
+      if (
+        !onFoot(by) ||
+        !rough(by) ||
+        from?.mode !== 'foot' ||
+        to?.mode !== 'car' ||
+        (to.speed ?? Infinity) > TAKE_CAR_SPEED_MPS ||
+        !nearby(from, to, now, TAKE_CAR_RANGE_M) ||
+        tooFar(to, event.spot, 2) ||
+        Math.abs(to.y! - event.spot.y) > SAME_FLOOR_M
+      )
+        return 'wrong';
+      return null;
+    }
+    case 'swing':
+      return onFoot(by) && rough(by) && seen.get(by.id)?.mode === 'foot' ? null : 'wrong';
+    case 'blow': {
+      const target = players.find(p => p.id === event.target);
+      const from = seen.get(by.id);
+      const to = seen.get(event.target);
+      return target &&
+        target !== by &&
+        onFoot(by) &&
+        onFoot(target) &&
+        rough(by) &&
+        rough(target) &&
+        from?.mode === 'foot' &&
+        to?.mode === 'foot' &&
+        nearby(from, to, now, FIGHT_RANGE_M)
+        ? null
+        : 'wrong';
+    }
+    case 'custodyCar': {
+      const from = freshSeen(seen, by.id, now);
+      return event.spot && (!from || tooFar(from, event.spot, PARK_MAX_DIST_M)) ? 'wrong' : null;
+    }
     case 'drive': {
       if (by.seat) return 'wrong';
       const moved = event.key === null ? undefined : cars.get(event.key);

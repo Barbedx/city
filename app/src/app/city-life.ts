@@ -99,7 +99,7 @@ export function updateTraffic(s: Session, dt: number, eye: Vector3): void {
 export function updateWalkingVehicles(s: Session, eye: Vector3): void {
   const collision = s.collision;
   if (!collision) return;
-  const vehicles: WalkingVehicle[] = [];
+  const vehicles: WalkingVehicle[] = [...(s.friends?.roadCars() ?? [])];
   s.traffic?.forEachNearbyCar(eye.x, eye.z, 1000, ({ to, length, width, height }) => {
     vehicles.push({ to: { ...to }, length, width, height });
   });

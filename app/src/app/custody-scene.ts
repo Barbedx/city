@@ -44,6 +44,7 @@ export function createCustodyScene(
   let { x, z, yaw } = from;
   let officer: EscortOfficer | null = arresting ?? null;
   let car: PoliceCar | null = null;
+  let parkedReport = -1;
   let timeS = 0;
   const DOOR = stationDoor();
   const way = routeBetween((s.surface?.roads ?? []) as unknown as RoadRow[], from, DOOR) ?? [
@@ -66,7 +67,12 @@ export function createCustodyScene(
   const parkCar = (m: number): { x: number; z: number; yaw: number } => {
     const pose = carAt(m);
     car ??= s.fleet && createPoliceCar(s.scene, s.fleet, s.carLibrary?.specs ?? []);
-    if (car) s.fleet!.setPose(car.mesh, pose.x, ground(pose), pose.z, pose.yaw);
+    const y = ground(pose);
+    if (car) s.fleet!.setPose(car.mesh, pose.x, y, pose.z, pose.yaw);
+    if ((m === 0 || m === lengthOf(way)) && parkedReport !== m) {
+      parkedReport = m;
+      s.friends?.custodyCar({ ...pose, y });
+    }
     return pose;
   };
   /** Beside the back door of a car, on the kerb side. */
@@ -191,6 +197,7 @@ export function createCustodyScene(
       officer = null;
       car?.dispose();
       car = null;
+      if (parkedReport !== -1) s.friends?.custodyCar(null);
       s.playerCamera.setHidden(false);
       s.playerCamera.setScene(null);
     },

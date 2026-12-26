@@ -2,7 +2,7 @@
 // one byte (to the room: the bits of the places it is for; from the room: the place it is from),
 // then the bytes of motion.ts. Everything that comes in is checked here, on both sides.
 
-export const PROTOCOL_VERSION = 1;
+export const PROTOCOL_VERSION = 2;
 /** Places in a room; the number of a place is the id of its player. */
 export const MOST_PLAYERS = 8;
 /** Longest text message, characters: an offer of WebRTC is the biggest. */
@@ -58,6 +58,12 @@ export interface Seat {
   place: number;
 }
 
+export const FIGHT_CLIPS = ['jab', 'hook', 'punch', 'kick'] as const;
+export type FightClip = (typeof FIGHT_CLIPS)[number];
+export const TAKE_CAR_SPEED_MPS = 2;
+export const TAKE_CAR_RANGE_M = 9;
+export const FIGHT_RANGE_M = 3;
+
 export interface Player {
   id: number;
   nick: string;
@@ -68,6 +74,7 @@ export interface Player {
   lost: boolean;
   car: Car | null;
   seat: Seat | null;
+  custodyCar?: Spot | null;
 }
 
 /** A car that no longer stands where the map puts it. */
@@ -108,6 +115,10 @@ export type GameEvent =
   | { k: 'wreck' }
   | { k: 'sit'; driver: number; place: number }
   | { k: 'stand' }
+  | { k: 'takeCar'; driver: number; key: string; spot: Spot }
+  | { k: 'swing'; clip: FightClip }
+  | { k: 'blow'; target: number }
+  | { k: 'custodyCar'; spot: Spot | null }
   | { k: 'raceStart'; track: number; checkpoints: number }
   | { k: 'raceCancel' }
   | { k: 'raceCp'; cp: number }
@@ -129,7 +140,7 @@ export type ToRoom =
   | { t: 'time'; c: number }
   | { t: 'signal'; to: number; data: string }
   /** The room as a witness: where the player is, every two seconds. */
-  | { t: 'seen'; x: number; z: number; mode: string }
+  | { t: 'seen'; x: number; z: number; mode: string; y?: number; speed?: number }
   | { t: 'event'; id: number; e: GameEvent }
   | { t: 'bye' };
 
@@ -266,6 +277,21 @@ function readEvent(value: unknown): GameEvent | null {
     }
     case 'stand':
       return { k: 'stand' };
+    case 'takeCar': {
+      const { driver, key } = value;
+      const spot = readSpot(value.spot);
+      return isPlace(driver) && matches(key, KEY) && spot
+        ? { k: 'takeCar', driver, key, spot }
+        : null;
+    }
+    case 'swing':
+      return oneOf(FIGHT_CLIPS, value.clip) ? { k: 'swing', clip: value.clip } : null;
+    case 'blow':
+      return isPlace(value.target) ? { k: 'blow', target: value.target } : null;
+    case 'custodyCar': {
+      const spot = value.spot === null ? null : readSpot(value.spot);
+      return value.spot === null || spot ? { k: 'custodyCar', spot } : null;
+    }
     case 'raceStart':
       return isWhole(value.track, 0, 19) && isWhole(value.checkpoints, 2, 50)
         ? { k: 'raceStart', track: value.track, checkpoints: value.checkpoints }
@@ -319,10 +345,18 @@ export function readToRoom(text: string): ToRoom | null {
         : null;
     }
     case 'seen': {
-      const { x, z, mode } = value;
-      return isNear(x, FAR_M) && isNear(z, FAR_M) && matches(mode, NAME)
-        ? { t: 'seen', x, z, mode }
-        : null;
+      const { x, y, z, mode, speed } = value;
+      if (!isNear(x, FAR_M) || !isNear(z, FAR_M) || !matches(mode, NAME)) return null;
+      if (y !== undefined && !isNear(y, FAR_M)) return null;
+      if (speed !== undefined && (!isNear(speed, 400) || speed < 0)) return null;
+      return {
+        t: 'seen',
+        x,
+        z,
+        mode,
+        ...(y !== undefined && { y }),
+        ...(speed !== undefined && { speed }),
+      };
     }
     case 'event': {
       const e = readEvent(value.e);

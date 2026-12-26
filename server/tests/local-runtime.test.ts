@@ -1,3 +1,4 @@
+import { PROTOCOL_VERSION } from '../../app/src/net/protocol';
 // The Worker end to end in the emulated runtime of ../local: real HTTP and WebSocket connections to a
 // Bun server on this machine, the Worker's own Durable Object classes over bun:sqlite, alarms, and
 // no call to the outside: `fetch` is replaced, and the one that the Telegram bridge would make is counted.
@@ -106,7 +107,7 @@ function open(url: string): Client {
   };
 }
 const send = (client: Client, message: object): void => client.say(JSON.stringify(message));
-const HELLO = { t: 'hello', v: 1, nick: 'Їжак', look: { body: 'youth' }, map: 'M1' };
+const HELLO = { t: 'hello', v: PROTOCOL_VERSION, nick: 'Їжак', look: { body: 'youth' }, map: 'M1' };
 const enter = (client: Client, hello: object): Promise<Message> => {
   send(client, hello);
   return client.wait(m => m.t === 'welcome' || m.t === 'refused');

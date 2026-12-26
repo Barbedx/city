@@ -1,3 +1,7 @@
+import type { Driving } from '../app/driving';
+import type { Spot } from '../net/protocol';
+import type { FriendsCombat } from './combat';
+import type { RoomRoadCar } from './road-cars';
 import type { AppParams } from '../app/params';
 import type { Session } from '../app/session';
 import { setBusClock } from '../bus/network';
@@ -48,6 +52,9 @@ export async function enter(params: AppParams) {
   return {
     panel,
     cars: null as FriendsCars | null,
+    combat: null as FriendsCombat | null,
+    roadCars: (): readonly RoomRoadCar[] => [],
+    custodyCar: (_spot: Spot | null) => {},
     passenger: null as FriendsPassenger | null,
     spawn(s: Session, start: { x: number; z: number; yaw: number }) {
       // When both leave the lobby at once, neither has sent a position yet.
@@ -61,11 +68,14 @@ export async function enter(params: AppParams) {
       );
     },
     frame: (_dt: number) => {},
-    async start(s: Session) {
+    async start(s: Session, driving: Driving) {
       setBusClock(() => link.roomNow() / 1000);
       s.onDispose(() => setBusClock(null));
-      const runtime = await world(s, link);
+      const runtime = await world(s, link, driving);
       this.cars = runtime.cars;
+      this.combat = runtime.combat;
+      this.roadCars = runtime.roadCars;
+      this.custodyCar = runtime.custodyCar;
       this.passenger = runtime.passenger;
       this.frame = runtime.frame;
       racePanel?.remove();
