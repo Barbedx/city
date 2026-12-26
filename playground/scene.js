@@ -140,7 +140,8 @@ export function createSceneControls(scene, renderer, invalidate) {
   function applyTime(key) {
     const t = times[key];
     for (const b of buttons) b.setAttribute("aria-pressed", b.value === key);
-    scene.background = new T.Color(t.sky);
+    scene.background ??= new T.Color();
+    scene.background.setHex(t.sky);
     scene.fog = new T.FogExp2(t.sky, scene.fog?.density ?? 0.026);
     scene.environmentIntensity = t.env;
     sun.color.setHex(t.sun);

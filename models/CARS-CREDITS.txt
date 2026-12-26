@@ -49,6 +49,7 @@ Lada Samara / VAZ-2109 (samara.glb)
   License: CC BY 4.0
 
 ZAZ Tavria (tavria.glb)
+  Playground adaptation: LOD 2 rebuilt from LOD 1 with lamp vertices locked to keep the atlas seams.
   "ZAZ Tavria" by 01eksandr (Sketchfab: SOSHA)
   Source: https://sketchfab.com/3d-models/84616620ca984f908daab7a3aab1bb29
   Original file: https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-142/84616620ca984f908daab7a3aab1bb29.glb

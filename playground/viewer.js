@@ -146,7 +146,11 @@ async function load() {
   const request = ++serial;
   const selected = cars[model.selectedIndex];
   $("message").textContent = "Завантаження…";
-  const url = "models/" + selected.asset.file;
+  const url =
+    "models/" +
+    selected.asset.file +
+    "?v=" +
+    selected.asset.sha256.slice(0, 12);
   const result = await loader.loadAsync(url);
   if (request !== serial) {
     dispose(result.scene);
@@ -166,20 +170,43 @@ async function load() {
     mat.metalness = 0.18;
     mat.onBeforeCompile = (shader) => {
       shader.uniforms.lampGlow = lighting.glow;
+      shader.uniforms.skyTint = { value: scene.background };
       shader.uniforms.lacquer = { value: paint };
       shader.fragmentShader =
-        "uniform float lampGlow; uniform vec3 lacquer;\n" +
-        shader.fragmentShader.replace(
-          "#include <map_fragment>",
-          `
+        "uniform vec3 skyTint; uniform float lampGlow; uniform vec3 lacquer;\n" +
+        shader.fragmentShader
+          .replace(
+            "#include <map_fragment>",
+            `
         #include <map_fragment>
-        if(vColor.a < 0.06 && sampledDiffuseColor.a > 0.81) diffuseColor.rgb *= lacquer;
+        // Vertex alpha identifies the part, atlas alpha identifies the surface.
+        // Lamp triangles may also contain painted fenders and hood pixels.
         float part=floor(vColor.a*255./16.);
-        if(part==4.) totalEmissiveRadiance+=lampGlow*vec3(2.,1.75,1.4);
-        if(part==5.) totalEmissiveRadiance+=lampGlow*vec3(1.,.025,.008);
+        bool lamp=part==4. || part==5.;
+        float sheet=(part==0. || lamp) ? smoothstep(.734,.886,sampledDiffuseColor.a) : 0.;
+        diffuseColor.rgb*=mix(vec3(1.),lacquer,sheet);
+        if(lamp){
+          vec3 bulb=part==4. ? vec3(2.,1.75,1.4) : vec3(1.,.025,.008);
+          float lens=smoothstep(.025,.16,part==4. ? sampledDiffuseColor.g : sampledDiffuseColor.r);
+          totalEmissiveRadiance+=lampGlow*bulb*(1.-sheet)*lens;
+        }
+        bool pane=part==1. || (part==0. && sampledDiffuseColor.a<.435);
         diffuseColor.a=1.0;
       `,
-        );
+          )
+          .replace(
+            "#include <opaque_fragment>",
+            `
+        // Reflect a continuous sky gradient across the pane, independent of
+        // the normals shared by the low-poly glass and its surrounding trim.
+        if(pane){
+          vec3 ray=transformDirectionByInverseViewMatrix(normalize(vViewPosition),viewMatrix);
+          float sky=smoothstep(-.1,.75,ray.y);
+          outgoingLight=vec3(.008,.014,.021)+skyTint*(.05+.18*sky);
+        }
+        #include <opaque_fragment>
+      `,
+          );
     };
   }
   wheels(car.asset.wheelsM);

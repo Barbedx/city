@@ -387,8 +387,8 @@
       },
       "asset": {
         "file": "tavria.glb",
-        "bytes": 100432,
-        "sha256": "870eb0252c21f4a03b4bd8ab14603005b00bd5b9a8ed8afc90084d4c3f215522",
+        "bytes": 103560,
+        "sha256": "219fb87aa47f387ce0d57b8ca4721fd0b515726db368ad5c7b43a22261a1aafa",
         "lod": [
           {
             "level": 0,
@@ -400,7 +400,7 @@
           },
           {
             "level": 2,
-            "triangles": 1500
+            "triangles": 1499
           }
         ],
         "paintSrgb": [

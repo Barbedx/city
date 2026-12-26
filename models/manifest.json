@@ -106,10 +106,10 @@
       "width": 1.684,
       "height": 1.517,
       "triangles": 4790,
-      "bytes": 100432,
-      "sha256": "870eb0252c21f4a03b4bd8ab14603005b00bd5b9a8ed8afc90084d4c3f215522",
+      "bytes": 103560,
+      "sha256": "219fb87aa47f387ce0d57b8ca4721fd0b515726db368ad5c7b43a22261a1aafa",
       "credits": "ZAZ Tavria by 01eksandr (SOSHA), CC BY 4.0; source https://sketchfab.com/3d-models/84616620ca984f908daab7a3aab1bb29; original https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-142/84616620ca984f908daab7a3aab1bb29.glb",
-      "levels": [4790, 4499, 1500],
+      "levels": [4790, 4499, 1499],
       "paint": [0.16, 0.42, 0.4],
       "wheels": {
         "front": { "x": 0.69, "z": -1.165, "radius": 0.28, "width": 0.19 },
