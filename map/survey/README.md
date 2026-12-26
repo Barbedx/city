@@ -1,69 +1,28 @@
-# Survey Map Specification (`map/survey/`)
+# Poltava and Sumy survey packages in City
 
-Portable, standalone specification and stdlib-only verifier for deterministic 1 km survey tile
-packages, formalized from `map/poltava/` and `map/sumy/`. It has no dependency on `app/` or
-`server/`.
+[World](https://github.com/vovche/world) owns the input manifests, committed OSM extracts,
+intercity road profile and file hashes. [World Builder](https://github.com/vovche/world-builder)
+owns the generator. City loads the resulting packages as static files and pins the expected
+World output manifests in [packages.sha256](packages.sha256). The City wrapper checks those
+pins before rebuilding with `--check`.
 
-## Contents
-
-- [SPEC.md](SPEC.md) — normative specification (coordinate frame, acquisition, geometry/DEM rules,
-  binary package contract, verification invariants, extraction roadmap).
-- [target.schema.json](target.schema.json) — Draft 2020-12 JSON Schema for target manifests.
-- [check.py](check.py) — pure-Python (stdlib only) target validator and package verifier CLI.
-- [targets/poltava.json](targets/poltava.json) — Okhtyrka → Н-12 → Poltava target config.
-- [targets/sumy.json](targets/sumy.json) — Okhtyrka → Н-12 → Trostianets → Boromlya → Sumy target config.
-
-## Quick start
-
-Validate a target manifest (checks bbox ordering, exact 1°×1° Copernicus DEM tile list, z9
-Microsoft quadkeys, projection/quantization bounds, height table, and licenses):
+Check out World and World Builder side by side. Set `WORLD_ROOT` if World lives elsewhere.
+Run the following commands from City.
 
 ```sh
-python3 -B map/survey/check.py validate-target map/survey/targets/poltava.json
-python3 -B map/survey/check.py validate-target map/survey/targets/sumy.json
+export WORLD_BUILDER_ROOT=/path/to/world-builder
+map/survey/make.sh poltava --check
+map/survey/make.sh sumy --check
+mkdir -p app/public/{poltava,sumy}
+cp -a .survey/poltava/poltava/. app/public/poltava/
+cp -a .survey/sumy/sumy/. app/public/sumy/
 ```
 
-Verify a built survey package against its target manifest (pure stdlib; checks license files,
-canonical tile layout, 9-layer binary format, bounds, place tiles, 100% 5 m route coverage,
-elevation range, route step continuity, settlement water bands, triangle totals, raw/gzip bytes,
-and 3×3 streaming window budget):
+Open `/fly?corridor`. The default City output directory is `.survey/`. Set `HEAVY_LOCK`
+to the same path used by other heavy jobs. After an intentional map change, run the
+corresponding command without `--check` to update the output locks in World.
+To adopt the new packages in City, regenerate the two pins from the World checkout.
 
 ```sh
-python3 -B map/survey/check.py verify-package map/survey/targets/sumy.json /path/to/sumy
+sha256sum map/survey/outputs/{poltava,sumy}.json > /path/to/city/map/survey/packages.sha256
 ```
-
-Note: legacy `map/poltava/fetch.sh` did not pass `--strategy=smart` to `osmium extract`;
-`targets/poltava.json` captures the normalized `"smart"` contract required for all new builds.
-
-## Adding a new city / corridor target
-
-1. Copy [targets/sumy.json](targets/sumy.json) to `targets/<name>.json`.
-2. Set `name`, `description`, `bbox` (`[min_lon, min_lat, max_lon, max_lat]`), `corridor_buffer_m`,
-   `route` (`start`, `end`, `preferred_refs`), and `settlements` (with OSM names, area bounds, and
-   optional `water_check_j_range` / `min_water_tris`).
-3. Keep `origin` on the shared Okhtyrka frame if packages should align with existing survey maps,
-   or define a new origin for an independent region.
-4. Set `dem.tiles` and `buildings.ms_quadkeys_z9` to the exact tiles/quadkeys covering `bbox`
-   (running `validate-target` prints the expected lists if they differ).
-5. Run `python3 -B map/survey/check.py validate-target map/survey/targets/<name>.json`, build the
-   package inside a locked data directory (`flock "$HEAVY_LOCK" ...`), and pass `verify-package`
-   before copying into a viewer.
-
-## Reproduce a package from the repository
-
-Everything a package needs is named in [sources.lock.json](sources.lock.json): committed extracts
-under `inputs/` (`"repo"`), and public downloads with a pinned sha256 (`"url"`). No file is trusted by
-name. A fresh checkout builds the same bytes as the committed output lock:
-
-```sh
-map/survey/make.sh sumy              # fetch, build in .survey/sumy, verify, write outputs/sumy.json
-map/survey/make.sh sumy --check      # rebuild and compare with outputs/sumy.json (must match)
-HEAVY_LOCK=/path/to/shared.lock map/survey/make.sh poltava --check
-```
-
-Needs `uv` (Python 3.12, deps from `requirements.txt` of the builder) and `flock`. No Blender, no
-network when the upstream files are already in `.survey/`. `fetch_inputs.py <target> --offline`
-fails instead of downloading.
-
-To change an input, update its entry in `sources.lock.json` (new sha256 and url), rebuild, and
-regenerate `outputs/<target>.json`. Output locks are written, never edited by hand.

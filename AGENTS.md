@@ -12,7 +12,7 @@ no real people's names; child characters are never hurt.
 | `scripts/` | `dev`, `check`, map download and upload; `offline.ts` is the `--offline` switch          |
 | `deploy/`  | release script and the Caddy site of the VPS; `deploy/fly/`: the copy on Fly.io         |
 
-The built map (about 0.9 GB with the art library) is not in git: `map.lock.json` pins it, GitHub Releases hold it. Everything needed to rebuild it from source is in `map/inputs/` and `map/region-inputs/`.
+The built Okhtyrka map (about 0.9 GB with the art library) is not in git: `map.lock.json` pins it, GitHub Releases hold it. Its source data is in `map/inputs/` and `map/region-inputs/`. The [Poltava and Sumy survey packages](map/survey/README.md) are built from World inputs by World Builder.
 
 ## Task → where → how to verify
 
