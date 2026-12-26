@@ -10,6 +10,7 @@
       "models/manifest.json",
       "models/CARS-CREDITS.txt",
       "src/manifest.ts",
+      "tests/lamp-seams.test.ts",
       "tests/catalog.test.ts"
     ],
     "driving figures and door anchors": [

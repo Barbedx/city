@@ -478,8 +478,8 @@
       },
       "asset": {
         "file": "nexia.glb",
-        "bytes": 449140,
-        "sha256": "a2d49933cdc25e84f3ec11bc061ebfa4b05eb66b2eff5e830563e8782c7196b3",
+        "bytes": 421280,
+        "sha256": "99e3c87769554a18f9570fb5e7703e59a9da754b0861f4b2bebf1652af31da08",
         "lod": [
           {
             "level": 0,
