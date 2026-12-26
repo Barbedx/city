@@ -1,10 +1,13 @@
+:root {
+  color-scheme: dark;
+}
 * {
   box-sizing: border-box;
 }
 body {
   margin: 0;
-  background: #f6f7f5;
-  color: #192121;
+  background: #0e1014;
+  color: #f3f5f7;
   font:
     15px system-ui,
     sans-serif;
@@ -22,7 +25,7 @@ header {
   padding: 0 4vw;
   height: 76px;
   gap: 24px;
-  border-bottom: 1px solid #ddd;
+  border-bottom: 1px solid #30343d;
 }
 header strong {
   font-size: 24px;
@@ -31,7 +34,7 @@ header strong {
   letter-spacing: -1px;
 }
 i {
-  color: #e0471b;
+  color: #ff7647;
   letter-spacing: -3px;
   margin-right: 8px;
 }
@@ -39,7 +42,7 @@ small,
 header span {
   font: bold 12px monospace;
   letter-spacing: 1.5px;
-  color: #566363;
+  color: #b3bbc9;
 }
 header a {
   margin-left: auto;
@@ -53,7 +56,7 @@ main {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 340px;
   gap: 24px;
-  margin: 3vw auto;
+  margin: 2vw auto;
   width: 92%;
   max-width: 1680px;
 }
@@ -64,8 +67,8 @@ aside {
 }
 #stage {
   position: relative;
-  height: clamp(570px, 72vh, 900px);
-  background: radial-gradient(ellipse at 50% 40%, #ffffff, #d8deda);
+  height: clamp(460px, 64vh, 900px);
+  background: #202732;
 }
 canvas {
   width: 100%;
@@ -97,9 +100,9 @@ h1 {
   pointer-events: none;
 }
 aside {
-  background: white;
+  background: #181c23;
   padding: 25px;
-  border: 1px solid #e3e6e3;
+  border: 1px solid #30343d;
 }
 button,
 select,
@@ -107,8 +110,8 @@ select,
   font: 600 14px system-ui;
   border-radius: 12px;
   padding: 11px;
-  border: 1px solid #d4dad6;
-  background: white;
+  border: 1px solid #3b424f;
+  background: #232832;
   color: inherit;
   cursor: pointer;
 }
@@ -118,12 +121,12 @@ select {
 }
 button:hover,
 select:hover {
-  border-color: #555;
+  border-color: #78869c;
 }
 button[aria-pressed="true"],
 #download {
-  background: #182321;
-  color: white;
+  background: #ff875c;
+  color: #16181e;
 }
 label {
   font-weight: 600;
@@ -148,7 +151,7 @@ input[type="color"] {
   cursor: pointer;
 }
 #paints button[aria-pressed="true"] {
-  outline: 2px solid #182321;
+  outline: 2px solid #ff875c;
   outline-offset: 3px;
 }
 input[type="color"] {
@@ -156,11 +159,11 @@ input[type="color"] {
   background: transparent;
 }
 input[type="checkbox"] {
-  accent-color: #172321;
+  accent-color: #ff875c;
 }
 hr {
   border: 0;
-  border-top: 1px solid #ddd;
+  border-top: 1px solid #30343d;
   margin: 22px 0;
 }
 dl {
@@ -178,7 +181,7 @@ dt,
 #tri,
 p,
 footer {
-  color: #596663;
+  color: #acb6c7;
 }
 #download {
   display: block;
@@ -201,7 +204,7 @@ footer {
     gap: 0;
   }
   #stage {
-    height: clamp(380px, 60vh, 600px);
+    height: clamp(340px, 51svh, 600px);
   }
   header {
     height: 60px;
@@ -218,5 +221,117 @@ footer {
   }
   aside {
     padding: 20px;
+  }
+}
+#stage::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    linear-gradient(155deg, rgba(5, 9, 16, 0.74), transparent 38%),
+    linear-gradient(0deg, rgba(7, 11, 18, 0.36), transparent 20%);
+}
+.caption,
+.toolbar,
+#message {
+  z-index: 1;
+}
+.caption small,
+#message {
+  color: #fff;
+}
+.caption {
+  text-shadow: 0 2px 10px #0006;
+}
+.toolbar button[aria-pressed="false"],
+#reset {
+  background: #121720df;
+  border-color: #ffffff38;
+}
+.scene-controls {
+  display: flex;
+  align-items: end;
+  gap: 24px;
+  padding: 18px 22px;
+  background: #181c23;
+  border: 1px solid #30343d;
+  border-radius: 18px;
+  margin-top: 14px;
+}
+.surface {
+  flex: 1;
+  min-width: 145px;
+}
+.surface select {
+  display: block;
+  width: 100%;
+  margin-top: 8px;
+}
+fieldset {
+  border: none;
+  padding: 0;
+  min-width: 0;
+  margin: 0;
+  flex: 1.6;
+}
+legend {
+  font-size: 14px;
+  font-weight: 600;
+  margin-bottom: 8px;
+  padding: 0;
+}
+#time {
+  display: flex;
+  gap: 3px;
+  padding: 3px;
+  border: 1px solid #393e49;
+  background: #101319;
+  border-radius: 12px;
+}
+#time button {
+  flex: 1;
+  background: transparent;
+  border: 0;
+  padding: 9px 8px;
+  color: #c0c8d5;
+}
+#time button:hover {
+  background: #2b313b;
+}
+#time button[aria-pressed="true"] {
+  background: #ff875c;
+  color: #19191c;
+}
+:focus-visible {
+  outline: 2px solid #ff9966;
+  outline-offset: 3px;
+}
+@media (max-width: 1100px) and (min-width: 901px), (max-width: 640px) {
+  .scene-controls {
+    display: grid;
+    grid-template-columns: 100%;
+    gap: 12px;
+    padding: 14px;
+    margin-top: 10px;
+  }
+  .surface {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+  }
+  .surface select {
+    margin: 0;
+  }
+  #time button {
+    font-size: 13px;
+    padding: 10px 3px;
+  }
+  #paints {
+    gap: 8px;
+    justify-content: space-between;
+  }
+  .toolbar button {
+    padding: 9px;
   }
 }

@@ -1,3 +1,4 @@
+import { createSceneControls } from "./scene.js";
 import * as T from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
@@ -16,10 +17,10 @@ controls.maxPolarAngle = Math.PI * 0.495;
 controls.autoRotateSpeed = 1.8;
 const env = new T.PMREMGenerator(renderer);
 scene.environment = env.fromScene(new RoomEnvironment()).texture;
-scene.environmentIntensity = 1.15;
-const sun = new T.DirectionalLight(0xfff9ed, 1.9);
-sun.position.set(-3, 6, -4);
-scene.add(sun, new T.HemisphereLight(0xffffff, 0xe6e6ee, 1));
+let dirty = true;
+const lighting = createSceneControls(scene, renderer, () => {
+  dirty = true;
+});
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 const { cars } = await (await fetch("catalog.json")).json();
 const model = $("model"),
@@ -37,7 +38,7 @@ function reset() {
   const { length, height, width } = car.dimensionsM;
   const d = Math.max(
     length * 1.74,
-    (length * 1.38) / camera.aspect,
+    (Math.hypot(length, width) * 1.96) / camera.aspect,
     height * 3,
   );
   controls.target.set(0, height * 0.47, 0);
@@ -46,7 +47,8 @@ function reset() {
     .multiplyScalar(d)
     .add(controls.target);
   controls.minDistance = width * 0.55;
-  controls.maxDistance = d * 3;
+  controls.maxDistance = Math.min(d * 3, 55);
+  scene.fog.density = 0.19 / d;
   controls.update();
 }
 new ResizeObserver(() => {
@@ -163,20 +165,28 @@ async function load() {
     mat.roughness = 0.42;
     mat.metalness = 0.18;
     mat.onBeforeCompile = (shader) => {
+      shader.uniforms.lampGlow = lighting.glow;
       shader.uniforms.lacquer = { value: paint };
       shader.fragmentShader =
-        "uniform vec3 lacquer;\n" +
+        "uniform float lampGlow; uniform vec3 lacquer;\n" +
         shader.fragmentShader.replace(
           "#include <map_fragment>",
           `
         #include <map_fragment>
         if(vColor.a < 0.06 && sampledDiffuseColor.a > 0.81) diffuseColor.rgb *= lacquer;
+        float part=floor(vColor.a*255./16.);
+        if(part==4.) totalEmissiveRadiance+=lampGlow*vec3(2.,1.75,1.4);
+        if(part==5.) totalEmissiveRadiance+=lampGlow*vec3(1.,.025,.008);
         diffuseColor.a=1.0;
       `,
         );
     };
   }
   wheels(car.asset.wheelsM);
+  root.traverse((o) => {
+    if (o.isMesh) o.castShadow = true;
+  });
+  lighting.fit(car.dimensionsM);
   const shadow = new T.Mesh(
     new T.PlaneGeometry(width * 2, length * 1.6),
     new T.ShaderMaterial({
@@ -259,7 +269,6 @@ $("spin").onclick = () => {
   );
 };
 $("reset").onclick = reset;
-let dirty = true;
 controls.addEventListener("change", () => {
   dirty = true;
 });

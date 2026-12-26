@@ -22,6 +22,27 @@
           ><button id="reset">Початковий ракурс</button>
         </div>
       </div>
+      <div class="scene-controls">
+        <div class="surface">
+          <label for="surface">Покриття</label>
+          <select id="surface">
+            <option value="asphalt">Асфальт</option>
+            <option value="pavers">Бруківка</option>
+            <option value="dirt">Ґрунт</option>
+            <option value="grass">Трава</option>
+            <option value="snow">Сніг</option>
+          </select>
+        </div>
+        <fieldset>
+          <legend>Пора доби</legend>
+          <div id="time">
+            <button value="dawn" aria-pressed="false">Світанок</button>
+            <button value="day" aria-pressed="true">День</button>
+            <button value="dusk" aria-pressed="false">Вечір</button>
+            <button value="night" aria-pressed="false">Ніч</button>
+          </div>
+        </fieldset>
+      </div>
       <footer>
         <span>Перетягніть для огляду · Коліщатко для масштабу</span
         ><a href="models/CARS-CREDITS.txt">Автори моделей ↗</a>

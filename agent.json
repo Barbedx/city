@@ -24,7 +24,8 @@
     "playground UI, wheels, materials and camera": [
       "index.html",
       "playground/style.css",
-      "playground/viewer.js"
+      "playground/viewer.js",
+      "playground/scene.js"
     ]
   },
   "generated": [
