@@ -1,3 +1,4 @@
+import { createOpenings } from './openings.js';
 import { addWheels } from './wheels.js';
 import { createSceneControls } from './scene.js';
 import * as T from 'three';
@@ -31,6 +32,7 @@ const model = $('model'),
   color = $('color'),
   paint = new T.Color();
 let root,
+  tickOpenings,
   body,
   bounds,
   car,
@@ -153,11 +155,18 @@ async function load() {
           float sky=smoothstep(-.1,.75,ray.y);
           outgoingLight=vec3(.008,.014,.021)+skyTint*(.05+.18*sky);
         }
+        #ifdef DOUBLE_SIDED
+        if(!gl_FrontFacing){
+          vec3 lining=pane||part==10. ? vec3(.068,.09,.11) : vec3(.022,.026,.032);
+          outgoingLight=lining*(.4+.6*abs(normal.y))+.06*outgoingLight;
+        }
+        #endif
         #include <opaque_fragment>
       `,
           );
     };
   }
+  tickOpenings = createOpenings(root, body, car, camera);
   addWheels(root, car.asset.wheelsM);
   root.traverse(o => {
     if (o.isMesh) o.castShadow = true;
@@ -236,7 +245,8 @@ $('reset').onclick = reset;
 controls.addEventListener('change', () => {
   dirty = true;
 });
-renderer.setAnimationLoop(() => {
+renderer.setAnimationLoop(now => {
+  if (tickOpenings?.(now, lod.selectedIndex, $('wire').checked)) dirty = true;
   if (controls.autoRotate) controls.update();
   if (dirty) {
     renderer.render(scene, camera);

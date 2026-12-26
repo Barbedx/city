@@ -22,6 +22,14 @@
       "src/index.ts",
       "scripts/export-city.ts"
     ],
+    "playground hinges, shell cutting and cabin": [
+      "src/car-doors.ts",
+      "playground/panels.js",
+      "playground/cut.js",
+      "playground/interior.js",
+      "playground/openings.js",
+      "tests/openings.test.js"
+    ],
     "playground UI, wheels, materials and camera": [
       "index.html",
       "playground/style.css",

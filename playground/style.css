@@ -353,3 +353,45 @@ legend {
   color: #95a0b0;
   cursor: default;
 }
+#openings {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 7px;
+  margin-top: 14px;
+}
+#openings button {
+  font-size: 13px;
+  padding: 10px 4px;
+}
+#openings button:disabled {
+  opacity: 0.46;
+  cursor: default;
+}
+#doors,
+#closeAll {
+  background: #171c23;
+}
+@media (max-width: 1100px) and (min-width: 901px), (max-width: 640px) {
+  #openings {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 5px;
+    margin-top: 10px;
+  }
+  #openings button {
+    font-size: 12px;
+  }
+}
+
+#openings:has(> :nth-child(6):last-child) #doors,
+#openings:has(> :nth-child(6):last-child) #closeAll {
+  grid-column: span 2;
+}
+#openings:has(> :nth-child(3):last-child) #closeAll {
+  grid-column: span 2;
+}
+@media (max-width: 1100px) and (min-width: 901px), (max-width: 640px) {
+  #openings:has(> :nth-child(6):last-child) #doors,
+  #openings:has(> :nth-child(6):last-child) #closeAll {
+    grid-column: span 1;
+  }
+}
