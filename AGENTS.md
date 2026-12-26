@@ -1,6 +1,6 @@
 # World Builder
 
-Python 3.10+ standard library. Run commands from the root. [agent.json](agent.json) maps each task to its files. The frontage library proposes placements. The survey builder needs Python 3.12 and the pinned dependencies under map/. City owns the editor and the Okhtyrka build.
+Python 3.10+ standard library. Run commands from the root. [agent.json](agent.json) maps each task to its files. The frontage library proposes placements. The survey builder needs Python 3.12 and the pinned dependencies under map/. City owns the editor. This checkout also assembles the Okhtyrka map from World inputs.
 
 ## Start
 
@@ -20,4 +20,4 @@ road profiles, the format verifier and output locks.
 
 ## Finish
 
-Run `./check`. With a trusted City checkout, run `CITY_ROOT=/path/to/city ./check` to exercise the real import stage. Report a skipped integration test separately. Include a reproducible input and expected change for heuristic updates.
+Run `./check`. This includes an integration test of the Okhtyrka edit import stage. Include a reproducible input and expected change for heuristic updates.

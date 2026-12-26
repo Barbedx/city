@@ -2,7 +2,6 @@ import hashlib
 import json
 import math
 from pathlib import Path
-import os
 import runpy
 from types import SimpleNamespace
 import unittest
@@ -115,10 +114,7 @@ class FrontageTest(unittest.TestCase):
         picked = proposals[0]
         payload = json.dumps(export_accepted(proposals, {picked.id: 'accepted'})).encode()
         osm = {'elements': []}
-        root = os.environ.get('CITY_ROOT')
-        if not root:
-            self.skipTest('set CITY_ROOT to a trusted City checkout')
-        stage = Path(root) / 'map/generator/stages/05_session_edits.py'
+        stage = Path(__file__).resolve().parent / 'map/generator/stages/05_session_edits.py'
         self.assertTrue(stage.is_file(), str(stage))
         result = runpy.run_path(str(stage), init_globals={
             'math': math, 'hashlib': hashlib, 'json': json,

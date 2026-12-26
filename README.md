@@ -2,6 +2,19 @@
 
 [Інструкції для агентів](AGENTS.md) · [Покажчик завдань](agent.json) · [llms.txt](llms.txt)
 
+## Збірка Охтирки
+
+Потрібні Bun, `uv`, Blender 5.3 та сусідній checkout [World](https://github.com/vovche/world).
+Якщо він в іншому каталозі, вкажіть його шлях через `WORLD_ROOT`.
+
+```sh
+flock /path/to/shared-heavy.lock map/build.sh
+```
+
+Готовий пакет з'явиться в `.map-work/merged/`. Параметр `MAP_WORK` задає інший каталог.
+Підтримуються `--only`, `--from` і `--to`. Для встановлення в гру запустіть
+`bun run map:build` із City. Основні та регіональні дані вже є в World.
+
 ## Збірка маршрутів Полтави й Сум
 
 Потрібні `uv` (Python 3.12 і залежності з `requirements.txt`), `python3` та `flock`.
@@ -80,5 +93,5 @@ print(json.dumps(overlay, indent=2))
 python3 -B -m unittest discover -s . -v
 ```
 
-Для інтеграційного тесту запустіть `CITY_ROOT=/шлях/до/city ./check`. Тест виконує код генератора з указаного каталогу.
+Команда `./check` також перевіряє імпорт прийнятих пропозицій генератором Охтирки.
 [Контракт карти](https://github.com/vovche/world) · [Ігровий редактор](https://github.com/vovche/city)
