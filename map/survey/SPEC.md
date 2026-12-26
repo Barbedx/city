@@ -177,8 +177,8 @@ Every target build must pass all gates below before publishing or copying into a
    `expected_water_relations` are checked during extraction/build, and per-settlement
    `water_check_j_range` bands assert `water + channel >= min_water_tris` in `verify-package`.
 5. **100% route coverage:** Sampling the route polyline at `route_sample_step_m` (5 m) intervals
-   plus the final endpoint, every single sample must intersect a `ground` triangle inside its
-   owning tile (`missing == 0`).
+   plus the final endpoint, every sample must intersect terrain, asphalt, or a bridge deck inside its
+   owning tile (`missing == 0`). Use the highest of those surfaces for route elevation.
 6. **Settlement place-tile presence:** For every target settlement, `tile_for(center)` must exist
    in `index.json["tiles"]`.
 7. **Elevation sanity & step continuity:** `ground_min_m < min_ground < max_ground < ground_max_m`,

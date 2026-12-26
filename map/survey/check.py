@@ -209,7 +209,6 @@ def _sample_ground(vals: array.array, pts: list[tuple[int, float, float]], cell_
             w = 1.0 - u - v
             if u >= -1e-9 and v >= -1e-9 and w >= -1e-9:
                 hits.append((idx, (w * vals[o + 1] + u * vals[o + 4] + v * vals[o + 7]) / y_scale))
-                break
     return hits
 
 
@@ -289,8 +288,9 @@ def verify_package(target: dict, pkg_dir: Path) -> int:
             a_min, a_max = min(a_min, ymin), max(a_max, ymax)
             if li == 0:
                 g_min, g_max = min(g_min, ymin), max(g_max, ymax)
+            if lname in ("ground", "road", "bridge"):
                 for idx, y in _sample_ground(vals, by_tile.get((ti, tj), ()), cell_q, y_s):
-                    if not seen[idx]:
+                    if not seen[idx] or y > route_y[idx]:
                         seen[idx], route_y[idx] = True, y
         if off != len(data):
             raise ValueError(f"Trailing bytes in {key}.bin: {off} != {len(data)}")
