@@ -1,5 +1,5 @@
-Engine recordings for the player's car
-=======================================
+Engine recordings for driving and passing traffic
+==================================================
 
 The files below retain their individual terms. Each excerpt was mixed to mono,
 band-limited, levelled, crossfaded at a correlated loop point and converted to
@@ -38,6 +38,26 @@ octavia.wav (12.15–14.65)
   https://freesound.org/people/Mihacappy/sounds/827862/
   Early 2000s Octavia TDI, also used for the 2017 Combi.
 
+duster.wav (17.95–19.84)
+  semenov_nick, "00_Renault_duster_Exaust_3times_outdoor.wav"
+  https://freesound.org/people/semenov_nick/sounds/380719/
+  Exterior Renault Duster exhaust, used on the patrol Duster.
+
+isuzu-4hk1.wav (9.13–11.86)
+  ithoanglong26, "Isuzu Diesel Engine Sound"
+  https://freesound.org/people/ithoanglong26/sounds/546740/
+  Isuzu truck 5.2 L 4HK1 diesel. Engine-family substitute for the Bogdan bus.
+  Some A092 variants use the 4HK1-XS. The recording is from a truck.
+
+Creative Commons Attribution 4.0
+https://creativecommons.org/licenses/by/4.0/
+
+corolla.wav (13.92–16.59)
+  henrique85n, "Start Engine.wav"
+  https://freesound.org/people/henrique85n/sounds/160442/
+  Toyota Corolla 2.0, used for the 2017 police sedan. The recording predates
+  this variant. The excerpt and conversion are described above.
+
 Creative Commons Attribution-ShareAlike 3.0
 https://creativecommons.org/licenses/by-sa/3.0/
 
@@ -46,5 +66,6 @@ lada1500.wav (13.49–16.24)
   https://commons.wikimedia.org/wiki/File:Lada_1500_S,_starten,_stationair_en_stoppen_-_SoundCloud_-_Beeld_en_Geluid.ogg
   Family substitute for both VAZ-2104 and VAZ-2107. This adapted loop is CC BY-SA 3.0.
 
-No recordings are used for Samara, Tavria, Nexia, GAZelle, Bogdan or the EVs.
-Their engine tones or motor whine are synthesised. Traffic remains procedural.
+The Samara, Tavria, Nexia and GAZelle use model-specific synthesised
+motors. Electric cars use a separate motor whine and tyre noise. Models
+with no assigned recording and failed downloads use procedural sound.

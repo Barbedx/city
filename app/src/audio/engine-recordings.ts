@@ -21,7 +21,9 @@ const engines = new Map<string, EngineProfile>([
   ['tavria', { pitch: 1.15, harmonics: [1, 3, 5, 7] }],
   ['nexia', { pitch: 0.96, harmonics: [1, 2, 3, 4] }],
   ['gazelle', { pitch: 0.92, harmonics: [1, 2, 3, 6] }],
-  ['bogdan', { pitch: 0.89, harmonics: [1, 1.5, 2, 3] }],
+  ['bogdan', { clip: 'isuzu-4hk1', pitch: 1.04, harmonics: [1, 1.5, 2, 3] }],
+  ['police-duster', { clip: 'duster', pitch: 1.02, harmonics: [1, 3, 4, 5] }],
+  ['police-corolla', { clip: 'corolla', pitch: 0.98, harmonics: [1, 2, 4, 5] }],
 ]);
 
 export const engineProfile = (model: string | undefined) => engines.get(model ?? '');
@@ -30,23 +32,28 @@ export interface Recording {
   buffer?: AudioBuffer;
 }
 
-/** Start decoding on the first unmuted voice. A failed file stays silent for this session. */
-export function engineRecordings() {
-  const clips = new Map<string, Recording>();
-  return (ctx: AudioContext, name: string): Recording => {
-    const known = clips.get(name);
-    if (known) return known;
-    const clip: Recording = {};
-    clips.set(name, clip);
-    void fetch(publicUrl(`/assets/engines/${name}.wav`))
-      .then(async response => {
-        if (response.ok) clip.buffer = await ctx.decodeAudioData(await response.arrayBuffer());
-      })
-      .catch(() => {
-        // Offline, corrupt or unsupported: the procedural motor keeps playing.
-      });
-    return clip;
-  };
+// A voice gets a temporary context wrapper. The output owns the decoded
+// samples so street, pursuit and player voices share even an in-flight load.
+const library = new WeakMap<object, Map<string, Recording>>();
+
+export function recordingFor(output: object, ctx: AudioContext, name: string): Recording {
+  let clips = library.get(output);
+  if (!clips) {
+    clips = new Map();
+    library.set(output, clips);
+  }
+  const known = clips.get(name);
+  if (known) return known;
+  const clip: Recording = {};
+  clips.set(name, clip);
+  void fetch(publicUrl(`/assets/engines/${name}.wav`))
+    .then(async response => {
+      if (response.ok) clip.buffer = await ctx.decodeAudioData(await response.arrayBuffer());
+    })
+    .catch(() => {
+      // Offline, corrupt or unsupported: keep the procedural motor for this session.
+    });
+  return clip;
 }
 
 /** Limit the pitch shift of the recorded mechanical noise. The low pulse follows full RPM. */

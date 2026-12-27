@@ -1,29 +1,27 @@
 // Continuous voices use the same master, ducking and lifetime tracking as one-shot effects.
 import type { AudioEngine } from './engine';
-import {
-  engineProfile,
-  engineRecordings,
-  recordingRate,
-  type Recording,
-} from './engine-recordings';
+import { engineProfile, recordingFor, recordingRate, type Recording } from './engine-recordings';
 import { noiseBurst, tone, type Voice } from './synth';
 
 const UPDATE_S = 0.06;
 const RELEASE_S = 0.18;
 const STOP_S = 0.42;
 const SMOOTH_S = 0.045;
+const UPSHIFT_MPS = [9, 16, 25, 36, 48];
+const PULSE_HZ_PER_MPS = [15, 8.3, 5.3, 3.7, 2.8, 2.2];
 
 type Mix = { hz: number; level: number; hiss: number; pan: number };
-type Output = Pick<AudioEngine, 'play' | 'muted'>;
+type Output = Pick<AudioEngine, 'play' | 'muted'> & Partial<Pick<AudioEngine, 'volume'>>;
 
 // Extend the stop time while updates arrive. Pausing, leaving a vehicle or hiding the tab
 // lets the sound fade out even if the game never gets another frame.
 function voice(
   { ctx, out, noise, t }: Voice,
-  motor: boolean,
+  sourceKind: 'engine' | 'noise' | 'tyres',
   profile?: ReturnType<typeof engineProfile>,
   clip?: Recording,
 ) {
+  const motor = sourceKind === 'engine';
   const pan = ctx.createStereoPanner();
   const gate = ctx.createGain();
   gate.gain.value = 0;
@@ -68,13 +66,13 @@ function voice(
     sources.push(osc);
     return osc.frequency;
   });
-  if (!motor) filtered(rumble, 160, 1.2);
+  if (sourceKind === 'noise') filtered(rumble, 160, 1.2);
   let stop = Infinity;
-  return (mix: Mix) => {
+  return (mix: Mix | null) => {
     const now = ctx.currentTime;
     if (now >= stop || ctx.state === 'closed') return false;
     // A clip that finished loading takes over on the next live tick, never in the fetch callback.
-    if (!sample && clip?.buffer) {
+    if (!mix || (!sample && clip?.buffer)) {
       gate.gain.cancelScheduledValues(now);
       gate.gain.setTargetAtTime(0, now, SMOOTH_S);
       return false;
@@ -86,7 +84,7 @@ function voice(
     ease(rumble.gain, mix.level * (sample ? 3.8 : 1));
     if (sample) ease(sample.playbackRate, recordingRate(mix.hz, pitch));
     ease(air.gain, mix.hiss);
-    ease(wash, motor ? 700 + mix.hz * 4 : mix.hz);
+    ease(wash, sourceKind === 'noise' ? mix.hz : 700 + mix.hz * 4);
     notes.forEach((note, i) => ease(note, mix.hz * harmonics[i]! * pitch));
     gate.gain.cancelScheduledValues(now);
     ease(gate.gain, 1);
@@ -97,22 +95,19 @@ function voice(
   };
 }
 
-function layer(
-  audio: Output,
-  sound: string,
-  motor = false,
-  recordings?: ReturnType<typeof engineRecordings>,
-) {
+function layer(audio: Output, sound: string, motor = false) {
   let draw: ReturnType<typeof voice> | undefined;
   let active: string | undefined;
   return (mix: Mix, model?: string) => {
-    if (audio.muted) return;
+    if (audio.muted || audio.volume === 0) return;
     if (model === active && draw?.(mix)) return;
+    if (model !== active) draw?.(null);
     audio.play({ sound }, v => {
-      const profile = engineProfile(model);
-      const clip = profile?.clip ? recordings?.(v.ctx, profile.clip) : undefined;
+      const kind = !motor ? 'noise' : mix.level > 0 ? 'engine' : 'tyres';
+      const profile = kind === 'engine' ? engineProfile(model) : undefined;
+      const clip = profile?.clip ? recordingFor(audio, v.ctx, profile.clip) : undefined;
       active = model;
-      draw = voice(v, motor, profile, clip);
+      draw = voice(v, kind, profile, clip);
       draw(mix);
     });
   };
@@ -121,14 +116,15 @@ function layer(
 /** Four-stroke pulse rate. Approximate successive automatic ratios by road speed. */
 export function engineHz(speed: number, mass: number, load: number): number {
   const pace = Math.abs(speed);
-  const gear = speed < 0 ? 0 : [9, 16, 25, 36, 48].filter(up => pace > up).length;
-  const ratio = [15, 8.3, 5.3, 3.7, 2.8, 2.2][gear]!;
+  let gear = 0;
+  while (gear < UPSHIFT_MPS.length && speed > UPSHIFT_MPS[gear]!) gear++;
+  const ratio = PULSE_HZ_PER_MPS[gear]!;
   const scale = Math.max(0.65, Math.min(1.12, Math.sqrt(1400 / mass)));
   return scale * Math.min(200, 28 + load * 12 + pace * ratio);
 }
 
 export function createMotorSound(audio: Output) {
-  const engine = layer(audio, 'car-engine', true, engineRecordings());
+  const engine = layer(audio, 'car-engine', true);
   const tyres = layer(audio, 'car-tyres');
   let wait = 0;
   return (

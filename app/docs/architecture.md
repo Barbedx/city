@@ -203,8 +203,11 @@ screen edge are left to the system. Phones start with low quality.
 
 ## Sound
 
-`audio/engine.ts` creates the `AudioContext` on the first gesture and limits the number of voices. Everything
-is synthesised except the radio streams. Volume and mute live in `localStorage`.
+`audio/engine.ts` creates the `AudioContext` on the first gesture and limits the number of voices. Volume and mute live in `localStorage`. The driver and the closest passing engine share one cache of
+decoded recordings per audio engine. Moving patrols compete for the same passing voice as traffic.
+See [engine credits](../public/assets/engines/CREDITS.txt) for recorded variants and substitutions.
+Until the first audible request and during a failed download, the motor uses its synthetic profile.
+Electric vehicles skip these clips.
 
 `app/car-radio.ts` plays the radio only in a car. Each car remembers its station and whether it was on
 (`audio/radio-store.ts`, `bell-car-radio-v1`); the car the player starts in has the key `start`.
