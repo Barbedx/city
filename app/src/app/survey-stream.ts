@@ -11,11 +11,10 @@ import { addSurveyArt, fetchSurveyTile, readSurveyArt, type SurveyArtIndex } fro
 import { createSurveyPalette } from '../survey-materials';
 import { createCorridorSigns } from './corridor-signs';
 import type { Session } from './session';
+import { corridorRoutes } from './corridor-navigation';
+import { surveyPackages, signedSurveyDistance, type SurveyPackage } from './survey-catalog';
 import { mountHud, unmountHud } from '../ui/hud-regions';
 
-/** Н-12 at the southern edge of the published Okhtyrka region. All distances in metres. */
-export const POLTAVA_EXIT_START = { x: -9301.4, z: 15580, yaw: Math.PI - 0.336 };
-export const POLTAVA_EXIT_SEAM_Z = 15640;
 const PRELOAD_M = 850;
 export const SURVEY_STREAM_RADIUS_TILES = 1;
 export const SURVEY_FLIGHT_RADIUS_TILES = 2;
@@ -25,12 +24,6 @@ const RAMP_M = 160;
 const NOSE_M = 3;
 /** Support across the quantisation margin left by the asphalt cut, m. */
 const EDGE_PROBE_M = 0.07;
-const BASE = '/poltava';
-// The city DEM's datum shift (build_region.py). At the seam the two DEMs and road profiles
-// also disagree locally. Match the baked r3_16 terrain and road there, then blend to the datum.
-const DATUM_SHIFT_M = -93.333;
-const SEAM_TERRAIN_SHIFT_M = -90.573;
-const SEAM_ROAD_SHIFT_M = -92.376;
 const GROUND_NAMES: Record<number, string | undefined> = {
   0: 'terrain',
   4: 'road_gravel',
@@ -39,21 +32,37 @@ const GROUND_NAMES: Record<number, string | undefined> = {
 };
 
 /** World-space rectangle where a loaded survey tile replaces the far land. */
-export function surveyLandCutout(x: number, z: number): readonly [number, number, number, number] {
-  return [x, Math.max(z, POLTAVA_EXIT_SEAM_Z), x + tileM, z + tileM];
+export function surveyLandCutout(
+  { seam }: SurveyPackage,
+  x: number,
+  z: number,
+): readonly [number, number, number, number] {
+  const box: [number, number, number, number] = [x, z, x + tileM, z + tileM];
+  const axis = seam.axis === 'x' ? 0 : 1;
+  if (seam.outward === 1) box[axis] = Math.max(box[axis]!, seam.edge);
+  else box[axis + 2] = Math.min(box[axis + 2]!, seam.edge);
+  return box;
 }
 
 type Vertex = [number, number, number];
 
-/** Clip against the city boundary and bring the survey heights into the city's vertical frame. */
-export function fitPoltavaExit(layer: number, points: number[], originZ: number): number[] {
-  const edge = POLTAVA_EXIT_SEAM_Z - originZ;
-  const seamShift =
-    layer === 4 || layer === 5 || layer === 6 ? SEAM_ROAD_SHIFT_M : SEAM_TERRAIN_SHIFT_M;
+/** Clip against the existing map and blend into the shared vertical datum beyond the seam. */
+export function fitSurveyTile(
+  pack: SurveyPackage,
+  layer: number,
+  points: number[],
+  x0: number,
+  z0: number,
+): number[] {
+  const { seam, datumShift } = pack;
+  const axis = seam.axis === 'x' ? 0 : 2;
+  const edge = seam.edge - (axis === 0 ? x0 : z0);
+  const distance = (p: Vertex) => (p[axis] - edge) * seam.outward;
+  const seamShift = layer === 4 || layer === 5 || layer === 6 ? seam.roadShift : seam.terrainShift;
   const adjusted = (p: Vertex): Vertex => {
-    const t = Math.min(1, (p[2] - edge) / RAMP_M);
+    const t = Math.min(1, Math.max(0, distance(p) / RAMP_M));
     const weight = t * t * (3 - 2 * t);
-    return [p[0], p[1] + seamShift + (DATUM_SHIFT_M - seamShift) * weight, p[2]];
+    return [p[0], p[1] + seamShift + (datumShift - seamShift) * weight, p[2]];
   };
   const result: number[] = [];
   for (let i = 0; i < points.length; i += 9) {
@@ -61,12 +70,14 @@ export function fitPoltavaExit(layer: number, points: number[], originZ: number)
     const clipped: Vertex[] = [];
     triangle.forEach((a, k) => {
       const b = triangle[(k + 1) % 3]!;
-      const aInside = a[2] >= edge;
-      const bInside = b[2] >= edge;
+      const aInside = distance(a) >= 0;
+      const bInside = distance(b) >= 0;
       if (aInside) clipped.push(a);
       if (aInside !== bInside) {
-        const t = (edge - a[2]) / (b[2] - a[2]);
-        clipped.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, edge]);
+        const t = (edge - a[axis]) / (b[axis] - a[axis]);
+        const vertex: Vertex = [0, 1, 2].map(i => a[i]! + (b[i]! - a[i]!) * t) as Vertex;
+        vertex[axis] = edge;
+        clipped.push(vertex);
       }
     });
     const fitted = clipped.map(adjusted);
@@ -76,7 +87,10 @@ export function fitPoltavaExit(layer: number, points: number[], originZ: number)
   return result;
 }
 
-export interface PoltavaExit {
+export interface SurveyStream {
+  readonly id: string;
+  readonly preparing: boolean;
+  covers(x: number, z: number): boolean;
   update(x: number, z: number, radius?: number): void;
   heightAt(x: number, z: number): number | null;
   landCutouts(): Float32Array;
@@ -85,7 +99,23 @@ export interface PoltavaExit {
   dispose(): void;
 }
 
-export function createPoltavaExit(scene: Scene, surface: SurfaceIndex): PoltavaExit {
+function createSurveyStream(
+  scene: Scene,
+  surface: SurfaceIndex,
+  id: string,
+  pack: SurveyPackage,
+): SurveyStream {
+  const base = '/' + id;
+  const tileId = (key: string) => `survey:${id}:${key}`;
+  const outside = (x: number, z: number) => signedSurveyDistance(pack, x, z);
+  const boundsOf = (key: string) => {
+    const [i, j] = key.split('_').map(Number) as [number, number];
+    return surveyLandCutout(pack, i * tileM, j * tileM);
+  };
+  const outsideTile = (key: string) => {
+    const [x0, z0, x1, z1] = boundsOf(key);
+    return x0 < x1 && z0 < z1;
+  };
   const palette = createSurveyPalette(scene);
   const abort = new AbortController();
   const tiles = new Set<string>();
@@ -104,10 +134,10 @@ export function createPoltavaExit(scene: Scene, surface: SurfaceIndex): PoltavaE
   const hud = document.createElement('div');
   hud.className = 'bell-chip';
   mountHud(hud, 'top-left');
-  const signs = createCorridorSigns(scene);
-  const label = 'Н-12 · Виїзд на Полтаву';
+  const signs = createCorridorSigns(scene, id, pack.name);
+  const label = `${pack.road} · ${pack.name}`;
   hud.textContent = label;
-  let focus = { x: POLTAVA_EXIT_START.x, z: POLTAVA_EXIT_START.z };
+  let focus = pack.start;
   let focusRadius = SURVEY_STREAM_RADIUS_TILES;
   let travelFocus: { x: number; z: number } | null = null;
   let previousCell = '';
@@ -120,7 +150,7 @@ export function createPoltavaExit(scene: Scene, surface: SurfaceIndex): PoltavaE
 
   const status = () => {
     if (destination && Math.hypot(focus.x - destination[0], focus.z - destination[1]) < ARRIVAL_M)
-      return 'Н-12 · Полтава';
+      return pack.name;
     return label;
   };
 
@@ -133,18 +163,19 @@ export function createPoltavaExit(scene: Scene, surface: SurfaceIndex): PoltavaE
       ({ x, z } = travelFocus);
       radius = Math.max(radius, focusRadius);
     }
-    focus = { x, z };
+    focus = { ...focus, x, z };
+    hud.hidden = outside(x, z) < -PRELOAD_M;
     focusRadius = radius;
     if (!tiles.size || abort.signal.aborted) return;
     const cell = `${keyAt(x, z)}:${radius}`;
     if (cell !== previousCell) {
       previousCell = cell;
       wanted = new Set();
-      if (z >= POLTAVA_EXIT_SEAM_Z - PRELOAD_M)
+      if (outside(x, z) >= -PRELOAD_M)
         for (let dx = -radius; dx <= radius; dx++)
           for (let dz = -radius; dz <= radius; dz++) {
             const key = keyAt(x + dx * tileM, z + dz * tileM);
-            if (tiles.has(key) || artIndex.land?.[key]) wanted.add(key);
+            if (tiles.has(key) || (artIndex.land?.[key] && outsideTile(key))) wanted.add(key);
           }
       for (const [key, request] of pending) {
         if (wanted.has(key)) continue;
@@ -154,7 +185,7 @@ export function createPoltavaExit(scene: Scene, surface: SurfaceIndex): PoltavaE
       const count = loaded.size;
       for (const [key, { mesh }] of loaded) {
         if (wanted.has(key)) continue;
-        surface.removeTile(`poltava-exit:${key}`);
+        surface.removeTile(tileId(key));
         mesh.dispose();
         signs.remove(key);
         loaded.delete(key);
@@ -167,15 +198,15 @@ export function createPoltavaExit(scene: Scene, surface: SurfaceIndex): PoltavaE
       if (loaded.has(key) || pending.has(key) || (retry.get(key) ?? 0) > now) continue;
       const request = new AbortController();
       pending.set(key, request);
-      void fetchSurveyTile(BASE, tiles.has(key), artIndex, key, request.signal)
+      void fetchSurveyTile(base, tiles.has(key), artIndex, key, request.signal)
         .then(([bytes, art]) => {
           if (request.signal.aborted || abort.signal.aborted) return;
           const [i, j] = key.split('_').map(Number) as [number, number];
           const x0 = i * tileM,
             z0 = j * tileM;
           const layers: SurfaceGeometry[] = [];
-          const { mesh } = decode(bytes, `poltava-exit:${key}`, palette, (layer, points) => {
-            const clipped = fitPoltavaExit(layer, points, z0);
+          const { mesh } = decode(bytes, tileId(key), palette, (layer, points) => {
+            const clipped = fitSurveyTile(pack, layer, points, x0, z0);
             const name = GROUND_NAMES[layer];
             if (name && clipped.length) {
               const positions = clipped.map((value, k) =>
@@ -191,15 +222,15 @@ export function createPoltavaExit(scene: Scene, surface: SurfaceIndex): PoltavaE
           });
           addSurveyArt(mesh, palette, art, (kind, points) => {
             const layer = kind === 9 || kind === 31 ? 5 : kind === 10 || kind === 11 ? 4 : 0;
-            return fitPoltavaExit(layer, points, z0);
+            return fitSurveyTile(pack, layer, points, x0, z0);
           });
           mesh.position.set(x0, 0, z0);
           const ground = buildGroundTile(layers);
-          surface.installPreparedTile?.(`poltava-exit:${key}`, ground);
+          surface.installPreparedTile?.(tileId(key), ground);
           loaded.set(key, {
             mesh,
             ground,
-            cutout: ground || art.length ? surveyLandCutout(x0, z0) : [],
+            cutout: ground || art.length ? boundsOf(key) : [],
           });
           updateCutouts();
           if (ground) signs.load(key, heightAt);
@@ -209,7 +240,7 @@ export function createPoltavaExit(scene: Scene, surface: SurfaceIndex): PoltavaE
         .catch(() => {
           if (request.signal.aborted || abort.signal.aborted) return;
           retry.set(key, performance.now() + RETRY_MS);
-          show('Н-12 · Повторне завантаження тайла');
+          show(`${label} · Повторне завантаження тайла`);
         })
         .finally(() => {
           if (pending.get(key) === request) pending.delete(key);
@@ -217,30 +248,27 @@ export function createPoltavaExit(scene: Scene, surface: SurfaceIndex): PoltavaE
     }
   }
 
-  void fetch(`${BASE}/index.json`, { cache: 'no-cache', signal: abort.signal })
+  void fetch(`${base}/index.json`, { cache: 'no-cache', signal: abort.signal })
     .then(response => {
-      if (!response.ok) throw new Error(BASE);
+      if (!response.ok) throw new Error(base);
       return response.json() as Promise<Index>;
     })
     .then(async index => {
-      artIndex = await readSurveyArt(BASE, abort.signal).catch(() => ({}));
+      artIndex = await readSurveyArt(base, abort.signal).catch(() => ({}));
       if (abort.signal.aborted) return;
-      for (const key of index.tiles) {
-        const row = Number(key.split('_')[1]);
-        if ((row + 1) * tileM > POLTAVA_EXIT_SEAM_Z) tiles.add(key);
-      }
+      for (const key of index.tiles) if (outsideTile(key)) tiles.add(key);
       destination = index.route.at(-1);
       update(focus.x, focus.z, focusRadius);
     })
     .catch(() => {
       if (abort.signal.aborted) return;
       indexFailed = true;
-      show('Н-12 · Пакет Полтави недоступний');
+      show(`${label} · Пакет карти недоступний`);
     });
 
   function heightAt(x: number, z: number): number | null {
     const ground = loaded.get(keyAt(x, z))?.ground;
-    if (!ground || z < POLTAVA_EXIT_SEAM_Z) return null;
+    if (!ground || outside(x, z) < 0) return null;
     const direct = surfaceHeightAt(ground, x, z);
     if (direct !== null) return direct;
     let edge: number | null = null;
@@ -258,6 +286,11 @@ export function createPoltavaExit(scene: Scene, surface: SurfaceIndex): PoltavaE
   }
 
   return {
+    id,
+    get preparing() {
+      return travelFocus !== null;
+    },
+    covers: (x, z) => tiles.has(keyAt(x, z)),
     update,
     heightAt,
     landCutouts: () => cutouts,
@@ -289,9 +322,9 @@ export function createPoltavaExit(scene: Scene, surface: SurfaceIndex): PoltavaE
         [x, z],
         [frontX, frontZ],
       ] as const) {
-        if (pz < POLTAVA_EXIT_SEAM_Z) continue;
+        if (outside(px, pz) < 0) continue;
         if (heightAt(px, pz) === null) {
-          if (!indexFailed) show('Н-12 · Дорога ще завантажується або ви поза ділянкою');
+          if (!indexFailed) show(`${label} · Дорога ще завантажується або ви поза ділянкою`);
           return false;
         }
       }
@@ -302,7 +335,7 @@ export function createPoltavaExit(scene: Scene, surface: SurfaceIndex): PoltavaE
       abort.abort();
       for (const request of pending.values()) request.abort();
       for (const [key, { mesh }] of loaded) {
-        surface.removeTile(`poltava-exit:${key}`);
+        surface.removeTile(tileId(key));
         mesh.dispose();
       }
       cutouts = new Float32Array(0);
@@ -313,12 +346,38 @@ export function createPoltavaExit(scene: Scene, surface: SurfaceIndex): PoltavaE
   };
 }
 
-export function enablePoltavaExit(s: Session): PoltavaExit {
-  if (!s.poltavaExit) {
-    s.scene.getMeshByName('horizon')?.setEnabled(false);
-    const exit = createPoltavaExit(s.scene, s.surfaceIndex);
-    s.poltavaExit = exit;
-    s.onDispose(exit.dispose);
+export function enableSurvey(s: Session, id: string): SurveyStream {
+  if (s.survey?.id === id) return s.survey;
+  if (!s.survey) s.onDispose(() => s.survey?.dispose());
+  else s.survey.dispose();
+  s.scene.getMeshByName('horizon')?.setEnabled(false);
+  const stream = createSurveyStream(s.scene, s.surfaceIndex, id, surveyPackages[id]!);
+  s.survey = stream;
+  return stream;
+}
+
+/** Select from published routes when the player approaches a seam in an ordinary session. */
+export function surveyNear(x: number, z: number): string | undefined {
+  let selected: string | undefined;
+  let closest = 3000;
+  for (const [id, pack] of Object.entries(surveyPackages)) {
+    if (signedSurveyDistance(pack, x, z) < -1000) continue;
+    const distance = corridorRoutes[id]?.nearest(x, z).distance;
+    if (distance !== undefined && distance < closest) {
+      closest = distance;
+      selected = id;
+    }
   }
-  return s.poltavaExit;
+  return selected;
+}
+
+export function streamSurvey(s: Session, x: number, z: number, radius?: number): void {
+  if (s.editor || s.params.mode === 'build' || s.friends) return;
+  const current = s.survey;
+  if (current?.preparing) return;
+  // Keep loaded coverage stable. On a different approach or outside this package, look
+  // for another registered route. An area outside all mapped routes has no driving surface.
+  const next = current?.covers(x, z) ? current.id : surveyNear(x, z);
+  if (next && next !== current?.id) enableSurvey(s, next);
+  s.survey?.update(x, z, radius);
 }

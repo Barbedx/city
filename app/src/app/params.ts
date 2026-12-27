@@ -1,3 +1,4 @@
+import { surveyPackages } from './survey-catalog';
 // The URL is the whole start configuration: the path picks the mode, the query tunes it.
 import { parseSeason, type SeasonChoice } from '../season/state';
 import { parseMonthDay } from '../calendar/calendar';
@@ -38,8 +39,8 @@ export function parseModePath(pathname: string): CityMode {
 
 export interface AppParams {
   mode: CityMode;
-  /** `?route=poltava`: drivable pilot on the Н-12 beyond the city package. */
-  poltavaExit?: boolean;
+  /** `?route=sumy`: start at a registered exit inside the city package. */
+  surveyRoute?: string;
   /** `?drive=0` on the drive page: start on foot (G still enters a car) */
   startInCar: boolean;
   /** `?freecam=x,y,z,yaw,pitch`: start with the free camera at this pose */
@@ -118,9 +119,12 @@ export function parseParams(search: string, pathname = '/', saved: SavedParams =
       ? time
       : (saved.time ?? 'day');
   const camera = q.get('camera');
+  const surveyRoute = q.get('route');
   return {
     mode,
-    ...(mode === 'drive' && q.get('route') === 'poltava' ? { poltavaExit: true } : {}),
+    ...(mode === 'drive' && surveyRoute && Object.hasOwn(surveyPackages, surveyRoute)
+      ? { surveyRoute }
+      : {}),
     startInCar: mode === 'drive' && freecam === null && q.get('drive') !== '0',
     freecam,
     at: parseSpot(q.get('at')),

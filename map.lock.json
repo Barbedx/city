@@ -12,15 +12,15 @@
     "content": "2a53dcfbd98df700a26cdb8700fa8f27e979c87583b174182384bc65a947bea2"
   },
   "poltava": {
-    "release": "map-20261227053110",
-    "archive": "poltava-3fd46af47e0e.tar",
-    "sha256": "8b38633cf6598ec12223459d439bd7b4b3081064107ee8497c833af212ef518b",
-    "content": "3fd46af47e0ea7edd8d82e14643e9e09dd05f6a36fed93c41adbc463f06b4357"
+    "release": "map-20261227075658",
+    "archive": "poltava-c426917fec14.tar",
+    "sha256": "79e649ba592846017f256d2b3269dee146f29ef1ef0aa109b4d85f202a3a4294",
+    "content": "c426917fec147151ff289af9a66444823826ad1c7789e39dfb93642af13df108"
   },
   "sumy": {
-    "release": "map-20261227053110",
-    "archive": "sumy-43a0dcb04982.tar",
-    "sha256": "a18907449b255a1de294bfc67ff8cfdb1929eb9b3bf6c1aa785fc31887242c95",
-    "content": "43a0dcb04982837dedd1b676e316fcce16d58359bde2790d05d70eab92504aeb"
+    "release": "map-20261227075658",
+    "archive": "sumy-5feb83a9ab52.tar",
+    "sha256": "5aa38318fe339fe5255e46bbb35e57830d8734a4a30b5e1e96edd6a853a7b50d",
+    "content": "5feb83a9ab520d73f97d99e2301f0706dfe2286bda6bfd4eda976a250fbc6f7f"
   }
 }

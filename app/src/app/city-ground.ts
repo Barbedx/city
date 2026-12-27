@@ -116,7 +116,7 @@ export async function ensureCityGround(
     const helicopter = createHelicopter(s.scene, {
       world: createHelicopterWorld({
         surface,
-        groundAt: (x, z) => s.poltavaExit?.heightAt(x, z) ?? collision.heightAt(x, z),
+        groundAt: (x, z) => s.survey?.heightAt(x, z) ?? collision.heightAt(x, z),
         deckAt: (x, z) => collision.deckAt(x, z),
         treesInBox: (minX, minZ, maxX, maxZ) => s.zp.treesInBox(minX, minZ, maxX, maxZ),
         carsNear: (x, z, reach) => carQuads(collision, x, z, reach),

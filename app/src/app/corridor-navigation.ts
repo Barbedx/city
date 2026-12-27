@@ -1,13 +1,17 @@
 import raw from './corridor-atlas.json';
+import { createStreetLocator, type StreetSource } from '../drive/street-locator';
 import { DEFAULT_CITY_MAP_BOUNDS, type CityMapBounds, type CityPlace } from '../drive/city-places';
 
 type Point = readonly [number, number];
-export type CorridorName = 'poltava' | 'sumy';
+export type CorridorName = string;
 type Atlas = {
   route: Point[];
   access?: Record<string, Point[]>;
   places: [number, string, number, number, number][];
+  boundaries?: Record<string, Point[][][]>;
   roads: [number, number[]][];
+  streets?: StreetSource['streets'];
+  railways?: Point[][];
 };
 export const corridorAtlas = raw as unknown as Record<CorridorName, Atlas>;
 export const inOkhtyrkaMap = (x: number, z: number) => {
@@ -15,7 +19,28 @@ export const inOkhtyrkaMap = (x: number, z: number) => {
   return x >= x0 && x <= x0 + size && z >= z0 && z <= z0 + size;
 };
 
-export const CORRIDOR_BOUNDS: CityMapBounds = { x0: -36000, z0: -68000, size: 152000, px: 8192 };
+function atlasBounds(): CityMapBounds {
+  let x0 = -36000,
+    z0 = -68000,
+    x1 = x0 + 152000,
+    z1 = z0 + 152000;
+  const pad = 2000;
+  for (const { route, places, access } of Object.values(corridorAtlas)) {
+    for (const [x, z] of [
+      ...route,
+      ...Object.values(access ?? {}).flat(),
+      ...places.map(([, , x, z]) => [x, z] as const),
+    ]) {
+      x0 = Math.min(x0, x - pad);
+      z0 = Math.min(z0, z - pad);
+      x1 = Math.max(x1, x + pad);
+      z1 = Math.max(z1, z + pad);
+    }
+  }
+  return { x0, z0, size: Math.max(x1 - x0, z1 - z0), px: 8192 };
+}
+
+export const CORRIDOR_BOUNDS = atlasBounds();
 
 export interface RoutePoint {
   x: number;
@@ -86,14 +111,33 @@ export class CorridorRoute {
   }
 }
 
-export const corridorRoutes = {
-  poltava: new CorridorRoute(corridorAtlas.poltava.route),
-  sumy: new CorridorRoute(corridorAtlas.sumy.route),
-};
+export const corridorRoutes = Object.fromEntries(
+  Object.entries(corridorAtlas).map(([id, atlas]) => [id, new CorridorRoute(atlas.route)]),
+);
 
-const index = new Map<number, CityPlace & { radius: number; corridor: CorridorName }>();
-for (const corridor of ['poltava', 'sumy'] as const) {
-  for (const [id, name, x, z, radius] of corridorAtlas[corridor].places) {
+type Settlement = CityPlace & { radius: number; corridor: CorridorName; boundary?: Point[][][] };
+
+function insideRing(ring: readonly Point[], x: number, z: number): boolean {
+  let inside = false;
+  for (let i = 1; i < ring.length; i++) {
+    const [ax, az] = ring[i - 1]!;
+    const [bx, bz] = ring[i]!;
+    if (az > z !== bz > z && x < ax + ((z - az) * (bx - ax)) / (bz - az)) inside = !inside;
+  }
+  return inside;
+}
+
+export function insideCorridorPlace(place: Settlement, x: number, z: number): boolean {
+  if (!place.boundary?.length) return Math.hypot(place.x - x, place.z - z) <= place.radius;
+  return place.boundary.some(
+    ([outer, ...holes]) =>
+      outer && insideRing(outer, x, z) && !holes.some(h => insideRing(h, x, z)),
+  );
+}
+
+const index = new Map<number, Settlement>();
+for (const [corridor, atlas] of Object.entries(corridorAtlas)) {
+  for (const [id, name, x, z, radius] of atlas.places) {
     if (index.has(id)) continue;
     index.set(id, {
       id: `corridor-${id}`,
@@ -102,6 +146,7 @@ for (const corridor of ['poltava', 'sumy'] as const) {
       z,
       radius,
       corridor,
+      boundary: atlas.boundaries?.[id],
       kind: 'village',
       category: 'settlement',
       subtitle: 'Населений пункт',
@@ -111,11 +156,20 @@ for (const corridor of ['poltava', 'sumy'] as const) {
 }
 export const corridorPlaces = [...index.values()].sort((a, b) => a.distanceM - b.distanceM);
 
+let surveyStreets: ReturnType<typeof createStreetLocator> | undefined;
+
+export function corridorStreet(x: number, z: number): string | null {
+  surveyStreets ??= createStreetLocator({
+    streets: Object.values(corridorAtlas).flatMap(atlas => atlas.streets ?? []),
+  });
+  return surveyStreets.nearest(x, z);
+}
+
 export function corridorSettlement(x: number, z: number): string | null {
   return (
     corridorPlaces
       .map(p => ({ p, distance: Math.hypot(p.x - x, p.z - z) }))
-      .filter(({ p, distance }) => distance <= p.radius)
+      .filter(({ p }) => insideCorridorPlace(p, x, z))
       .sort((a, b) => a.distance - b.distance)[0]?.p.name ?? null
   );
 }
@@ -124,11 +178,11 @@ export function corridorLanding(place: CityPlace) {
   const target = corridorPlaces.find(p => p.id === place.id);
   if (!target) return null;
   const { corridor } = target;
-  const branch = corridorAtlas[corridor].access?.[target.name];
+  const branch = corridorAtlas[corridor]!.access?.[target.name];
   const position =
     branch && branch.length >= 2
       ? new CorridorRoute(branch).nearest(target.x, target.z)
-      : corridorRoutes[corridor].nearest(target.x, target.z);
+      : corridorRoutes[corridor]!.nearest(target.x, target.z);
   return { ...position, corridor };
 }
 
@@ -145,6 +199,16 @@ const roads = Object.values(corridorAtlas).flatMap(({ roads }) =>
       maxZ: Math.max(...zs),
     };
   }),
+);
+
+const railways = Object.values(corridorAtlas).flatMap(atlas =>
+  (atlas.railways ?? []).map(path => ({
+    path,
+    minX: Math.min(...path.map(([x]) => x)),
+    maxX: Math.max(...path.map(([x]) => x)),
+    minZ: Math.min(...path.map(([, z]) => z)),
+    maxZ: Math.max(...path.map(([, z]) => z)),
+  })),
 );
 
 export function paintCorridorRoads(
@@ -172,6 +236,28 @@ export function paintCorridorRoads(
     ctx.lineWidth = major ? 2.4 : 1.4;
     ctx.strokeStyle = major ? '#dfc168' : '#a0ae9b';
     ctx.stroke();
+  }
+  if (detailed) {
+    ctx.beginPath();
+    for (const rail of railways) {
+      if (
+        rail.minX > area.maxX ||
+        rail.maxX < area.minX ||
+        rail.minZ > area.maxZ ||
+        rail.maxZ < area.minZ
+      )
+        continue;
+      rail.path.forEach(([x, z], i) => {
+        const { sx, sy } = project(x, z);
+        if (i === 0) ctx.moveTo(sx, sy);
+        else ctx.lineTo(sx, sy);
+      });
+    }
+    ctx.lineWidth = 1.4;
+    ctx.strokeStyle = '#a39b91';
+    ctx.setLineDash([4, 3]);
+    ctx.stroke();
+    ctx.setLineDash([]);
   }
   for (const { route, access } of Object.values(corridorAtlas)) {
     for (const path of [route, ...Object.values(access ?? {})]) {

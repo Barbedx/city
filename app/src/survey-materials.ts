@@ -42,6 +42,8 @@ const looks: Record<number, [string, string, string?]> = {
   28: ['survey-painted-steel', '#575f61'],
   29: ['survey-lamp-glass', '#e6dfbc'],
   30: ['survey-bus-sign', '#547ca4'],
+  32: ['survey-rail-ballast', '#77746b', 'gravel'],
+  33: ['survey-rail-steel', '#7b7771'],
   31: ['ground_grass_1', '#a5b184', 'grass_wild'],
 };
 

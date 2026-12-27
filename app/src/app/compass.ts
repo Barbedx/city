@@ -9,7 +9,7 @@ import { stationDoor } from '../site/police/site';
 import { createCompass, LARGE_SCREEN, type Mark, type MarkKind } from '../ui/compass';
 import { nearest } from '../ui/compass-math';
 import { hungerLevel } from '../ui/hunger-text';
-import { corridorPlaces, corridorSettlement } from './corridor-navigation';
+import { corridorPlaces, corridorSettlement, insideCorridorPlace } from './corridor-navigation';
 import type { Session } from './session';
 
 /** The list of places is made anew this often, s; the markers move every frame. */
@@ -72,10 +72,7 @@ export function createCompassFeed(s: Session): void {
     }
     add('station', '🚔', nearest([stationDoor()], at, WITHIN_M.station));
     const current = corridorSettlement(at.x, at.z);
-    const outskirts =
-      Math.hypot(at.x, at.z) > OKHTYRKA_CITY_RADIUS_M &&
-      current !== 'Полтава' &&
-      current !== 'Суми';
+    const outskirts = Math.hypot(at.x, at.z) > OKHTYRKA_CITY_RADIUS_M;
     if (outskirts) {
       if (!localSettlements && s.worldSource) {
         const source = s.worldSource;
@@ -88,8 +85,13 @@ export function createCompassFeed(s: Session): void {
             ),
         );
       }
+      const here = new Set(
+        corridorPlaces
+          .filter(place => insideCorridorPlace(place, at.x, at.z))
+          .map(place => place.name),
+      );
       const nearby = [...corridorPlaces, ...(localSettlements ?? [])]
-        .filter(place => place.name !== current)
+        .filter(place => place.name !== current && !here.has(place.name))
         .map(place => ({ ...place, far: Math.hypot(place.x - at.x, place.z - at.z) }))
         .filter(place => place.far > 100)
         .sort((a, b) => a.far - b.far)

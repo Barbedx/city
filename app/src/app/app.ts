@@ -1,3 +1,4 @@
+import { surveyPackages } from './survey-catalog';
 // Boot order of the game. Each step lives in its own module; shared state lives in `session.ts`.
 import { flyFloor } from '../camera/fly-floor';
 import { createFreeCamera } from '../camera/free-camera';
@@ -83,8 +84,8 @@ export async function startApp(canvas: HTMLCanvasElement): Promise<void> {
     location.replace('/');
     return;
   }
-  const poltavaExit = params.poltavaExit && !friends ? await import('./poltava-exit') : null;
-  if (poltavaExit && params.freecam === null) params.at ??= poltavaExit.POLTAVA_EXIT_START;
+  const surveyRoute = !friends ? params.surveyRoute : undefined;
+  if (surveyRoute && params.freecam === null) params.at ??= surveyPackages[surveyRoute]!.start;
   const s = new Session(canvas, params);
   s.friends = friends;
   if (friends) s.onDispose(friends.close);
@@ -118,9 +119,10 @@ export async function startApp(canvas: HTMLCanvasElement): Promise<void> {
   s.shaderErrors = () => shaderGuard.getErrors().length;
   s.engine = engine;
   s.scene = scene;
-  if (poltavaExit) {
-    const exit = poltavaExit.enablePoltavaExit(s);
-    if (params.at) exit.update(params.at.x, params.at.z);
+  if (surveyRoute) {
+    const { enableSurvey } = await import('./survey-stream');
+    const stream = enableSurvey(s, surveyRoute);
+    if (params.at) stream.update(params.at.x, params.at.z);
   }
   s.lighting = createLighting(scene);
   s.audio = getAudioEngine();
