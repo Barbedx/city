@@ -133,12 +133,17 @@ for (const screen of SCREENS) {
     await setDiag(page, false);
 
     // Out of the car the radio is gone; back in, the same car plays its own station.
-    if (touch) await page.getByRole('button', { name: 'Вийти', exact: true }).tap();
-    else await page.keyboard.press('KeyG');
+    if (touch) {
+      expect(await page.getByRole('button', { name: 'Нітро', exact: true }).isVisible()).toBe(true);
+      await page.getByRole('button', { name: 'Вийти', exact: true }).tap();
+    } else await page.keyboard.press('KeyG');
     await page.locator('#bell-radio-play').waitFor({ state: 'hidden' });
     await expectClean(page, `${name}-foot`, touch ? ['bell-touch-pad'] : ['bell-foot-hint']);
-    if (touch) await page.getByRole('button', { name: 'Сісти', exact: true }).tap();
-    else await page.keyboard.press('KeyG');
+    if (touch) {
+      expect(await page.getByRole('button', { name: 'Біг', exact: true }).isVisible()).toBe(true);
+      expect(await page.getByRole('button', { name: /Нітро/ }).count()).toBe(0);
+      await page.getByRole('button', { name: 'Сісти', exact: true }).tap();
+    } else await page.keyboard.press('KeyG');
     await page.locator('#bell-station', { hasText: 'Kiss FM' }).waitFor();
     // Switched off in this car it stays off after getting in again and on the next visit.
     await page.locator('#bell-radio-play').click();
@@ -284,7 +289,7 @@ test('Escape: the editor first, then the dashboard; a lost mouse lock opens it a
 
 test('car orbit, portrait: a right-thumb swipe circles the stationary car', async () => {
   const page = await open(SCREENS[1], { mode: 'drive', query: 'quality=high&radius=60&minimal=0' });
-  const view = (name: string) => page.getByRole('button', { name: 'Вид: ' + name, exact: true });
+  const view = (name: string) => page.getByRole('button', { name: 'Вид ' + name, exact: true });
   await view('ззаду').tap();
   const centre = await page.evaluate(() => window.__bell!.drive!.pose().x);
   await page.waitForFunction(x => window.__bell!.camera.get().x < x - 5, centre);
@@ -301,7 +306,7 @@ test('car orbit, portrait: a right-thumb swipe circles the stationary car', asyn
   await page.waitForFunction(x => window.__bell!.camera.get().x > x + 1, centre);
   await expectClean(page, 'portrait-orbit', ['bell-touch-pad']);
   expect(await page.evaluate(() => window.__bell!.drive!.pose().x)).toBeCloseTo(centre);
-  await view('орб').tap();
-  await view('далі').tap();
+  await view('навколо машини').tap();
+  await view('здалеку').tap();
   expect(await view('ззаду').isVisible()).toBe(true);
 });
