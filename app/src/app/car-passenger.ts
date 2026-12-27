@@ -19,6 +19,7 @@ interface Pose {
 const STOPPED_MPS = 0.1;
 
 interface Ride {
+  model?: string;
   pose: Pose;
   dims: ReturnType<typeof carDimensions>;
   read(): Pose | null;
@@ -66,6 +67,7 @@ export function createCarPassenger(s: Session) {
   };
   return {
     riding: () => ride !== null,
+    model: () => ride?.model,
     leave,
     board(candidate: EnterCandidate) {
       if (ride || !s.walker || !s.onFoot()) return;
@@ -97,6 +99,7 @@ export function createCarPassenger(s: Session) {
       if (!pose) return;
       const traffic = s.traffic;
       ride = {
+        model,
         pose,
         dims,
         read,

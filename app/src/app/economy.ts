@@ -23,7 +23,7 @@ import { createEconomyHud } from '../ui/economy-hud';
 import { createHungerAlert } from '../ui/hunger-alert';
 import { hungerText } from '../ui/hunger-text';
 import { isTextField } from '../ui/escape';
-import { createEating, type Meal } from './eating';
+import { createEating, mealMode, type Meal } from './eating';
 import type { Session } from './session';
 import { wayArrow } from '../ui/way-arrow';
 import { nearest } from '../ui/compass-math';
@@ -112,22 +112,27 @@ export function createEconomy(s: Session, storage: Storage | null): Economy {
   const consume = (slot: number): void => {
     const food: Food | undefined = foodById(state.bag[slot] ?? '');
     if (!food) return;
-    if (
-      !s.walk ||
-      !(s.onFoot() || s.site) ||
-      s.rides?.riding() ||
-      s.buses?.aboard() ||
-      s.impacts.kind()
-    ) {
-      hud.say('Їсти можна, коли стоїте на ногах');
+    const mode = mealMode(s);
+    if (mode === 'police') {
+      hud.say('У поліцейській машині їсти не можна');
+      return;
+    }
+    if (!mode) {
+      hud.say('Їсти можна пішки або пасажиром');
       return;
     }
     bag.close();
-    if (!eating.start(food)) {
+    // Passenger poses belong to the vehicle. Standing emotes would turn the
+    // camera and override the passenger's pose while the ride is moving.
+    if (mode === 'standing' && !eating.start(food)) {
       hud.say('Зараз не вийде — спробуйте за мить');
       return;
     }
-    if (eat(state, slot)) s.vitals?.heal(healing(food));
+    if (eat(state, slot)) {
+      s.vitals?.heal(healing(food));
+      if (mode === 'passenger')
+        hud.say(`${food.eating === 'drink' ? 'Випито' : 'З’їдено'} · ${food.name}`);
+    }
     warned = state.stomach <= HUNGER.low;
     changed();
   };
