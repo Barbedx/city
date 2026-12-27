@@ -6,9 +6,9 @@ import { roofHeights } from '../drive/roof-walk';
 import type { Session } from './session';
 
 const PROMPT = {
-  foot: 'G — лізти по драбині',
+  foot: 'G — залізти на драбину',
   top: 'G — спуститися по драбині',
-  on: 'W / S — вгору / вниз · пробіл або G — відпустити',
+  on: 'W / ↑ — вгору · S / ↓ — вниз · пробіл або G — відпустити',
 } as const;
 
 /** The climbing clip goes two rungs up in one loop (Humans, build/ladder.py), m and s. */
@@ -23,16 +23,16 @@ export const climbTime = (rise: number): number => {
 export interface LadderClimb {
   /** Once a frame: the body climbs while it is on a ladder. */
   animate(): void;
-  /** Once a frame: writes into the hint when a ladder has something to say; null keeps out. */
-  frame(hint: HTMLElement | null): void;
+  /** Shows the ladder action and reports whether it owns the shared hint. */
+  prompt(hint: HTMLElement): boolean;
   /** The action key: takes hold or lets go; false when no ladder is concerned. */
   toggle(): boolean;
 }
 
 export function createLadderClimb(s: Session): LadderClimb {
   const reach = (): { ladder: Ladder; from: 'foot' | 'top' } | null => {
-    const { ladders, walker, collision } = s;
-    if (!ladders || !walker || !collision || s.site) return null;
+    const { ladders, walker, helicopter } = s;
+    if (!ladders || !walker || !helicopter || s.law?.detained()) return null;
     const { x, y, z, grounded } = walker.get();
     if (!grounded) return null;
     const top = walker.aloft() ? ladders.atTop(x, y, z) : null;
@@ -59,13 +59,11 @@ export function createLadderClimb(s: Session): LadderClimb {
       else if (posed) s.playerCamera.body.hold(null);
       posed = on;
     },
-    frame(hint) {
-      if (!hint) return;
-      if (s.walker?.climbing()) show(hint, PROMPT.on);
-      else {
-        const near = reach();
-        if (near) show(hint, PROMPT[near.from]);
-      }
+    prompt(hint) {
+      const action = s.walker?.climbing() ? 'on' : reach()?.from;
+      if (!action) return false;
+      show(hint, PROMPT[action]);
+      return true;
     },
     toggle() {
       const { walker, helicopter } = s;
