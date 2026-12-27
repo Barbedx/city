@@ -18,6 +18,7 @@ import { createRoadTilt } from './road-tilt';
 import { SURFACE_CLEARANCE_M } from './car-ground';
 import type { SurfaceHeightSource } from './surface-index';
 import { createCameraShake } from '../camera/shake';
+import type { CameraPath } from './camera-path';
 import { createChaseCamera, type ChaseCamera } from './chase-camera';
 import { createArmCollision, type DynamicObstacles } from './drive-arms';
 import {
@@ -223,6 +224,7 @@ export function parseDriveSurface(raw: unknown): DriveSurface {
 }
 
 interface DriveOptions {
+  cameraPath?: CameraPath;
   tables?: Bump[];
   onBump?: (speed: number) => void;
   hud?: boolean;
@@ -242,6 +244,7 @@ export function createDriveMode(
   groundSurface: SurfaceHeightSource | null = null,
   {
     hud: showHud = true,
+    cameraPath,
     canMove,
     contacts,
     onStuck,
@@ -277,7 +280,7 @@ export function createDriveMode(
   const motion: DriveMotion = { travel: 0, slipAngle: 0, slide: 0, steer: 0 };
   const inHouse = (x: number, z: number, radius: number): boolean =>
     collision.collideCircle(x, z, radius, undefined, true).hit;
-  const chase = createChaseCamera(heightAt, inHouse);
+  const chase = createChaseCamera(heightAt, inHouse, cameraPath);
   const shake = createCameraShake();
   const at = { x: 0, z: 0 };
   let y = restAt(x, z);

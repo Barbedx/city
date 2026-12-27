@@ -137,3 +137,22 @@ test('the displayed wheels follow grade and crossfall with cached stationary sam
   expect(tilt.pitch).toBeCloseTo(Math.atan(0.07), 4);
   expect(tilt.roll).toBeCloseTo(Math.atan(-0.035), 4);
 });
+
+test('the car stays inside the view when a wall forces the camera over its roof', () => {
+  let look = new Vector3();
+  const camera = {
+    position: new Vector3(),
+    setTarget: (target: Vector3) => {
+      look.copyFrom(target);
+    },
+  } as unknown as TargetCamera;
+  const chase = createChaseCamera(
+    () => 0,
+    (_x, z, r) => z + r >= 2.55,
+  );
+  chase.apply(camera, 1 / 60, 0, 0, 0, 0, 0);
+  const c = camera.position;
+  const facing = look.subtract(c).normalize();
+  const car = new Vector3(0, 0.8, 0).subtract(c).normalize();
+  expect(Math.acos(Vector3.Dot(facing, car))).toBeLessThan(0.2);
+});

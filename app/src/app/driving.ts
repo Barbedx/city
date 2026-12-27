@@ -20,6 +20,7 @@ import { raisedCrossings } from './road-rules';
 import { createBoating } from './boating';
 import { createCybertruck } from './cybertruck';
 import { createCybertruckHint } from './cybertruck-hint';
+import { cityCameraPath } from './camera-path';
 import { createSinking } from './sinking';
 import { fallbackParkedPaint } from '../drive/parked-mask';
 import { isOffroadModel } from '../drive/traction';
@@ -226,6 +227,7 @@ export function createDriving(s: Session, options: DrivingOptions): Driving {
       {
         ...(crashes ? { contacts: crashes.contacts } : {}),
         tables: raisedCrossings(s),
+        cameraPath: cityCameraPath(s),
         onBump: speed => playBump(s.audio, speed),
         onStuck(what, x, z) {
           if (what !== 'tow') return s.stats?.stuck(x, z, what);

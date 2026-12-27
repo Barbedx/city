@@ -3,6 +3,7 @@
 import type { TargetCamera } from '@babylonjs/core/Cameras/targetCamera';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 
+import type { CameraPath } from './camera-path';
 import { followShare } from '../game/motion';
 
 const CLOSE_M = 6.25;
@@ -25,6 +26,8 @@ const ROAD_LIFT_M = 0.85;
 const ROAD_SPEED_MPS = 23;
 const GROUND_CLEARANCE_M = 0.8;
 const AIM_AHEAD_M = 4;
+/** Give the straight-down camera a heading even when trapped next to a wall. */
+const AIM_MIN_M = 0.06;
 const AIM_UP_M = 1.1;
 const FOLLOW_PER_S = 6.5;
 /** Share of the body angle the view turns by in a drift, and how fast it gets there. */
@@ -32,6 +35,10 @@ const DRIFT_VIEW_SHARE = 0.6;
 const DRIFT_VIEW_PER_S = 4;
 /** The way from the car to the camera is tested for houses in steps, each a circle, m. */
 const SIGHT_STEP_M = 0.8;
+const SIGHT_HEIGHT_M = 0.9;
+/** How far to lift a short camera boom in order to keep the roof inside the frame. */
+const LIFT_PER_LOST_M = 1.04;
+const MIN_CLEAR_RADIUS_M = 3.75;
 const SIGHT_RADIUS_M = 0.5;
 /** The camera leaves the car again at this speed when the house is behind it, m/s. */
 const EASE_BACK_MPS = 7;
@@ -71,6 +78,7 @@ export interface ChaseCamera {
 export function createChaseCamera(
   heightAt: (x: number, z: number) => number,
   inHouse?: (x: number, z: number, radius: number) => boolean,
+  path?: CameraPath,
 ): ChaseCamera {
   let view: CarView = 'close';
   let orbit = THREE_QUARTER_RAD;
@@ -151,15 +159,31 @@ export function createChaseCamera(
       const dx = Math.sin(angle),
         dz = Math.cos(angle);
       const length = radius;
-      const free = Math.max(freeWay(x, z, dx, dz, length), 0);
+      const wall = Math.max(freeWay(x, z, dx, dz, length), 0);
+      const free = path
+        ? path(
+            x,
+            y + SIGHT_HEIGHT_M + extraHeight / 2,
+            z,
+            dx,
+            dz,
+            Math.min(wall, length),
+            y + elevation,
+          )
+        : wall;
       reach = ready ? Math.min(free, Math.min(reach, length) + EASE_BACK_MPS * dt) : free;
       ready = true;
       const back = Math.min(length, reach);
       const cx = x + dx * back,
         cz = z + dz * back;
-      const cy = Math.max(y + elevation, heightAt(cx, cz) + GROUND_CLEARANCE_M);
+      const lost = Math.max(0, MIN_CLEAR_RADIUS_M + extraLength * 0.5 - back);
+      const lift = lost > 0 ? SIGHT_HEIGHT_M + extraHeight + lost * LIFT_PER_LOST_M : 0;
+      const cy = Math.max(y + elevation, y + lift, heightAt(cx, cz) + GROUND_CLEARANCE_M);
       camera.position.set(cx, cy, cz);
-      const ahead = AIM_AHEAD_M * (1 - inspect);
+      // Looking four metres ahead from directly above the roof loses the car below the frame.
+      const behind = back - (SEDAN_LENGTH_M + extraLength) / 2;
+      const road = Math.min(1, Math.max(0, behind / (CLOSE_M - SEDAN_LENGTH_M / 2)));
+      const ahead = Math.max(AIM_MIN_M - back, AIM_AHEAD_M * (1 - inspect) * road);
       aim.set(x - dx * ahead, y + AIM_UP_M + extraHeight * 0.52 - inspect * 0.36, z - dz * ahead);
       camera.setTarget(aim);
     },

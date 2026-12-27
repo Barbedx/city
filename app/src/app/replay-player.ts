@@ -7,6 +7,7 @@ import { frameShot, SHOT_S, SHOTS, type Point, type ShotName } from '../replay/c
 import { actorKind, actorKinds, type Puppet, type Stage } from '../replay/kinds';
 import { sampleTrack, subjectAt } from '../replay/sample';
 import type { Clip, ClipEvent, Track } from '../replay/types';
+import { cityCameraPath } from './camera-path';
 import { effectLight } from './crashes';
 import type { Session } from './session';
 
@@ -16,6 +17,8 @@ const SLOW_SPEED = 0.45;
 const EYE_FOLLOW_PER_S = 7;
 /** A wall counts up to this height above the ground, m. */
 const WALL_M = 9;
+/** Keep the lens above the subject when the boom closes. */
+const BOOM_M = 4;
 
 export interface ReplayPlayer {
   /** Advances and places everything; the caller draws the frame. */
@@ -65,7 +68,7 @@ export async function createReplayPlayer(s: Session, clip: Clip): Promise<Replay
     jolt: () => undefined,
   });
   const fired = new Set<ClipEvent>();
-  const length = (clip.count - 1) / clip.hz;
+  const durationS = (clip.count - 1) / clip.hz;
   let time = 0;
   let chosen: ShotName | null = null;
   let shot: ShotName = SHOTS[0]!;
@@ -73,6 +76,7 @@ export async function createReplayPlayer(s: Session, clip: Clip): Promise<Replay
   let turn = 0;
   let fresh = true;
   const eye = new Vector3();
+  const path = cityCameraPath(s);
   let ahead: Point = { x: 0, y: 0, z: 0 };
   let subject = { x: 0, y: 0, z: 0, yaw: 0 };
   let scale = 1;
@@ -118,8 +122,8 @@ export async function createReplayPlayer(s: Session, clip: Clip): Promise<Replay
     paused: false,
     update(dt) {
       const near = clip.events.some(e => Math.abs(e.t - time) < SLOW_AROUND_S);
-      const step = player.paused || time >= length ? 0 : dt * (near ? SLOW_SPEED : 1);
-      time = Math.min(length, time + step);
+      const step = player.paused || time >= durationS ? 0 : dt * (near ? SLOW_SPEED : 1);
+      time = Math.min(durationS, time + step);
       const at = time * clip.hz;
       const me = subjectAt(clip, at);
       if (me) {
@@ -152,14 +156,26 @@ export async function createReplayPlayer(s: Session, clip: Clip): Promise<Replay
       if (chosen ? shot !== chosen : shotAge >= SHOT_S || (fresh && time === 0))
         cut(chosen ?? SHOTS[turn++ % SHOTS.length]!);
       const framing = frameShot({ shot, subject, scale, age: shotAge, ahead, blocked });
+      const { aim } = framing;
       const wanted = new Vector3(framing.eye.x, framing.eye.y, framing.eye.z);
+      const dx = wanted.x - aim.x,
+        dz = wanted.z - aim.z;
+      const distanceM = Math.hypot(dx, dz);
+      if (distanceM > 0) {
+        const back = path(aim.x, aim.y, aim.z, dx / distanceM, dz / distanceM, distanceM, wanted.y);
+        if (back < distanceM) {
+          wanted.x = aim.x + (dx * back) / distanceM;
+          wanted.z = aim.z + (dz * back) / distanceM;
+          wanted.y = Math.max(wanted.y, aim.y + Math.max(0, BOOM_M * scale - back));
+        }
+      }
       if (fresh) eye.copyFrom(wanted);
       else Vector3.LerpToRef(eye, wanted, 1 - Math.exp(-dt * EYE_FOLLOW_PER_S), eye);
       fresh = false;
       camera.position.copyFrom(eye);
       camera.setTarget(new Vector3(framing.aim.x, framing.aim.y, framing.aim.z));
     },
-    progress: () => (length > 0 ? time / length : 1),
+    progress: () => (durationS > 0 ? time / durationS : 1),
     time: () => time,
     choose(next) {
       chosen = next;
