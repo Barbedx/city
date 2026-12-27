@@ -1,0 +1,43 @@
+.bell-road-alert {
+  --signal: #ffd05a;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6em;
+  padding: 6px 11px 9px;
+  max-width: 100%;
+  border-radius: 9px;
+  background:
+    linear-gradient(var(--signal), var(--signal)) bottom left / var(--progress) 3px no-repeat,
+    rgb(15 22 31 / 94%);
+  color: #fff;
+  box-shadow:
+    0 3px 14px #0004,
+    inset 0 0 0 1px #fff2;
+  font:
+    600 clamp(12px, 1.5vw, 15px)/1.2 system-ui,
+    sans-serif;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+.bell-road-alert[hidden] {
+  display: none;
+}
+.bell-road-alert strong {
+  color: var(--signal);
+  font-weight: 750;
+}
+.bell-road-alert[data-kind='flat'] {
+  --signal: #ff997d;
+}
+.bell-road-alert:is([data-kind='fix'], [data-kind='done']) {
+  --signal: #6ce3be;
+}
+@media (max-width: 560px) {
+  .bell-road-alert {
+    flex-direction: column;
+    gap: 2px;
+    padding: 4px 7px 7px;
+  }
+}

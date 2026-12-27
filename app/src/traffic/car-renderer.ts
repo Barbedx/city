@@ -55,6 +55,8 @@ export interface CarBody {
   lights: boolean;
   /** Adjustment of the seat rails, metres. */
   seatTravel?: number;
+  /** Four bits in WHEEL_CODE order for the visual tyre contacts. */
+  flatTyres?: number;
   /** Inputs for the active cockpit only. Speed is signed, in m/s. */
   cockpit?: { speed: number; throttle: number };
   /** Model of the library, or `hero/<kind>` for the game's own car. */

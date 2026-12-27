@@ -79,6 +79,15 @@ export function createCarBodies(scene: Scene): CarBodies {
     lean[0] = pitch;
     lean[1] = roll;
     lean[2] = heave;
+    if (hollow && body.flatTyres) {
+      const mask = body.flatTyres;
+      const front = (mask & 1) + ((mask >> 1) & 1);
+      const rear = ((mask >> 2) & 1) + ((mask >> 3) & 1);
+      const right = (mask & 1) + ((mask >> 2) & 1);
+      lean[2] -= (front + rear) * 0.011;
+      lean[1] += (front + rear - 2 * right) * 0.012;
+      lean[0] += (front - rear) * 0.007;
+    }
     if (hollow) return;
     mesh.thinInstanceBufferUpdated(LOOK_ATTRIBUTE);
     mesh.thinInstanceBufferUpdated(LEAN_ATTRIBUTE);

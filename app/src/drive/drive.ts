@@ -46,6 +46,7 @@ import { createBumpRide, type Bump } from './speed-bumps';
 import { createRoughRide } from './rough-ride';
 import { createStuckHud } from './stuck-hud';
 import { nearestRoadSpot } from './tow';
+import { onFlats } from './traction';
 
 export { createNearProbe, type NearProbe };
 export type { ArmVisitor, DynamicObstacles } from './drive-arms';
@@ -131,6 +132,8 @@ export interface DriveMode {
   applyCamera(camera: TargetCamera, dt: number): void;
   /** Tractors and the like cope with soft ground. */
   setOffroad(offroad: boolean): void;
+  /** Number of punctured tyres on the vehicle in use, 0 to 4. */
+  setPunctures(count: number): void;
   /** Pull, top speed, turning and size of the boarded model. */
   setHandling(handling: Handling): void;
   /** Additional collision probes on the nose and tail of a long vehicle. */
@@ -324,6 +327,7 @@ export function createDriveMode(
     mountHud(hint, 'bottom');
   }
 
+  let punctures = 0;
   const ride = createRoughRide((px, pz) => groundSurface?.kindAt?.(px, pz) ?? 'asphalt');
   const roads = [...(surface.roads ?? []), ...(surface.regionRoads ?? [])];
   const stuckHud = showHud
@@ -356,6 +360,11 @@ export function createDriveMode(
     if (event === 'stuck' && ride.stuck) onStuck?.(ride.stuck, x, z);
     if (event === 'jolt' || event === 'stuck') shake.addTrauma(0.35);
     if (event === 'swing' || event === 'freed') shake.addTrauma(0.2);
+    if (punctures && input.traction && !hop?.airborne) {
+      onFlats(input.traction, punctures);
+      input.boost = false;
+      if (nitro) input.nitro = false;
+    }
     stepVehicle(car, input, dt);
     Object.assign(input, { throttle, boost, handbrake }, nitro === undefined ? {} : { nitro });
     worldVelocity(car, velocity);
@@ -444,7 +453,11 @@ export function createDriveMode(
 
   const mode: DriveMode = {
     setOffroad: ride.setOffroad,
+    setPunctures(count) {
+      punctures = count;
+    },
     setHandling(handling) {
+      punctures = 0;
       input.handling = handling;
       radius = handling.radius;
     },

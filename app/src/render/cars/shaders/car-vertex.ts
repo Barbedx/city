@@ -185,6 +185,13 @@ void main() {
       n.xz = turned(n.xz, look.z);
     }
     p = centre + spoke;
+    int flats = int(fract(who.z) * 16.0);
+    if ((flats & (1 << (wheel - 1))) != 0) {
+      // The hub drops. Rubber flattens against the road and bulges at
+      // the contact patch even as the tyre rotates and the wheel turns.
+      p.y = max(0.002, p.y - centre.y * 0.18);
+      if (part == ${PART_CLASS.tyre}) p.x += spoke.x * 0.26 * (1.0-smoothstep(0.0,0.12,p.y));
+    }
   } else {
     if (dent.z > 0.0 && part < ${PART_CLASS.interior}) {
       vec2 away = p.xz - dent.xy;
