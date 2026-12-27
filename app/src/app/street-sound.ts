@@ -1,4 +1,5 @@
 import { engineHz, streetLayers } from '../audio/street';
+import { routeBusModel, SHAPES } from '../bus/seats';
 import { CAR_SPECS } from '../drive/car-specs';
 import { isElectric } from '../drive/handling';
 import type { Session } from './session';
@@ -6,6 +7,10 @@ import type { Session } from './session';
 const HEAR_M = 85;
 const UPDATE_S = 0.09;
 const PASS_M = 25;
+const BUS_IDLE_M = 12;
+const MOTOR_HEIGHT_M = 0.83;
+const MOTOR_FROM_CENTRE = 0.32;
+const MOVING_MPS = 0.5;
 const SOUND_MPS = 343;
 const TELEPORT_MPS = 65;
 const FULL_TRAFFIC_MPS = 12;
@@ -30,7 +35,8 @@ export function createStreetSound(s: Session) {
     let traffic = 0,
       nearest = PASS_M;
     let closest: string | undefined;
-    // Traffic and police share a single passing voice. Select before starting a decode.
+    // All street vehicles share one passing voice. Select before decoding.
+    // Riders have priority even when an outside camera is nearer another car.
     const hear = (
       x: number,
       y: number,
@@ -39,6 +45,7 @@ export function createStreetSound(s: Session) {
       vz: number,
       length: number,
       model?: string,
+      source: 'car' | 'bus' | 'cabin' = 'car',
     ) => {
       const dx = x - eye.x,
         dz = z - eye.z;
@@ -47,16 +54,19 @@ export function createStreetSound(s: Session) {
       const speed = Math.hypot(vx, vz);
       if (speed > TELEPORT_MPS) return;
       traffic += (1 - range / HEAR_M) * (0.25 + Math.min(speed / FULL_TRAFFIC_MPS, 1));
-      if (range >= nearest || speed < 0.5) return;
-      nearest = range;
+      const riding = source === 'cabin';
+      const idle = speed < MOVING_MPS;
+      const reach = idle ? BUS_IDLE_M : PASS_M;
+      if (!riding && (range >= nearest || range >= reach || (idle && source === 'car'))) return;
+      nearest = riding ? 0 : range;
       closest = model;
-      const gain = shelter * (1 - range / PASS_M) ** 2;
-      const radial = (dx * (vx - earX) + dz * (vz - earZ)) / range;
+      const gain = riding ? 0.79 : shelter * (1 - range / reach) ** 2;
+      const radial = riding ? 0 : (dx * (vx - earX) + dz * (vz - earZ)) / range;
       const mass = (model && CAR_SPECS[model]?.mass) || (length > 5 ? 2500 : 1300);
-      pass.hz = (engineHz(speed, mass, 0.3) * SOUND_MPS) / (SOUND_MPS + radial);
+      pass.hz = (engineHz(speed, mass, idle ? 0 : 0.3) * SOUND_MPS) / (SOUND_MPS + radial);
       pass.level = isElectric(model) ? 0 : 0.064 * gain;
       pass.hiss = 0.23 * gain * Math.min(1, speed / FULL_TRAFFIC_MPS);
-      pass.pan = Math.max(-1, Math.min(1, (dx * right[0]! + dz * right[2]!) / range));
+      pass.pan = riding ? 0 : Math.max(-1, Math.min(1, (dx * right[0]! + dz * right[2]!) / range));
     };
     s.traffic.forEachNearbyCar(eye.x, eye.z, HEAR_M, ({ from, to, wrecked, length, model }) => {
       if (!wrecked)
@@ -73,6 +83,23 @@ export function createStreetSound(s: Session) {
         car.spec.id,
       );
     }
+    s.buses?.forEachEngine((bus, kind, speed, aboard) => {
+      const length = SHAPES[kind].length;
+      const dx = Math.sin(bus.yaw),
+        dz = Math.cos(bus.yaw);
+      // The diesel is behind the passenger saloon. Use the actual signed
+      // route velocity for Doppler, including a reverse leg at the terminus.
+      hear(
+        bus.x + dx * length * MOTOR_FROM_CENTRE,
+        bus.y + MOTOR_HEIGHT_M,
+        bus.z + dz * length * MOTOR_FROM_CENTRE,
+        -dx * speed,
+        -dz * speed,
+        length,
+        routeBusModel(kind),
+        aboard ? 'cabin' : 'bus',
+      );
+    });
     const altitude = eye.y - (s.surfaceIndex.heightAt(eye.x, eye.z) ?? eye.y);
     const level =
       shelter *

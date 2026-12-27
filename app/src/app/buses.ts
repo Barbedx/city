@@ -36,6 +36,7 @@ export interface Buses
     BusRide,
     Pick<Traffic, 'roadBodies' | 'forEachMovingCar' | 'forEachNearbyBus' | 'transit'> {
   forEachDriver: BusDrivers;
+  forEachEngine(visit: (bus: BusPose, kind: BusKind, speed: number, aboard: boolean) => void): void;
   /** The nearest stop sign, for the direction markers. */
   nearestStop(x: number, z: number, within: number): BusStop | null;
   nearest(x: number, z: number, reach: number): BusTarget | null;
@@ -188,6 +189,17 @@ export function createBuses(s: Session): Buses {
 
   return {
     ...ride,
+    forEachEngine(visit) {
+      if (hidden || s.editor || s.replays?.playing) return;
+      const rider = ride.where();
+      for (const here of near) {
+        const bus = pose(here);
+        if (!bus) continue;
+        const { speed, s } = bus.state;
+        const aboard = rider?.line === here.line && rider.bus === here.bus;
+        visit(bus, here.line.route.kind, here.line.path.reversing(s) ? -speed : speed, aboard);
+      }
+    },
     forEachDriver(visit) {
       if (hidden || s.editor || s.replays?.playing) return;
       for (const here of near) {

@@ -22,7 +22,7 @@ test('every combustion model has a profile and every recorded loop ships with cr
     if (clip) clips.add(clip);
   }
   expect(engineProfile('bogdan')?.clip).toBe('isuzu-4hk1');
-  expect(clips.size).toBe(9);
+  expect(clips.size).toBe(11);
   for (const clip of clips) {
     const name = `${clip}.wav`;
     expect(credits).toContain(name);
@@ -185,6 +185,59 @@ test('one passing engine follows the closest moving car and shares its clip with
     await Bun.sleep(0);
     street(0.1);
     expect(starts).toHaveLength(3);
+  } finally {
+    globalThis.fetch = original;
+  }
+});
+
+test('hear an idling route bus by the kerb and keep its engine when riding past a closer vehicle', async () => {
+  const { audio, starts } = mockAudio();
+  const calls: string[] = [];
+  const original = globalThis.fetch;
+  try {
+    globalThis.fetch = (async (url: string) => {
+      calls.push(url);
+      return new Response('audio');
+    }) as typeof fetch;
+    let riding = false,
+      hidden = false;
+    const street = createStreetSound({
+      audio,
+      params: { time: 'day' },
+      surfaceIndex: { heightAt: () => 0 },
+      traffic: { forEachNearbyCar() {} },
+      scene: {
+        activeCamera: {
+          globalPosition: { x: 0, y: 0, z: 0 },
+          getWorldMatrix: () => ({ m: [1, 0, 0] }),
+        },
+      },
+      buses: {
+        forEachEngine(visit: (p: unknown, kind: string, speed: number, aboard: boolean) => void) {
+          if (!hidden)
+            visit({ x: riding ? 15 : 3, y: 0, z: -3, yaw: 0 }, 'city', riding ? 8 : 0, riding);
+          visit({ x: 2, y: 35, z: -3, yaw: 0 }, 'intercity', 12, false);
+          visit({ x: 9, y: 0, z: -3, yaw: 0 }, 'intercity', -2, false);
+        },
+      },
+    } as unknown as Session);
+    street(0.1);
+    expect(calls).toEqual([]);
+    audio.muted = false;
+    street(0.1);
+    await Bun.sleep(0);
+    street(0.1);
+    expect(calls).toEqual(['/assets/engines/bus-city.wav']);
+    riding = true;
+    street(0.1);
+    expect(starts).toHaveLength(1);
+    expect(calls).toHaveLength(1);
+    hidden = true;
+    street(0.1);
+    await Bun.sleep(0);
+    street(0.1);
+    expect(calls).toEqual(['/assets/engines/bus-city.wav', '/assets/engines/bus-coach.wav']);
+    expect(starts).toHaveLength(2);
   } finally {
     globalThis.fetch = original;
   }

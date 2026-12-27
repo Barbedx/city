@@ -1,5 +1,5 @@
-Engine recordings for driving and passing traffic
-==================================================
+Engine recordings for driving, transit and passing traffic
+=========================================================
 
 The files below retain their individual terms. Each excerpt was mixed to mono,
 band-limited, levelled, crossfaded at a correlated loop point and converted to
@@ -48,6 +48,18 @@ isuzu-4hk1.wav (9.13–11.86)
   https://freesound.org/people/ithoanglong26/sounds/546740/
   Isuzu truck 5.2 L 4HK1 diesel. Engine-family substitute for the Bogdan bus.
   Some A092 variants use the 4HK1-XS. The recording is from a truck.
+
+bus-city.wav (0.72–3.57)
+  Mihacappy, "bus_idle_pullaway.wav"
+  https://freesound.org/people/Mihacappy/sounds/875299/
+  Recorded at the rear of a MAN Lion's City at idle. Representative sound for
+  the fictional city route bus. Fuel type unspecified (CNG or diesel).
+
+bus-coach.wav (17.94–20.72)
+  kyles, "bus coach ext diesel truck engine idle throaty.flac"
+  https://freesound.org/people/kyles/sounds/453415/
+  Exterior diesel coach idle. Representative sound for the fictional intercity
+  bus. Manufacturer and engine model unspecified.
 
 Creative Commons Attribution 4.0
 https://creativecommons.org/licenses/by/4.0/
