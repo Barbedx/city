@@ -17,6 +17,7 @@ import {
   COMPOSITE_SAMPLERS,
   COMPOSITE_UNIFORMS,
 } from './post/composite-shader';
+import { bindWindscreen } from './post/windscreen';
 import { lensOf, type PassTarget } from './post/pass';
 import { canSampleDepth } from './depth-sampling';
 import type { FeatureList } from './pace/features';
@@ -154,6 +155,7 @@ export function createZpPostProcess(
     effect._bindTexture('depthSampler', chain.depth);
     effect.setFloat4('zpLens', lens[0], lens[1], lens[2], lens[3]);
     effect.setMatrix('viewMat', camera.getViewMatrix());
+    bindWindscreen(scene, effect, camera);
     const blank = compact ? chain.depth : skyNoiseTexture(scene).getInternalTexture();
     effect._bindTexture('waveSampler', blank);
     effect.setFloat4(

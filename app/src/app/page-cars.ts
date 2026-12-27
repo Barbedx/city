@@ -1,6 +1,8 @@
 // Joins the cars to the pages of the town (render/cars): traffic, parked cars, the player's garage.
+import type { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { routeBusKind } from '../bus/seats';
 import { createDrivingMirrors } from '../render/cars/driving-mirrors';
+import { registerWindscreen } from '../render/post/windscreen';
 import { carRenderer } from '../traffic/car-renderer';
 import { createPageCars, type PageCars } from '../render/cars/page-cars';
 import type { PageCity } from './page-city';
@@ -29,16 +31,14 @@ export function addPageCars(s: Session, { renderer }: PageCity): void {
   carsOf.set(s, cars);
   renderer.add(cars.layer);
   if (!renderer.context.lean) {
+    const current = () =>
+      s.driveActive && !s.replays?.playing && s.drive?.chase.view === 'cockpit'
+        ? s.drivenCar
+        : null;
+    const bodyFor = (mesh: Mesh) => carRenderer(s.scene).bodyOf?.(mesh);
+    s.onDispose(registerWindscreen(s.scene, renderer.context.frame.values, current, bodyFor));
     renderer.add(
-      createDrivingMirrors(
-        renderer.context,
-        () =>
-          s.driveActive && !s.replays?.playing && s.drive?.chase.view === 'cockpit'
-            ? s.drivenCar
-            : null,
-        mesh => carRenderer(s.scene).bodyOf?.(mesh),
-        s.quality.get() === 'high',
-      ),
+      createDrivingMirrors(renderer.context, current, bodyFor, s.quality.get() === 'high'),
     );
   }
 }

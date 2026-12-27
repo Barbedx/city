@@ -1,4 +1,5 @@
 // The last pass of the high preset: contact shade, river reflections, glow, colour grade.
+import { GLASS_GLSL, GLASS_UNIFORMS } from './glass-rain';
 import { DEPTH_GLSL } from './pass';
 
 /** Steps of the reflection ray before the hit is refined. */
@@ -6,7 +7,14 @@ const SSR_STEPS = 14;
 /** Longest reflection ray, m. */
 const SSR_REACH_M = 90;
 
-export const COMPOSITE_UNIFORMS = ['zpLens', 'viewMat', 'zpParams', 'zpGlow', 'zpAoTexel'];
+export const COMPOSITE_UNIFORMS = [
+  'zpLens',
+  'viewMat',
+  'zpParams',
+  'zpGlow',
+  'zpAoTexel',
+  ...GLASS_UNIFORMS,
+];
 export const COMPOSITE_SAMPLERS = ['depthSampler', 'waveSampler', 'aoSampler', 'bloomSampler'];
 
 export const COMPOSITE_FRAGMENT = /* glsl */ `
@@ -17,6 +25,7 @@ uniform sampler2D waveSampler;
 uniform sampler2D aoSampler;
 uniform sampler2D bloomSampler;
 ${DEPTH_GLSL}
+${GLASS_GLSL}
 uniform mat4 viewMat;
 // x: seconds for the ripples, y: reflections on, z: contact shade strength, w: pages
 uniform vec4 zpParams;
@@ -98,6 +107,7 @@ void main() {
     if (zpParams.y > 0.5 && pixel.a < 0.75 && pixel.a > 0.05)
       color = waterMirror(zpViewPoint(vUV, dist), color);
   }
+  if (glassRain.y > 0.0) color = throughGlass(color,dist);
   vec3 glow = zpGlow.r > 0.0 ? textureLod(bloomSampler, vUV, 0.0).rgb * zpGlow.rgb : vec3(0.0);
   color = 1.0 - (1.0 - clamp(color, 0.0, 1.0)) * (1.0 - clamp(glow, 0.0, 1.0));
   // Grade: a little more colour, cool shadows against warm lights, a gentle vignette.

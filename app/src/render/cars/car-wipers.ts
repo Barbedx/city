@@ -3,8 +3,9 @@
 import { partClassByte } from '../../traffic/car-parts';
 import type { CarGeometryData } from '../../traffic/car-wheels';
 import { WINDSCREENS } from './car-windscreens';
+import { bladeLayout, SPINDLE_M } from '../wiper-motion';
 
-export const SPINDLE_M = 0.015;
+export { SPINDLE_M };
 export const LIFT_SCALE_M = 0.08;
 
 /** Distance along the outward normal. Same bilinear interpolation as the vertex shader. */
@@ -22,8 +23,6 @@ export function windscreenDepth(row: Float32Array, x: number, u: number): number
 export function carWipers(id: string): CarGeometryData | undefined {
   const screen = WINDSCREENS[id];
   if (!screen) return;
-  const half = screen[4]!,
-    rise = screen[5]!;
   const upY = screen[2]!,
     upZ = screen[3]!;
   const positions: number[] = [],
@@ -31,8 +30,7 @@ export function carWipers(id: string): CarGeometryData | undefined {
     colours: number[] = [],
     indices: number[] = [],
     uvs: number[] = [];
-  const sweep = screen[7]!;
-  const offset = sweep > 2 ? 0.019 : 0.039;
+  const { offset, park, left, reach, right, second } = bladeLayout(screen);
   const build = (pivot: number, reach: number, park = 0) => {
     const cos = Math.cos(park),
       sin = Math.sin(park);
@@ -79,15 +77,8 @@ export function carWipers(id: string): CarGeometryData | undefined {
     rail(false, reach > 0.73 || id === 'inster' || id === 'smart' ? 6 : 4);
     rail(true, 2);
   };
-  if (sweep < 0)
-    build(-0.91 * half, rise - 0.04, 1.44); // pickup, rests along the driver's pillar
-  else if (sweep > 2)
-    build(0, Math.min(half, rise) - 0.026); // one centre-mounted blade
-  else {
-    const reach = Math.min(0.907 * half, rise - 0.025);
-    build(-0.902 * half, reach);
-    build(0.04 * half, reach * 0.958);
-  }
+  build(left, reach, park);
+  if (second) build(right, second);
   return {
     positions: new Float32Array(positions),
     normals: new Float32Array(normals),

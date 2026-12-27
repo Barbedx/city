@@ -28,7 +28,8 @@ import {
   PLATE_COUNT,
   WHEEL_CODE,
 } from '../car-format';
-import { LIFT_SCALE_M, SPINDLE_M } from '../car-wipers';
+import { LIFT_SCALE_M } from '../car-wipers';
+import { CAR_PHASE_GLSL, SPINDLE_M } from '../../wiper-motion';
 import { PLATE_COLUMNS, PLATE_ROWS } from '../car-plates';
 
 /** Reads the rows of the cars; `carRow()` is the row of the sub-draw. */
@@ -100,13 +101,14 @@ vec2 turned(vec2 v, float angle) {
   return vec2(c * v.x + s * v.y, c * v.y - s * v.x);
 }
 #if !defined(LEAN) && !defined(SEE_THROUGH) && !defined(DEPTH_ONLY)
+${CAR_PHASE_GLSL}
 // Rotate along the local pane, then follow its crown. No scene nodes or per-frame CPU uploads.
 void wipe(inout vec3 p, inout vec3 n, int model, float seed) {
   int slot = model + ${MAX_CAR_MODELS};
   vec4 glass = rowTexel(slot, 0), shape = rowTexel(slot, 1);
   vec2 up = glass.zw, outwards = vec2(up.y, -up.x);
-  float phase = uEye.w * 4.82 + 6.283 * fract(0.618 * seed);
-  float angle = -shape.w * 0.5 * (1.0 - cos(phase)) * smoothstep(0.0, 0.45, uHalo.w);
+  float phase = bladePhase(uEye.w,seed);
+  float angle = -bladeSweep(shape.w, uHalo.w) * 0.5 * (1.0 - cos(phase));
   vec2 pivot = vec2((aUv.x - 0.5) * 4.0, ${SPINDLE_M});
   vec2 q = pivot + turned(vec2(p.x, dot(p.yz - glass.xy, up)) - pivot, angle);
   vec2 cell = clamp(vec2(abs(q.x), q.y) / shape.xy, 0.0, 1.0) * vec2(3.0, 5.0);
