@@ -59,6 +59,7 @@ export function createForest(parts: ForestParts): Forest {
   const falling = createFallingTrees();
   const gone = new Set<number>();
   let last = 0;
+  let linked = false;
 
   function setGone(plant: number, on: boolean): void {
     if (on) gone.add(plant);
@@ -66,10 +67,18 @@ export function createForest(parts: ForestParts): Forest {
     choice.setHidden(plant, on);
     shade.setHidden(plant, on);
     far.setHidden(plant, on);
+    context.street?.changed();
   }
 
   return {
-    ready: () => [solid.ready(), far.ready()].every(Boolean),
+    ready() {
+      if (linked) return true;
+      const models = solid.ready(),
+        pictures = far.ready();
+      linked = models && pictures;
+      if (linked) context.street?.changed();
+      return linked;
+    },
     prepare(view) {
       solid.stats.draws = solid.stats.triangles = 0;
       const now = performance.now() / 1000;

@@ -1,4 +1,4 @@
-import { expect, test } from 'bun:test';
+import { expect, spyOn, test } from 'bun:test';
 import { createMemoryLedger } from '../../src/render/city/memory-ledger';
 import { passTextures } from '../../src/render/city/texture-units';
 import { createPageView } from '../../src/render/city/page-view';
@@ -232,4 +232,34 @@ test('windows do not sample the destination cube while drawing a street reflecti
   expect(bound).toHaveLength(2);
   expect(bound.every(t => t === street.current.texture)).toBe(true);
   street.dispose();
+});
+
+test('a parked car reuses the complete street until the surroundings or weather change', () => {
+  let now = 0;
+  const clock = spyOn(performance, 'now').mockImplementation(() => now);
+  const { street, frame } = setup();
+  let faces = 0;
+  const refresh = () => {
+    for (let i = 0; i < 5; i++) street.update(0, () => faces++);
+  };
+  try {
+    street.focus(2, 1, -1);
+    refresh();
+    expect(faces).toBe(5);
+    now += 15000;
+    refresh();
+    expect(faces).toBe(5);
+    frame.values[FRAME.bounce + 3] = 0.7;
+    refresh();
+    expect(faces).toBe(10);
+    now += 15000;
+    refresh();
+    expect(faces).toBe(10);
+    street.changed();
+    refresh();
+    expect(faces).toBe(15);
+  } finally {
+    clock.mockRestore();
+    street.dispose();
+  }
 });

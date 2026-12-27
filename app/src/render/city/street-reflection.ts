@@ -12,7 +12,9 @@ const NEAR_M = 0.55;
 const STEP_M = 2.4;
 const TELEPORT_M = 15;
 const BLEND_MS = 105;
-const STALE_MS = 4000;
+/** Ignore tiny increments while light and surface wetness interpolate. */
+const LIGHT_STEP = 0.045;
+const WET_STEP = 0.2;
 // WebGL cube face order and axes for texture coordinates increasing to the right and up.
 // +X, -X, +Z, -Z, +Y. The sixth face is left clear.
 const FACES = [
@@ -57,6 +59,8 @@ export interface StreetReflection {
   readonly blend: number;
   /** Stop refreshing when there is no visible car close by. */
   focus(x: number, y: number, z: number): void;
+  /** Nearby scenery changed outside the page store, e.g. a tree fell. */
+  changed(): void;
   update(revision: number, draw: (view: PageView) => void): boolean;
   dispose(): void;
 }
@@ -118,7 +122,9 @@ export function createStreetReflection(
     stamp = -1,
     finished = -Infinity,
     blend = 0;
-  let night = -1;
+  let night = -1,
+    wet = -1,
+    overcast = -1;
   const moved = (eye: Float64Array) =>
     Math.hypot(wanted[0]! - eye[0]!, wanted[1]! - eye[1]!, wanted[2]! - eye[2]!);
 
@@ -152,6 +158,9 @@ export function createStreetReflection(
       wanted[1] = y;
       wanted[2] = z;
     },
+    changed() {
+      stamp = -1;
+    },
     update(revision, draw) {
       if (!enabled || !Number.isFinite(wanted[0])) {
         current.ready = previous.ready = false;
@@ -167,11 +176,21 @@ export function createStreetReflection(
       }
       blend = previous.ready ? Math.min(elapsed / BLEND_MS, 1) : 1;
       if (face === 0) {
-        if (
-          current.ready &&
-          (blend < 1 || (revision === stamp && elapsed < STALE_MS && moved(current.eye) < STEP_M))
-        )
-          return false;
+        const water = values[FRAME.halo + 3]!;
+        const cloud = values[FRAME.bounce + 3]!;
+        if (current.ready) {
+          if (blend < 1) return false;
+          if (
+            revision === stamp &&
+            Math.abs(light - night) < LIGHT_STEP &&
+            Math.abs(wet - water) < WET_STEP &&
+            Math.abs(cloud - overcast) < LIGHT_STEP &&
+            moved(current.eye) < STEP_M
+          )
+            return false;
+        }
+        wet = water;
+        overcast = cloud;
         view.eye.set(wanted);
         previous.ready = false;
         stamp = revision;

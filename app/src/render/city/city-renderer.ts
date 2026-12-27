@@ -145,6 +145,7 @@ export async function createCityRenderer(options: CityRendererOptions): Promise<
     onSun(towards) {
       sun = towards;
       sunMap.setSun(towards);
+      street?.changed();
       sunRevision++;
     },
   });
@@ -327,7 +328,10 @@ export async function createCityRenderer(options: CityRendererOptions): Promise<
       if (!raw(pass.ready)) throw new Error('Шейдери міста не зібралися вчасно');
       if (workshop) workshop.queue.hurry = false;
       started = true;
-      void surfaces.sharpen().then(() => workshop?.report());
+      void surfaces.sharpen().then(() => {
+        street?.changed();
+        workshop?.report();
+      });
     },
     prepareFrame() {
       uploads.step();

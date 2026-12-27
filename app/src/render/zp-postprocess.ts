@@ -72,7 +72,7 @@ function exposeDepth(engine: AbstractEngine, post: PostProcess): void {
 /** Everything that belongs to one camera and one picture size. */
 interface Chain {
   ao: AmbientOcclusion;
-  bloom: Bloom;
+  bloom: Bloom | null;
   depth: InternalTexture;
 }
 
@@ -101,9 +101,20 @@ export function createZpPostProcess(
 
   const dropChain = (): void => {
     chain?.ao.dispose();
-    chain?.bloom.dispose();
+    chain?.bloom?.dispose();
     chain = null;
     shade = glow = null;
+  };
+
+  // Pages only bloom at dusk and night. Daylight needs none of its targets or shaders.
+  const syncBloom = (): void => {
+    if (!chain || !renderer || !post) return;
+    if (!compact || night) {
+      chain.bloom ??= createBloom(engine, renderer, post.width, post.height, compact);
+    } else {
+      chain.bloom?.dispose();
+      chain.bloom = glow = null;
+    }
   };
 
   const buildChain = (created: PostProcess): void => {
@@ -116,23 +127,24 @@ export function createZpPostProcess(
     const { width, height } = created;
     chain = {
       ao: createAmbientOcclusion(engine, renderer, width, height, compact),
-      bloom: createBloom(engine, renderer, width, height, compact),
+      bloom: null,
       depth,
     };
+    syncBloom();
   };
 
   // Between the last mesh and the final pass: the scene target still is the current one.
   const prepare = scene.onAfterDrawPhaseObservable.add(() => {
     shade = glow = null;
     if (!chain || !post || !builtCamera || scene.activeCamera !== builtCamera) return;
-    if (!chain.ao.ready() || !chain.bloom.ready()) return;
+    if (!chain.ao.ready()) return;
     const colour = post.inputTexture.texture;
     if (!colour) return;
     // Leaving the target resolves its colour and depth.
     engine.restoreDefaultFramebuffer();
     const lens = lensOf(builtCamera.getProjectionMatrix());
     shade = chain.ao.render(chain.depth, lens);
-    if (!compact || night)
+    if (chain.bloom?.ready())
       glow = chain.bloom.render(colour, GLOW[night ? 'night' : 'day'].threshold);
   });
 
@@ -217,7 +229,9 @@ export function createZpPostProcess(
       sync();
     },
     setNight(next) {
+      if (night === next) return;
       night = next;
+      syncBloom();
     },
     setWaterSsrEnabled(enabled) {
       waterSsrEnabled = enabled;
