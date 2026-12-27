@@ -47,6 +47,7 @@ export interface FriendsPassenger {
   leave(): void;
   prompt(hint: HTMLElement | null, candidate?: PassengerCandidate | null): void;
   riding(): boolean;
+  model(): string | undefined;
   onEvent(by: number, e: GameEvent): void;
   onDenied(id: number, why: Denial): void;
   reset(): void;
@@ -333,6 +334,10 @@ export function createFriendsPassenger(
       s.touchControls.setCanEnter(!!active || !!candidate?.right || !!candidate?.canTake);
     },
     riding: () => active !== null,
+    model() {
+      const car = active ? link.players.get(active.driver)?.car : null;
+      return car ? decodeCarModel(car.model) || undefined : undefined;
+    },
     reset() {
       pendingSit = pendingTake = null;
       if (active) finishRide(false, true);

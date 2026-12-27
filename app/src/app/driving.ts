@@ -217,6 +217,7 @@ export function createDriving(s: Session, options: DrivingOptions): Driving {
   s.buses = buses;
   const passenger = createCarPassenger(s);
   s.localCarPassenger = passenger.riding;
+  s.localPassengerModel = passenger.model;
   const vending = createVending(s);
   const schoolTest = createSchoolTest(s);
 

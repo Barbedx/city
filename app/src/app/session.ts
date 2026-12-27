@@ -180,6 +180,7 @@ export class Session {
   policeOn = true;
   patrolAttempt = false;
   localCarPassenger: (() => boolean) | null = null;
+  localPassengerModel: (() => string | undefined) | null = null;
   /** Guarded cars outside the station, also selectable while on foot. */
   stationPatrols: {
     car: import('../police/police-car-mesh').PoliceCar;

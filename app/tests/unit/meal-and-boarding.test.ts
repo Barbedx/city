@@ -1,4 +1,6 @@
 import { expect, test } from 'bun:test';
+import { mealMode } from '../../src/app/eating';
+import type { Session } from '../../src/app/session';
 import { Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { MeshoptDecoder } from 'meshoptimizer/decoder';
 import { parseCrowd, rigOf } from '../../src/render/avatars/crowd-data';
@@ -194,4 +196,42 @@ test('each Microlino foot goes through the front opening above the sill, between
     }
     expect(crossed.size).toBe(2);
   }
+});
+
+test('ordinary car and bus passengers can eat without a standing emote', () => {
+  const onFoot = () => true;
+  const local = {
+    walk: true,
+    onFoot,
+    impacts: { kind: () => null },
+    localCarPassenger: () => true,
+  };
+  const bus = { walk: true, onFoot, impacts: { kind: () => null }, buses: { aboard: () => true } };
+  const online = {
+    walk: true,
+    onFoot,
+    impacts: { kind: () => null },
+    friends: { passenger: { riding: () => true, model: () => 'jetta' } },
+  };
+  for (const ride of [local, bus, online])
+    expect(mealMode(ride as unknown as Session)).toBe('passenger');
+  expect(
+    mealMode({ ...local, localPassengerModel: () => 'police-corolla' } as unknown as Session),
+  ).toBe('police');
+  expect(
+    mealMode({
+      ...online,
+      friends: { passenger: { riding: () => true, model: () => 'police-duster' } },
+    } as unknown as Session),
+  ).toBe('police');
+  expect(mealMode({ ...local, law: { custodyPhase: () => 'drive' } } as unknown as Session)).toBe(
+    'police',
+  );
+  expect(
+    mealMode({
+      walk: true,
+      onFoot: () => false,
+      impacts: { kind: () => null },
+    } as unknown as Session),
+  ).toBeNull();
 });
