@@ -107,6 +107,7 @@ export function createCarBodies(scene: Scene): CarBodies {
     setPose(mesh, x, y, z, yaw, wheels) {
       mesh.position.set(x, y, z);
       mesh.rotation.x = 0;
+      mesh.rotation.z = 0;
       mesh.rotation.y = yaw;
       const rig = rigs.get(mesh);
       if (!rig) return;

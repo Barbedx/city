@@ -171,6 +171,9 @@ void main() {
     vec2 cell = vec2(plate % ${PLATE_COLUMNS}, plate / ${PLATE_COLUMNS});
     vec4 all = uPlates;
     vPicture.xyz = vec3(all.xy + (cell + clamp(aUv, 0.01, 0.99)) / vec2(${PLATE_COLUMNS}.0, ${PLATE_ROWS}.0) * all.zw, uPlateLayer);
+  } else if (plain) {
+    // Coloured fittings have no atlas. The lenses have their own centre and radius.
+    if(aUv.x > 0.0) vPicture.z = -2.0;
   } else {
     vec4 cell = rowTexel(model, ${MODEL_TEXEL.picture});
     vPicture.xy = cell.xy + aUv * cell.zw;

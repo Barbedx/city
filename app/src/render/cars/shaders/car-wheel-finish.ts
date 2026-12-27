@@ -4,12 +4,14 @@ import { PART_CLASS } from '../../../traffic/car-parts';
 export const WHEEL_FINISH_GLSL = /* glsl */ `
   bool tyre = part == ${PART_CLASS.tyre};
   if (tyre) {
-    albedo = min(albedo * 2.0, vec3(0.02));
+    albedo = min(albedo * 1.4, vec3(0.014));
+    f0 = vec3(0.022);
     rough = 0.85;
   } else {
-    f0 = albedo * 0.62;
-    albedo *= 0.16;
-    rough = part == ${PART_CLASS.rim} ? 0.42 : 0.34;
+    bool alloy = part == ${PART_CLASS.rim};
+    f0 = albedo * (alloy ? 0.82 : 0.42);
+    albedo *= alloy ? 0.32 : 0.14;
+    rough = alloy ? 0.25 : 0.38;
   }
 #ifndef LEAN
   if (vPicture.z < 0.0 && range < 12.0) {

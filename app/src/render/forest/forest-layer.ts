@@ -1,6 +1,7 @@
 // The forest among the layers of the town: near trees as models, far ones as pictures, their shade
 // in the sun map, and the few that fall.
 import type { CityContext, CityLayer } from '../city/city-layer';
+import { STREET_PIXELS, STREET_REACH_M } from '../city/street-reflection';
 import { createFallingTrees } from './falling-trees';
 import type { FarPass } from './far-pass';
 import type { ForestLook } from './forest-reach';
@@ -54,9 +55,11 @@ export function createForest(parts: ForestParts): Forest {
     ReturnType<TreePass['createBatch']>,
     ReturnType<TreePass['createBatch']>,
   ];
+  const reflectionReach = { thin: STREET_REACH_M, end: STREET_REACH_M + 120 };
   const falling = createFallingTrees();
   const gone = new Set<number>();
   let last = 0;
+  let linked = false;
 
   function setGone(plant: number, on: boolean): void {
     if (on) gone.add(plant);
@@ -64,10 +67,18 @@ export function createForest(parts: ForestParts): Forest {
     choice.setHidden(plant, on);
     shade.setHidden(plant, on);
     far.setHidden(plant, on);
+    context.street?.changed();
   }
 
   return {
-    ready: () => [solid.ready(), far.ready()].every(Boolean),
+    ready() {
+      if (linked) return true;
+      const models = solid.ready(),
+        pictures = far.ready();
+      linked = models && pictures;
+      if (linked) context.street?.changed();
+      return linked;
+    },
     prepare(view) {
       solid.stats.draws = solid.stats.triangles = 0;
       const now = performance.now() / 1000;
@@ -89,6 +100,10 @@ export function createForest(parts: ForestParts): Forest {
       }
       far.draw(view, choice.ends[LEVELS - 1]! * PICTURES_TO, choice.list);
       context.gl.bindVertexArray(null);
+    },
+    drawReflection(view) {
+      // Use the resident tree billboards even at the kerb. No close-model uploads.
+      far.draw(view, 0, null, reflectionReach, STREET_PIXELS);
     },
     drawDepth(view) {
       const [x, , z] = view.eye as unknown as [number, number, number];

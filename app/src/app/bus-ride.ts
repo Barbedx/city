@@ -2,6 +2,7 @@
 // it drives, and getting off at a stop.
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { forwardFromYawPitch } from '../camera/pose';
+import { floorHeight } from '../bus/ground';
 import { busLines, busTime, NETWORK } from '../bus/network';
 import {
   boarding,
@@ -53,7 +54,7 @@ export interface BusRide {
   prompt(hint: HTMLElement | null): void;
 }
 
-type Pose = Pick<BusPose, 'x' | 'y' | 'z' | 'yaw' | 'pitch'>;
+type Pose = Omit<BusPose, 'state'>;
 interface Tick {
   bus: Pose;
   feet: { x: number; z: number };
@@ -83,8 +84,7 @@ export function createBusRide(s: Session, world: BusWorld): BusRide {
   const feetOf = (bus: Pose, at: BusAt, place: number): Tick['feet'] & { y: number } => {
     const { x, z, seated } = placesOf(at.line.route.kind)[place]!;
     const eye = seated ? SEATED_EYE_M : STANDING_EYE_M;
-    // The nose up lifts the front.
-    const y = bus.y + SHAPES[at.line.route.kind].floor + eye - EYE_M - z * Math.sin(bus.pitch);
+    const y = floorHeight(bus, SHAPES[at.line.route.kind].floor, x, z) + eye - EYE_M;
     return { ...inBus(bus, x, z), y };
   };
 
@@ -229,12 +229,14 @@ export function createBusRide(s: Session, world: BusWorld): BusRide {
       z: mix(previous.bus.z, current.bus.z),
       yaw,
       pitch: mix(previous.bus.pitch, current.bus.pitch),
+      roll: mix(previous.bus.roll, current.bus.roll),
+      twist: mix(previous.bus.twist, current.bus.twist),
     };
     const model = world.model(ride);
     model.root.position.set(bus.x, bus.y, bus.z);
-    model.root.rotation.set(bus.pitch, bus.yaw, 0);
+    model.root.rotation.set(bus.pitch, bus.yaw, bus.roll);
     const state = ride.line.state(ride.bus, busTime());
-    model.set(state.doors, state.s);
+    model.set(state.doors, state.s, bus.twist);
     // The view comes round with the bus.
     const look = s.input.getLook();
     const round = yaw - ride.shownYaw;
@@ -294,11 +296,11 @@ export function createBusRide(s: Session, world: BusWorld): BusRide {
       )
         return null;
       const { kind } = riding.line.route;
-      const { z, seated } = placesOf(kind)[riding.place]!;
+      const { x, z, seated } = placesOf(kind)[riding.place]!;
       const { bus } = riding.current;
       return {
         seated,
-        floorY: bus.y + SHAPES[kind].floor - z * Math.sin(bus.pitch),
+        floorY: floorHeight(bus, SHAPES[kind].floor, x, z),
         yaw: bus.yaw,
       };
     },

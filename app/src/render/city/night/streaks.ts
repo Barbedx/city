@@ -20,6 +20,8 @@ const WIDTH_PER_M = 0.0055;
 const MOST = 0.55;
 /** The ribbon ends before the feet of the viewer, m. */
 const NEAREST_M = 2.5;
+/** Tail lights in the close chase camera sit less than five metres away. */
+const CAR_NEAREST_M = 0.68;
 
 export interface StreakLight {
   x: number;
@@ -29,6 +31,7 @@ export interface StreakLight {
   colour: readonly [number, number, number];
   /** Brightness against a street lamp. */
   power: number;
+  vehicle?: boolean;
 }
 
 export interface StreakGround {
@@ -82,14 +85,15 @@ export function writeStreaks(
     const dx = eye.x - x;
     const dz = eye.z - z;
     const whole = Math.hypot(dx, dz);
-    if (whole < NEAREST_M * 2 || whole > STREAK_REACH_M) continue;
+    const limit = lights[i]!.vehicle ? CAR_NEAREST_M : NEAREST_M;
+    if (whole < limit * 2 || whole > STREAK_REACH_M) continue;
     const fade = 1 - (whole / STREAK_REACH_M) ** 2;
     const at = ribbons * STREAK_PLACES * 2 * STREAK_FLOATS;
     let brightest = 0;
     for (let k = 0; k < STREAK_PLACES; k++) {
       const t = k / (STREAK_PLACES - 1);
       // Even steps on the screen are long ones far from the eye.
-      const near = NEAREST_M + (whole - NEAREST_M) * (1 - t) ** 2.2;
+      const near = limit + (whole - limit) * (1 - t) ** 2.2;
       const px = eye.x - (dx * near) / whole;
       const pz = eye.z - (dz * near) / whole;
       const py = ground.heightAt(px, pz);

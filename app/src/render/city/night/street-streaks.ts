@@ -17,9 +17,12 @@ import {
 } from './streaks';
 import { haloOf, HALO_FLOATS } from './town-lights';
 
-/** Cars get at most this many ribbons, two lamps being one light. */
+/** Cars get at most this many ribbons, pairing the two lamps in the distance. */
 const MOST_OF_CARS = 14;
 const CAR_POWER = 0.45;
+/** Water separates the images of the two lamps on close cars. */
+const WET_PAIR_POWER = 0.94;
+const PAIR_FROM_M = 18;
 /** From this height the road is seen from too high for streaks, m. */
 const HIGHEST_EYE_M = 40;
 
@@ -33,6 +36,7 @@ export interface StreetStreaks {
     ahead: readonly [number, number],
     cars: CarLights,
     level: number,
+    vehicleLevel?: number,
   ): void;
   /** Takes every ribbon away. */
   off(): void;
@@ -57,34 +61,41 @@ export function createStreetStreaks(
         .filter(({ kind }) => kind === LIGHT_KIND.lamp)
         .map(site => ({ x: site.x, y: site.y, z: site.z, colour: haloOf(site.white), power: 1 }));
     },
-    update(eye, [aheadX, aheadZ], cars, level) {
+    update(eye, [aheadX, aheadZ], cars, level, vehicleLevel = level) {
       lights.length = 0;
       if (eye.y - ground.heightAt(eye.x, eye.z) > HIGHEST_EYE_M) return layer.set(corners, 0);
       const { halos, haloCount } = cars;
+      const wet = context.frame.values[FRAME.halo + 3]!;
+      const nearPower = 0.5 * CAR_POWER * (1 - wet) + WET_PAIR_POWER * wet;
       // Two halos in a row are the two lamps of one end of a car.
       for (let i = 0; i + 1 < haloCount && lights.length < MOST_OF_CARS; i += 2) {
         const a = i * HALO_FLOATS;
         const b = a + HALO_FLOATS;
         const x = (halos[a]! + halos[b]!) / 2;
         const z = (halos[a + 2]! + halos[b + 2]!) / 2;
-        if (Math.hypot(x - eye.x, z - eye.z) > STREAK_REACH_M / 2) continue;
-        lights.push({
-          x,
-          y: halos[a + 1]!,
-          z,
-          colour: [halos[a + 4]!, halos[a + 5]!, halos[a + 6]!],
-          power: CAR_POWER * level,
-        });
+        const distance = Math.hypot(x - eye.x, z - eye.z);
+        if (distance > STREAK_REACH_M / 2) continue;
+        const split = distance < PAIR_FROM_M && lights.length + 2 <= MOST_OF_CARS;
+        for (let k = a; k <= (split ? b : a); k += HALO_FLOATS) {
+          lights.push({
+            x: split ? halos[k]! : x,
+            y: halos[k + 1]!,
+            z: split ? halos[k + 2]! : z,
+            colour: [halos[k + 4]!, halos[k + 5]!, halos[k + 6]!],
+            power: vehicleLevel * (split ? nearPower : CAR_POWER),
+            vehicle: true,
+          });
+        }
       }
-      for (const lamp of lamps) {
-        const dx = lamp.x - eye.x;
-        const dz = lamp.z - eye.z;
-        // The ribbon of a lamp behind the camera is behind it too.
-        if (dx * aheadX + dz * aheadZ < 0 || Math.hypot(dx, dz) > STREAK_REACH_M) continue;
-        lamp.power = level;
-        lights.push(lamp);
-      }
-      const wet = context.frame.values[FRAME.halo + 3]!;
+      if (level > 0)
+        for (const lamp of lamps) {
+          const dx = lamp.x - eye.x;
+          const dz = lamp.z - eye.z;
+          // The ribbon of a lamp behind the camera is behind it too.
+          if (dx * aheadX + dz * aheadZ < 0 || Math.hypot(dx, dz) > STREAK_REACH_M) continue;
+          lamp.power = level;
+          lights.push(lamp);
+        }
       layer.set(corners, writeStreaks(lights, lights.length, eye, ground, wet, corners));
     },
     dispose: layer.dispose,

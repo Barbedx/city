@@ -32,3 +32,7 @@ export type AtlasSurface = keyof typeof ATLAS_SURFACE;
 export const WHEEL_ATTRIBUTE = 'carWheel';
 /** A missing attribute reads as 1, so a mesh without wheels needs no buffer. */
 export const WHEEL_KIND = { none: 1, rear: 2, front: 3 } as const;
+
+// The ZAZ-1102 shell was exported 1.517 m high with the suspension
+// extended. Seat it on the stock wheels at the production height (1.410 m).
+export const bodyDropM = (id: string): number => (id === 'tavria' ? 0.107 : 0);

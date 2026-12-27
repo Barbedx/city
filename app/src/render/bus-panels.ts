@@ -1,0 +1,103 @@
+// The continuous skirt and its wheel openings, in the same mesh as the windows and cabin.
+import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
+import { busAxles } from '../bus/ground';
+import type { BusShape } from '../bus/seats';
+import type { Colour } from './bus-parts';
+
+export const WHEEL_M = 0.48;
+const ARCH_M = WHEEL_M + 0.075;
+const ARCH_STEPS = 10;
+const RUBBER: Colour = [0.048, 0.052, 0.061];
+const RETURN_M = 0.11;
+
+type Point = readonly [number, number, number];
+type Span = readonly [number, number];
+
+export function busPanels(
+  shape: BusShape,
+  right: Span[],
+  sill: number,
+  colour: Colour,
+): VertexData {
+  const { width, length } = shape;
+  const floor = shape.floor;
+  const axles = busAxles(length);
+  const positions: number[] = [],
+    normals: number[] = [],
+    indices: number[] = [],
+    colours: number[] = [];
+  const bottom = Math.max(0.19, floor - 0.31);
+  const top = floor + sill;
+  function side(s: number, spans: Span[]) {
+    const sheet = (s * width) / 2;
+    function quad(a: Point, b: Point, c: Point, d: Point, rgb: Colour, normal: Point) {
+      const start = positions.length / 3;
+      for (const p of [a, b, c, d]) {
+        positions.push(...p);
+        normals.push(...normal);
+        const shade = 0.63 + 0.37 * Math.min(1, (p[1] - bottom) / (top - bottom));
+        colours.push(rgb[0] * shade, rgb[1] * shade, rgb[2] * shade, 1);
+      }
+      if (s > 0) indices.push(start, start + 1, start + 2, start, start + 2, start + 3);
+      else indices.push(start, start + 2, start + 1, start, start + 3, start + 2);
+    }
+    function panel(z0: number, y0: number, z1: number, y1: number) {
+      if (z0 !== z1)
+        quad([sheet, y0, z0], [sheet, y1, z1], [sheet, top, z1], [sheet, top, z0], colour, [
+          s,
+          0,
+          0,
+        ]);
+      // Rolled moulding around the opening and a dark inward return into the wheel well.
+      const length = Math.hypot(z1 - z0, y1 - y0);
+      if (!length) return;
+      const dy = (z1 - z0) / length,
+        dz = (y0 - y1) / length;
+      const edge: Point = [sheet + s * 0.016, y0, z0],
+        end: Point = [sheet + s * 0.016, y1, z1];
+      const lip = 0.035;
+      quad(
+        edge,
+        end,
+        [sheet, y1 + lip * dy, z1 + lip * dz],
+        [sheet, y0 + lip * dy, z0 + lip * dz],
+        RUBBER,
+        [s, 0, 0],
+      );
+      quad([sheet - s * RETURN_M, y0, z0], [sheet - s * RETURN_M, y1, z1], end, edge, RUBBER, [
+        0,
+        -dy,
+        -dz,
+      ]);
+    }
+    for (const [from, to] of spans) {
+      let start = from;
+      for (const axle of axles) {
+        if (axle < from || axle > to) continue;
+        let z = axle - ARCH_M,
+          y = WHEEL_M;
+        panel(start, bottom, z, bottom);
+        panel(z, bottom, z, y);
+        for (let i = 1; i <= ARCH_STEPS; i++) {
+          const angle = (Math.PI * i) / ARCH_STEPS;
+          const nextZ = axle - ARCH_M * Math.cos(angle),
+            nextY = WHEEL_M + ARCH_M * Math.sin(angle);
+          panel(z, y, nextZ, nextY);
+          z = nextZ;
+          y = nextY;
+        }
+        panel(z, y, z, bottom);
+        start = z;
+      }
+      panel(start, bottom, to, bottom);
+    }
+  }
+  side(-1, [[-length / 2, length / 2]]);
+  side(1, right);
+  const result = new VertexData();
+  result.positions = new Float32Array(positions);
+  result.normals = new Float32Array(normals);
+  result.indices = new Uint16Array(indices);
+  result.colors = new Float32Array(colours);
+  return result;
+}

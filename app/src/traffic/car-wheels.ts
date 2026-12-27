@@ -1,6 +1,6 @@
 // Real wheels for the licensed cars: the baked ones never turned. A lathed tyre, a stamped steel
 // rim with holes, a brake disc behind it and a hub cap; the vertex shader rolls and steers them.
-import { partClassByte, WHEEL_KIND, type PartClass } from './car-parts';
+import { bodyDropM, partClassByte, WHEEL_KIND, type PartClass } from './car-parts';
 
 export interface WheelSpec {
   /** Middle of the tyre from the car's centre line, m. */
@@ -39,7 +39,7 @@ class WheelSoup {
   readonly indices: number[] = [];
 
   /** Dished, split alloy spokes. The machined face and dark return are separate facets. */
-  spokes(face: number, rim: number, count: number, wide: boolean) {
+  spokes(face: number, rim: number, count: number, wide: boolean, graphite: boolean) {
     const point = (x: number, r: number, a: number) =>
       [x, r * Math.cos(a), r * Math.sin(a)] as const;
     type Point = ReturnType<typeof point>;
@@ -67,7 +67,7 @@ class WheelSoup {
         const phi = (2 * Math.PI * i) / count;
         const root = phi + side * 0.115,
           tip = phi + side * (wide ? 0.12 : 0.21);
-        const spread = wide ? 0.107 : 0.058;
+        const spread = wide ? 0.107 : 0.084;
         const corners = (depth: number) =>
           [
             point(face - 0.017 - depth, rim * 0.29, root - 0.11),
@@ -77,7 +77,19 @@ class WheelSoup {
           ] as const;
         const [a, b, c, d] = corners(0);
         const [e, f, g, h] = corners(0.025);
-        panel(a, b, c, d, [211, 216, 222]);
+        // Two chamfers catch a moving highlight on either edge of a spoke.
+        const bevel = (p: Point, q: Point): Point => [
+          p[0] + 0.003,
+          p[1] * 0.82 + q[1] * 0.18,
+          p[2] * 0.82 + q[2] * 0.18,
+        ];
+        const l = bevel(a, d),
+          r = bevel(d, a),
+          u = bevel(b, c),
+          v = bevel(c, b);
+        panel(a, b, u, l, [170, 181, 197]);
+        panel(l, u, v, r, graphite ? [102, 116, 132] : [232, 235, 240]);
+        panel(r, v, c, d, [192, 203, 219]);
         panel(e, f, b, a, [60, 64, 70]);
         panel(d, c, g, h, [60, 64, 70]);
       }
@@ -131,7 +143,8 @@ function wheelSoup(
   const alloy = /^(jetta|octavia|octavia-combi|enyaq|inster|smart|jimny|police-corolla)$/.test(
     model,
   );
-  const rim = r * (alloy ? 0.735 : RIM_SHARE);
+  const offRoad = model === 'jimny' || model === 'police-duster';
+  const rim = r * (offRoad ? 0.624 : alloy ? 0.735 : RIM_SHARE);
   if (level >= 2) {
     soup.band(around, [-half, r], [half, r], 'tyre', TREAD);
     soup.band(around, [half, r], [half, rim], 'tyre', TYRE);
@@ -164,7 +177,15 @@ function wheelSoup(
   soup.band(around, [half - 0.004, rim], [half - 0.014, rim * 0.93], 'chrome', STEEL);
   if (level === 0 && alloy) {
     soup.band(around, [half - 0.014, rim * 0.93], [half - 0.074, rim * 0.88], 'rim', INSIDE);
-    soup.spokes(half - 0.01, rim, model === 'jimny' ? 6 : 5, /enyaq|inster|smart/.test(model));
+    const spokes =
+      model === 'octavia-combi' ? 7 : model === 'octavia' || model === 'police-corolla' ? 6 : 5;
+    soup.spokes(
+      half - 0.01,
+      rim,
+      spokes,
+      /enyaq|inster|smart|jimny/.test(model),
+      /jetta|enyaq|jimny/.test(model),
+    );
     soup.band(around, [half - 0.04, rim * 0.33], [half - 0.013, rim * 0.29], 'rim', STEEL);
   } else {
     soup.band(around, [half - 0.014, rim * 0.93], [half - 0.05, rim * 0.86], 'rim', STEEL);
@@ -176,8 +197,15 @@ function wheelSoup(
   if (level === 0) {
     soup.band(around, [half - 0.073, rim * 0.89], [half - 0.073, rim * 0.76], 'disc', INSIDE);
     soup.band(around, [half - 0.068, rim * 0.76], [half - 0.068, 0], 'disc', DISC);
-    for (let i = 0; i < 5; i++) {
-      const angle = (2 * Math.PI * i) / 5;
+    const bolts = /^(vaz|samara|nexia|passat-b3|smart|inster)/.test(model)
+      ? 4
+      : /^(bogdan|gazelle)$/.test(model)
+        ? 6
+        : model === 'tavria'
+          ? 3
+          : 5;
+    for (let i = 0; i < bolts; i++) {
+      const angle = (2 * Math.PI * i) / bolts;
       const y = rim * 0.21 * Math.cos(angle),
         z = rim * 0.21 * Math.sin(angle);
       soup.band(6, [half - 0.012, 0.009], [half, 0.007], 'chrome', STEEL, undefined, y, z);
@@ -226,6 +254,8 @@ export function withWheels(
     indices: new Uint32Array(triangles),
   };
   out.positions.set(body.positions);
+  const drop = bodyDropM(model);
+  if (drop) for (let i = 1; i < body.positions.length; i += 3) out.positions[i]! -= drop;
   out.normals.set(body.normals);
   if (body.uvs) out.uvs.set(body.uvs);
   out.colours.set(body.colours);

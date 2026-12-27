@@ -2,6 +2,7 @@
 // public/assets/cars. No Babylon or DOM imports: manifest parsing, traffic/bus assignment,
 // parked-car model choice and fleet choices are unit-testable without a scene.
 import { CAR_KINDS, type CarKind } from './car-model';
+import { bodyDropM } from './car-parts';
 import type { WheelSpec } from './car-wheels';
 
 /** `hero`: the player's own car; never in traffic or at the kerb. */
@@ -141,7 +142,7 @@ export function parseCarManifest(value: unknown): CarModelSpec[] | null {
       ...(positiveNumber(r.weight) ? { weight: Math.round(r.weight) } : {}),
       length,
       width,
-      height,
+      height: height - (wheels ? bodyDropM(id) : 0),
       triangles,
       bytes,
       sha256,

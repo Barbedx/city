@@ -54,6 +54,7 @@ export function syncDrivenVisual(s: Session): void {
   const motion = s.drive.motion();
   s.fleet.setPose(s.drivenCar.mesh, pose.x, pose.y, pose.z, pose.yaw, frontWheelAngle(motion));
   s.drivenCar.mesh.rotation.x = -(motion.roadPitch ?? 0);
+  s.drivenCar.mesh.rotation.z = motion.roadRoll ?? 0;
 }
 
 const STANDING: DriveMotion = { travel: 0, slipAngle: 0, slide: 0, steer: 0 };
@@ -285,7 +286,9 @@ export function createDriving(s: Session, options: DrivingOptions): Driving {
     car.setActive(true);
     s.fleet!.setPose(driven.mesh, x, car.pose().y, z, yaw);
     s.driveActive = true;
-    s.destruction?.board(driven.mesh, drivenSize(s));
+    const size = drivenSize(s);
+    car.chase.fit(size);
+    s.destruction?.board(driven.mesh, size);
     // The new body starts with the mass of its footprint.
     applied.delete(car);
     applyPhysics(s, car);

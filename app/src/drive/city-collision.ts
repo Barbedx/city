@@ -2,6 +2,7 @@
 // and the exit placement search all read the same building OBBs, tight convex parts,
 // parked-car rows and terrain grid.
 import { iceAt } from '../season/ice';
+import { readBridges } from '../traffic/bridge-height';
 import { carDimensions, type CarKind } from '../traffic/car-model';
 import { createFences, type ThingSource } from './fences';
 import { RAIL_BREAK_MPS, railRows } from './rail-colliders';
@@ -471,37 +472,12 @@ export function createCityCollision(
   }
   const runtimeBoxes = new Map<number, GroundBox>();
   const solidBoxes = new Map<number, GroundBox>();
-  const bridges = (surface.bridges ?? []).map(row => {
-    const halfWidth = row[0] as number;
-    const nested = row[1] as unknown;
-    const flat = Array.isArray(nested) ? (nested as number[]) : row;
-    const start = Array.isArray(nested) ? 0 : 1;
-    const points: { x: number; z: number; h: number }[] = [];
-    for (let i = start; i + 2 < flat.length; i += 3) {
-      points.push({ x: flat[i]!, z: flat[i + 1]!, h: flat[i + 2]! });
-    }
-    return { halfWidth, points };
-  });
+  const bridges = readBridges(surface.bridges);
   const deckAt = (x: number, z: number): number | null => {
-    // Ice carries like a deck of a bridge that lies on the water.
-    let best: number | null = iceAt(x, z);
-    for (const bridge of bridges) {
-      for (let i = 1; i < bridge.points.length; i++) {
-        const a = bridge.points[i - 1]!;
-        const b = bridge.points[i]!;
-        const ex = b.x - a.x;
-        const ez = b.z - a.z;
-        const lengthSq = ex * ex + ez * ez;
-        if (lengthSq < 1e-6) continue;
-        const t = Math.min(Math.max(((x - a.x) * ex + (z - a.z) * ez) / lengthSq, 0), 1);
-        const px = a.x + ex * t;
-        const pz = a.z + ez * t;
-        if (Math.hypot(x - px, z - pz) > bridge.halfWidth + 0.6) continue;
-        const h = a.h + (b.h - a.h) * t;
-        if (best === null || h > best) best = h;
-      }
-    }
-    return best;
+    // Ice carries the walker where it rises above a ramp.
+    const ice = iceAt(x, z),
+      deck = bridges.heightAt(x, z);
+    return ice === null ? deck : deck === null ? ice : Math.max(ice, deck);
   };
   const walkHeight = (x: number, z: number): number => {
     const ground = heightAt(x, z);

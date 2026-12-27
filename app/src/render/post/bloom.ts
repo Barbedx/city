@@ -50,9 +50,11 @@ export function createBloom(
   renderer: EffectRenderer,
   width: number,
   height: number,
+  /** The pages have their own glows at the lamps. Start a level smaller for their broad halo. */
+  compact = false,
 ): Bloom {
   const sizes: PassTarget[] = [];
-  for (let level = 1; level <= LEVELS; level++)
+  for (let level = compact ? 2 : 1; level <= LEVELS; level++)
     sizes.push(
       createPassTarget(
         engine,

@@ -3,6 +3,7 @@
 // or vehicle colliders, so the car samples the DEM height grid and pushes out of building and
 // parked-car OBBs through the shared city collision index (city-collision.ts).
 import { iceAt } from '../season/ice';
+import { readBridges } from '../traffic/bridge-height';
 import type { TargetCamera } from '@babylonjs/core/Cameras/targetCamera';
 import type { Scene } from '@babylonjs/core/scene';
 import { createDriveHud, type DriveHudOptions } from './drive-hud';
@@ -13,10 +14,11 @@ import {
   type NearProbe,
 } from './city-collision';
 import { mountHud, unmountHud } from '../ui/hud-regions';
+import { createRoadTilt } from './road-tilt';
 import { SURFACE_CLEARANCE_M } from './car-ground';
 import type { SurfaceHeightSource } from './surface-index';
 import { createCameraShake } from '../camera/shake';
-import { createChaseCamera } from './chase-camera';
+import { createChaseCamera, type ChaseCamera } from './chase-camera';
 import { createArmCollision, type DynamicObstacles } from './drive-arms';
 import {
   createVehicleState,
@@ -80,6 +82,8 @@ export interface DriveSurface {
 export interface DriveMotion {
   /** Height difference between axles divided by wheelbase. */
   roadPitch?: number;
+  /** Cross slope under the wheels, positive when the right side is higher, rad. */
+  roadRoll?: number;
   /** Signed longitudinal speed used for the direction indicator, m/s. */
   forward?: number;
   /** Travel speed whatever way the nose points, m/s. */
@@ -114,6 +118,7 @@ export interface DriveMode {
     handbrake?: boolean,
     nitro?: boolean,
   ): void;
+  readonly chase: ChaseCamera;
   /** Chase camera; call instead of the walking camera while active. */
   applyCamera(camera: TargetCamera, dt: number): void;
   /** Tractors and the like cope with soft ground. */
@@ -178,6 +183,7 @@ function showControls(hint: HTMLElement, arcade: boolean): void {
   control('A/D', 'кермо');
   control('Пробіл', 'дрифт');
   if (arcade) control('Shift', 'прискорення');
+  control('V', 'камера');
   control('G', 'вийти');
 }
 
@@ -250,44 +256,11 @@ export function createDriveMode(
       ? rendered + SURFACE_CLEARANCE_M
       : Math.max(heightAt(x, z) + ROAD_LIFT, iceAt(x, z) ?? -Infinity);
   };
+  const tilt = createRoadTilt(supportAt);
   let nearProbe: NearProbe | null = null;
   const arm = createArmCollision();
 
-  const bridges = (surface.bridges ?? []).map(row => {
-    const halfWidth = row[0] as number;
-    // Older packages nested the profile as row[1]; accept both shapes.
-    const nested = row[1] as unknown;
-    const flat = Array.isArray(nested) ? (nested as number[]) : row;
-    const start = Array.isArray(nested) ? 0 : 1;
-    const points: { x: number; z: number; h: number }[] = [];
-    for (let i = start; i + 2 < flat.length; i += 3) {
-      points.push({ x: flat[i]!, z: flat[i + 1]!, h: flat[i + 2]! });
-    }
-    return { halfWidth, points };
-  });
-  /** Height of a bridge deck/ramp under the car, or null when it is on open ground. */
-  const bridgeHeightAt = (x: number, z: number): number | null => {
-    let best: number | null = null;
-    for (const bridge of bridges) {
-      for (let i = 1; i < bridge.points.length; i++) {
-        const a = bridge.points[i - 1]!;
-        const b = bridge.points[i]!;
-        const ex = b.x - a.x;
-        const ez = b.z - a.z;
-        const lengthSq = ex * ex + ez * ez;
-        if (lengthSq < 1e-6) continue;
-        const t = Math.min(Math.max(((x - a.x) * ex + (z - a.z) * ez) / lengthSq, 0), 1);
-        const px = a.x + ex * t;
-        const pz = a.z + ez * t;
-        const distance = Math.hypot(x - px, z - pz);
-        if (distance > bridge.halfWidth + 0.6) continue;
-        const h = a.h + (b.h - a.h) * t;
-        if (best === null || h > best) best = h;
-      }
-    }
-    return best;
-  };
-
+  const bridgeHeightAt = readBridges(surface.bridges).heightAt;
   const bumps = createBumpRide(surface.bumps ?? [], tables);
 
   let x = surface.spawn.x;
@@ -482,9 +455,12 @@ export function createDriveMode(
         y = Math.max(targetY, y - fallMps * step);
         if (y <= targetY) fallMps = 0;
       } else y = hop ? hop.step(step, targetY, y, rolling, travelSpeed(car)) : rolling;
+      if (deck !== null || bump.contact || hop?.airborne || floatOn || fallMps > 0) tilt.reset();
+      else tilt.update(x, z, car.yaw, input.real?.wheelbase ?? PLAIN_WHEELBASE_M, step);
       hud?.update(x, z, car.yaw);
       stuckHud?.show(ride.stuck);
     },
+    chase,
     applyCamera(camera, dt) {
       chase.apply(camera, dt, x, y, z, car.yaw, slipAngle(car) * car.slide, car.speed);
       const nudge = shake.step(dt);
@@ -503,7 +479,8 @@ export function createDriveMode(
     },
     pose: () => ({ x, y, z, yaw: car.yaw, speed: car.speed }),
     motion() {
-      motion.roadPitch = hop?.airborne ? 0 : bumps.ride.pitch;
+      motion.roadPitch = hop?.airborne ? 0 : bumps.ride.pitch + tilt.pitch;
+      motion.roadRoll = tilt.roll;
       motion.forward = car.speed;
       motion.travel = travelSpeed(car);
       motion.slipAngle = slipAngle(car);
@@ -523,6 +500,7 @@ export function createDriveMode(
       stuckHud?.show(null);
       car.yaw = nextYaw;
       bumps.reset();
+      tilt.reset();
       arm.reset();
       hop?.reset();
       onBump = false;

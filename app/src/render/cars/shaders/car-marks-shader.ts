@@ -1,13 +1,13 @@
 // The ground around a car: the dark place under it and the shadow of a moving one on the sunny side;
 // and the shine around its lamps after dark (their light on the road: light/lamp-glsl.ts). The ground
 // is already painted: a mark multiplies it by how much darker a grey road gets there.
+import { LONGEST_SHADOW, SHADOW_HALF_M } from '../car-shadow';
 import { FRAME_GLSL } from '../../light/frame-block';
 import { LIGHT_GLSL, LIGHT_SAMPLERS_GLSL, SKY_GLSL } from '../../light/light-glsl';
 import { CAR_TEXEL, MODEL_TEXEL } from '../car-format';
+import { RUNNING_LIGHT } from './car-lamps';
 import { CAR_ROWS_GLSL } from './car-vertex';
 
-/** Longest shadow, m per metre of height: a low sun would throw it across the street. */
-const LONGEST_SHADOW = 2.2;
 /** The mark is drawn this much nearer than it lies, so that an uneven road does not cut it, m. */
 const PULL_M = 0.035;
 
@@ -20,6 +20,7 @@ ${FRAME_GLSL}
 out highp vec3 vPlace;
 out highp vec2 vAt;
 out highp vec4 vSize;  // half width, half length, height, strength of the shadow
+flat out highp vec4 vAxles; // track half-width and z of each axle
 out highp vec3 vCabin; // front, rear, belt of the cabin
 out highp vec2 vSun;   // metres of shadow per metre of height, in car axes
 void main() {
@@ -32,7 +33,9 @@ void main() {
   vec4 high = rowTexel(model, ${MODEL_TEXEL.cabinMax});
   vec4 sizes = rowTexel(model, ${MODEL_TEXEL.sizes});
   vec2 corner = vec2(gl_VertexID & 1, gl_VertexID >> 1) * 2.0 - 1.0;
-  vec2 size = vec2(rowTexel(model, ${MODEL_TEXEL.frontWheel}).w, sizes.w);
+  vec4 wheels = rowTexel(model, ${MODEL_TEXEL.frontWheel});
+  vAxles = vec4(wheels.xz,rowTexel(model, ${MODEL_TEXEL.rearWheel}).xz);
+  vec2 size = vec2(wheels.w, sizes.w);
   float down = max(uSun.y, length(uSun.xz) / ${LONGEST_SHADOW.toFixed(2)});
   vec2 sun = -uSun.xz / max(down, 1e-3);
   vSun = vec2(dot(sun, normalize(X.xz)), dot(sun, normalize(Z.xz)));
@@ -60,6 +63,10 @@ ${LIGHT_GLSL}
 in highp vec3 vPlace;
 in highp vec2 vAt;
 in highp vec4 vSize;
+flat in highp vec4 vAxles;
+#ifndef LEAN
+uniform sampler2D uFootprint;
+#endif
 in highp vec3 vCabin;
 in highp vec2 vSun;
 out vec4 colour;
@@ -69,30 +76,57 @@ float box(vec2 p, vec2 size, float corner) {
 }
 /** Shadow of an upright box between two heights: its outline dragged along the sun. */
 float dragged(vec2 p, vec2 middle, vec2 size, float from, float to) {
-  vec2 way = vSun * (to - from);
-  vec2 q = p - middle - vSun * from;
-  float t = clamp(dot(q, way) / max(dot(way, way), 1e-4), 0.0, 1.0);
-  float soft = 0.05 + 0.09 * mix(from, to, t);
-  return 1.0 - smoothstep(-soft, soft, box(q - way * t, size, 0.28));
+  // The convex hull of both ends is bounded by the X and Z slabs and a
+  // third pair of planes parallel to the sun ray. No pinching on diagonals.
+  vec2 way = vSun * (to - from) * 0.5;
+  vec2 q = p - middle - vSun * (from + to) * 0.5;
+  vec2 across = vec2(-way.y,way.x) / max(length(way), 0.001);
+  float side = abs(dot(q,across)) - dot(abs(across),size);
+  float edge = box(q,size+abs(way),0.23);
+  float soft = 0.033 + 0.044 * to;
+  return 1.0 - smoothstep(-soft,soft,max(edge,side));
 }
+float wheelContact(vec2 axle) {
+  vec2 at = (vec2(abs(vAt.x),vAt.y)-axle)*vec2(5.3,4.0);
+  return 1.0 - smoothstep(0.13,1.9,dot(at,at));
+}
+#ifndef LEAN
+float footprint(){
+  vec2 uv = vec2(0.5) + vAt / ${(2 * SHADOW_HALF_M).toFixed(1)};
+  vec2 tap = vec2(0.85,0.42)/vec2(textureSize(uFootprint,0));
+  return 0.25 * (textureLod(uFootprint,uv+tap,0.0).r + textureLod(uFootprint,uv-tap,0.0).r
+    + textureLod(uFootprint,uv+vec2(-tap.y,tap.x),0.0).r + textureLod(uFootprint,uv+vec2(tap.y,-tap.x),0.0).r);
+}
+#endif
 void main() {
   const vec3 ROAD = vec3(0.15);
+  float gap = box(vAt, vSize.xy, 0.4);
+  // Close to the ground the car hides most of the sky, a little of it beside the car too.
+  float wheels = max(wheelContact(vAxles.xy), wheelContact(vAxles.zw));
+  float under = 0.78 * (1.0 - smoothstep(-0.46, 0.11, gap)) + 0.16 * (1.0 - smoothstep(-0.1, 0.53, gap));
+  under = mix(under,0.99,wheels);
+  float shadow = under;
+#ifndef LEAN
+  if (vSize.w > 1.5) shadow = max(shadow, footprint());
+  else
+#endif
+  if (vSize.w > 0.0) {
+    vec2 cabin = vec2(vSize.x * 0.8, (vCabin.y - vCabin.x) * 0.4);
+    float body = dragged(vAt, vec2(0.0), vSize.xy, 0.15, vCabin.z);
+    float top = dragged(vAt, vec2(0.0, (vCabin.x + vCabin.y) * 0.5), cabin, vCabin.z, vSize.z);
+    shadow = max(under, max(body, top));
+  }
+  // Most of the bounding rectangle is clear, especially when the sun is low.
+  if (shadow <= 0.0) {
+    colour = vec4(0.0,0.0,0.0,1.0);
+    return;
+  }
   vec3 up = vec3(0.0, 1.0, 0.0);
   Site s = siteAt(vPlace + uEye.xyz, up);
   vec3 ambient = ambientLight(up) * s.open + uBounce.rgb * (1.0 - s.open);
   vec3 sun = uSunLight.rgb * uSun.y * sunShare(vPlace, up, s);
   vec3 lamps = lampLight(vPlace + uEye.xyz, up);
   vec3 before = ROAD * (ambient + sun + lamps);
-  float gap = box(vAt, vSize.xy, 0.4);
-  // Close to the ground the car hides most of the sky, a little of it beside the car too.
-  float under = 0.86 * (1.0 - smoothstep(-0.55, 0.12, gap)) + 0.14 * (1.0 - smoothstep(0.0, 0.6, gap));
-  float shadow = under;
-  if (vSize.w > 0.0) {
-    vec2 cabin = vec2(vSize.x * 0.8, (vCabin.y - vCabin.x) * 0.4);
-    float body = dragged(vAt, vec2(0.0), vSize.xy, 0.15, vCabin.z);
-    float top = dragged(vAt, vec2(0.0, (vCabin.x + vCabin.y) * 0.5), cabin, vCabin.z, vSize.z);
-    shadow = max(under, max(body, top) * vSize.w);
-  }
   vec3 after = ROAD * ((ambient + lamps) * (1.0 - under) + sun * (1.0 - shadow));
   before = display(throughAir(before, vPlace));
   after = display(throughAir(after, vPlace));
@@ -126,7 +160,7 @@ void main() {
   float r = length(v);
   vec3 towards = -v / r;
   float facing = dot(towards, normalize(Z.xyz)) * (rear ? 1.0 : -1.0);
-  float night = smoothstep(0.05, 0.28, uSun.w);
+  float night = ${RUNNING_LIGHT};
   float brake = floor(mod(look.w, 32.0) * 0.5) / 15.0;
   vShine = rear
     ? vec3(1.0, 0.05, 0.02) * (0.22 * who.y * night + 0.75 * brake * (0.25 + night))

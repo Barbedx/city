@@ -1,123 +1,131 @@
-// Lens centres and half-sizes in metres on the right half of each body. Depth and tilt
-// come from the model's own lamp surfaces, including the swept corners of the bumpers.
-import { partClassByte, type PartClass } from '../../traffic/car-parts';
-import type { CarGeometryData } from '../../traffic/car-wheels';
+// Right-hand apertures in metres and the panel slope at their centres.
+// A nearby vertex may belong to a side indicator or a reflector inside the housing.
+import type { PartClass } from '../../traffic/car-parts';
 import type { Fittings, Point } from './car-fittings';
-
-type Lens = readonly [x: number, y: number, rx: number, ry?: number];
-type Pair = readonly [front: Lens[], rear: Lens[]];
+type Lens = readonly [
+  x: number,
+  y: number,
+  rx: number,
+  ry: number,
+  z: number,
+  dx: number,
+  dy: number,
+];
+type Pair = readonly [front: Lens[], rear: Lens[], fluted?: boolean];
 const OPTICS: Record<string, Pair> = {
   vaz2107: [
-    [
-      [0.48, 0.727, 0.064],
-      [0.625, 0.727, 0.06],
-    ],
-    [[0.5, 0.67, 0.118, 0.043]],
+    [[0.494, 0.73, 0.14, 0.092, -1.993, 0.09, -0.03]],
+    [[0.5, 0.67, 0.118, 0.043, 2, -0.08, 0.12]],
+    true,
   ],
-  vaz2101: [[[0.62, 0.63, 0.079]], [[0.465, 0.625, 0.098, 0.029]]],
+  vaz2101: [
+    [[0.62, 0.63, 0.084, 0.084, -2.019, 0, 0]],
+    [[0.465, 0.625, 0.098, 0.029, 2.02, -0.05, 0]],
+  ],
   vaz2104: [
-    [
-      [0.475, 0.773, 0.065],
-      [0.62, 0.773, 0.065],
-    ],
-    [[0.682, 0.81, 0.046, 0.128]],
+    [[0.544, 0.775, 0.143, 0.082, -2.193, 0.04, -0.11]],
+    [[0.701, 0.81, 0.053, 0.138, 2.098, 0, -0.47]],
+    true,
   ],
   samara: [
-    [
-      [0.43, 0.606, 0.059],
-      [0.562, 0.606, 0.055],
-    ],
-    [[0.51, 0.615, 0.134, 0.042]],
+    [[0.503, 0.606, 0.142, 0.077, -1.9, 0, 0.37]],
+    [[0.492, 0.615, 0.12, 0.046, 1.919, 0, 0]],
+    true,
   ],
-  tavria: [[[0.474, 0.657, 0.057]], [[0.525, 0.735, 0.106, 0.045]]],
+  tavria: [
+    [[0.49, 0.728, 0.123, 0.084, -1.764, 0.14, 0.57]],
+    [[0.519, 0.797, 0.106, 0.045, 1.775, -0.075, -0.12]],
+    true,
+  ],
   nexia: [
-    [
-      [0.415, 0.65, 0.045],
-      [0.533, 0.65, 0.044],
-    ],
-    [[0.565, 0.77, 0.1, 0.047]],
+    [[0.489, 0.652, 0.135, 0.054, -2.031, 0.46, 0.74]],
+    [[0.564, 0.77, 0.109, 0.058, 2.09, -0.08, -0.14]],
+    true,
   ],
   octavia: [
     [
-      [0.425, 0.635, 0.048],
-      [0.554, 0.644, 0.045],
+      [0.422, 0.643, 0.051, 0.051, -2.115, 0.35, 0.47],
+      [0.556, 0.644, 0.045, 0.045, -2.066, 0.44, 0.49],
     ],
-    [[0.585, 0.84, 0.065, 0.09]],
+    [[0.576, 0.84, 0.065, 0.09, 2.078, -0.51, -0.06]],
   ],
   bogdan: [
     [
-      [0.74, 0.684, 0.081],
-      [0.932, 0.684, 0.081],
+      [0.746, 0.51, 0.088, 0.088, -3.757, 0, 0.065],
+      [0.939, 0.51, 0.088, 0.088, -3.757, 0, 0.065],
     ],
-    [[0.925, 0.84, 0.066, 0.132]],
+    [[1.028, 0.756, 0.054, 0.054, 3.744, 0, 0]],
   ],
   gazelle: [
-    [
-      [0.535, 0.702, 0.064],
-      [0.666, 0.702, 0.055],
-    ],
-    [[0.688, 0.825, 0.055, 0.091]],
+    [[0.599, 0.707, 0.123, 0.08, -2.298, 0.37, 0.31]],
+    [[0.725, 0.852, 0.046, 0.078, 2.321, -0.26, -0.04]],
+    true,
   ],
   jetta: [
     [
-      [0.513, 0.636, 0.045],
-      [0.635, 0.636, 0.042],
+      [0.513, 0.636, 0.045, 0.045, -2.261, 0.21, 0.45],
+      [0.635, 0.636, 0.042, 0.042, -2.235, 0.21, 0.45],
     ],
-    [
-      [0.488, 0.95, 0.092, 0.01],
-      [0.488, 0.864, 0.091, 0.019],
-      [0.663, 0.898, 0.06, 0.054],
-    ],
+    [],
   ],
-  inster: [[[0.535, 0.795, 0.087]], [[0.54, 0.961, 0.086, 0.038]]],
+  inster: [
+    [[0.535, 0.795, 0.098, 0.098, -1.871, 0.14, 0.32]],
+    [[0.554, 0.676, 0.073, 0.025, 1.882, -0.16, 0.08]],
+  ],
   enyaq: [
     [
-      [0.558, 0.77, 0.041],
-      [0.676, 0.795, 0.039],
+      [0.558, 0.77, 0.041, 0.041, -2.265, 0.17, 0.41],
+      [0.676, 0.795, 0.039, 0.039, -2.229, 0.22, 0.46],
     ],
-    [[0.629, 1.022, 0.117, 0.034]],
+    [[0.629, 1.022, 0.117, 0.034, 2.275, -0.13, -0.24]],
   ],
-  jimny: [[[0.52, 0.795, 0.081]], [[0.574, 0.68, 0.084, 0.032]]],
-  microlino: [[[0.72, 1, 0.072]], [[0.374, 0.75, 0.115, 0.016]]],
-  smart: [[[0.535, 0.624, 0.064]], [[0.62, 0.89, 0.075, 0.069]]],
+  jimny: [
+    [[0.52, 0.795, 0.087, 0.087, -1.732, 0.03, 0.046]],
+    [[0.574, 0.68, 0.084, 0.032, 1.748, -0.03, 0]],
+  ],
+  microlino: [
+    [[0.72, 1, 0.072, 0.072, -0.807, 0, 0]],
+    [[0.366, 0.75, 0.094, 0.016, 1.193, -0.49, -0.48]],
+  ],
+  smart: [
+    [[0.535, 0.64, 0.067, 0.067, -1.288, 0.25, 0.32]],
+    [[0.62, 0.89, 0.075, 0.069, 1.315, -0.16, -0.11]],
+  ],
   'octavia-combi': [
     [
-      [0.456, 0.623, 0.037],
-      [0.607, 0.64, 0.04],
+      [0.456, 0.623, 0.037, 0.037, -2.286, 0.16, 0.37],
+      [0.607, 0.64, 0.04, 0.04, -2.251, 0.21, 0.41],
     ],
-    [[0.646, 1.01, 0.087, 0.052]],
+    [[0.646, 1.01, 0.087, 0.052, 2.253, -0.12, -0.55]],
   ],
   'passat-b3': [
-    [
-      [0.403, 0.687, 0.068],
-      [0.575, 0.687, 0.064],
-    ],
-    [[0.554, 0.855, 0.137, 0.064]],
+    [[0.47, 0.687, 0.164, 0.073, -2.154, 0.19, 1.18]],
+    [[0.554, 0.855, 0.137, 0.064, 2.254, -0.1, -0.12]],
+    true,
   ],
   'police-duster': [
     [
-      [0.559, 0.79, 0.058],
-      [0.692, 0.788, 0.052],
+      [0.559, 0.79, 0.058, 0.058, -2.125, 0.16, 0.31],
+      [0.692, 0.788, 0.052, 0.052, -2.1, 0.19, 0.31],
     ],
-    [[0.66, 0.922, 0.092, 0.093]],
+    [[0.66, 0.922, 0.092, 0.093, 2.12, -0.13, -0.064]],
   ],
   'police-corolla': [
     [
-      [0.535, 0.611, 0.036],
-      [0.652, 0.636, 0.037],
+      [0.535, 0.611, 0.036, 0.036, -2.227, 0.18, 1.03],
+      [0.652, 0.636, 0.037, 0.037, -2.18, 0.22, 1.03],
     ],
     [
-      [0.645, 0.941, 0.082, 0.022],
-      [0.645, 0.85, 0.082, 0.017],
+      [0.645, 0.941, 0.082, 0.022, 2.212, -0.25, -0.36],
+      [0.645, 0.85, 0.082, 0.017, 2.234, -0.25, -0.26],
     ],
   ],
 };
-
 // Each successive ring is a fraction of the aperture, with an axial offset in millimetres.
 // A recessed reflector sits inside the bright lip. The central lens bulges back out.
 type Step = readonly [radius: number, depth: number, part: PartClass, rgb: number];
 const HEAD: Step[] = [
-  [1, -10, 'trim', 0x10151c],
+  [1, -26, 'trim', 0x10151c],
   [1, 12, 'trim', 0x10151c],
   [0.92, 18, 'chrome', 0xdce9f4],
   [0.82, 18, 'chrome', 0xffffff],
@@ -127,6 +135,15 @@ const HEAD: Step[] = [
   [0.26, 21, 'frontLamp', 0xb7d4ee],
   [0, 23, 'frontLamp', 0xecfaff],
 ];
+// Broad fluted glass over a single reflector.
+const FLUTED: Step[] = [
+  [1, -42, 'trim', 0x18191b],
+  [1, 10, 'trim', 0x282b30],
+  [0.94, 12, 'chrome', 0xc3c6cb],
+  [0.83, 8, 'frontLamp', 0x8b9aaa],
+  [0.53, 12, 'frontLamp', 0xd7dfea],
+  [0, 15, 'frontLamp', 0xfff8d7],
+];
 const SURROUND: Step[] = [
   [1, -12, 'trim', 0x121921],
   [1, 8, 'trim', 0x10141b],
@@ -135,7 +152,7 @@ const SURROUND: Step[] = [
   [0.88, 4, 'trim', 0x111823],
 ];
 const TAIL: Step[] = [
-  [1, -9, 'trim', 0x270710],
+  [1, -28, 'trim', 0x270710],
   [1, 6, 'gloss', 0x46040e],
   [0.91, 12, 'rearLamp', 0xac0816],
   [0.76, 14, 'rearLamp', 0xf00f18],
@@ -143,49 +160,29 @@ const TAIL: Step[] = [
   [0, 15, 'rearLamp', 0xcb050b],
 ];
 
-/** Nearest outward-facing lamp vertex on the right. Extend its tangent plane to the lens. */
-function mount(body: CarGeometryData, rear: boolean, x: number, y: number) {
-  const { positions: p, normals: n, colours } = body;
-  const part = partClassByte(rear ? 'rearLamp' : 'frontLamp');
-  const sign = rear ? 1 : -1;
-  let best = Infinity,
-    at = -1;
-  for (let i = 0; i < colours.length / 4; i++) {
-    if (colours[i * 4 + 3] !== part) continue;
-    const k = i * 3;
-    if (sign * p[k + 2]! <= 0 || sign * n[k + 2]! < 0.45 || p[k]! < 0) continue;
-    const d = (p[k]! - x) ** 2 + (p[k + 1]! - y) ** 2;
-    if (d < best) {
-      best = d;
-      at = k;
-    }
-  }
-  if (at < 0) return null;
-  const dx = -n[at]! / n[at + 2]!,
-    dy = -n[at + 1]! / n[at + 2]!;
-  const z = p[at + 2]! + (x - p[at]!) * dx + (y - p[at + 1]!) * dy;
-  return { dx, dy, z };
-}
+// On lean devices keep the return, rim and lens, sharing the full-size mounts.
+const SMALL_HEAD: Step[] = [HEAD[0]!, HEAD[1]!, HEAD[3]!, HEAD[8]!];
+const SMALL_FLUTED: Step[] = [FLUTED[0]!, FLUTED[1]!, FLUTED[2]!, FLUTED[5]!];
+const SMALL_TAIL: Step[] = [TAIL[0]!, TAIL[1]!, TAIL[3]!, TAIL[5]!];
 
 function optic(
   mesh: Fittings,
-  body: CarGeometryData,
   rear: boolean,
-  [x, y, rx, ry = rx]: Lens,
+  [x, y, rx, ry, z, dx, dy]: Lens,
   steps = rear ? TAIL : HEAD,
+  count = 12,
 ): void {
-  const base = mount(body, rear, x, y);
-  if (!base) return;
-  const count = steps === HEAD ? 16 : 12;
   const sign = rear ? 1 : -1;
   const curve = (u: number) =>
-    steps === HEAD ? u : Math.sign(u) * Math.abs(u) ** (rear ? 0.38 : 0.23);
+    steps === HEAD || steps === SMALL_HEAD ? u : Math.sign(u) * Math.abs(u) ** (rear ? 0.38 : 0.23);
   for (const side of [-1, 1]) {
+    const glass = rear ? 0.91 : steps === HEAD ? 0.52 : 0.94;
+    const aperture = [side * x, y, rx * glass, ry * glass] as const;
     const point = (i: number, [r, h]: Step): Point => {
       const angle = (side * sign * i * Math.PI * 2) / count;
       const a = rx * r * curve(Math.cos(angle)),
         b = ry * r * curve(Math.sin(angle));
-      return [side * (x + a), y + b, base.z + base.dx * a + base.dy * b + (sign * h) / 1000];
+      return [side * (x + a), y + b, z + dx * a + dy * b + (sign * h) / 1000];
     };
     for (let i = 0; i < count; i++) {
       let a = point(i, steps[0]!),
@@ -194,7 +191,17 @@ function optic(
         const step = steps[j]!;
         const c = point(i + 1, step),
           d = point(i, step);
-        mesh.face(step[2], step[3], a, b, c, step[0] ? d : undefined);
+        const lens = step[2] === 'frontLamp' || step[2] === 'rearLamp';
+        mesh.face(
+          step[2],
+          step[3],
+          a,
+          b,
+          c,
+          step[0] ? d : undefined,
+          undefined,
+          lens ? aperture : undefined,
+        );
         a = d;
         b = c;
       }
@@ -202,10 +209,16 @@ function optic(
   }
 }
 
-export function addOptics(mesh: Fittings, body: CarGeometryData, id: string): void {
+export function addOptics(mesh: Fittings, id: string, lean = false): void {
   const pair = OPTICS[id];
   if (!pair) return;
-  if (id === 'jetta') optic(mesh, body, false, [0.577, 0.636, 0.137, 0.057], SURROUND);
-  for (const lens of pair[0]) optic(mesh, body, false, lens);
-  for (const lens of pair[1]) optic(mesh, body, true, lens);
+  if (lean) {
+    for (const lens of pair[0]) optic(mesh, false, lens, pair[2] ? SMALL_FLUTED : SMALL_HEAD, 8);
+    for (const lens of pair[1]) optic(mesh, true, lens, SMALL_TAIL, 8);
+    return;
+  }
+  if (id === 'jetta') optic(mesh, false, [0.577, 0.636, 0.137, 0.057, -2.24, 0.21, 0.45], SURROUND);
+  for (const lens of pair[0])
+    optic(mesh, false, lens, pair[2] ? FLUTED : HEAD, pair[0].length === 1 && !pair[2] ? 16 : 12);
+  for (const lens of pair[1]) optic(mesh, true, lens);
 }

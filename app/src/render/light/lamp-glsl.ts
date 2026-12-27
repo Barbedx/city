@@ -103,7 +103,11 @@ vec3 lampLight(vec3 P, vec3 N) {
 }
 /** The same as the eye sees it: V towards the eye, wet 0..1. */
 vec3 lampShine(vec3 P, vec3 N, vec3 V, float height, vec3 albedo, float rough, vec3 f0) {
-  if (uLamps.w <= 0.0) return vec3(0.0);
+  if (uLamps.w <= 0.0) {
+    // The local dipped beam does not need the night atlas or a second height sample.
+    if (uBeamAt.w <= 0.0) return vec3(0.0);
+    return albedo * WHITE_LIGHT * ownBeam(P, N, height);
+  }
   Lamps l = lampsAt(P.xz + N.xz * 1.2, height);
   vec3 seen = albedo * (lampMatte(l, N) + headlights(P, N, height));
 #ifndef LEAN

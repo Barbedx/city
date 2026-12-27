@@ -17,24 +17,29 @@ const STRENGTH = 2.6;
 /** Light left in the deepest corner. */
 const DARKEST = 0.3;
 
-const AO_FRAGMENT = /* glsl */ `
+export const AO_FRAGMENT = /* glsl */ `
 precision highp float;
 varying vec2 vUV;
 ${DEPTH_GLSL}
-uniform vec2 zpTexel;
 void main() {
-  float dist = zpDistance(vUV);
+  // At half resolution vUV falls exactly between depth pixels. A rounded
+  // lookup can jump to the neighbouring column, striping entire walls.
+  // Reconstruct every point on the same ray as its nearest depth sample.
+  vec2 grid = vec2(textureSize(depthSampler, 0));
+  vec2 texel = 1.0 / grid;
+  vec2 centre = (floor(gl_FragCoord.xy) * 2.0 + 0.5) * texel;
+  float dist = zpDistance(centre);
   if (dist > ${FADE_FAR_M.toFixed(1)}) { gl_FragColor = vec4(1.0, dist, 0.0, 1.0); return; }
-  vec3 p = zpViewPoint(vUV, dist);
+  vec3 p = zpViewPoint(centre, dist);
   // Of the two neighbours on each side the nearer in depth lies on the same surface.
-  vec2 ex = vec2(zpTexel.x, 0.0);
-  vec2 ey = vec2(0.0, zpTexel.y);
-  float l = zpDistance(vUV - ex);
-  float r = zpDistance(vUV + ex);
-  float b = zpDistance(vUV - ey);
-  float t = zpDistance(vUV + ey);
-  vec3 dx = abs(l - dist) < abs(r - dist) ? p - zpViewPoint(vUV - ex, l) : zpViewPoint(vUV + ex, r) - p;
-  vec3 dy = abs(b - dist) < abs(t - dist) ? p - zpViewPoint(vUV - ey, b) : zpViewPoint(vUV + ey, t) - p;
+  vec2 ex = vec2(2.0 * texel.x, 0.0);
+  vec2 ey = vec2(0.0, 2.0 * texel.y);
+  float l = zpDistance(centre - ex);
+  float r = zpDistance(centre + ex);
+  float b = zpDistance(centre - ey);
+  float t = zpDistance(centre + ey);
+  vec3 dx = abs(l - dist) < abs(r - dist) ? p - zpViewPoint(centre - ex, l) : zpViewPoint(centre + ex, r) - p;
+  vec3 dy = abs(b - dist) < abs(t - dist) ? p - zpViewPoint(centre - ey, b) : zpViewPoint(centre + ey, t) - p;
   vec3 n = normalize(cross(dx, dy));
   vec2 reach = min(${RADIUS_M.toFixed(2)} * 0.5 * zpLens.xy / dist, vec2(0.16));
   vec2 cell = mod(floor(gl_FragCoord.xy), 4.0);
@@ -47,7 +52,8 @@ void main() {
   for (int i = 0; i < ${SAMPLES}; i++) {
     float a = (float(i) + 0.3 + 0.6 * fract(turn * 5.0)) / ${SAMPLES.toFixed(1)};
     float angle = 6.28318 * (turn + float(i) * 0.381966);
-    vec2 uv = vUV + vec2(cos(angle), sin(angle)) * reach * a;
+    vec2 uv = centre + vec2(cos(angle), sin(angle)) * reach * a;
+    uv = (clamp(floor(uv * grid), vec2(0.0), grid - 1.0) + 0.5) * texel;
     vec3 v = zpViewPoint(uv, zpDistance(uv)) - p;
     float vv = dot(v, v);
     float near = max(1.0 - vv * ${(1 / RADIUS_M ** 2).toFixed(4)}, 0.0);
@@ -58,7 +64,9 @@ void main() {
   gl_FragColor = vec4(mix(open, 1.0, fade), dist, 0.0, 1.0);
 }`;
 
-const BLUR_FRAGMENT = /* glsl */ `
+// Bilinear taps centred between pixels cover the same 4×4 area with fewer
+// lookups on pages. Keep the centre at full weight on a depth discontinuity.
+const blurFragment = (compact: boolean) => /* glsl */ `
 precision highp float;
 varying vec2 vUV;
 uniform sampler2D aoSampler;
@@ -68,8 +76,10 @@ void main() {
   float sum = centre.r;
   float weight = 1.0;
   float sharp = 6.0 / (0.12 + centre.g * 0.03);
-  for (int y = 0; y < 4; y++) for (int x = 0; x < 4; x++) {
-    vec2 s = textureLod(aoSampler, vUV + (vec2(float(x), float(y)) - 1.5) * zpTexel, 0.0).rg;
+  const int count = ${compact ? 2 : 4};
+  for (int y = 0; y < count; y++) for (int x = 0; x < count; x++) {
+    vec2 offset = (vec2(float(x),float(y))-${compact ? '0.5' : '1.5'})*${compact ? '1.5' : '1.0'};
+    vec2 s = textureLod(aoSampler, vUV + offset * zpTexel, 0.0).rg;
     float w = max(1.0 - abs(s.g - centre.g) * sharp * 0.16, 0.0);
     sum += s.r * w;
     weight += w;
@@ -89,6 +99,7 @@ export function createAmbientOcclusion(
   renderer: EffectRenderer,
   width: number,
   height: number,
+  compact = false,
 ): AmbientOcclusion {
   const target = (): PassTarget =>
     createPassTarget(
@@ -100,22 +111,21 @@ export function createAmbientOcclusion(
     );
   const raw = target();
   const smooth = target();
-  const shade = createPass(
+  const shade = createPass(engine, renderer, 'zpAo', AO_FRAGMENT, ['zpLens'], ['depthSampler']);
+  const blur = createPass(
     engine,
     renderer,
-    'zpAo',
-    AO_FRAGMENT,
-    ['zpLens', 'zpTexel'],
-    ['depthSampler'],
+    'zpAoBlur',
+    blurFragment(compact),
+    ['zpTexel'],
+    ['aoSampler'],
   );
-  const blur = createPass(engine, renderer, 'zpAoBlur', BLUR_FRAGMENT, ['zpTexel'], ['aoSampler']);
   return {
     ready: () => shade.ready() && blur.ready(),
     render(depth, lens) {
       shade.draw(raw, effect => {
         effect._bindTexture('depthSampler', depth);
         effect.setFloat4('zpLens', lens[0]!, lens[1]!, lens[2]!, lens[3]!);
-        effect.setFloat2('zpTexel', 1 / raw.width, 1 / raw.height);
       });
       blur.draw(smooth, effect => {
         effect._bindTexture('aoSampler', raw.texture);

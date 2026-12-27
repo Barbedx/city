@@ -12,6 +12,7 @@ import { GROUND_MAP_GLSL } from '../ground-map/ground-map-glsl';
 import { LAY_COVER_GLSL } from '../ground-map/lay-cover-glsl';
 import { LAND_GLSL } from '../horizon/land-glsl';
 import { LOOK_KIND } from '../look-kinds';
+import { STREET_GLSL } from '../street-sampling';
 import { BANK_GLSL } from '../water/shore-glsl';
 import { FRAGMENT_HEAD } from './fragment-kit';
 import { ASPHALT_GLSL } from './ground/asphalt-glsl';
@@ -32,6 +33,22 @@ ${EARTH_GLSL}
 ${ASPHALT_GLSL}
 ${WALKED_GLSL}
 ${WINTER_SEALED_GLSL}
+#ifndef LEAN
+${STREET_GLSL}
+// Replace only the occluded part of the reflected sky. The colour and
+// brightness of open sky, street lamps and the headlights stay unchanged.
+vec3 rainMirror(Surface s, Site site, vec3 P, float wet) {
+  vec3 ray = normalize(vPlace);
+  vec3 R = reflect(ray, s.normal);
+  vec3 sky = skyMirror(R, s.rough);
+  vec3 reflected = streetMirror(R, P, sky, s.rough);
+  vec3 share = mirrorShare(s.f0, s.rough, max(-dot(s.normal, ray), 0.0));
+  float reach = 1.0 - smoothstep(10.0, 30.0, length(P - uStreetAt.xyz));
+  float gloss = 1.0 - smoothstep(0.4 * MATTE_FROM, MATTE_FROM, s.rough);
+  return (reflected - sky) * share * mix(0.3, 1.0, site.open) * s.shade
+    * gloss * reach * smoothstep(0.35, 0.85, wet);
+}
+#endif
 #else
 ${GROUND_MAP_GLSL}
 ${LAY_COVER_GLSL}
@@ -60,7 +77,7 @@ void bend(inout Surface s, vec2 uv, float layer, float strength, vec2 tilt, bool
 
 /** Rain: water darkens what is porous, fills the hollows and mirrors the sky. */
 void soak(inout Surface s, float wet, float hollow, bool sealed) {
-  float film = sealed ? smoothstep(0.47, 0.38, hollow + 0.4 * (1.0 - wet)) : 0.0;
+  float film = sealed ? 1.0 - smoothstep(0.38, 0.47, hollow + 0.4 * (1.0 - wet)) : 0.0;
   s.albedo *= mix(1.0, sealed ? 0.52 : 0.62, wet);
   s.rough = mix(s.rough, sealed ? 0.3 : 0.6, wet);
   s.rough = mix(s.rough, 0.04, film);
@@ -164,6 +181,10 @@ void main() {
   Site site = siteAt(P, s.normal);
   vec3 glow = vGlow;
 #ifdef ONLY_SEALED
+#ifndef LEAN
+  if (wet > 0.35 && uStreetAt.w > 0.5 && s.rough < 0.4 && distance < 34.0 && uSeason.x == 0.0)
+    glow += rainMirror(s, site, P, wet);
+#endif
   // Glass beads in the paint send light back to where it came from.
   if (g.paint > 0.0 && uSun.w > 0.0) glow += g.paint * 0.5 * lampLight(P, s.normal);
 #endif
