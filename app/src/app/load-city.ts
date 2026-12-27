@@ -1,4 +1,5 @@
 // Loads the map behind the loading screen, starts the chosen mode, then streams the rest.
+import { cityStart } from '../drive/city-places';
 import type { BuildMode } from '../build/editor-types';
 import { applyClassicLook, isCityGraded, setCityGradeAllowed } from '../render/classic-look';
 import { setupCityHeightfield } from '../render/heightfield-plugin';
@@ -139,7 +140,7 @@ export async function loadCity(s: Session, options: LoadCityOptions): Promise<vo
   s.quality.set(s.quality.get());
   lightCity(s, source.json.horizon);
 
-  const spawn = s.resume ?? params.at ?? source.json.spawn;
+  const spawn = s.resume ?? params.at ?? cityStart(source.json.spawn, params.startInCar);
   const { walker } = await ensureCityGround(s);
   const at = (!s.resume && s.friends?.spawn(s, spawn)) || spawn;
   walker.place(at.x, at.z, at.yaw);

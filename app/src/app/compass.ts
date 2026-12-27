@@ -32,6 +32,7 @@ export function createCompassFeed(s: Session): void {
   const view = new Vector3();
   let places: Place[] = [];
   let next = 0;
+  let minimap: DOMRect | null = null;
 
   const player = (): { x: number; z: number } | null => {
     if (s.heliActive && s.helicopter) return s.helicopter.pose();
@@ -79,6 +80,10 @@ export function createCompassFeed(s: Session): void {
     if (now >= next) {
       next = now + PICK_EVERY_S;
       places = pick(at);
+      // Read the HUD bounds at the slow target refresh rate, before writing any markers.
+      minimap = s.driveActive
+        ? (document.getElementById('bell-drive-map')?.getBoundingClientRect() ?? null)
+        : null;
     }
     const matrix = camera.getViewMatrix(true);
     const forward = s.scene.useRightHandedSystem ? -1 : 1;
@@ -89,7 +94,7 @@ export function createCompassFeed(s: Session): void {
       const seen = { side: view.x, up: view.y, ahead: view.z * forward };
       return { id, kind, icon, seen, far: Math.hypot(x - at.x, z - at.z) };
     });
-    compass.show(marks, { width: innerWidth, height: innerHeight, fov: camera.fov });
+    compass.show(marks, { width: innerWidth, height: innerHeight, fov: camera.fov, minimap });
   };
 
   const observer = s.scene.onBeforeRenderObservable.add(frame);

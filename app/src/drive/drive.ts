@@ -80,6 +80,8 @@ export interface DriveSurface {
 export interface DriveMotion {
   /** Height difference between axles divided by wheelbase. */
   roadPitch?: number;
+  /** Signed longitudinal speed used for the direction indicator, m/s. */
+  forward?: number;
   /** Travel speed whatever way the nose points, m/s. */
   travel: number;
   /** Angle from the nose to the travel, rad; + = travels to the right of the nose. */
@@ -163,10 +165,22 @@ const RAIL_KEEP = 0.7;
 const FALL_FROM_M = 0.3;
 const FALL_MPS2 = 9.8;
 /** Shift adds pull only to the arcade car. */
-const HINT = {
-  arcade: 'W/S — газ і гальма · A/D — кермо · Пробіл — дрифт · Shift — прискорення · G — вийти',
-  real: 'W/S — газ і гальма · A/D — кермо · Пробіл — дрифт · G — вийти',
-};
+function showControls(hint: HTMLElement, arcade: boolean): void {
+  hint.textContent = '';
+  const control = (key: string, action: string) => {
+    const group = document.createElement('span');
+    const cap = document.createElement('kbd');
+    cap.textContent = key;
+    group.append(cap, ' ' + action);
+    hint.append(group);
+  };
+  control('W/S', 'газ і гальма');
+  control('A/D', 'кермо');
+  control('Пробіл', 'дрифт');
+  if (arcade) control('Shift', 'прискорення');
+  control('G', 'вийти');
+}
+
 /** The body follows the road height at this rate, 1/s. */
 const HEIGHT_FOLLOW_PER_S = 14;
 /** The asphalt sits a few centimetres above the DEM; keep the wheels on the road surface. */
@@ -302,7 +316,7 @@ export function createDriveMode(
   if (hint) {
     hint.id = 'bell-drive-hint';
     hint.className = 'bell-chip';
-    hint.textContent = HINT.arcade;
+    showControls(hint, true);
     hint.style.display = 'none';
     mountHud(hint, 'bottom');
   }
@@ -410,7 +424,7 @@ export function createDriveMode(
     setReal(real) {
       if (real) input.real = real;
       else delete input.real;
-      if (hint) hint.textContent = real ? HINT.real : HINT.arcade;
+      if (hint) showControls(hint, !real);
     },
     setArcade(on) {
       if (on === (hop !== null)) return;
@@ -490,6 +504,7 @@ export function createDriveMode(
     pose: () => ({ x, y, z, yaw: car.yaw, speed: car.speed }),
     motion() {
       motion.roadPitch = hop?.airborne ? 0 : bumps.ride.pitch;
+      motion.forward = car.speed;
       motion.travel = travelSpeed(car);
       motion.slipAngle = slipAngle(car);
       motion.slide = car.slide;

@@ -55,7 +55,7 @@ export function createCompass(): Compass {
 
   return {
     show(marks, screen) {
-      root.hidden = false;
+      if (root.hidden) root.hidden = false;
       const placed = spread(
         marks
           .filter(mark => mark.far >= HERE_M)
@@ -66,17 +66,19 @@ export function createCompass(): Compass {
       for (const { mark, x, y, edge, angle } of placed) {
         const { el, arrow, text } = node(mark);
         shown.add(mark.id);
-        el.hidden = false;
+        if (el.hidden) el.hidden = false;
         el.classList.toggle('bell-compass__mark--edge', edge);
-        el.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px) translate(-50%, -50%)`;
-        arrow.style.transform = `rotate(${angle.toFixed(2)}rad)`;
+        const position = `translate(${Math.round(x)}px, ${Math.round(y)}px) translate(-50%, -50%)`;
+        if (el.style.transform !== position) el.style.transform = position;
+        const rotation = `rotate(${angle.toFixed(2)}rad)`;
+        if (arrow.style.transform !== rotation) arrow.style.transform = rotation;
         const far = formatDistanceKm(Math.round(mark.far / 5) * 5);
         if (text.textContent !== far) text.textContent = far;
       }
-      for (const [id, { el }] of nodes) if (!shown.has(id)) el.hidden = true;
+      for (const [id, { el }] of nodes) if (!shown.has(id) && !el.hidden) el.hidden = true;
     },
     hide() {
-      root.hidden = true;
+      if (!root.hidden) root.hidden = true;
     },
     dispose() {
       root.remove();

@@ -92,6 +92,49 @@ describe('HUD hotkeys', () => {
 });
 
 describe('street locator', () => {
+  test('the keep radius crosses cell boundaries in both directions', () => {
+    const locator = createStreetLocator({
+      streets: [
+        [
+          'Мирна',
+          [
+            [119, -1],
+            [119, 25],
+          ],
+        ],
+      ],
+    });
+    expect(locator.nearest(147, 0)).toBe('Мирна');
+    expect(locator.nearest(164, 0)).toBe('Мирна');
+    expect(locator.nearest(165, 0)).toBeNull();
+    expect(locator.nearest(119, -46)).toBe('Мирна');
+    expect(locator.nearest(119, -47)).toBeNull();
+  });
+
+  test('a shared junction keeps the approach name until the turn', () => {
+    const locator = createStreetLocator({
+      streets: [
+        [
+          'Мирна',
+          [
+            [0, 0],
+            [120, 0],
+          ],
+        ],
+        [
+          'Паркова',
+          [
+            [120, -120],
+            [120, 0],
+          ],
+        ],
+      ],
+    });
+    expect(locator.nearest(120, -55)).toBe('Паркова');
+    expect(locator.nearest(120, 0)).toBe('Паркова');
+    expect(locator.nearest(110, 0)).toBe('Мирна');
+  });
+
   test('finds the nearest named street and keeps it inside the forget radius', () => {
     const locator = createStreetLocator({
       streets: [

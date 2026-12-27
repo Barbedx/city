@@ -58,23 +58,53 @@ body.bell--no-minimap .bell-drive-map {
 .bell-drive-map canvas.bell-drive-map__clickable:hover {
   border-color: #ffb02e;
 }
-.bell-drive-street {
-  box-sizing: border-box;
-  max-width: 100%;
-  padding: 4px 10px;
-  border-radius: 8px;
+#bell-drive-hint {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px 16px;
+  background: rgb(10 23 38 / 87%);
+  border: 1px solid rgb(214 234 255 / 20%);
+  color: #e7f2fe;
+  padding: 8px 12px;
+  font-size: 13px;
+  border-radius: 12px;
+}
+#bell-drive-hint kbd {
+  display: inline-block;
+  padding: 2px 6px;
+  border-radius: 5px;
+  color: #fff;
+  background: #354859;
+  box-shadow: inset 0 -2px rgb(255 255 255 / 18%);
   font:
-    600 12px/1.3 system-ui,
+    700 12px/1.5 system-ui,
     sans-serif;
-  letter-spacing: 0.02em;
-  color: #f1ede2;
-  background: rgba(18, 24, 16, 0.78);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+}
+.bell-drive-map canvas:focus-visible {
+  outline: 3px solid #61edff;
+  outline-offset: 3px;
 }
 .bell-speed {
   width: 112px;
+  box-sizing: border-box;
+  padding: 6px 8px;
+  border-radius: 24px;
+  background: linear-gradient(160deg, rgb(17 40 62 / 92%), rgb(7 17 30 / 89%));
+  border: 1px solid rgb(210 235 255 / 25%);
+  box-shadow: 0 4px 16px rgb(0 0 0 / 24%);
+}
+.bell-speed__ticks {
+  fill: none;
+  stroke: #aec2d5;
+  stroke-width: 3;
+}
+.bell-speed__direction {
+  font:
+    800 12px system-ui,
+    sans-serif;
+  fill: #7deeff;
 }
 .bell-speed[hidden],
 .bell-speed__alt[hidden] {
@@ -84,25 +114,25 @@ body.bell--no-minimap .bell-drive-map {
   display: block;
   width: 100%;
   height: auto;
-  filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.55));
 }
 .bell-speed__track {
   fill: none;
-  stroke: rgba(18, 24, 16, 0.62);
-  stroke-width: 9;
+  stroke: #41576b;
+  stroke-width: 5;
   stroke-linecap: round;
 }
 .bell-speed__progress {
   fill: none;
   stroke: #7fe0ff;
-  stroke-width: 9;
+  stroke-width: 5;
   stroke-linecap: round;
   transition: stroke-dashoffset 0.12s linear;
 }
 .bell-speed__value {
   font:
-    700 26px system-ui,
+    800 32px system-ui,
     sans-serif;
+  font-variant-numeric: tabular-nums;
   fill: #f5f8f5;
 }
 .bell-speed__label {
@@ -408,24 +438,23 @@ body.bell--touch .bell-hud-button {
 /* A large desktop screen has room for a richer HUD; phones and the minimal HUD stay plain. */
 @media (min-width: 1200px) and (min-height: 700px) and (pointer: fine) {
   body:not(.bell--touch, .bell--minimal) .bell-drive-map {
-    width: min(264px, 40dvh);
+    width: min(208px, 31dvh);
   }
   body:not(.bell--touch, .bell--minimal) .bell-drive-map canvas {
-    border: 3px solid #ffd23e;
+    border: 2px solid #e4f6ff;
     box-shadow:
       0 0 0 3px rgba(14, 22, 17, 0.7),
       0 6px 24px rgba(0, 0, 0, 0.5);
   }
-  body:not(.bell--touch, .bell--minimal) .bell-drive-street,
   body:not(.bell--touch, .bell--minimal) .bell-place {
     max-width: min(360px, 100%);
     border-left: 4px solid #ffd23e;
     font-size: 15px;
   }
   body:not(.bell--touch, .bell--minimal) .bell-speed {
-    width: 148px;
+    width: 152px;
   }
   body:not(.bell--touch, .bell--minimal) .bell-speed__progress {
-    stroke: #ffd23e;
+    stroke: #69edff;
   }
 }
