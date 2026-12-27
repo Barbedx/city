@@ -3,6 +3,7 @@
 import { seasonNow } from '../season/state';
 import { createSnowMesh } from './snow-mesh';
 import { Scene } from '@babylonjs/core/scene';
+import { roadHoles } from '../app/road-rules';
 import type { Session } from '../app/session';
 import type { CityRenderer } from '../render/city/city-renderer';
 import { createPuddleDecals } from './puddle-decals';
@@ -41,7 +42,9 @@ export function createWeatherDirector(s: Session) {
   const level = s.quality.get();
   const rain = createRainMesh(s.scene, DROPS[level]);
   const snow = createSnowMesh(s.scene, DROPS[level] * FLAKES_PER_DROP);
-  const puddles = createPuddleDecals(s.scene, s.surfaceIndex, PUDDLE_REACH_M[level]);
+  const puddles = createPuddleDecals(s.scene, s.surfaceIndex, PUDDLE_REACH_M[level], () =>
+    s.surface ? roadHoles(s) : null,
+  );
   s.onDispose(() => {
     playPrecipitation(null);
     rain.dispose();
@@ -114,8 +117,8 @@ export function createWeatherDirector(s: Session) {
       playPrecipitation(precipitation, s.driveActive || s.heliActive);
       const eye = s.scene.activeCamera?.globalPosition;
       const player = s.driveActive && s.drive ? s.drive.pose() : eye;
-      // Dry potholes show on dirt roads in any weather.
-      puddles.update(outside && player && !winter ? player : null, dt, wet, light);
+      // Dry potholes show in any weather, under snow only those of the asphalt.
+      puddles.update(outside && player ? player : null, dt, wet, light, winter);
     },
   };
 }
