@@ -11,6 +11,7 @@ hunger, bag, tests of the day) is one `localStorage` record, `bell.economy`.
 | Clock stops  | menus and panels, map, free camera, editor, replay, hidden tab; a quarter speed in the police cell                                                                                        |
 | Small help   | 25 ₴ per 5 min of play, so nobody is stuck                                                                                                                                                |
 | English test | mark 12: 300 ₴, 10–11: 220 ₴, 7–9: 120 ₴, lower: nothing; the same topic the same day pays 100, 50, 25, then 0 %                                                                          |
+| Taxi         | 20 ₴ + 25 ₴ per km as the crow flies, and a tip of up to 40 % of that                                                                                                                     |
 | Food         | `FOODS` in `economy.ts`; 8 slots in the bag (I)                                                                                                                                           |
 
 ## Vending machines
@@ -18,6 +19,16 @@ hunger, bag, tests of the day) is one `localStorage` record, `bell.economy`.
 `src/drive/vending-spots.json` (377 machines, about one per 500 m of built-up land, one 44 m from the
 start), written by `bun tools/vending/place.ts` from the built map. Run it again after a map rebuild.
 They are drawn within 150 m as thin instances and are not solid.
+
+## Work for hire
+
+J in a car, or the 🚕 button, opens three orders (`src/game/orders.ts`): somebody 120–900 m away who
+goes 0.7–3 km. The client gets in once the car stands within 16 m of the stop and pays at the end. An
+order brings 50–130 ₴ in 3–6 minutes, about 20 ₴ a minute: less than the first English test of a day,
+more than the small help. A pothole takes up to 1 % of the tip, a crash up to 25 %; the fare stays. A
+jump over the map, another car or a driver who walks away ends the order without pay. The stops
+(`src/drive/order-stops.ts`) follow from the streets and need nothing after a map rebuild.
+Clients and money are the player's own: friends in a room do not see them.
 
 ## Test
 

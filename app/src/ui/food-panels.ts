@@ -8,15 +8,17 @@ import {
   foodById,
   type Economy,
 } from '../game/economy';
+import { formatDistanceKm } from '../drive/city-places';
+import { orderLength, TARIFFS, type Order, type Trip } from '../game/orders';
 import './economy.css';
 import { pushEscapeLayer } from './escape';
 import { mountHud, unmountHud } from './hud-regions';
 
-export interface FoodPanel {
+export interface FoodPanel<State = Economy> {
   readonly isOpen: boolean;
   open(): void;
   close(): void;
-  show(state: Economy): void;
+  show(state: State): void;
   dispose(): void;
 }
 
@@ -28,17 +30,17 @@ interface Item {
   choose?: () => void;
 }
 
-interface Options {
+interface Options<State> {
   id: string;
   title: string;
   /** The key that also closes it. */
   key: string;
-  items(state: Economy): { heading: string; items: Item[] };
+  items(state: State): { heading: string; items: Item[] };
   onOpen(): void;
   onClose(): void;
 }
 
-function createPanel(options: Options): FoodPanel {
+function createPanel<State = Economy>(options: Options<State>): FoodPanel<State> {
   const panel = document.createElement('div');
   panel.id = options.id;
   panel.className = 'bell-food';
@@ -167,5 +169,35 @@ export const createBagPanel = (hooks: Hooks & { onEat(slot: number): void }): Fo
           choose: () => hooks.onEat(slot),
         };
       }),
+    }),
+  });
+
+export interface OrderBoard {
+  trip: Trip | null;
+  offers: readonly Order[];
+}
+
+export const createOrdersPanel = (
+  hooks: Hooks & { onTake(order: Order): void; onDrop(): void },
+): FoodPanel<OrderBoard> =>
+  createPanel<OrderBoard>({
+    ...hooks,
+    id: 'bell-order-board',
+    title: 'Замовлення',
+    key: 'KeyJ',
+    items: ({ trip, offers }) => ({
+      heading: trip
+        ? `${trip.order.client.name} → ${trip.order.to.name}`
+        : offers.length
+          ? 'Замовлення'
+          : 'Поруч ніхто не замовляє',
+      items: trip
+        ? [{ icon: '✕', name: 'Відмовитися', note: '', choose: hooks.onDrop }]
+        : offers.map(order => ({
+            icon: TARIFFS[order.kind].icon,
+            name: `${order.client.name} → ${order.to.name}`,
+            note: `${formatDistanceKm(orderLength(order))} · ${order.fare} + ${order.tip} ₴`,
+            choose: () => hooks.onTake(order),
+          })),
     }),
   });

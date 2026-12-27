@@ -43,8 +43,8 @@ import { FLOAT_MAX_MPS, rideHeight } from './water-rules';
 import type { Handling } from './handling';
 import type { RealCar } from './realistic';
 import { createBumpRide, type Bump } from './speed-bumps';
-import { createHoleRide } from './hole-ride';
-import type { RoadHoles } from './potholes';
+import { createHoleRide, holeBlow } from './hole-ride';
+import { DEEPEST_HOLE_M, type RoadHoles } from './potholes';
 import { createRoughRide } from './rough-ride';
 import { createStuckHud } from './stuck-hud';
 import { nearestRoadSpot } from './tow';
@@ -246,6 +246,10 @@ interface DriveOptions {
   onBump?: (speed: number) => void;
   /** Broken asphalt that throws the car; without it streets are whole. */
   holes?: RoadHoles;
+  /** A wheel fell into a pothole; `blow` 0…1. */
+  onHole?: (blow: number) => void;
+  /** The car hit something; the speed it lost, m/s. */
+  onCrash?: (mps: number) => void;
   hud?: boolean;
   minimap?: boolean;
   /** Rejects a resolved substep before its position and heading are committed. */
@@ -277,6 +281,8 @@ export function createDriveMode(
     tables = [],
     onBump: thump,
     holes,
+    onHole,
+    onCrash,
   }: DriveOptions = {},
 ): DriveMode {
   const collision = sharedCollision ?? createCityCollision(surface);
@@ -370,6 +376,7 @@ export function createDriveMode(
     const event = ride.step(x, z, car, input, paved, dt);
     if (event === 'stuck' && ride.stuck) onStuck?.(ride.stuck, x, z);
     if (event === 'jolt' || event === 'stuck') shake.addTrauma(0.35);
+    if (event === 'jolt') onHole?.(holeBlow(DEEPEST_HOLE_M, travelSpeed(car)));
     if (event === 'swing' || event === 'freed') shake.addTrauma(0.2);
     if (punctures && input.traction && !hop?.airborne) {
       onFlats(input.traction, punctures);
@@ -398,7 +405,10 @@ export function createDriveMode(
         const into = -(velocity.x * nx + velocity.z * nz);
         contacts?.wall(pushed.x - nx * radius, pushed.z - nz * radius, nx, nz, into);
         hitWall(car, nx, nz, dt);
-        if (into > CRASH_MPS) crashed = true;
+        if (into > CRASH_MPS) {
+          crashed = true;
+          onCrash?.(into);
+        }
       }
     }
     at.x = pushed.x;
@@ -412,7 +422,11 @@ export function createDriveMode(
       at.x = pose.x;
       at.z = pose.z;
     }
-    if (Math.hypot(car.speed - speedBefore, car.slip - slipBefore) > CRASH_MPS) crashed = true;
+    const lost = Math.hypot(car.speed - speedBefore, car.slip - slipBefore);
+    if (lost > CRASH_MPS) {
+      crashed = true;
+      onCrash?.(lost);
+    }
     const arms = arm.collide(x, z, at.x, at.z);
     // Only the part of the speed that pushes into the arm is lost; reversing stays free.
     if (arms.stopped) crashed = true;
@@ -463,6 +477,7 @@ export function createDriveMode(
       const base = input.real?.wheelbase ?? PLAIN_WHEELBASE_M;
       const blow = hop?.airborne ? 0 : holeRide.step(x, z, car.yaw, base, travel);
       if (blow > 0) {
+        onHole?.(blow);
         thump?.(travel * blow);
         shake.addTrauma(HOLE_SHAKE * blow);
         scaleVelocity(car, 1 - HOLE_LOSS * blow);

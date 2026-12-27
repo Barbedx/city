@@ -87,6 +87,8 @@ export interface BellDebug {
   arrest(): boolean;
   /** The stage of the ambulance call, or null. */
   rescue(): string | null;
+  /** Where the order on hand leads, or null. */
+  order(): { x: number; z: number; label: string } | null;
   renderOnce(): Promise<void>;
   /**
    * Renders `frames` frames back to back and returns each frame's CPU+GPU time in ms. Every

@@ -1,0 +1,259 @@
+// Work for hire in the running game: the player takes an order (J), fetches the client, carries
+// them to their street and is paid. The rules and the prices are in game/orders.ts.
+import { extractCityPlaces } from '../drive/city-places';
+import { toCar, toWorld } from '../drive/car-entry';
+import { orderStops } from '../drive/order-stops';
+import { createStreetLocator } from '../drive/street-locator';
+import {
+  offerOrders,
+  shakeTrip,
+  takeOrder,
+  TARIFFS,
+  tipNow,
+  type Order,
+  type Stop,
+  type Trip,
+} from '../game/orders';
+import { riderId, type Guest } from '../render/pedestrian-guests';
+import type { PedestrianSurface } from '../render/pedestrian-surface';
+import { carRenderer } from '../traffic/car-renderer';
+import { isTextField } from '../ui/escape';
+import { createOrdersPanel } from '../ui/food-panels';
+import { createOrdersHud } from '../ui/orders-hud';
+import type { Waypoint } from '../ui/waypoint';
+import { drivenSize } from './driving';
+import type { Session } from './session';
+
+/** The client comes to a car that stands this near the stop, m, slower than this, m/s. */
+const HAIL_M = 16;
+const STANDING_MPS = 0.6;
+const WALK_MPS = 1.7;
+/** The client stands on the pavement once the car is this near, m. */
+const APPEAR_M = 130;
+/** Room beside the car for the client, m, and how near the door they get in. */
+const DOOR_M = 0.45;
+/** The doors behind the driver and the front passenger, m back from the middle. */
+const REAR_DOOR_M = 0.6;
+const REACH_M = 0.3;
+/** A blow worth a word, share of the tip it took, and the silence between two words, s. */
+const OUCH = 0.012;
+const QUIET_S = 9;
+/** From here on the client pays with a smile. */
+const HAPPY = 0.6;
+/** Farther in one frame is a jump over the map, m. */
+const JUMP_M = 40;
+/** A client left in the car waits while the driver is no farther than this, m. */
+const PATIENCE_M = 60;
+
+export interface Orders {
+  /** Once a frame of the game being played. */
+  update(dt: number): void;
+  /** The driven car fell into a hole (0…1) or hit something (m/s). */
+  shake(what: 'hole' | 'crash', force: number): void;
+  /** Where to drive now; null without an order. */
+  target(): Waypoint | null;
+  icon(): string;
+}
+
+interface Walker {
+  x: number;
+  z: number;
+  yaw: number;
+  /** Seconds of the clip that shows them. */
+  timeS: number;
+  body: Guest | null;
+}
+
+export function createOrders(s: Session): Orders {
+  let stops: Stop[] | null = null;
+  let trip: Trip | null = null;
+  /** The client on the pavement. */
+  let walker: Walker | null = null;
+  /** The car with the client, and where it was a frame ago. */
+  let car: { mesh: NonNullable<Session['drivenCar']>['mesh']; x: number; z: number } | null = null;
+  let quietS = 0;
+
+  const findStops = (): Stop[] => {
+    if (stops) return stops;
+    const { surface, collision, worldSource } = s;
+    if (!surface || !collision) return [];
+    const streets = createStreetLocator({ streets: surface.streets ?? [] });
+    stops = orderStops(surface as PedestrianSurface, {
+      street: streets.nearest,
+      free: (x, z) => collision.isClear(x, z, 0.5) && s.water?.surfaceAt(x, z) == null,
+      landmarks: worldSource
+        ? extractCityPlaces(worldSource.json).filter(place => place.category === 'landmark')
+        : [],
+    });
+    return stops;
+  };
+
+  const riderOf = ({ client }: Order): number => riderId(...client.look);
+  const seat = (rider?: number): void => {
+    const body = car && carRenderer(s.scene).bodyOf?.(car.mesh);
+    if (!body) return;
+    if (rider === undefined) delete body.rider;
+    else body.rider = rider;
+  };
+  /** The order is over, one way or another. */
+  const finish = (line?: string): void => {
+    walker?.body?.release(null, false);
+    seat();
+    walker = car = trip = null;
+    hud.show(null);
+    if (line) hud.say(line);
+  };
+
+  const hud = createOrdersHud(TARIFFS.taxi.icon, () => toggle());
+  const panel = createOrdersPanel({
+    onTake(order) {
+      trip = takeOrder(order);
+      panel.close();
+    },
+    onDrop() {
+      finish();
+      panel.close();
+    },
+    onOpen: () => s.setKeyboardOwner('orders', true),
+    onClose: () => s.setKeyboardOwner('orders', false),
+  });
+  const toggle = (): void => {
+    if (panel.isOpen) return panel.close();
+    if (!s.driveActive || !s.drive || s.editor || s.keyboardOwned() || s.law?.detained()) return;
+    panel.open();
+    panel.show({ trip, offers: trip ? [] : offerOrders(findStops(), s.drive.pose(), Math.random) });
+  };
+  const onKeyDown = (event: KeyboardEvent): void => {
+    if (event.code !== 'KeyJ' || event.repeat || isTextField(event.target)) return;
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
+    toggle();
+  };
+  addEventListener('keydown', onKeyDown);
+  s.onDispose(() => {
+    removeEventListener('keydown', onKeyDown);
+    panel.dispose();
+    hud.dispose();
+  });
+
+  const place = (): Stop | null =>
+    trip && (trip.stage === 'fetch' ? trip.order.from : trip.order.to);
+
+  /** The driven car if it stands at the stop. */
+  const standing = (stop: Stop): boolean => {
+    const pose = s.driveActive ? s.drive?.pose() : null;
+    return (
+      !!pose &&
+      Math.abs(pose.speed) < STANDING_MPS &&
+      Math.hypot(pose.x - stop.x, pose.z - stop.z) < HAIL_M
+    );
+  };
+  /** Beside the car, on the side of the pavement: nobody walks through the body. */
+  const doorAt = ({ waitX, waitZ }: Stop): { x: number; z: number } => {
+    const car = s.drive!.pose();
+    const right = toCar(car, { x: waitX, z: waitZ }).x > 0;
+    const off = drivenSize(s).width / 2 + DOOR_M;
+    return toWorld(car, { x: right ? off : -off, z: REAR_DOOR_M });
+  };
+
+  /** The client waits, waves, and walks to the car when it stands; true = at the door. */
+  const fetch = (order: Order, dt: number): boolean => {
+    const { from } = order;
+    const pose = s.driveActive ? s.drive!.pose() : null;
+    if (!walker) {
+      if (!pose || Math.hypot(pose.x - from.x, pose.z - from.z) > APPEAR_M) return false;
+      const yaw = Math.atan2(from.waitX - from.x, from.waitZ - from.z);
+      const body = s.pedestrians?.addDriver(riderOf(order), from.waitX, from.waitZ) ?? null;
+      walker = { x: from.waitX, z: from.waitZ, yaw, timeS: 0, body };
+    }
+    const called = standing(from);
+    const goal = called ? doorAt(from) : { x: from.waitX, z: from.waitZ };
+    const dx = goal.x - walker.x;
+    const dz = goal.z - walker.z;
+    const far = Math.hypot(dx, dz);
+    const there = far < REACH_M;
+    walker.timeS += dt;
+    if (!there) {
+      const step = Math.min(far, WALK_MPS * dt);
+      walker.x += (dx / far) * step;
+      walker.z += (dz / far) * step;
+      walker.yaw = Math.atan2(-dx, -dz);
+    } else if (pose) walker.yaw = Math.atan2(walker.x - pose.x, walker.z - pose.z);
+    const { x, z, yaw, timeS, body } = walker;
+    const y = s.surfaceIndex.heightAt(x, z) ?? s.collision!.walkHeight(x, z);
+    body?.hold({ x, y, z, yaw }, there ? 'wave' : 'walk', timeS);
+    return there && called;
+  };
+
+  const board = (current: Trip): void => {
+    walker?.body?.remove?.();
+    walker = null;
+    const { x, z } = s.drive!.pose();
+    car = { mesh: s.drivenCar!.mesh, x, z };
+    current.stage = 'carry';
+    seat(riderOf(current.order));
+    hud.say(current.order.client.hello);
+    quietS = QUIET_S;
+  };
+
+  /** Why the client is not in the car any more; null while they are. */
+  const lost = (): string | null => {
+    if (!car) return null;
+    if (s.sinking?.active() || s.impacts.kind() || s.law?.detained())
+      return 'Клієнт вирішив, що далі піде пішки.';
+    if (!s.driveActive) {
+      const at = s.heliActive ? s.helicopter?.pose() : s.walker?.get();
+      const left = !at || Math.hypot(at.x - car.x, at.z - car.z) > PATIENCE_M;
+      return left ? 'Клієнт не дочекався водія.' : null;
+    }
+    if (s.drivenCar?.mesh !== car.mesh) return 'Клієнт лишився в тій машині.';
+    const { x, z } = s.drive!.pose();
+    const jumped = Math.hypot(x - car.x, z - car.z) > JUMP_M;
+    car.x = x;
+    car.z = z;
+    return jumped ? 'Телепорт клієнт не замовляв.' : null;
+  };
+
+  const pay = (current: Trip): void => {
+    const { order, mood } = current;
+    const sum = order.fare + tipNow(current);
+    const at = doorAt(order.to);
+    const yaw = Math.atan2(at.x - order.to.waitX, at.z - order.to.waitZ);
+    const body = s.pedestrians?.addDriver(riderOf(order), at.x, at.z);
+    const y = s.surfaceIndex.heightAt(at.x, at.z) ?? s.collision!.walkHeight(at.x, at.z);
+    body?.hold({ ...at, y, yaw }, 'idle', 0);
+    body?.release(null, false);
+    s.economy?.earn(sum);
+    const { happy, sour } = order.client;
+    finish(`+${sum} ₴ · ${mood >= HAPPY ? happy : sour}`);
+  };
+
+  return {
+    icon: () => TARIFFS[trip?.order.kind ?? 'taxi'].icon,
+    target() {
+      const stop = place();
+      if (!trip || !stop) return null;
+      const label = trip.stage === 'fetch' ? trip.order.client.name : stop.name;
+      return { x: stop.x, z: stop.z, label };
+    },
+    shake(what, force) {
+      if (!trip) return;
+      const before = trip.mood;
+      shakeTrip(trip, what, force);
+      if (quietS > 0 || before - trip.mood < OUCH) return;
+      hud.say(trip.order.client.ouch);
+      quietS = QUIET_S;
+    },
+    update(dt) {
+      quietS = Math.max(0, quietS - dt);
+      hud.setVisible(s.walk && !s.editor && (s.driveActive || trip !== null));
+      if (!trip) return hud.show(null);
+      const reason = lost();
+      if (reason) return finish(reason);
+      if (trip.stage === 'fetch') {
+        if (fetch(trip.order, dt)) board(trip);
+      } else if (standing(trip.order.to)) return pay(trip);
+      const { order, mood } = trip;
+      hud.show({ icon: TARIFFS[order.kind].icon, fare: order.fare, tip: tipNow(trip), mood });
+    },
+  };
+}

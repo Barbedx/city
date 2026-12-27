@@ -56,6 +56,7 @@ import type { Stage } from './car-entry';
 import type { CityImpacts } from './city-impacts';
 import type { Economy } from './economy';
 import type { Holiday } from './holiday';
+import type { Orders } from './orders';
 import type { Emotes } from './emotes';
 import type { Law } from './law';
 import type { Rescue } from './rescue';
@@ -88,6 +89,7 @@ export type KeyboardOwner =
   | 'emotes'
   | 'shop'
   | 'bag'
+  | 'orders'
   | 'quest'
   | 'quiz'
   | 'replay'
@@ -177,6 +179,8 @@ export class Session {
   economy: Economy | null = null;
   /** The day of the calendar and its quest (holiday.ts). */
   holiday: Holiday | null = null;
+  /** Work for hire: the order the player drives (orders.ts). */
+  orders: Orders | null = null;
   rescue: Rescue | null = null;
   policeOn = true;
   patrolAttempt = false;

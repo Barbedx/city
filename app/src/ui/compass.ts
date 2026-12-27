@@ -12,7 +12,16 @@ const HERE_M = 6;
 const MAX_MARK_DISTANCE_M = 10_000;
 
 export type MarkKind =
-  'quest' | 'police' | 'heli' | 'food' | 'bike' | 'boat' | 'bus' | 'station' | 'settlement';
+  | 'order'
+  | 'quest'
+  | 'police'
+  | 'heli'
+  | 'food'
+  | 'bike'
+  | 'boat'
+  | 'bus'
+  | 'station'
+  | 'settlement';
 
 export interface Mark {
   id: string;

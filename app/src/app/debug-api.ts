@@ -152,6 +152,7 @@ export function installDebugApi(s: Session, options: DebugApiOptions): BellDebug
     offend: kind => s.law?.offence(kind),
     arrest: () => s.law?.arrest() ?? false,
     rescue: () => s.rescue?.stage() ?? null,
+    order: () => s.orders?.target() ?? null,
     player: {
       acting: () => s.playerCamera.body.acting(),
       staged: () => s.stage !== null,

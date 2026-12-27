@@ -2,7 +2,7 @@
 import { seatFrame } from '../../drive/seat-frame';
 import { Matrix } from '@babylonjs/core/Maths/math.vector';
 import { CAR_FLOATS, DENT_OFFSET, LOOK_OFFSET } from '../../traffic/car-instances';
-import { CAR_CABINS, trafficDriverId, bodyDriverId } from '../../traffic/car-cabin';
+import { besideSeat, CAR_CABINS, trafficDriverId, bodyDriverId } from '../../traffic/car-cabin';
 import type { CarBody, CarList, CarDrivers } from '../../traffic/car-renderer';
 
 export const CABIN_RANGE_M = 12;
@@ -50,11 +50,14 @@ export function carDrivers(
       if (insideOnly && !car.cockpit) continue;
       const { model, mesh, lights, look, lean: body } = car;
       const seat = CAR_CABINS[model];
-      if (!seat || !lights || !mesh.isEnabled() || body[DOOR_AT]) continue;
+      if (!seat || (!lights && car.rider === undefined) || !mesh.isEnabled() || body[DOOR_AT])
+        continue;
       const m = mesh.computeWorldMatrix();
       if (!car.cockpit && !near(m.m)) continue;
       seatFrame(m, body, world);
-      visit(bodyDriverId(mesh.uniqueId), world, seat, look[2]!, model.startsWith('police-'), car);
+      if (car.rider !== undefined) visit(car.rider, world, besideSeat(seat), 0, false);
+      if (lights)
+        visit(bodyDriverId(mesh.uniqueId), world, seat, look[2]!, model.startsWith('police-'), car);
     }
   };
 }

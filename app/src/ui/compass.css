@@ -53,6 +53,9 @@
 .bell-compass__mark--edge {
   background: rgb(14 26 39 / 93%);
 }
+.bell-compass__mark--order {
+  --mark: #61edff;
+}
 .bell-compass__mark--quest {
   --mark: #ff5fa2;
 }
