@@ -22,7 +22,10 @@ travelled. The three local recordings are listed in `public/assets/effects/CREDI
 
 The Vvedenska bell tower rings daily at 08:00, 12:00 and 18:00 Kyiv time (8, 12 and 6 strikes).
 The schedule follows the real clock in `Europe/Kyiv` in every lighting mode, including «Авто».
-The sound travels at 343 m/s, reaches 2 km from the tower and is muffled indoors and in vehicles.
+The centre of the audible circle is the Vvedenska tower's placement in
+`world/map/assets/churches/vvedenska/asset.json`. The sound travels at 343 m/s. Each 800 m
+halves the gain, including during a ringing stroke. The bell is still audible at 2 km in every
+direction. Crossing the boundary fades out the ringing. Walls and vehicles muffle it further.
 
 ## Taken from sources
 

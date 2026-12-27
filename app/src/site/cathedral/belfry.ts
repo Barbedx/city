@@ -1,9 +1,12 @@
-// The Vvedenska belfry stands west of the cathedral (churches/vvedenska/asset.json).
+// The Vvedenska belfry stands west of the Pokrovsky cathedral.
+import { placement } from '../../../../world/map/assets/churches/vvedenska/asset.json';
 import type { Shelter } from '../../audio/listener';
 import { kyivClock } from '../../sky/sky-time';
 
-export const BELL_TOWER = { x: 174.9, z: 1295.4 };
+export const BELL_TOWER = { x: placement.x, z: placement.z };
 const RADIUS_M = 2000;
+/** Compare the rim to the nearest millimetre. Camera world matrices store Float32 positions. */
+const ROUNDING_M = 0.0005;
 const SOUND_MPS = 343;
 const LAST_DELAY_MS = (RADIUS_M / SOUND_MPS) * 1000;
 const STRIKES: Readonly<Record<number, number>> = { 8: 8, 12: 12, 18: 6 };
@@ -46,7 +49,8 @@ export function strikeAt(peal: Peal, nowMs: number, delayS: number): number | nu
 
 const TRANSMISSION = { open: 1, indoor: 0.48, car: 0.6, helicopter: 0.32 };
 const NEAR_GAIN = 0.52;
-const HALF_GAIN_M = 450;
+/** A steady drop in dB, with a quiet but audible strike at the edge. */
+const HALF_GAIN_M = 800;
 const AIR_RANGE_M = 200;
 const AIR_HZ = 11000;
 const DISTANT_HZ = 1000;
@@ -59,12 +63,12 @@ export function bellMix(at: { x: number; z: number }, shelter: Shelter, right?: 
   const dx = BELL_TOWER.x - at.x;
   const dz = BELL_TOWER.z - at.z;
   const distanceM = Math.hypot(dx, dz);
-  if (distanceM > RADIUS_M) return null;
+  if (distanceM > RADIUS_M + ROUNDING_M) return null;
   const side = right ? dx * right[0]! + dz * right[2]! : 0;
   const airHz = DISTANT_HZ + (AIR_HZ - DISTANT_HZ) / (1 + distanceM / AIR_RANGE_M);
   return {
     delayS: distanceM / SOUND_MPS,
-    gain: (NEAR_GAIN * TRANSMISSION[shelter]) / (1 + distanceM / HALF_GAIN_M),
+    gain: NEAR_GAIN * TRANSMISSION[shelter] * 2 ** (-distanceM / HALF_GAIN_M),
     lowpassHz: shelter === 'open' ? airHz : Math.min(airHz * SHELTER_SHARE, SHELTER_HZ),
     pan: MAX_PAN * Math.max(-1, Math.min(1, side / Math.max(PAN_RANGE_M, distanceM))),
   };

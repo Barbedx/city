@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { placement as belfry } from '../../../world/map/assets/churches/vvedenska/asset.json';
 import type { Session } from '../../src/app/session';
 import { BELL_TOWER, bellMix, createPealClock } from '../../src/site/cathedral/belfry';
 import { createCathedralSound } from '../../src/site/cathedral/sound';
@@ -74,6 +75,37 @@ test('each Kyiv day has 8, 12 and 6 strikes, independent of frame count and game
   expect(new Set(sounds)).toEqual(new Set(['cathedral-bell']));
 });
 
+test('the entire two-kilometre circle is centred on the mapped church-belfry', () => {
+  expect(bellMix(belfry, 'open')!.delayS).toBe(0);
+  const edge = bellMix({ x: belfry.x - 2000, z: belfry.z }, 'open')!;
+  for (let bearing = 0; bearing < 360; bearing++) {
+    const angle = (bearing * Math.PI) / 180;
+    const at = (m: number) => ({
+      x: belfry.x + m * Math.cos(angle),
+      z: belfry.z + m * Math.sin(angle),
+    });
+    const cameraAt = (m: number) => {
+      const { x, z } = at(m);
+      return { x: Math.fround(x), z: Math.fround(z) };
+    };
+    expect(bellMix(at(2000), 'open')?.gain).toBeCloseTo(edge.gain, 10);
+    expect(bellMix(cameraAt(2000), 'open')?.gain).toBeCloseTo(edge.gain, 6);
+    expect(bellMix(at(2000.001), 'open')).toBeNull();
+    expect(bellMix(cameraAt(2000.001), 'open')).toBeNull();
+  }
+});
+
+test('each half-kilometre reduces the bell by the same number of decibels', () => {
+  const gain = (m: number) => bellMix({ x: belfry.x, z: belfry.z + m }, 'open')!.gain;
+  const ratio = gain(500) / gain(0);
+  expect(ratio).toBeLessThan(1);
+  for (const m of [1000, 1500, 2000]) {
+    expect(gain(m) / gain(m - 500)).toBeCloseTo(ratio, 6);
+  }
+  expect(gain(2000) / gain(0)).toBeGreaterThan(0.1);
+  expect(gain(2000) / gain(0)).toBeLessThan(0.2);
+});
+
 test('the sound takes time to travel, pans towards the belfry and reaches exactly two kilometres', () => {
   const at = (metres: number) => ({ x: BELL_TOWER.x - metres, z: BELL_TOWER.z });
   const right = [1, 0, 0];
@@ -115,6 +147,21 @@ test('distant strikes follow the listener and fade when leaving the radius, even
   expect(sounds).toHaveLength(1);
   tick(38850);
   expect(sounds).toHaveLength(2);
+});
+
+test('one ringing tail changes volume as the listener moves away and back', () => {
+  const { tick, current, gains, sounds } = fixture();
+  tick(0);
+  current.z += 800;
+  tick(100);
+  expect(gains[0]!.value).toBeCloseTo(0.5);
+  current.z += 800;
+  tick(200);
+  expect(gains[0]!.value).toBeCloseTo(0.25);
+  current.z = belfry.z;
+  tick(300);
+  expect(gains[0]!.value).toBeCloseTo(1);
+  expect(sounds).toEqual(['cathedral-bell']);
 });
 
 test('a delayed decode, mute or late frame never plays missed strikes in a burst', () => {
