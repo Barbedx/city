@@ -3,6 +3,7 @@
 // Every procedural sound goes through `play`, which also logs to `played` (the `__bell.audio` test surface) when no AudioContext exists at all
 // (unit tests, headless), so tests never depend on the audio device.
 import { clampVolume, loadSettings, saveSettings, type StorageLike } from './settings';
+import { sampleFor } from './samples';
 import type { Voice } from './synth';
 
 /** Entries kept in `played`. */
@@ -51,6 +52,8 @@ export interface EngineDeps {
 export interface AudioEngine {
   /** Plays a sound; `render` makes the noise. False when muted. */
   play(request: PlayRequest, render?: (voice: Voice) => void): boolean;
+  /** Begin decoding a local clip after unlock. Only a later play can start it. */
+  sample(path: string): AudioBuffer | undefined;
   /** Called on the first player gesture: creates and resumes the AudioContext. */
   unlock(): void;
   readonly muted: boolean;
@@ -221,6 +224,10 @@ export function createAudioEngine(deps: EngineDeps = {}): AudioEngine {
 
   return {
     play,
+    sample(path) {
+      if (!ctx || settings.muted || settings.volume === 0) return;
+      return sampleFor(ctx, ctx, path).buffer;
+    },
     unlock,
     get muted() {
       return settings.muted;

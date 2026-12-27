@@ -1,7 +1,7 @@
 // The armed side of the police in the running game: shouts, weapons in hand, strikes and shots, the
 // damage they do to the player and the car, and giving up. The rules are in police/armed.ts.
-import { noiseBurst, tone, type Voice } from '../audio/synth';
-import { createFireControl, WEAPONS, weaponFor, type Weapon } from '../police/armed';
+import { createPoliceSound } from '../audio/police-sound';
+import { createFireControl, WEAPONS, weaponFor } from '../police/armed';
 import { createGunProps, type Hand } from '../police/gun-props';
 import { playsRough } from '../render/avatars/player-wardrobe';
 import type { Officer } from '../render/pedestrian-officers';
@@ -22,17 +22,6 @@ const CHEST_M = 1.2;
 /** Share of a shot's damage that reaches the driver through the car. */
 const THROUGH_CAR = 0.5;
 const CAR_DENT = 0.12;
-
-const bang =
-  (weapon: Weapon) =>
-  (voice: Voice): void => {
-    if (weapon === 'pistol') {
-      noiseBurst(voice, { filter: 'lowpass', fromHz: 4000, toHz: 200, seconds: 0.14, gain: 0.9 });
-      tone(voice, { type: 'square', fromHz: 160, toHz: 50, seconds: 0.1, gain: 0.4 });
-    } else if (weapon === 'taser')
-      tone(voice, { type: 'sawtooth', fromHz: 900, toHz: 700, seconds: 0.35, gain: 0.35 });
-    else noiseBurst(voice, { filter: 'lowpass', fromHz: 700, toHz: 150, seconds: 0.1, gain: 0.6 });
-  };
 
 export interface GunFrame {
   dt: number;
@@ -59,6 +48,7 @@ export function createGunplay(
   onShot: (x: number, z: number) => void,
 ): Gunplay {
   const control = createFireControl();
+  const sound = createPoliceSound(s.audio);
   const props = createGunProps(s.scene);
   let surrendered = false;
   let stillS = 0;
@@ -176,6 +166,8 @@ export function createGunplay(
         })),
       });
       const next = weaponFor(stars);
+      // The warning leaves time for the first shot to decode.
+      if (next === 'pistol' && drawn.length) sound.prepare();
       standOff = compliant || !next ? 0 : WEAPONS[next].standOffM;
       shownFor = true;
       hud.show(true, surrendered);
@@ -201,8 +193,13 @@ export function createGunplay(
           },
           event.weapon,
         );
-        const gain = 0.6 / (1 + Math.hypot(player.x - officer.x, player.z - officer.z) / 25);
-        s.audio.play({ sound: `police-${event.weapon}`, gain }, bang(event.weapon));
+        sound.play(
+          event.weapon,
+          from,
+          player,
+          s.scene.activeCamera?.getWorldMatrix().m,
+          s.driveActive && s.drive?.chase.view === 'cockpit',
+        );
         if (event.hit) struck(WEAPONS[event.weapon].damage, officer, player);
       }
 
