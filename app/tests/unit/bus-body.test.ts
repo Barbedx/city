@@ -233,9 +233,11 @@ test('taking and parking a bus retain contact on a sloped stop, but an airborne 
     placeBoardedBus(model.root, at.x, fit.y + 2, at.z, at.yaw, 0, { grounded: false });
     expect(model.root.position.y).toBeCloseTo(fit.y + 2, 5);
     expect(model.root.rotation.x).toBeCloseTo(0, 5);
+    model.root.computeWorldMatrix(true);
     const parked = { x: at.x + 1, z: at.z + 2, yaw: -0.61 };
     placeBoardedBus(model.root, parked.x, road(parked.x, parked.z), parked.z, parked.yaw);
     expect(samples).toBe(8);
+    expect(model.root.computeWorldMatrix().m[14]).toBeCloseTo(parked.z, 5);
     for (const wheel of model.root.getChildMeshes().filter(m => m.name === 'bus/wheel')) {
       wheel.computeWorldMatrix(true);
       const { x, y, z } = wheel.absolutePosition;

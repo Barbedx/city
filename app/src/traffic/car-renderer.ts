@@ -55,7 +55,8 @@ export interface CarBody {
   lights: boolean;
   /** Adjustment of the seat rails, metres. */
   seatTravel?: number;
-  cockpit?: boolean;
+  /** Inputs for the active cockpit only. Speed is signed, in m/s. */
+  cockpit?: { speed: number; throttle: number };
   /** Model of the library, or `hero/<kind>` for the game's own car. */
   readonly model: string;
 }
@@ -81,7 +82,7 @@ export interface CarRenderer {
   removeBody(body: CarBody): void;
   forEachDriver?: CarDrivers;
   bodyOf?(mesh: Mesh): CarBody | undefined;
-  setPassengerCar?(pose: { x: number; y: number; z: number } | null): void;
+  setPassengerCar?(pose: { x: number; y: number; z: number; speed?: number } | null): void;
   /** It has the geometry itself: the mesh of a body is only its place in the world. */
   readonly hollowBodies?: boolean;
 }

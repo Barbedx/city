@@ -8,7 +8,7 @@ import type { CarBody, CarList, CarRenderer } from '../../traffic/car-renderer';
 export interface CarLists extends CarRenderer {
   readonly lists: ReadonlySet<CarList>;
   readonly bodies: ReadonlySet<CarBody>;
-  readonly passengerCar: { x: number; y: number; z: number } | null;
+  readonly passengerCar: { x: number; y: number; z: number; speed?: number } | null;
 }
 
 export function createCarLists(lean = false): CarLists {

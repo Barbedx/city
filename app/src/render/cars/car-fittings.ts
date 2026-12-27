@@ -109,11 +109,18 @@ export class Fittings {
     for (let i = 0; i < 4; i++)
       this.extraUvs.push(
         from + i,
-        -1 - (i === 1 || i === 2 ? 0.99 : 0.01),
-        -1 - (k + (i < 2 ? 0.98 : 0.02)) / PANEL_ROWS,
+        i === 1 || i === 2 ? 0.99 : 0.01,
+        (k + (i < 2 ? 0.98 : 0.02)) / PANEL_ROWS,
       );
   }
 
+  /** Plain panel parts pivot in the XY plane. U also holds the instrument number. */
+  needle(dial: number, x: number, y: number, quad: Corners) {
+    const from = this.vertexCount;
+    this.face('panel', 0xff582b, ...quad);
+    for (let i = 0; i < 4; i++)
+      this.extraUvs.push(from + i, -1 - (dial + (x + 1) * 0.5) * 0.25, -1 - y * 0.5);
+  }
   get vertexCount() {
     return this.positions.length / 3;
   }

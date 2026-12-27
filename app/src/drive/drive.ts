@@ -553,7 +553,17 @@ export function createDriveMode(
     },
     chase,
     applyCamera(camera, dt) {
-      chase.apply(camera, dt, x, y, z, car.yaw, slipAngle(car) * car.slide, car.speed);
+      chase.apply(
+        camera,
+        dt,
+        x,
+        y,
+        z,
+        car.yaw,
+        slipAngle(car) * car.slide,
+        car.speed,
+        input.throttle,
+      );
       const nudge = shake.step(dt);
       camera.rotation.x -= nudge.pitch;
       camera.rotation.y += nudge.yaw;

@@ -11,7 +11,7 @@ import { seatFrame } from './seat-frame';
 export interface Cockpit {
   select(on: boolean): void;
   look(dx: number, dy: number): void;
-  apply(camera: TargetCamera, dt: number): void;
+  apply(camera: TargetCamera, dt: number, speed?: number, throttle?: number): void;
 }
 
 const BUS_EYE_ABOVE_HIP_M = 0.6;
@@ -29,6 +29,7 @@ export function createCockpit(mesh: Mesh, model?: string, body?: CarBody): Cockp
   if (!kind && !seat) return;
   const eye = kind ? driverSeat(kind) : { x: -seat!.x, y: seat!.eye, z: seat!.z };
   if (kind) eye.y += BUS_EYE_ABOVE_HIP_M;
+  const readings = { speed: 0, throttle: 0 };
   const world = new Matrix();
   const aim = new Vector3();
   let yaw = 0,
@@ -37,7 +38,7 @@ export function createCockpit(mesh: Mesh, model?: string, body?: CarBody): Cockp
 
   return {
     select(on) {
-      if (body) body.cockpit = on;
+      if (body) body.cockpit = on ? readings : undefined;
       yaw = 0;
       pitch = REST_PITCH_RAD;
       glance = 0;
@@ -47,7 +48,9 @@ export function createCockpit(mesh: Mesh, model?: string, body?: CarBody): Cockp
       pitch = Math.min(DOWN_RAD, Math.max(-UP_RAD, pitch + dy * LOOK_RAD_PER_PX));
       glance = GLANCE_S;
     },
-    apply(camera, dt) {
+    apply(camera, dt, speed = 0, throttle = 0) {
+      readings.speed = speed;
+      readings.throttle = throttle;
       if (glance > 0) glance -= dt;
       else {
         const ease = followShare(CENTRE_PER_S, dt);

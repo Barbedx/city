@@ -75,6 +75,8 @@ export function placeBoardedBus(
     yaw,
     fit?.roll ?? motion?.roadRoll ?? 0,
   );
+  // The driver and eye are placed before Babylon advances its render ID.
+  mesh.computeWorldMatrix(true);
   bus.model.set(0, bus.metres, fit?.twist ?? 0, steer, motion?.forward);
   return true;
 }

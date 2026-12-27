@@ -1,14 +1,15 @@
 // Continuous voices use the same master, ducking and lifetime tracking as one-shot effects.
+import { engineHz, engineLoad } from '../drive/engine-speed';
 import type { AudioEngine } from './engine';
 import { engineProfile, recordingFor, recordingRate, type Recording } from './engine-recordings';
 import { noiseBurst, tone, type Voice } from './synth';
+
+export { engineHz };
 
 const UPDATE_S = 0.06;
 const RELEASE_S = 0.18;
 const STOP_S = 0.42;
 const SMOOTH_S = 0.045;
-const UPSHIFT_MPS = [9, 16, 25, 36, 48];
-const PULSE_HZ_PER_MPS = [15, 8.3, 5.3, 3.7, 2.8, 2.2];
 
 type Mix = { hz: number; level: number; hiss: number; pan: number };
 type Output = Pick<AudioEngine, 'play' | 'muted'> & Partial<Pick<AudioEngine, 'volume'>>;
@@ -113,16 +114,6 @@ function layer(audio: Output, sound: string, motor = false) {
   };
 }
 
-/** Four-stroke pulse rate. Approximate successive automatic ratios by road speed. */
-export function engineHz(speed: number, mass: number, load: number): number {
-  const pace = Math.abs(speed);
-  let gear = 0;
-  while (gear < UPSHIFT_MPS.length && speed > UPSHIFT_MPS[gear]!) gear++;
-  const ratio = PULSE_HZ_PER_MPS[gear]!;
-  const scale = Math.max(0.65, Math.min(1.12, Math.sqrt(1400 / mass)));
-  return scale * Math.min(200, 28 + load * 12 + pace * ratio);
-}
-
 export function createMotorSound(audio: Output) {
   const engine = layer(audio, 'car-engine', true);
   const tyres = layer(audio, 'car-tyres');
@@ -139,7 +130,7 @@ export function createMotorSound(audio: Output) {
     if (wait > 0) return;
     wait = UPDATE_S;
     const pace = Math.abs(speed);
-    const load = speed * throttle >= 0 ? Math.abs(throttle) : 0;
+    const load = engineLoad(speed, throttle);
     if (!electric)
       engine(
         {

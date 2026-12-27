@@ -33,7 +33,8 @@ export const MODEL_ROWS = 2 * MAX_CAR_MODELS;
  * in w; `look`: CarBatch look; `dent`: CarBatch dent; `lean`: pitch, roll, heave, and what the
  * drawer wants to say (share of a cross-fade, strength of the box shadow); `who`: seed, somebody
  * drives, row of the model, angle of the door, rad: + the door alone, − the car without it, 0 shut;
- * `door`: hinge, rear edge, sill and rake of the door (car-doors.ts). A closed door uses w for seat travel.
+ * `door`: hinge, rear edge, sill and rake of the door (car-doors.ts). When shut, xy are signed km/h and
+ * normalised revs or EV load, w is the driver seat adjustment.
  */
 export const CAR_TEXEL = {
   xAxis: 0,

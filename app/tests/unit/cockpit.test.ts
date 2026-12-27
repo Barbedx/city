@@ -1,7 +1,12 @@
 import { expect, test } from 'bun:test';
 import { Vector3, Matrix } from '@babylonjs/core/Maths/math.vector';
 import type { TargetCamera } from '@babylonjs/core/Cameras/targetCamera';
-import type { Mesh } from '@babylonjs/core/Meshes/mesh';
+import { NullEngine } from '@babylonjs/core/Engines/nullEngine';
+import { Scene } from '@babylonjs/core/scene';
+import { createCarBodies } from '../../src/drive/car-bodies';
+import { setCarRenderer } from '../../src/traffic/car-renderer';
+import { createCarLists } from '../../src/render/cars/car-lists';
+import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { createChaseCamera } from '../../src/drive/chase-camera';
 import { createCockpit } from '../../src/drive/cockpit';
 import { driverSeat, routeBusModel } from '../../src/bus/seats';
@@ -36,18 +41,20 @@ test('the fourth view is fitted per car and gives the body back on exit or a cam
     expect(chase.view).toBe(view);
   }
   const saved = chase.snapshot();
-  expect(body.cockpit).toBe(true);
+  expect(body.cockpit).toBeDefined();
   chase.apply(camera, 0.01, 0, 0, 0, 0, 0);
   expect(position.x).toBeCloseTo(-CAR_CABINS.jetta!.x, 4);
+  chase.apply(camera, 0.01, 0, 0, 0, 0, 0, -4, -1);
+  expect(body.cockpit).toEqual({ speed: -4, throttle: -1 });
   chase.cycle();
   expect(chase.view).toBe('close');
-  expect(body.cockpit).toBe(false);
+  expect(body.cockpit).toBeUndefined();
   chase.apply(camera, 0.01, 0, 0, 0, 0, 0);
   expect(position.z).toBeGreaterThan(5);
   chase.restore(saved);
-  expect(body.cockpit).toBe(true);
+  expect(body.cockpit).toBeDefined();
   chase.leave();
-  expect(body.cockpit).toBe(false);
+  expect(body.cockpit).toBeUndefined();
   chase.fit(size, createCockpit(mesh, 'unknown'));
   expect(chase.view).toBe('close');
   chase.restore(saved);
@@ -114,5 +121,49 @@ test('headwear and props clear the eye without changing the saved outfit or hidi
     expect(inside).not.toContain(look.hat);
     expect(inside.every(part => outside.includes(part))).toBe(true);
     expect(outfitOf(look, service).parts).toEqual(outside);
+  }
+});
+
+test('steering and camera read this frame even if the car was drawn in the last render pass', () => {
+  const engine = new NullEngine(),
+    scene = new Scene(engine);
+  try {
+    const mesh = new Mesh('driver', scene);
+    const cars = createCarLists(),
+      bodies = createCarBodies(scene);
+    setCarRenderer(scene, cars);
+    bodies.adopt(
+      mesh,
+      {
+        kind: 'sedan',
+        length: 4.667,
+        height: 1.45,
+        width: 1.82,
+        wheelRadius: 0.31,
+        wheelbase: 2.65,
+      },
+      0,
+      'jetta',
+    );
+    const body = cars.bodyOf!(mesh)!;
+    const { camera } = fixture();
+    const view = createCockpit(mesh, body.model, body)!;
+    view.select(true);
+    for (const z of [1, 0.81, 0.62, 0.75]) {
+      mesh.computeWorldMatrix(true);
+      bodies.setPose(mesh, 0, 0, z, 0, 0, 1 / 60);
+      view.apply(camera, 1 / 60);
+      expect(mesh.getWorldMatrix().m[14]).toBeCloseTo(z, 5);
+      let count = 0;
+      cars.forEachDriver!(camera.position, (_id, frame, cab) => {
+        const eye = Vector3.TransformCoordinates(new Vector3(-cab.x, cab.eye, cab.z), frame);
+        expect(Vector3.Distance(camera.position, eye)).toBeLessThan(0.0001);
+        count++;
+      });
+      expect(count).toBe(1);
+    }
+  } finally {
+    scene.dispose();
+    engine.dispose();
   }
 });

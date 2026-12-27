@@ -72,6 +72,9 @@ export interface RowExtra {
   door?: CarDoor | null;
   swing?: number;
   seatTravel?: number;
+  /** With doors closed the spare hinge coordinates carry the gauges. */
+  speedKmh?: number;
+  dial?: number;
 }
 
 /**
@@ -113,8 +116,8 @@ export function pushRow(
   const { door } = extra;
   data[who + 3] = door ? (extra.swing ?? 0) : 0;
   const edges = o + CAR_TEXEL.door * 4;
-  data[edges] = door?.hinge ?? 0;
-  data[edges + 1] = door?.end ?? 0;
+  data[edges] = door?.hinge ?? extra.speedKmh ?? 0;
+  data[edges + 1] = door?.end ?? extra.dial ?? 0;
   data[edges + 2] = door?.sill ?? 0;
   // Encode the hinge axis with the rake so the instance row stays the same size.
   data[edges + 3] =

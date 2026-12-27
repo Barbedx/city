@@ -1,7 +1,16 @@
 // Share the existing vehicle atlas. A vertical margin of the number-plate sheet holds
 // the cockpit panels and upholstery, so there is no new layer, sampler or network request.
+import { DIAL_LIMIT_KMH } from '../../drive/engine-speed';
+
 export const PANEL_SHARE = 1 / 8;
-export const PANEL_ROWS = 5;
+export const PANEL_ROWS = 6;
+export const DIAL_START = Math.PI * 0.77;
+export const DIAL_TRAVEL = Math.PI * 1.46;
+export const DIAL_MAX_RPM = 8000;
+// Distance per painted pixel after insetting the panel UVs.
+export const CLUSTER_WIDTH_M = 0.285;
+export const TICK_M = CLUSTER_WIDTH_M / (256 * 0.98);
+export const STRIP_LIMIT_KMH = 160;
 const PAPER = '#e8e4d7';
 const INK = '#1a2025';
 type Pen = OffscreenCanvasRenderingContext2D;
@@ -11,7 +20,7 @@ function label(p: Pen, txt: string, x: number, y: number, px: number, ink = PAPE
   p.font = '600 ' + px + 'px Arial, sans-serif';
   p.fillText(txt, x, y);
 }
-function dial(p: Pen, x: number, max: number, step: number) {
+function dial(p: Pen, x: number, max: number, step: number, unit?: string) {
   p.save();
   p.translate(x, 54);
   for (const [r, fill] of [
@@ -25,7 +34,7 @@ function dial(p: Pen, x: number, max: number, step: number) {
     p.fill();
   }
   for (let i = 0; i <= max; i += step / 4) {
-    const a = Math.PI * (0.77 + (1.46 * i) / max),
+    const a = DIAL_START + (DIAL_TRAVEL * i) / max,
       s = Math.sin(a),
       c = Math.cos(a);
     const bold = i % step === 0;
@@ -37,15 +46,16 @@ function dial(p: Pen, x: number, max: number, step: number) {
     p.stroke();
     if (bold) label(p, String(i), 29 * c, 29 * s, 8);
   }
-  label(p, max < 10 ? '×1000' : 'км/год', 0, 17, 7);
+  label(p, unit ?? (max < 10 ? '×1000' : 'км/год'), 0, 17, 7);
   p.restore();
 }
-function cluster(p: Pen) {
-  dial(p, 57, 8, 1);
-  dial(p, 199, 200, 20);
+function cluster(p: Pen, ev = false) {
+  if (ev) dial(p, 57, 100, 20, 'ТЯГА %');
+  else dial(p, 57, DIAL_MAX_RPM / 1000, 1);
+  dial(p, 199, DIAL_LIMIT_KMH, 20);
   p.fillStyle = '#192e3c';
   p.fillRect(108, 20, 40, 67);
-  label(p, 'D', 128, 32, 14);
+  for (let i = 0; i < 3; i++) label(p, 'RND'[i]!, 116 + 12 * i, 33, 12);
   label(p, 'ОХТИРКА', 128, 71, 7, '#c9efeb');
   p.fillStyle = '#73ccd6';
   p.fillRect(112, 51, 32, 2);
@@ -113,8 +123,7 @@ function electric(p: Pen) {
     p.stroke();
   }
   label(p, 'ГОТОВО', 128, 18, 14, color);
-  label(p, 'D', 27, 28, 21);
-  label(p, 'км/год', 217, 62, 13);
+  label(p, 'EV', 31, 28, 17);
   p.fillStyle = '#6ecf9e';
   p.fillRect(16, 87, 39, 5);
 }
@@ -150,7 +159,7 @@ export function instruments(p: Pen) {
   const { width: w, height: h } = p.canvas;
   p.translate(w * (1 - PANEL_SHARE), 0);
   p.scale((w * PANEL_SHARE) / 256, h / PANEL_ROWS / 108);
-  for (const paint of [cluster, strip, radio, electric, cloth]) {
+  for (const paint of [cluster, strip, radio, electric, (p: Pen) => cluster(p, true), cloth]) {
     p.fillStyle = '#11161b';
     p.fillRect(0, 0, 256, 108);
     paint(p);

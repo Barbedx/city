@@ -1,3 +1,4 @@
+import { cluster } from './cabin-cluster';
 import {
   COLUMN_TILT_RAD,
   RIM_M,
@@ -111,10 +112,7 @@ export function dashboard(mesh: Fittings, c: CarCabin, model: string, lean: bool
   vent(-half + 0.086, top - 0.044, 0.118);
   vent(-0.069, top - 0.046, 0.119);
   vent(0.069, top - 0.046, 0.119);
-  const dials = top - 0.057;
-  box(BLACK, -x, dials - 0.009, edge + 0.022, 0.312, 0.149, 0.073);
-  box(TOP, -x, dials + 0.074, edge + 0.012, 0.323, 0.026, 0.148);
-  mesh.panel(classic ? 1 : 0, -x, dials, edge + 0.06, 0.285, 0.119);
+  cluster(mesh, c, lean);
   box(TOP, 0, top - 0.259, edge + 0.035, 0.273, 0.348, 0.115);
   box(BLACK, 0, top - 0.157, edge + 0.097, 0.237, 0.113, 0.028);
   mesh.panel(electric ? 3 : 2, 0, top - 0.157, edge + 0.112, 0.222, 0.098);

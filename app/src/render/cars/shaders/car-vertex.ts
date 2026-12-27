@@ -8,7 +8,14 @@ import {
   WHEEL_TURN_LIMIT,
   STEER_RATIO,
 } from '../../../traffic/car-cabin';
-import { PANEL_SHARE } from '../cabin-instruments';
+import { DIAL_LIMIT_KMH, GEAR_IDLE_MPS } from '../../../drive/engine-speed';
+import {
+  DIAL_START,
+  DIAL_TRAVEL,
+  TICK_M,
+  STRIP_LIMIT_KMH,
+  PANEL_SHARE,
+} from '../cabin-instruments';
 import { PART_CLASS } from '../../../traffic/car-parts';
 import { FRAME_GLSL } from '../../light/frame-block';
 import { SKY_GLSL } from '../../light/light-glsl';
@@ -146,6 +153,20 @@ void main() {
   if ((code & ${DRIVER_SEAT}) != 0 && who.w == 0.0) {
     p.yz += vec2(${RAIL_RISE}, -${RAIL_REACH}) * rowTexel(row,${CAR_TEXEL.door}).w;
   }
+  if (part == ${PART_CLASS.panel} && (code & ${PLAIN_TINT}) != 0) {
+    // When the door is shut the hinge slots hold signed km/h and load or revs.
+    vec2 dials = who.w == 0.0 ? rowTexel(row,${CAR_TEXEL.door}).xy : vec2(0.0);
+    float band = aUv.x * 4.0;
+    if (band < 2.0) {
+      vec2 pivot = vec2(fract(band)*2.0-1.0, aUv.y*2.0);
+      float t = band < 1.0 ? dials.y : abs(dials.x) / ${DIAL_LIMIT_KMH}.0;
+      p.xy = pivot + turned(p.xy-pivot, ${DIAL_START} + ${DIAL_TRAVEL}*clamp(t,0.0,1.0));
+    } else if (band < 3.0) {
+      p.x += min(1.0,abs(dials.x)/${STRIP_LIMIT_KMH}.0)*${172 * TICK_M};
+    } else if (abs(dials.x) > 0.5) {
+      if (abs(dials.x) > ${GEAR_IDLE_MPS * 3.6}) p.x += sign(dials.x)*${12 * TICK_M};
+    }
+  }
   if (part == ${PART_CLASS.column}) {
     // The pivot needs only two coordinates: the rim turns in its own inclined plane.
     vec2 up = vec2(${Math.cos(COLUMN_TILT_RAD).toFixed(7)}, -${Math.sin(COLUMN_TILT_RAD).toFixed(7)});
@@ -226,6 +247,8 @@ void main() {
     vec4 all = uPlates;
     all.z *= ${1 - PANEL_SHARE};
     vPicture.xyz = vec3(all.xy + (cell + clamp(aUv, 0.01, 0.99)) / vec2(${PLATE_COLUMNS}.0, ${PLATE_ROWS}.0) * all.zw, uPlateLayer);
+  } else if (part == ${PART_CLASS.panel} && plain) {
+    vPicture.z = -1.0;
   } else if (part == ${PART_CLASS.panel} || part == ${PART_CLASS.cloth}) {
     if (part == ${PART_CLASS.cloth}) vPlace.w = ${PART_CLASS.interior}.0;
     vec2 uv = vec2(${1 - PANEL_SHARE} + aUv.x*${PANEL_SHARE}, aUv.y);

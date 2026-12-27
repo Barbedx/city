@@ -4,6 +4,7 @@
 import { CAR_FLOATS, DENT_OFFSET, LOOK_OFFSET } from '../../traffic/car-instances';
 import { doorOf } from '../../traffic/car-doors';
 import { CAR_DIMENSIONS } from '../../traffic/car-model';
+import { setDials } from './cabin-dials';
 import type { CarBody } from '../../traffic/car-renderer';
 import type { CityContext, CityLayer, SunView } from '../city/city-layer';
 import { FRAME } from '../light/frame-block';
@@ -102,7 +103,7 @@ export function createCarLayer(context: CityContext, options: CarLayerOptions): 
   const bodyData = new Float32Array(CAR_FLOATS);
   const mapMiddle = [NaN, NaN];
   let view!: CullView;
-  let cockpit = false;
+  let cockpit: CarBody['cockpit'];
   let lastFrame = 0;
   let zoom = 1;
   let nearest = Infinity;
@@ -192,7 +193,9 @@ export function createCarLayer(context: CityContext, options: CarLayerOptions): 
     if (cockpit || occupied) {
       const nearest = model.levels[0]!;
       extra.clearsAtlas = nearest.solid === nearest.count;
+      setDials(extra, model.id, size.kind, cockpit ?? passenger!);
       push(riding, model, nearest, 1, size, data, at, lean);
+      extra.speedKmh = extra.dial = 0;
       return;
     }
     chooseLevel(model.starts, looks / stats.detail, choice);
@@ -225,7 +228,7 @@ export function createCarLayer(context: CityContext, options: CarLayerOptions): 
   };
 
   function forEach(visit: Visit): void {
-    cockpit = false;
+    cockpit = undefined;
     extra.seatTravel = 0;
     for (const { spec, data, count } of lists.lists) {
       const model = stock.find(spec.id);
@@ -235,7 +238,7 @@ export function createCarLayer(context: CityContext, options: CarLayerOptions): 
       const { mesh, look, dent, size, model: id } = body;
       const model = stock.find(id);
       if (!model || !mesh.isEnabled()) continue;
-      cockpit = !!body.cockpit;
+      cockpit = body.cockpit;
       extra.seatTravel = body.seatTravel ?? 0;
       bodyData.set(mesh.computeWorldMatrix().m);
       bodyData.set(look, LOOK_OFFSET);

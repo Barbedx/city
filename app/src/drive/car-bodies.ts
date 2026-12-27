@@ -118,6 +118,10 @@ export function createCarBodies(scene: Scene): CarBodies {
       mesh.rotation.x = 0;
       mesh.rotation.z = 0;
       mesh.rotation.y = yaw;
+      // The driver and eye read the pose before scene.render increments
+      // the render ID. Invalidate the previous pass without a matrix rebuild
+      // for an unseen mesh.
+      if (hollow) mesh.markAsDirty();
       const rig = rigs.get(mesh);
       if (!rig) return;
       rig.motion.step(x, z, yaw, elapsedS ?? scene.getEngine().getDeltaTime() / 1000, wheels);

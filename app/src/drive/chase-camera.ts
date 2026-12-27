@@ -70,6 +70,7 @@ export interface ChaseCamera {
     yaw: number,
     drift: number,
     speedMps?: number,
+    throttle?: number,
   ): void;
   /** The next frame starts behind the car instead of gliding there. */
   reset(): void;
@@ -155,9 +156,9 @@ export function createChaseCamera(
       extraLength = Math.max(0, size.length - SEDAN_LENGTH_M);
       extraHeight = Math.max(0, size.height - SEDAN_HEIGHT_M);
     },
-    apply(camera, dt, x, y, z, yaw, drift, speedMps = 0) {
+    apply(camera, dt, x, y, z, yaw, drift, speedMps = 0, throttle = 0) {
       if (view === 'cockpit' && cockpit) {
-        cockpit.apply(camera, dt);
+        cockpit.apply(camera, dt, speedMps, throttle);
         return;
       }
       const wantTurn = -drift * DRIFT_VIEW_SHARE;

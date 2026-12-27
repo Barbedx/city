@@ -127,7 +127,7 @@ export function createBusDrivers(rows: CrowdRowPool) {
       visit((id, root, kind, steer, doors) => {
         const distance = Vector3.Distance(root.position, eye);
         if (distance <= VIEW_M && root.isEnabled())
-          show(id, root.computeWorldMatrix(), kind, steer, distance, doors, false);
+          show(id, root.computeWorldMatrix(true), kind, steer, distance, doors, false);
       });
       cars?.(eye, (id, world, kind, steer, officer) => {
         world.getTranslationToRef(at);
