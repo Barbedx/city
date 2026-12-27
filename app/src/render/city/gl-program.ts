@@ -21,37 +21,56 @@ const HEADER = '#version 300 es\n';
 const withDefines = (source: string, defines: readonly string[]): string =>
   source.replace(HEADER, HEADER + defines.map(name => `#define ${name}\n`).join(''));
 
-export function createProgram(
+function startLink(
   gl: WebGL2RenderingContext,
-  { name, vertex, fragment, defines = [], units = {} }: ProgramSource,
-  onLinked: (program: WebGLProgram) => void = () => {},
-): GlProgram {
+  { name, vertex, fragment, defines = [] }: ProgramSource,
+) {
   const parallel = gl.getExtension('KHR_parallel_shader_compile');
   const program = gl.createProgram();
-  const shaders = [
-    [gl.VERTEX_SHADER, vertex],
-    [gl.FRAGMENT_SHADER, fragment],
-  ].map(([type, source]) => {
-    const shader = gl.createShader(type as number)!;
-    gl.shaderSource(shader, withDefines(source as string, defines));
+  const shaders = (
+    [
+      [gl.VERTEX_SHADER, vertex],
+      [gl.FRAGMENT_SHADER, fragment],
+    ] as const
+  ).map(([type, source]) => {
+    const shader = gl.createShader(type)!;
+    gl.shaderSource(shader, withDefines(source, defines));
     gl.compileShader(shader);
     gl.attachShader(program, shader);
     return shader;
   });
   gl.linkProgram(program);
+  return {
+    program,
+    complete: (): boolean =>
+      !parallel || gl.getProgramParameter(program, parallel.COMPLETION_STATUS_KHR),
+    check(): void {
+      try {
+        if (gl.getProgramParameter(program, gl.LINK_STATUS)) return;
+        const log = shaders.map(s => gl.getShaderInfoLog(s) ?? '').join('\n');
+        throw new Error(`Shader «${name}»: ${log}${gl.getProgramInfoLog(program) ?? ''}`);
+      } finally {
+        for (const shader of shaders) gl.deleteShader(shader);
+      }
+    },
+  };
+}
+
+export function createProgram(
+  gl: WebGL2RenderingContext,
+  source: ProgramSource,
+  onLinked: (program: WebGLProgram) => void = () => {},
+): GlProgram {
+  const { program, check, complete } = startLink(gl, source);
+  const { units = {} } = source;
   const places = new Map<string, WebGLUniformLocation | null>();
   let linked = false;
   return {
     program,
     ready() {
       if (linked) return true;
-      if (parallel && !gl.getProgramParameter(program, parallel.COMPLETION_STATUS_KHR))
-        return false;
-      if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
-        const log = shaders.map(s => gl.getShaderInfoLog(s) ?? '').join('\n');
-        throw new Error(`Shader «${name}»: ${log}${gl.getProgramInfoLog(program) ?? ''}`);
-      }
-      for (const shader of shaders) gl.deleteShader(shader);
+      if (!complete()) return false;
+      check();
       linked = true;
       gl.useProgram(program);
       for (const [sampler, unit] of Object.entries(units))
@@ -80,6 +99,21 @@ export function resetUnpacking(gl: WebGL2RenderingContext): void {
   gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
 }
 
+const RELEASE_POLL_MS = 16;
+const RELEASE_LIMIT_MS = 2_000;
+
+// Synchronous LINK_STATUS can return before Chrome finishes its queued KHR query. Deleting
+// the program in between leaves that query reading a dead handle. Only cleanup has to wait.
+function releaseBake(gl: WebGL2RenderingContext, link: ReturnType<typeof startLink>): void {
+  const until = performance.now() + RELEASE_LIMIT_MS;
+  const release = (): void => {
+    if (gl.isContextLost()) return;
+    if (link.complete() || performance.now() >= until) gl.deleteProgram(link.program);
+    else setTimeout(release, RELEASE_POLL_MS);
+  };
+  release();
+}
+
 /** Draws one triangle over a whole texture, now; for baking while the game loads. */
 export function runFullscreen(
   gl: WebGL2RenderingContext,
@@ -87,24 +121,28 @@ export function runFullscreen(
   { target, width, height }: { target: WebGLTexture; width: number; height: number },
   setup: (program: WebGLProgram) => void,
 ): void {
-  const { program } = createProgram(gl, { name: 'bake', vertex: FULLSCREEN_VERTEX, fragment });
-  if (!gl.getProgramParameter(program, gl.LINK_STATUS))
-    throw new Error(`Bake: ${gl.getProgramInfoLog(program)}`);
+  const link = startLink(gl, { name: 'bake', vertex: FULLSCREEN_VERTEX, fragment });
+  const { program } = link;
   const frame = gl.createFramebuffer();
   const vertices = gl.createVertexArray();
-  gl.bindFramebuffer(gl.FRAMEBUFFER, frame);
-  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, target, 0);
-  gl.viewport(0, 0, width, height);
-  for (const state of [gl.DEPTH_TEST, gl.BLEND, gl.CULL_FACE, gl.SCISSOR_TEST, gl.STENCIL_TEST])
-    gl.disable(state);
-  gl.colorMask(true, true, true, true);
-  gl.useProgram(program);
-  setup(program);
-  gl.bindVertexArray(vertices);
-  gl.drawArrays(gl.TRIANGLES, 0, 3);
-  gl.bindVertexArray(null);
-  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-  gl.deleteVertexArray(vertices);
-  gl.deleteFramebuffer(frame);
-  gl.deleteProgram(program);
+  try {
+    link.check();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, frame);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, target, 0);
+    gl.viewport(0, 0, width, height);
+    for (const state of [gl.DEPTH_TEST, gl.BLEND, gl.CULL_FACE, gl.SCISSOR_TEST, gl.STENCIL_TEST])
+      gl.disable(state);
+    gl.colorMask(true, true, true, true);
+    gl.useProgram(program);
+    setup(program);
+    gl.bindVertexArray(vertices);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+  } finally {
+    gl.bindVertexArray(null);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.useProgram(null);
+    gl.deleteVertexArray(vertices);
+    gl.deleteFramebuffer(frame);
+    releaseBake(gl, link);
+  }
 }

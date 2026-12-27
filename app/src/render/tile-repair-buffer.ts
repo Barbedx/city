@@ -74,6 +74,7 @@ export function glbRepairParts(glb: ArrayBuffer): RepairPart[] {
       const indices = indexView(primitive.indices);
       if (!positions || !normals || !indices) continue;
       parts.push({
+        name: node.name,
         material,
         positions,
         normals,

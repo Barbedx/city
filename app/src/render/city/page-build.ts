@@ -24,6 +24,7 @@ import { packProps } from './page-prop-pack';
 import { propBuffers } from './page-props';
 import { readTile, type SourcePart } from './page-source';
 import { planThings } from './page-things';
+import { pitchVillageRoofs } from './village-roofs';
 import { addWallCoordinates } from './wall-coordinates';
 import { prepareWater, tileHeights, type TileHeights } from './water/water-parts';
 
@@ -55,13 +56,18 @@ export async function buildPage(
 ): Promise<BuiltPage> {
   const read = repairLandmarks(readTile(repairTileBuffer(await decodeMeshoptGlb(file, decoder))));
   const groundAt = groundUnder(read, options.bounds);
-  const parts = withoutParkedCars(read.parts, groundAt).map(addWallCoordinates);
-  markRibbons(parts, material => bucketOf(material) === BUCKET.solid);
-  const terrain = parts.filter(({ material }) => isGround(material) && groundLevel(material) === 0);
+  const houses = withoutParkedCars(read.parts, groundAt);
+  pitchVillageRoofs(houses);
+  const source = houses.map(addWallCoordinates);
+  markRibbons(source, material => bucketOf(material) === BUCKET.solid);
+  const terrain = source.filter(
+    ({ material }) => isGround(material) && groundLevel(material) === 0,
+  );
   prepareWater(
-    parts.filter(({ material }) => isWater(material)),
+    source.filter(({ material }) => isWater(material)),
     terrain,
   );
+  const parts = source.filter(part => part.indices.length > 0);
   const props = findPageProps(options.variant === 'near' ? parts : [], groundAt);
   const packed = packPage({ ...read, parts }, planThings(parts, props), options, groundAt);
   const water = waterTriangles(pick(parts, isWater));
