@@ -1,4 +1,5 @@
 import type { TouchStickState } from '../input/player-input';
+import { setTouchAction } from './touch-actions';
 import { bindHold, type HoldBinding } from './touch-hold';
 import { createTouchStickView } from './touch-stick-view';
 import { installTouchGestureGuards } from './touch-guards';
@@ -15,14 +16,6 @@ export { FLY_TOUCH_HINT_TEXT } from './touch-fly-hint';
 
 export type TouchMode = 'auto' | 'on' | 'off';
 type CameraMode = 'first' | 'third' | 'orbit' | 'close' | 'wide';
-
-const CAMERA_LABEL: Record<CameraMode, string> = {
-  first: '1\u2011а',
-  third: '3\u2011я',
-  orbit: 'орб',
-  close: 'ззаду',
-  wide: 'далі',
-};
 
 export interface TouchControls {
   /** Show/hide the on-screen controls at runtime (auto = only on coarse pointers). */
@@ -111,16 +104,17 @@ export function createTouchControls(options: TouchControlOptions): TouchControls
     flyCluster.endHolds();
   };
 
-  const jump = button('Стрибок', options.onJump);
+  const jump = button('jump', options.onJump);
   jump.style.gridArea = 'main';
-  const cameraButton = button('', () => {
+  const cameraButton = button('first', () => {
     options.onView();
     refreshCamera();
   });
   cameraButton.style.gridArea = 'camera';
 
   const refreshCamera = (): void => {
-    cameraButton.textContent = `Вид: ${CAMERA_LABEL[options.getCameraMode?.() ?? 'first']}`;
+    const view = options.getCameraMode?.() ?? 'first';
+    setTouchAction(cameraButton, driving && view === 'orbit' ? 'carOrbit' : view);
   };
   refreshCamera();
 
@@ -131,13 +125,13 @@ export function createTouchControls(options: TouchControlOptions): TouchControls
   buttons.append(jump, cameraButton);
 
   // A phone has no G key: the car door is beside the jump button and takes its place in a car.
-  const vehicle = options.onVehicle ? button('Сісти', () => options.onVehicle?.()) : null;
+  const vehicle = options.onVehicle ? button('enter', () => options.onVehicle?.()) : null;
   if (vehicle) {
     vehicle.hidden = true;
     buttons.append(vehicle);
   }
 
-  const emotes = options.onEmotes ? button('Рухи', () => options.onEmotes?.()) : null;
+  const emotes = options.onEmotes ? button('moves', () => options.onEmotes?.()) : null;
   if (emotes) {
     emotes.style.gridArea = 'moves';
     emotes.title = 'Показати рух (E)';
@@ -150,11 +144,9 @@ export function createTouchControls(options: TouchControlOptions): TouchControls
 
   if (options.onSprint) {
     const onSprint = options.onSprint;
-    sprintButton = button('Нітро / Біг', () => undefined);
+    sprintButton = button('run');
     const sprint = sprintButton;
-    sprint.onclick = null;
     sprint.style.gridArea = 'sprint';
-    sprint.setAttribute('aria-pressed', 'false');
     trackHold(sprint, onSprint, down => paintHoldButton(sprint, down));
     buttons.append(sprint);
   }
@@ -164,10 +156,8 @@ export function createTouchControls(options: TouchControlOptions): TouchControls
   let driftButton: HTMLButtonElement | null = null;
   let driftHold: HoldBinding | null = null;
   if (options.onDrift) {
-    const drift = button('Дрифт', () => undefined);
-    drift.onclick = null;
+    const drift = button('drift');
     drift.style.gridArea = 'side';
-    drift.setAttribute('aria-pressed', 'false');
     driftHold = trackHold(drift, options.onDrift, down => paintHoldButton(drift, down));
     driftButton = drift;
     buttons.append(drift);
@@ -191,7 +181,7 @@ export function createTouchControls(options: TouchControlOptions): TouchControls
     if (vehicle) {
       showButton(vehicle, driving || canEnter);
       vehicle.style.gridArea = driving ? 'main' : 'side';
-      vehicle.textContent = driving ? 'Вийти' : 'Сісти';
+      setTouchAction(vehicle, driving ? 'exit' : 'enter');
       vehicle.title = helicopter
         ? 'Вийти з гелікоптера (G)'
         : driving
@@ -200,11 +190,11 @@ export function createTouchControls(options: TouchControlOptions): TouchControls
     }
     if (driftButton) {
       showButton(driftButton, driving);
-      driftButton.textContent = helicopter ? 'Вгору' : 'Дрифт';
+      setTouchAction(driftButton, helicopter ? 'up' : 'drift');
       if (!driving) driftHold?.end();
     }
     if (sprintButton) {
-      sprintButton.textContent = helicopter ? 'Вниз' : driving ? 'Нітро' : 'Нітро / Біг';
+      setTouchAction(sprintButton, helicopter ? 'down' : driving ? 'nitro' : 'run');
     }
   };
   applyMode();

@@ -17,7 +17,7 @@ import { createDriving, type Driving } from './driving';
 import { createEconomy } from './economy';
 import { createEmotes } from './emotes';
 import { createGameDashboard } from './game-dashboard';
-import { createGameSettings } from './game-settings';
+import { createGameSettings, dropLaunchOption } from './game-settings';
 import { createCompassFeed } from './compass';
 import { createHoliday } from './holiday';
 import { createLaw } from './law';
@@ -79,6 +79,7 @@ export function installControls(
     },
     // A driver or a rower in any camera keeps signed throttle and steering.
     getVehicle: () => steers(s),
+    getBusPassenger: () => s.buses?.aboard() ?? false,
     getPlayerYaw: () => s.current?.yaw ?? s.input.getLook().yaw,
     onTouchStick: state => s.touchControls?.updateStick(state),
   });
@@ -91,6 +92,7 @@ export function installControls(
   mountHud(s.hudTop, 'top-right');
   s.hud = createHud({
     initialMinimal: params.minimal ?? undefined,
+    onMinimalChange: () => dropLaunchOption('minimal'),
     initialSpeedVisible: options.getDiag().speed,
     onHudHiddenChange: hidden => s.diagnostics?.setHudHidden(hidden),
     canToggleHud: () => !s.keyboardOwned(),

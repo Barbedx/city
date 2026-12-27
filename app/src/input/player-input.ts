@@ -28,6 +28,8 @@ export interface PlayerInputOptions {
   getCameraMode?: () => PlayerCameraMode;
   /** Live driving state of the local player; a driver keeps signed throttle and steering. */
   getVehicle?: () => boolean;
+  /** A bus rider also wants signed left/right, with Space to stand up. */
+  getBusPassenger?: () => boolean;
   carOrbit?: () => { look(dx: number, dy: number): void } | undefined;
   getPlayerYaw?: () => number;
   onTouchStick?: (state: TouchStickState | null) => void;
@@ -101,6 +103,8 @@ export function createPlayerInput(
   let stickY = 0;
   let stickOrigin: { x: number; y: number } | null = null;
   let touchJump = false;
+  // A passenger changes places on a press. It may fall wholly between walker ticks.
+  const seatTaps = new Set<string>();
   let rightPointer: number | null = null;
   let leftPointer: number | null = null;
   let previous: { x: number; y: number } | null = null;
@@ -122,6 +126,8 @@ export function createPlayerInput(
     if (rightPointer !== null && canvas.hasPointerCapture?.(rightPointer))
       canvas.releasePointerCapture(rightPointer);
     keys.clear();
+    seatTaps.clear();
+    spaceFromCar = false;
     stickX = 0;
     stickY = 0;
     stickOrigin = null;
@@ -150,10 +156,12 @@ export function createPlayerInput(
     if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code))
       e.preventDefault();
     keys.add(e.code);
+    if (!e.repeat && options.getBusPassenger?.()) seatTaps.add(e.code);
     if (e.code === 'KeyV' && !e.repeat) onViewToggle();
   };
   const keyup = (e: KeyboardEvent): void => {
     keys.delete(e.code);
+    if (e.code === 'Space') spaceFromCar = false;
   };
   const mouse = (e: MouseEvent): void => {
     if (blocked) return;
@@ -321,10 +329,19 @@ export function createPlayerInput(
   return {
     sampleInput(seq) {
       const k = keyboardInput(keys, seq, yaw, pitch);
+      const riding = options.getBusPassenger?.() ?? false;
+      if (seatTaps.size) {
+        if (riding) {
+          const tap = keyboardInput(seatTaps, seq, yaw, pitch);
+          k.strafe ||= tap.strafe;
+          k.buttons |= tap.buttons & BUTTON.JUMP;
+        }
+        seatTaps.clear();
+      }
       const space = keys.has('Space');
       const driving = options.getVehicle?.() ?? false;
       spaceFromCar = space && (driving || spaceFromCar);
-      if (spaceFromCar) k.buttons &= ~BUTTON.JUMP;
+      if (spaceFromCar && !riding) k.buttons &= ~BUTTON.JUMP;
       const [sx, sy] = clampStick(stickX, stickY);
       const forward = clamp(k.forward + sy, -1, 1);
       const strafe = clamp(k.strafe + sx, -1, 1);
@@ -345,7 +362,7 @@ export function createPlayerInput(
       // The on-screen hold adds to Shift: a driver gets nitro, a walker gets sprint.
       if (sprintHeld) k.buttons |= BUTTON.SPRINT;
       // Space jumps on foot and pulls the handbrake in a car.
-      if (handbrakeHeld || (driving && space)) k.buttons |= BUTTON.HANDBRAKE;
+      if (handbrakeHeld || (driving && !riding && space)) k.buttons |= BUTTON.HANDBRAKE;
       if (blocked) {
         k.forward = 0;
         k.strafe = 0;

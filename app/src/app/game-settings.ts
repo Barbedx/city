@@ -25,11 +25,14 @@ export interface GameSettingsDeps {
   carRadio: CarRadio;
 }
 
-/** The player has overruled `?time=`: a later restart must not bring it back. */
-function dropTimeOption(): void {
+/** Once the player changes a preference, the original link must not override
+ * their new choice on the next graphics restart. Keep unrelated options. */
+export function dropLaunchOption(
+  name: 'time' | 'quality' | 'camera' | 'minimal' | 'touch' | 'weather' | 'season',
+): void {
   const url = new URL(location.href);
-  if (!url.searchParams.has('time')) return;
-  url.searchParams.delete('time');
+  if (!url.searchParams.has(name)) return;
+  url.searchParams.delete(name);
   history.replaceState(history.state, '', url);
 }
 
@@ -71,6 +74,7 @@ export function createGameSettings(s: Session, deps: GameSettingsDeps): Settings
       set(value) {
         quality = value;
         stored.quality.set(value);
+        dropLaunchOption('quality');
         s.quality.set(value ?? s.autoQuality);
       },
     },
@@ -79,13 +83,14 @@ export function createGameSettings(s: Session, deps: GameSettingsDeps): Settings
       set(value) {
         stored.time.set(value);
         s.timeChoice = value;
-        dropTimeOption();
+        dropLaunchOption('time');
       },
     },
     weather: {
       get: () => weatherNow.choice,
       set(value) {
         stored.weather.set(value);
+        dropLaunchOption('weather');
         weatherNow.choice = value;
       },
     },
@@ -93,6 +98,7 @@ export function createGameSettings(s: Session, deps: GameSettingsDeps): Settings
       get: () => seasonNow.choice,
       set(value) {
         stored.season.set(value);
+        dropLaunchOption('season');
         seasonNow.choice = value;
         season();
       },
@@ -101,6 +107,7 @@ export function createGameSettings(s: Session, deps: GameSettingsDeps): Settings
       get: () => s.playerCamera.mode,
       set(mode) {
         stored.camera.set(mode);
+        dropLaunchOption('camera');
         deps.setCamera(mode);
       },
     },
@@ -113,7 +120,14 @@ export function createGameSettings(s: Session, deps: GameSettingsDeps): Settings
     radio: live(stored.radio, deps.carRadio.applyPreferences),
     radioVolume: { get: () => deps.carRadio.volume, set: deps.carRadio.setVolume },
     stationName: stored.stationName,
-    touch: { get: deps.getTouch, set: live(stored.touch, deps.setTouch).set },
+    touch: {
+      get: deps.getTouch,
+      set(value) {
+        stored.touch.set(value);
+        dropLaunchOption('touch');
+        deps.setTouch(value);
+      },
+    },
     mouseSpeed: live(stored.mouseSpeed, applyDisplay),
     invertY: live(stored.invertY, applyDisplay),
     stunts: live(stored.stunts, applyDisplay),

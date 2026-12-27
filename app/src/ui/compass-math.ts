@@ -5,7 +5,52 @@ export interface Screen {
   height: number;
   /** Vertical field of view, rad. */
   fov: number;
+  subject?: ScreenBounds;
   minimap?: Pick<DOMRect, 'left' | 'top' | 'bottom' | 'width'> | null;
+}
+
+interface ScreenBounds {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+}
+
+/** Project the eight corners of the vehicle or walker with the same view as the markers.
+ * The view is camera-relative and already includes the orbit and zoom. */
+export function projectBounds(
+  pose: { x: number; y: number; z: number; yaw: number },
+  size: { length: number; width: number; height: number },
+  screen: Screen,
+  view: ArrayLike<number>,
+  forward: number,
+): ScreenBounds | undefined {
+  const scale = screen.height / (2 * Math.tan(screen.fov / 2));
+  const sin = Math.sin(pose.yaw),
+    cos = Math.cos(pose.yaw);
+  let left = Infinity,
+    top = Infinity,
+    right = -Infinity,
+    bottom = -Infinity;
+  for (let corner = 0; corner < 8; corner++) {
+    const side = corner & 1 ? size.width / 2 : -size.width / 2;
+    const back = corner & 2 ? size.length / 2 : -size.length / 2;
+    const x = pose.x + side * cos + back * sin;
+    const z = pose.z - side * sin + back * cos;
+    const y = pose.y + (corner & 4 ? size.height : 0);
+    const depth = forward * (view[2]! * x + view[6]! * y + view[10]! * z + view[14]!);
+    if (depth <= 0) continue;
+    const u =
+      screen.width / 2 + ((view[0]! * x + view[4]! * y + view[8]! * z + view[12]!) * scale) / depth;
+    const v =
+      screen.height / 2 -
+      ((view[1]! * x + view[5]! * y + view[9]! * z + view[13]!) * scale) / depth;
+    left = Math.min(left, u);
+    right = Math.max(right, u);
+    top = Math.min(top, v);
+    bottom = Math.max(bottom, v);
+  }
+  return left <= right ? { left, top, right, bottom } : undefined;
 }
 
 /** A target in the camera's own axes, m: right of the view, above it, ahead of the lens. */
@@ -68,45 +113,78 @@ function clearOfPanels(x: number, y: number, { width, height }: Screen): number 
 }
 
 /** Two markers closer than this cover each other, px. */
-export const GAP = { x: 108, y: 46 } as const;
+export const GAP = { x: 136, y: 46 } as const;
 
-/**
- * Moves later markers off earlier ones: along the edge they stand on, or upwards when in view.
- * The list is in order of importance.
- */
+const LABEL_PAD_PX = 8;
+const marginFor = (m: Placed) => Math.max(MARGIN.side, (m.halfWidth ?? 0) + LABEL_PAD_PX);
+const touchesSubject = (x: number, y: number, subject: ScreenBounds, side: number): boolean =>
+  x > subject.left - side &&
+  x < subject.right + side &&
+  y > subject.top - GAP.y / 2 &&
+  y < subject.bottom + GAP.y / 2;
+
+function fits(
+  x: number,
+  y: number,
+  screen: Screen,
+  placed: readonly Placed[],
+  marker: Placed,
+): boolean {
+  const side = marginFor(marker);
+  const { width, height, minimap, subject } = screen;
+  if (x < side || x > width - side || y < MARGIN.top || y > height - MARGIN.bottom) return false;
+  if (clearOfPanels(x, y, screen) !== y || (subject && touchesSubject(x, y, subject, side)))
+    return false;
+  if (
+    minimap &&
+    minimap.width > 0 &&
+    x > minimap.left - side &&
+    y > minimap.top - GAP.y / 2 &&
+    y < minimap.bottom + GAP.y / 2
+  )
+    return false;
+  for (const other of placed)
+    if (
+      Math.abs(other.x - x) < (marker.halfWidth ?? GAP.x / 2) + (other.halfWidth ?? GAP.x / 2) &&
+      Math.abs(other.y - y) < GAP.y
+    )
+      return false;
+  return true;
+}
+
+/** In view, keep the target below its marker. At the edge, slide sideways
+ * along that edge. Omit a lower-priority marker if there is no clear slot. */
 export function spread<T extends Placed>(markers: readonly T[], screen: Screen): T[] {
   const done: T[] = [];
+  const { subject, minimap: map } = screen;
   for (const marker of markers) {
     const onSide =
       marker.edge && (marker.x <= MARGIN.side + 1 || marker.x >= screen.width - MARGIN.side - 1);
     let { x, y } = marker;
-    const halfWidth = marker.halfWidth ?? GAP.x / 2;
-    const keepOnScreen = (left: number) => {
-      const map = screen.minimap;
-      const right =
-        map && map.width > 0 && y > map.top - GAP.y / 2 && y < map.bottom + GAP.y / 2
-          ? map.left - Math.max(MARGIN.side, halfWidth + 8)
-          : screen.width - halfWidth - 4;
-      return Math.max(halfWidth + 4, Math.min(right, left));
-    };
-    x = keepOnScreen(x);
-    for (let step = 1; step <= markers.length * 2; step++) {
-      if (
-        !done.some(
-          o =>
-            Math.abs(o.x - x) < halfWidth + (o.halfWidth ?? GAP.x / 2) && Math.abs(o.y - y) < GAP.y,
-        )
-      )
-        break;
-      // Alternately further to one side and to the other.
-      const far = Math.ceil(step / 2) * (step % 2 ? 1 : -1);
-      if (onSide) {
-        y = marker.y + far * GAP.y;
-        x = keepOnScreen(marker.x);
-      } else if (marker.edge) x = keepOnScreen(marker.x + far * (halfWidth + GAP.x / 2));
-      else y = marker.y - step * GAP.y;
+    const side = marginFor(marker);
+    x = Math.max(side, Math.min(x, screen.width - side));
+    if (
+      map &&
+      map.width > 0 &&
+      x > map.left - side &&
+      y >= map.top - GAP.y / 2 &&
+      y <= map.bottom + GAP.y / 2
+    )
+      x = map.left - side;
+    if (subject && touchesSubject(x, y, subject, side)) {
+      if (!marker.edge || onSide) y = subject.top - GAP.y / 2;
+      else x = x < (subject.left + subject.right) / 2 ? subject.left - side : subject.right + side;
     }
-    done.push({ ...marker, x, y });
+    const horizontal = marker.edge && !onSide;
+    const slots = Math.ceil(horizontal ? screen.width / GAP.x : screen.height / GAP.y);
+    for (let i = 0; i <= (marker.edge ? 2 : 1) * slots; i++) {
+      const delta = marker.edge ? Math.ceil(i / 2) * (i % 2 ? 1 : -1) : -i;
+      const u = horizontal ? x + delta * GAP.x : x;
+      const v = horizontal ? y : y + delta * GAP.y;
+      if (!fits(u, v, screen, done, marker)) continue;
+      done.push({ ...marker, x: u, y: v });
+      break;
+    }
   }
   return done;
 }

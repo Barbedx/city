@@ -1,5 +1,6 @@
 // The fly-mode cluster: a row under the right thumb's resting spot. The left thumb keeps the floating stick and the right thumb
 // swipes the canvas to look; these held buttons are the extra fingers.
+import type { TouchAction } from './touch-actions';
 import { createTouchButton, paintHoldButton } from './touch-buttons';
 import { bindHold, type HoldBinding } from './touch-hold';
 
@@ -23,22 +24,18 @@ export function createTouchFlyCluster(options: TouchFlyClusterOptions): TouchFly
 
   const bindings: HoldBinding[] = [];
   const flyHoldButton = (
-    label: string,
+    label: TouchAction,
     onChange: ((down: boolean) => void) | undefined,
-    wide: boolean,
   ): HTMLButtonElement | null => {
     if (!onChange) return null;
-    const el = createTouchButton(label, () => undefined);
-    el.onclick = null;
-    el.setAttribute('aria-pressed', 'false');
-    if (wide) Object.assign(el.style, { width: '76px', borderRadius: '28px', fontSize: '11px' });
+    const el = createTouchButton(label);
     bindings.push(bindHold(el, onChange, down => paintHoldButton(el, down)));
     return el;
   };
   for (const flyButton of [
-    flyHoldButton('Вгору', options.onFlyUp, false),
-    flyHoldButton('Вниз', options.onFlyDown, false),
-    flyHoldButton('Прискорення', options.onFlyBoost, true),
+    flyHoldButton('up', options.onFlyUp),
+    flyHoldButton('down', options.onFlyDown),
+    flyHoldButton('boost', options.onFlyBoost),
   ])
     if (flyButton) element.append(flyButton);
 
