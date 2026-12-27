@@ -4,6 +4,7 @@ import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import type { Browser, Page } from 'playwright-core';
+import { checkPhoneCanvas } from './phone-canvas';
 import type { CityMode } from '../../src/app/params';
 import {
   buildClient,
@@ -189,6 +190,8 @@ for (const mode of MODES) {
     await page.close();
   });
 }
+
+test('leaves on dense phone screens keep the canvas opaque', () => checkPhoneCanvas(browser));
 
 test('on foot: walking, tab switch, HUD keys and the appearance editor', async () => {
   await inMode({ query: 'drive=0&quality=low&touch=0&radius=60' }, async page => {
