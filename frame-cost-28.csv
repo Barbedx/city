@@ -1,0 +1,37 @@
+build,run,scenario,render_width_px,render_height_px,quality,display_p50_ms,display_p95_ms,display_p99_ms,gpu_readback_draw_p50_ms,gpu_readback_draw_p95_ms,gpu_readback_draw_p99_ms
+f61c27c,a,"720p High, day",1280,720,high,16.7,16.7,16.8,11.6,15.3,15.9
+f61c27c,a,"720p High, night",1280,720,high,16.7,16.7,16.8,12.6,16.8,17.3
+f61c27c,a,"720p High, rain at dusk",1280,720,high,16.7,16.7,16.8,13.3,16.1,16.9
+f61c27c,a,"720p Medium, day",1280,720,medium,16.7,16.7,16.8,9.9,12.8,14.3
+f61c27c,a,"Phone viewport Low, day",1139,526,low,16.7,16.7,16.8,7.5,8.2,8.9
+f61c27c,a,"1080p High, day",1920,1080,high,16.7,16.8,16.8,13.5,16.3,19
+f61c27c,b,"720p High, day",1280,720,high,16.7,16.8,16.8,9.1,13.8,15.1
+f61c27c,b,"720p High, night",1280,720,high,16.7,16.7,16.8,12,15,16.6
+f61c27c,b,"720p High, rain at dusk",1280,720,high,16.7,16.8,16.8,9.5,14.2,14.9
+f61c27c,b,"720p Medium, day",1280,720,medium,16.7,16.7,16.8,7.8,11.8,12
+f61c27c,b,"Phone viewport Low, day",1139,526,low,16.7,16.7,16.8,6.9,7.6,8.1
+f61c27c,b,"1080p High, day",1920,1080,high,16.7,16.8,16.8,11.9,14.8,16.1
+f61c27c,c,"720p High, day",1280,720,high,16.7,16.8,16.8,10.5,15,15.4
+f61c27c,c,"720p High, night",1280,720,high,16.7,16.8,16.8,12.7,14.9,15.7
+f61c27c,c,"720p High, rain at dusk",1280,720,high,16.7,16.8,16.8,12.9,15.7,17.7
+f61c27c,c,"720p Medium, day",1280,720,medium,16.7,16.7,16.8,7.6,11.3,11.9
+f61c27c,c,"Phone viewport Low, day",1139,526,low,16.7,16.7,16.8,7.7,8.3,8.5
+f61c27c,c,"1080p High, day",1920,1080,high,16.7,16.8,16.8,13.8,17.1,18.2
+10e70c6,a,"720p High, day",1280,720,high,16.7,16.8,16.8,12.3,15.9,16.4
+10e70c6,a,"720p High, night",1280,720,high,16.7,16.7,16.8,12.1,15.1,16.8
+10e70c6,a,"720p High, rain at dusk",1280,720,high,16.7,16.8,16.8,13.1,15.6,16.8
+10e70c6,a,"720p Medium, day",1280,720,medium,16.7,16.8,16.8,9.7,12.4,12.7
+10e70c6,a,"Phone viewport Low, day",1139,526,low,16.7,16.7,16.8,7.6,8,8.1
+10e70c6,a,"1080p High, day",1920,1080,high,16.7,16.7,16.8,11.1,14,15
+10e70c6,b,"720p High, day",1280,720,high,16.7,16.8,16.8,11,15.1,15.7
+10e70c6,b,"720p High, night",1280,720,high,16.7,16.7,16.8,9.9,14.3,15.1
+10e70c6,b,"720p High, rain at dusk",1280,720,high,16.7,16.7,16.8,11.2,15.5,17.4
+10e70c6,b,"720p Medium, day",1280,720,medium,16.7,16.8,16.8,7.4,12,12.3
+10e70c6,b,"Phone viewport Low, day",1139,526,low,16.7,16.8,16.8,5.1,7.4,7.6
+10e70c6,b,"1080p High, day",1920,1080,high,16.7,16.8,16.8,12.6,15.2,18.3
+10e70c6,c,"720p High, day",1280,720,high,16.7,16.8,16.8,12.2,15.2,16.1
+10e70c6,c,"720p High, night",1280,720,high,16.7,16.8,16.8,9.6,13.8,14.3
+10e70c6,c,"720p High, rain at dusk",1280,720,high,16.7,16.7,16.8,12.3,16.2,17.3
+10e70c6,c,"720p Medium, day",1280,720,medium,16.7,16.7,16.8,7.2,11.4,11.9
+10e70c6,c,"Phone viewport Low, day",1139,526,low,16.7,16.8,16.8,7.8,8.5,9.1
+10e70c6,c,"1080p High, day",1920,1080,high,16.7,16.7,16.8,10.9,13.7,15.1
