@@ -11,7 +11,7 @@ import { busInterior } from './bus-interior';
 import { busSigns } from './bus-signs';
 import { doorOf } from '../traffic/car-doors';
 import { wheelMesh } from './bus-wheel';
-import { boxMesh, sharedPart } from './bus-parts';
+import { boxMesh, sharedPart, type Box } from './bus-parts';
 import { busShell, DARK, LIVERY } from './bus-shell';
 import { WALL_M, SILL_M, HEAD_M, cabWindow, glazing, type Leaf } from './bus-windows';
 import { WHEEL_M } from './bus-panels';
@@ -20,7 +20,7 @@ export interface BusModel {
   readonly root: Mesh;
   readonly shape: BusShape;
   /** `doors` 0 shut … 1 open; `metres` rolled so far. */
-  set(doors: number, metres: number, twist?: number, steer?: number): void;
+  set(doors: number, metres: number, twist?: number, steer?: number, speed?: number): void;
   setDestination(towards: string): void;
   setShown(on: boolean): void;
   setDriverDoor(angle: number): void;
@@ -32,6 +32,7 @@ export function createBusModel(
   kind: BusKind,
   number: string,
   towards: string,
+  night = () => false,
 ): BusModel {
   const shape = SHAPES[kind];
   const { length, width, floor: f } = shape;
@@ -52,19 +53,24 @@ export function createBusModel(
   driverPivot.position.set(-width / 2 + 0.04, 0, driver.hinge);
   const doorLength = driver.end - driver.hinge;
   const middle = doorLength / 2;
+  const apron = Math.min(f - 0.19, 0.31);
+  const postY = f + (HEAD_M + SILL_M) / 2;
   const paintBelow = paint.grille ? paint.body : paint.band;
   const doorPanel = sharedPart(scene, 'bus/driver-panel', kind, () =>
     boxMesh(scene, 'bus/driver-panel', [
-      [paintBelow, WALL_M, SILL_M + 0.225, doorLength, 0, f + SILL_M / 2 - 0.1125, middle],
+      ...(paint.grille
+        ? [[paint.band, WALL_M + 0.02, 0.061, doorLength, 0, f + 0.656, middle] as Box]
+        : []),
+      [paintBelow, WALL_M, SILL_M + apron, doorLength, 0, f + (SILL_M - apron) / 2, middle],
       [DARK, WALL_M + 0.015, 0.058, doorLength, 0, f + SILL_M, middle],
       [DARK, WALL_M + 0.009, 0.051, doorLength, 0, f + HEAD_M, middle],
       [DARK, WALL_M, 0.022, doorLength, 0, f + HEAD_M - 0.24, middle],
       [DARK, 0.026, 0.091, 0.207, -0.038, f + 0.527, doorLength - 0.205],
       [[0.56, 0.59, 0.61], 0.023, 0.031, 0.164, -0.052, f + 0.548, doorLength - 0.21],
-      [DARK, 0.02, SILL_M + 0.22, 0.01, -0.03, f + SILL_M / 2 - 0.112, 0.005],
-      [DARK, 0.02, SILL_M + 0.22, 0.01, -0.03, f + SILL_M / 2 - 0.112, doorLength - 0.005],
-      [DARK, WALL_M, HEAD_M, 0.07, 0, f + HEAD_M / 2, 0.04],
-      [DARK, WALL_M, HEAD_M, 0.07, 0, f + HEAD_M / 2, doorLength - 0.04],
+      [DARK, 0.02, SILL_M + apron, 0.01, -0.03, f + (SILL_M - apron) / 2, 0.005],
+      [DARK, 0.02, SILL_M + apron, 0.01, -0.03, f + (SILL_M - apron) / 2, doorLength - 0.005],
+      [DARK, WALL_M, HEAD_M - SILL_M, 0.07, 0, postY, 0.04],
+      [DARK, WALL_M, HEAD_M - SILL_M, 0.07, 0, postY, doorLength - 0.04],
     ]),
   );
   doorPanel.parent = driverPivot;
@@ -113,12 +119,13 @@ export function createBusModel(
     }
   }
 
-  const setDestination = busSigns(root, shape, number, towards);
+  const { change: setDestination, tail } = busSigns(root, shape, number, towards);
   return {
     root,
     shape,
     setDestination,
-    set(doors, metres, twist = 0, steer = 0) {
+    set(doors, metres, twist = 0, steer = 0, speed) {
+      tail(night(), speed);
       turnWheel(steer);
       slide(doors);
       for (const [index, wheel] of wheels.entries()) {

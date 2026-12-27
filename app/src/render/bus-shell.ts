@@ -1,4 +1,6 @@
 import type { Scene } from '@babylonjs/core/scene';
+import { fittings } from './bus-trim';
+import { housings } from './bus-lamps';
 import { busAxles } from '../bus/ground';
 import { DOOR_WIDTH_M, type BusShape } from '../bus/seats';
 import type { BusKind } from '../bus/types';
@@ -138,7 +140,7 @@ function shell(shape: BusShape, paint: Livery, driver: CarDoor): Box[] {
     const sill = front ? NOSE_SILL_M : REAR_SILL_M;
     solid.push(
       [
-        front || !paint.grille ? paint.band : paint.body,
+        paint.grille ? paint.body : paint.band,
         width,
         sill + 0.04,
         WALL_M,
@@ -152,46 +154,13 @@ function shell(shape: BusShape, paint: Livery, driver: CarDoor): Box[] {
       [paint.body, width, h - f - HEAD_M, WALL_M, 0, (h + f + HEAD_M) / 2, z],
       [DARK, 0.12, HEAD_M - 0.6, WALL_M + 0.01, -side, f + 1.35, z],
       [DARK, 0.12, HEAD_M - 0.6, WALL_M + 0.01, side, f + 1.35, z],
-      [DARK, width, 0.18, 0.14, 0, f - 0.12, z * 1.005],
     );
-    for (const x of [-0.85, 0.85]) {
-      const light: Colour = front ? [1, 0.97, 0.82] : [0.85, 0.07, 0.05];
-      const d = front ? -1 : 1;
-      const amber: Colour = [1, 0.52, 0.06];
-      solid.push(
-        [DARK, 0.458, 0.218, 0.088, x, f + 0.122, z + d * 0.053],
-        [[0.54, 0.6, 0.66], 0.331, 0.165, 0.04, x, f + 0.12, z + d * 0.097],
-        [light, 0.289, 0.115, 0.033, x, f + 0.12, z + d * 0.119],
-        [amber, 0.056, 0.139, 0.043, x + Math.sign(x) * 0.188, f + 0.124, z + d * 0.105],
-        [front ? amber : light, 0.148, 0.053, 0.032, x, f + HEAD_M + 0.062, z + d * 0.049],
-      );
-    }
   }
-  // Marker lamps along the sill and dark liners inside the arches.
+  // Marker lamps along the sill and roof seals.
   for (const s of [-1, 1]) {
     for (const z of [-end + 0.19, -0.4, end - 0.19])
       solid.push([[0.96, 0.44, 0.03], 0.031, 0.057, 0.118, (s * width) / 2, f + 0.56, z]);
     solid.push([DARK, 0.052, 0.08, length, s * (width / 2 - 0.016), h - 0.015, 0]);
-  }
-  for (const way of [-1, 1]) {
-    const x = way * (width / 2 + 0.22);
-    solid.push(
-      [DARK, 0.3, 0.05, 0.05, way * (width / 2 + 0.08), f + 1.95, -end - 0.05],
-      [DARK, 0.1, 0.42, 0.18, x, f + 1.72, -end - 0.08],
-    );
-  }
-  // Louvered engine hatch on the city bus, radiator intake on the coach.
-  const dir = paint.grille ? -1 : 1;
-  const y = paint.grille ? f + 0.15 : f + 0.48;
-  solid.push([DARK, 1.08, 0.305, 0.043, 0, y, dir * (end + 0.054)]);
-  for (let i = -2; i <= 2; i++)
-    solid.push([[0.32, 0.36, 0.4], 1.036, 0.022, 0.035, 0, y + i * 0.053, dir * (end + 0.082)]);
-  for (const s of [-1, 1]) {
-    solid.push(
-      [DARK, width - 0.18, 0.052, 0.1, 0, f + 0.65, s * end],
-      [DARK, 0.514, 0.133, 0.027, 0, f - 0.108, s * (end + 0.125)],
-      [DARK, 0.108, 0.188, 1.49, s * width * 0.293, h + 0.126, 0.524],
-    );
   }
   return solid;
 }
@@ -207,7 +176,15 @@ export function busShell(scene: Scene, kind: BusKind, shape: BusShape, driver: C
       driverWall(shape, driver),
     );
     const data = busBoxes(shell(shape, paint, driver));
-    data.merge(panels, true);
+    const outer = fittings(
+      shape,
+      driver,
+      paint.grille ? paint.body : paint.band,
+      paint.band,
+      paint.grille,
+    );
+    housings(outer, shape);
+    data.merge([panels, outer.data()], true);
     return detailedMesh(scene, 'bus/body', rake(data, shape));
   });
 }

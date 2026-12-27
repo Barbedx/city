@@ -76,7 +76,8 @@ export function createBuses(s: Session): Buses {
       });
   };
 
-  /** The destination shows the way the bus goes now, so the model is remade at a terminal. */
+  const lowLight = () => s.params.time !== 'day';
+  /** Keep the vehicle, repaint the boards at a terminal. */
   const model = (at: BusAt): BusModel => {
     const key = keyOf(at);
     const { route } = at.line;
@@ -88,7 +89,7 @@ export function createBuses(s: Session): Buses {
       made.towards = towards;
     }
     if (!made) {
-      const next = createBusModel(s.scene, route.kind, route.number, towards);
+      const next = createBusModel(s.scene, route.kind, route.number, towards, lowLight);
       if (hidden) next.setShown(false);
       made = { model: next, towards };
       models.set(key, made);
@@ -152,7 +153,13 @@ export function createBuses(s: Session): Buses {
       const drawn = model(here);
       drawn.root.position.set(place.x, place.y, place.z);
       drawn.root.rotation.set(place.pitch, place.yaw, place.roll);
-      drawn.set(place.state.doors, here.line.path.travel(place.state.s), place.twist, place.steer);
+      drawn.set(
+        place.state.doors,
+        here.line.path.travel(place.state.s),
+        place.twist,
+        place.steer,
+        here.line.path.reversing(place.state.s) ? -place.state.speed : place.state.speed,
+      );
     }
     for (const [key, { model: old }] of models) {
       if (traffic.visible(key)) continue;
@@ -244,6 +251,7 @@ export function createBuses(s: Session): Buses {
           kind,
           route?.number ?? '',
           route?.stops[service?.coach.state.next ?? 0]?.towards ?? '',
+          lowLight,
         );
       models.delete(routeKey);
       keepBusVisual(drawn, 0, { x, z }, () => height);

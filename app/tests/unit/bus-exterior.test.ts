@@ -101,3 +101,90 @@ test('wheel wells leave room for steering lock and suspension movement', () => {
     engine.dispose();
   }
 });
+
+test('the driver door frame has no metal running coplanar with the lower skin', () => {
+  const { scene, engine } = fixture();
+  try {
+    for (const kind of ['city', 'intercity'] as const) {
+      const bus = createBusModel(scene, kind, '5', 'Вокзал');
+      const panel = bus.root.getChildMeshes().find(m => m.name === 'bus/driver-panel')!;
+      const p = panel.getVerticesData('position')!;
+      const n = panel.getVerticesData('normal')!;
+      const planes = new Map<number, number>();
+      for (let i = 0; i < p.length; i += 3) {
+        if (n[i]! >= -0.99 || p[i + 1]! > bus.shape.floor + 0.2) continue;
+        const x = p[i]!;
+        planes.set(x, (planes.get(x) ?? 0) + 1);
+      }
+      // Only the two bottom vertices of the painted outer face and one
+      // pair on each of the two thin perimeter seals occupy this height.
+      expect([...planes.values()].sort()).toEqual([2, 4]);
+      bus.dispose();
+    }
+  } finally {
+    scene.dispose();
+    engine.dispose();
+  }
+});
+
+test('one board draw includes dipped, reverse and brake lamps and only uploads a changed state', () => {
+  const { scene, engine } = fixture();
+  try {
+    let night = false;
+    const model = createBusModel(scene, 'city', '1', 'Вокзал', () => night);
+    const lights = model.root.getChildMeshes().find(m => m.name === 'bus/signs')!;
+    const p = lights.getVerticesData('position')!;
+    let updates = 0;
+    const send = lights.updateVerticesData.bind(lights);
+    lights.updateVerticesData = (key, ...args) => {
+      if (key === 'color') updates++;
+      return send(key, ...args);
+    };
+    const brightness = (x: number, side: number) => {
+      let peak = 0;
+      const c = lights.getVerticesData('color')!;
+      for (let i = 0; i < p.length; i += 3) {
+        if (
+          Math.abs(p[i]! - x) < 0.051 &&
+          p[i + 2]! * side > model.shape.length / 2 + 0.102 &&
+          p[i + 1]! > model.shape.floor
+        ) {
+          peak = Math.max(peak, c[(i / 3) * 4]!);
+        }
+      }
+      return peak;
+    };
+    const stop = () => brightness(0.952, 1);
+    const dipped = () => brightness(0.952, -1);
+    const reversing = () => brightness(0.787, 1);
+    const move = (speed?: number) => model.set(0, 0, 0, 0, speed);
+    move(11);
+    const day = dipped();
+    const rear = stop();
+    const clear = reversing();
+    night = true;
+    move(11);
+    const normal = stop();
+    expect(normal).toBeGreaterThan(rear);
+    expect(dipped()).toBeGreaterThan(day * 2);
+    const now = updates;
+    for (let i = 0; i < 20; i++) move(11 + i * 0.15);
+    expect(updates).toBe(now);
+    move(8);
+    expect(stop()).toBeGreaterThan(normal);
+    for (let i = 0; i < 60; i++) move(8);
+    expect(stop()).toBe(normal);
+    move(0);
+    expect(stop()).toBeGreaterThan(normal);
+    move(-1);
+    expect(reversing()).toBeGreaterThan(clear * 2);
+    move();
+    expect(dipped()).toBe(day);
+    expect(stop()).toBe(rear);
+    expect(reversing()).toBe(clear);
+    model.dispose();
+  } finally {
+    scene.dispose();
+    engine.dispose();
+  }
+});

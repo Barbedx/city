@@ -56,4 +56,5 @@ export function boardSurface(mesh: Mesh, texture: DynamicTexture) {
   mesh.material = material;
   mesh.isPickable = false;
   mesh.onDisposeObservable.add(() => material.dispose(false, true));
+  return material;
 }

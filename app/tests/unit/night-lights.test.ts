@@ -5,6 +5,7 @@ import { createGlowLayer } from '../../src/render/city/night/glow-layer';
 import { createStreakLayer } from '../../src/render/city/night/streak-layer';
 import { fakeGl } from './city-fake-gl';
 import { fakePass } from './city-pass-fixture';
+import { vehicleLights } from '../../src/app/nearby-traffic';
 import { createCarLights } from '../../src/render/city/night/car-lights';
 import { findLights, LIGHT_KIND } from '../../src/render/city/night/light-sites';
 import {
@@ -172,4 +173,23 @@ test('halos and wet road reflections are drawn before the post-process resolves 
     scene.dispose();
     engine.dispose();
   }
+});
+
+test('route buses enter the same limited beam map as cars at their own bumper, wrecks stay dark', () => {
+  const lights = createCarLights();
+  const movers = vehicleLights((_x, _z, _radius, visit) => {
+    for (const [length, z, wrecked] of [
+      [11.2, -4, false],
+      [4, -23, false],
+      [3.6, -40, true],
+    ] as const) {
+      const pose = { x: 1, y: 0, z, yaw: 0 };
+      visit({ length, width: 2, height: 2, from: pose, to: pose, wrecked });
+    }
+  });
+  lights.begin({ x: 0, z: 0 });
+  movers(0, 0, 80, car => lights.add(car, true));
+  expect(lights.beamCount).toBe(2);
+  expect(lights.beams[1]).toBeCloseTo(-9.6, 4);
+  expect(lights.beams[BEAM_FLOATS + 1]).toBeCloseTo(-25, 4);
 });

@@ -9,6 +9,7 @@ interface Support {
   grounded?: boolean;
   roadPitch?: number;
   roadRoll?: number;
+  forward?: number;
 }
 
 interface Boarded {
@@ -74,7 +75,7 @@ export function placeBoardedBus(
     yaw,
     fit?.roll ?? motion?.roadRoll ?? 0,
   );
-  bus.model.set(0, bus.metres, fit?.twist ?? 0, steer);
+  bus.model.set(0, bus.metres, fit?.twist ?? 0, steer, motion?.forward);
   return true;
 }
 

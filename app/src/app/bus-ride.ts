@@ -240,7 +240,14 @@ export function createBusRide(s: Session, world: BusWorld): BusRide {
     model.root.position.set(bus.x, bus.y, bus.z);
     model.root.rotation.set(bus.pitch, bus.yaw, bus.roll);
     const state = world.pose(ride)?.state;
-    if (state) model.set(state.doors, ride.line.path.travel(state.s), bus.twist, bus.steer);
+    if (state)
+      model.set(
+        state.doors,
+        ride.line.path.travel(state.s),
+        bus.twist,
+        bus.steer,
+        ride.line.path.reversing(state.s) ? -state.speed : state.speed,
+      );
     // The view comes round with the bus.
     const look = s.input.getLook();
     const round = yaw - ride.shownYaw;

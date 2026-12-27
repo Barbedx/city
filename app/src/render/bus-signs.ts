@@ -4,6 +4,8 @@ import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTextur
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import type { BusShape } from '../bus/seats';
+import { filaments } from './bus-lamps';
+import { PLATE_OUT_M } from './bus-trim';
 import { rake } from './bus-windows';
 import { boardSurface } from './bus-board';
 
@@ -45,13 +47,13 @@ function faces({ width, length, floor, height }: BusShape) {
     }
     indices.push(first, first + 1, first + 2, first, first + 2, first + 3);
   }
-  const end = length / 2 + 0.011;
+  const end = length / 2 + 0.022;
   const top = height - 0.237;
   panel(FRONT, 0, top, -end, 0, -1, 1.94, 0.264);
   panel(SIDE, width / 2 + 0.011, top, -1.8, 1, 0, 1.63, 0.261);
   panel(BACK, 0.6, top, end, 0, 1, 0.6, 0.264);
   for (const side of [-1, 1])
-    panel(PLATE, 0, floor - 0.108, side * (length / 2 + 0.108), 0, side, 0.49, 0.108);
+    panel(PLATE, 0, floor - 0.103, side * (length / 2 + PLATE_OUT_M), 0, side, 0.49, 0.108);
   const data = new VertexData();
   data.positions = positions;
   data.normals = normals;
@@ -64,14 +66,18 @@ export function busSigns(root: Mesh, shape: BusShape, number: string, towards: s
   const scene = root.getScene();
   const signs = new Mesh('bus/signs', scene);
   signs.parent = root;
-  rake(faces(shape), shape).applyToMesh(signs);
+  const data = faces(shape);
+  const bulbs = filaments(data, shape, 447 / WIDTH_PX, 1 - 53 / HEIGHT_PX);
+  rake(data, shape).applyToMesh(signs, true);
+  bulbs(signs, false);
   const texture = new DynamicTexture(
     signs.name,
     { width: WIDTH_PX, height: HEIGHT_PX },
     scene,
     true,
   );
-  boardSurface(signs, texture);
+  const surface = boardSurface(signs, texture);
+  surface.diffuseColor.setAll(0.28);
   const pen = texture.getContext() as CanvasRenderingContext2D;
   function text([x, y, w, h]: Panel, value: string) {
     pen.fillStyle = '#ffb52e';
@@ -91,6 +97,8 @@ export function busSigns(root: Mesh, shape: BusShape, number: string, towards: s
     const [x, y, w, h] = PLATE;
     pen.fillStyle = '#ffcb32';
     pen.fillRect(x + 1, y + 1, w - 2, h - 2);
+    pen.fillStyle = '#fff';
+    pen.fillRect(423, 46, 48, 14);
     pen.fillStyle = '#1560b1';
     pen.fillRect(x + 1, y + 1, 10, h - 2);
     pen.fillStyle = '#ffda32';
@@ -101,5 +109,5 @@ export function busSigns(root: Mesh, shape: BusShape, number: string, towards: s
     texture.update(true);
   }
   change(towards);
-  return change;
+  return { change, tail: (night: boolean, speed?: number) => bulbs(signs, night, speed) };
 }
