@@ -135,17 +135,19 @@ test('green after a red stop gives way to cars still clearing a junction', () =>
 });
 
 test('opposing left turns fit two small cars but the corners of a bus swing wide', () => {
-  // Two arcs of radius 10 m are 2.74 m apart at their closest point.
+  // The closest point falls between 1.5 m samples. The centrelines
+  // are 2.64 m apart there but the closest pair of samples is 2.76 m.
   const turns = [approach(0, 1, 0), approach(1, -1, 0)];
   for (const [index, car] of turns.entries()) {
     const sign = index === 0 ? 1 : -1;
+    const radius = index === 0 ? 10.24 : 15.73;
     car.ribbon.clear();
     Object.assign(car.route.junctions[0]!, { enter: 9, exit: 21, signal: -1 });
     for (let i = 0; i < 20; i++) {
-      const t = ((i - 10) * RIBBON_STEP_M) / 10;
+      const t = ((i - 10.25) * RIBBON_STEP_M) / radius;
       car.ribbon.push(
-        sign * 10 * Math.sin(t),
-        sign * (1.37 + 10 * (1 - Math.cos(t))),
+        sign * radius * Math.sin(t),
+        sign * (1.32 + radius * (1 - Math.cos(t))),
         sign * Math.cos(t),
         sign * Math.sin(t),
         5,
@@ -158,6 +160,9 @@ test('opposing left turns fit two small cars but the corners of a bus swing wide
   const out = { room: 0, yieldTo: NO_BLOCKER };
   readJunction(turns, 0, 20, NO_BLOCKER, Infinity, out);
   expect(out.yieldTo).toBe(NO_BLOCKER);
+  // Inster and Bogdan body dimensions.
+  turns[0]!.length = 3.854;
+  turns[0]!.width = 1.88;
   other.length = 7.515;
   other.width = 2.332;
   readJunction(turns, 0, 20, NO_BLOCKER, Infinity, out);

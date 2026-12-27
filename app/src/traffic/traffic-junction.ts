@@ -77,17 +77,17 @@ function waysCross(
   const bEnd = Math.min(Math.ceil(exitOf(bWay) / RIBBON_STEP_M), b.ribbon.end - 1);
   const bStart = Math.max(Math.floor(behind / RIBBON_STEP_M), b.ribbon.first);
   const aStart = Math.max(Math.floor(aWay.enter / RIBBON_STEP_M), a.ribbon.first);
-  const clearance = Math.max(
-    WAY_CLEARANCE_M,
-    sweptHalfWidth(a, aStart, aEnd) + sweptHalfWidth(b, bStart, bEnd),
-  );
+  const width = sweptHalfWidth(a, aStart, aEnd) + sweptHalfWidth(b, bStart, bEnd);
+  // Parallel tangents at closest approach can be out of phase by half a
+  // ribbon step. Include that distance along the road in the squared test.
+  const clearance2 = Math.max(WAY_CLEARANCE_M ** 2, width * width + (RIBBON_STEP_M / 2) ** 2);
   for (let i = aStart; i <= aEnd; i++) {
     const x = a.ribbon.x(i);
     const z = a.ribbon.z(i);
     for (let k = bStart; k <= bEnd; k++) {
       const dx = b.ribbon.x(k) - x;
       const dz = b.ribbon.z(k) - z;
-      if (dx * dx + dz * dz < clearance * clearance) return true;
+      if (dx * dx + dz * dz < clearance2) return true;
     }
   }
   return false;
