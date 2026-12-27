@@ -1,0 +1,34 @@
+{
+  "version": 1,
+  "repository": "world",
+  "runtime": "Python 3.10+",
+  "setup": null,
+  "check": "./check",
+  "example": "python3 -B map/generator/world_review.py map/review/before.edits map/review/after.edits",
+  "routes": {
+    "road edit format and import": [
+      "map/edits.md",
+      "map/generator/edits.py"
+    ],
+    "proposal, permissions, seam and SVG": [
+      "map/review/README.md",
+      "map/generator/world_review.py",
+      "map/review/pilot.json",
+      "map/tests/test_world_review.py"
+    ],
+    "road review fixtures": [
+      "map/review/before.edits",
+      "map/review/after.edits"
+    ],
+    "survey coverage and tile validation": [
+      "map/survey/README.md",
+      "map/survey/SPEC.md",
+      "map/survey/target.schema.json",
+      "map/survey/check.py"
+    ],
+    "survey targets": [
+      "map/survey/targets/"
+    ]
+  },
+  "generated": []
+}

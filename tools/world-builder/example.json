@@ -1,0 +1,4 @@
+{
+  "roads": [{"kind": "residential", "id": "osm/42", "pts": [[0, 0], [60, 0]]}],
+  "occupied_footprints": [[[-7, 8], [1, 8], [1, 18], [-7, 18]]]
+}

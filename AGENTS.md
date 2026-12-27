@@ -7,7 +7,9 @@ no real people's names; child characters are never hurt.
 | Folder     | What                                                                                    |
 | ---------- | --------------------------------------------------------------------------------------- |
 | `app/`     | the game and the map editor (Vite, TypeScript); rules in [app/AGENTS.md](app/AGENTS.md) |
-| `map/`     | what the map is made of and the generator; [map/AGENTS.md](map/AGENTS.md)               |
+| `map/`     | City map commands and package locks; [map/AGENTS.md](map/AGENTS.md) |
+| `world/` | map inputs, editor edits, references and authored assets |
+| `tools/world-builder/` | generators and build checks for the committed map inputs |
 | `server/`  | Cloudflare Worker `city-server`: statistics, rooms, chat; runs alone in an emulated runtime ([server/README.md](server/README.md)) |
 | `scripts/` | `dev`, `check`, map download and upload; `offline.ts` is the `--offline` switch          |
 | `deploy/`  | release script and the Caddy site of the VPS; `deploy/fly/`: the copy on Fly.io         |
@@ -19,10 +21,10 @@ The built Okhtyrka map (about 0.9 GB with the art library) is not in git: `map.l
 | Task                                                   | Where                                                             | Verify                                                       |
 | ------------------------------------------------------ | ----------------------------------------------------------------- | ------------------------------------------------------------ |
 | Move, delete, add houses, roads, trees, fences, zones  | draw in `/build`, save, `bun run map:edit <file> <name>`          | `bun run check`; the result shows after `map:build`          |
-| Missing road, building, parking, street rule, sports   | one JSON file in `map/sources/<kind>/`                            | same                                                         |
-| Landmark model                                         | `map/assets/<group>/<id>/` ([assets.md](map/assets.md), [CONTRIBUTING.md](CONTRIBUTING.md)) | `python3 map/generator/assets.py --check`                    |
+| Missing road, building, parking, street rule, sports   | one JSON file in `world/map/sources/<kind>/`                            | same                                                         |
+| Landmark model                                         | `world/map/assets/<group>/<id>/` ([assets.md](map/assets.md), [CONTRIBUTING.md](CONTRIBUTING.md)) | `python3 tools/world-builder/map/generator/assets.py --check`                    |
 | NB3 materials and models, photo wall tiles            | [map/art-sources.md](map/art-sources.md)                          | repack and compare with `map.lock.json`                      |
-| How houses, roads, trees are generated                 | `map/generator/stages/NN_*.py`                                    | `bun run map:check`, then `map:build` and look               |
+| How houses, roads, trees are generated                 | `tools/world-builder/map/generator/stages/NN_*.py`                                    | `bun run map:check`, then `map:build` and look               |
 | Driving, walking, traffic, streaming                   | `app/src/drive`, `game`, `traffic`, `destruction`, `app`          | `bun run check`, then `/drive`                               |
 | Look: materials, light, sky, LOD                       | `app/src/render`                                                  | `check` + a screenshot (`bun run --cwd app shots`), look     |
 | Map editor                                             | `app/src/build` ([city-builder.md](app/docs/city-builder.md))     | `check` + `bun test ./tests/browser/city-builder.test.ts`    |

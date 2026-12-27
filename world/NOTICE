@@ -1,0 +1,16 @@
+Required Notice: Copyright (c) 2026 Volodymyr Lyshenko (https://github.com/vovche/city)
+
+«Місто-герой»
+
+- Source code: PolyForm Noncommercial License 1.0.0 (LICENSE).
+- Our own art, 3D models, textures, hand-made map sources and documentation:
+  Creative Commons Attribution-NonCommercial 4.0 International (LICENSE-CC-BY-NC-4.0.txt).
+- Third-party material keeps its own licence and is NOT covered by the two above.
+
+Survey OSM extracts in map/survey/inputs: © OpenStreetMap contributors, ODbL 1.0
+(https://www.openstreetmap.org/copyright). Other survey sources and their licences
+are listed in map/survey/targets/.
+
+Okhtyrka also includes terrain, canopy, satellite and photo inputs. Provider details are in
+map/AGENTS.md, the sidecar licence and provenance files under map/, and City's credits
+(https://github.com/vovche/city/blob/main/THIRD_PARTY.md).
