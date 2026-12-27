@@ -5,10 +5,13 @@ import type { Mesh } from '@babylonjs/core/Meshes/mesh';
 import type { Scene } from '@babylonjs/core/scene';
 import { DOOR_WIDTH_M, placesOf, SHAPES, type BusShape } from '../bus/seats';
 import type { BusKind } from '../bus/types';
+import { groundShades } from './light/page-light-state';
 import { boardMesh } from './bus-board';
 import { boxMesh, wheelMesh, type Box, type Colour } from './bus-parts';
 
-const WHEEL_M = 0.48;
+import { busAxles, busPanels, WHEEL_M } from './bus-panels';
+
+const WINDOW: Colour = [0.106, 0.18, 0.205];
 const WALL_M = 0.07;
 const SILL_M = 0.85;
 const HEAD_M = 2.05;
@@ -18,17 +21,15 @@ interface Livery {
   band: Colour;
   roof: Colour;
   seat: Colour;
-  skirt: Colour;
   grille: boolean;
 }
 /** Yellow and blue of the town's buses; white with a red band between towns. */
 const LIVERY: Record<BusKind, Livery> = {
   city: {
-    body: [0.96, 0.76, 0.08],
-    band: [0.07, 0.26, 0.62],
+    body: [0.895, 0.706, 0.086],
+    band: [0.067, 0.34, 0.656],
     roof: [0.92, 0.93, 0.94],
-    seat: [0.1, 0.3, 0.6],
-    skirt: [0.07, 0.26, 0.62],
+    seat: [0.06, 0.16, 0.269],
     grille: false,
   },
   intercity: {
@@ -36,7 +37,6 @@ const LIVERY: Record<BusKind, Livery> = {
     band: [0.72, 0.08, 0.1],
     roof: [0.82, 0.84, 0.86],
     seat: [0.45, 0.1, 0.14],
-    skirt: [0.86, 0.87, 0.88],
     grille: true,
   },
 };
@@ -69,14 +69,15 @@ function wall(x: number, from: number, to: number, f: number, h: number, paint: 
   const length = to - from;
   const z = (from + to) / 2;
   const boxes: Box[] = [
-    [paint.body, WALL_M, SILL_M, length, x, f + SILL_M / 2 - 0.05, z],
-    [paint.band, WALL_M + 0.02, 0.24, length, x, f + 0.3, z],
+    [DARK, WALL_M + 0.026, 0.058, length, x, f + SILL_M, z],
+    [DARK, WALL_M + 0.02, 0.053, length, x, f + HEAD_M, z],
+    [DARK, WALL_M, 0.022, length, x, f + HEAD_M - 0.24, z],
     [paint.body, WALL_M, h - f - HEAD_M, length, x, (h + f + HEAD_M) / 2, z],
   ];
   const pillars = Math.max(1, Math.round(length / 1.5));
   for (let i = 0; i <= pillars; i++) {
     const at = from + 0.05 + ((length - 0.1) * i) / pillars;
-    boxes.push([DARK, WALL_M + 0.01, HEAD_M - SILL_M, 0.1, x, f + (SILL_M + HEAD_M) / 2, at]);
+    boxes.push([DARK, WALL_M + 0.01, HEAD_M - SILL_M, 0.076, x, f + (SILL_M + HEAD_M) / 2, at]);
   }
   return boxes;
 }
@@ -86,18 +87,17 @@ function shell(shape: BusShape, paint: Livery): { solid: Box[]; glass: Box[] } {
   const side = width / 2 - WALL_M / 2;
   const end = length / 2 - WALL_M / 2;
   const solid: Box[] = [
-    [FLOOR, width - 0.1, 0.12, length - 0.1, 0, f - 0.06, 0],
+    [FLOOR, width - 0.39, 0.12, length - 0.1, 0, f - 0.06, 0],
+    [DARK, width - 0.48, 0.175, length - 0.4, 0, f - 0.164, 0],
     [paint.roof, width, 0.1, length, 0, h, 0],
     [paint.roof, width * 0.6, 0.16, length * 0.5, 0, h + 0.12, 0.6],
     ...wall(-side, -length / 2, length / 2, f, h, paint),
   ];
-  const glass: Box[] = [
-    [[0.55, 0.7, 0.8], 0.02, HEAD_M - SILL_M, length - 0.2, -side, f + 1.45, 0],
-  ];
+  const glass: Box[] = [[WINDOW, 0.02, HEAD_M - SILL_M, length - 0.2, -side, f + 1.45, 0]];
   for (const [from, to] of between(shape)) {
     solid.push(...wall(side, from, to, f, h, paint));
     const z = (from + to) / 2;
-    glass.push([[0.55, 0.7, 0.8], 0.02, HEAD_M - SILL_M, to - from, side, f + 1.45, z]);
+    glass.push([WINDOW, 0.02, HEAD_M - SILL_M, to - from, side, f + 1.45, z]);
   }
   for (const door of shape.doors)
     solid.push([
@@ -113,13 +113,24 @@ function shell(shape: BusShape, paint: Livery): { solid: Box[]; glass: Box[] } {
     const front = z < 0;
     const sill = front ? 0.75 : SILL_M + 0.25;
     solid.push(
-      [paint.body, width, sill, WALL_M, 0, f + sill / 2 - 0.1, z],
+      [
+        front || !paint.grille ? paint.band : paint.body,
+        width,
+        sill + 0.04,
+        WALL_M,
+        0,
+        f + sill / 2 - 0.02,
+        z,
+      ],
+      [DARK, width, 0.07, 0.092, 0, f + sill, z],
+      [DARK, width, 0.052, 0.092, 0, f + HEAD_M, z],
+      [DARK, 0.057, HEAD_M - sill, 0.09, 0, f + (HEAD_M + sill) / 2, z],
       [paint.body, width, h - f - HEAD_M, WALL_M, 0, (h + f + HEAD_M) / 2, z],
       [DARK, 0.12, HEAD_M - 0.6, WALL_M + 0.01, -side, f + 1.35, z],
       [DARK, 0.12, HEAD_M - 0.6, WALL_M + 0.01, side, f + 1.35, z],
       [DARK, width, 0.18, 0.14, 0, f - 0.12, z * 1.005],
     );
-    glass.push([[0.55, 0.7, 0.8], width - 0.2, HEAD_M - sill, 0.02, 0, f + (HEAD_M + sill) / 2, z]);
+    glass.push([WINDOW, width - 0.2, HEAD_M - sill, 0.02, 0, f + (HEAD_M + sill) / 2, z]);
     for (const x of [-0.85, 0.85]) {
       const light: Colour = front ? [1, 0.97, 0.82] : [0.85, 0.07, 0.05];
       const d = front ? -1 : 1;
@@ -133,12 +144,13 @@ function shell(shape: BusShape, paint: Livery): { solid: Box[]; glass: Box[] } {
       );
     }
   }
-  // The skirt under the floor in the colour of the stripe (the town bus), mirrors on stalks, and
-  // the grille of the suburban one.
-  for (const x of [-side - 0.01, side + 0.01]) {
-    const spans: [number, number][] = x > 0 ? between(shape) : [[-length / 2, length / 2]];
-    for (const [from, to] of spans)
-      solid.push([paint.skirt, WALL_M + 0.02, 0.34, to - from, x, f - 0.1, (from + to) / 2]);
+  // Marker lamps along the sill and dark liners inside the arches.
+  for (const s of [-1, 1]) {
+    for (const z of busAxles(length))
+      solid.push([DARK, 0.14, 0.67, 1.08, s * (width / 2 - 0.288), 0.69, z]);
+    for (const z of [-end + 0.19, -0.4, end - 0.19])
+      solid.push([[0.96, 0.44, 0.03], 0.031, 0.057, 0.118, (s * width) / 2, f + 0.56, z]);
+    solid.push([DARK, 0.052, 0.08, length, s * (width / 2 - 0.016), h - 0.015, 0]);
   }
   for (const way of [-1, 1]) {
     const x = way * (width / 2 + 0.22);
@@ -209,7 +221,11 @@ export function createBusModel(
     return mesh;
   };
   const { solid, glass } = shell(shape, paint);
-  add(boxMesh(scene, 'bus/body', [...solid, ...inside(kind, shape, paint)]));
+  const panels = busPanels(shape, between(shape), SILL_M, paint.grille ? paint.body : paint.band);
+  const body = add(
+    boxMesh(scene, 'bus/body', [...solid, ...inside(kind, shape, paint)], false, panels),
+  );
+  groundShades(scene)?.follow(body, shape);
   add(boxMesh(scene, 'bus/glass', glass, true));
 
   const leaves: { mesh: Mesh; z: number; way: 1 | -1 }[] = [];
@@ -219,7 +235,9 @@ export function createBusModel(
       const leaf = DOOR_WIDTH_M / 2;
       const mesh = add(
         boxMesh(scene, 'bus/door', [
-          [paint.band, 0.05, 0.6, leaf, 0, f + 0.3, 0],
+          [paint.band, 0.05, 0.64, leaf, 0, f + 0.13, 0],
+          [DARK, 0.065, 0.07, leaf, 0, f + 0.47, 0],
+          [DARK, 0.055, 0.055, leaf, 0, f - 0.21, 0],
           [DARK, 0.06, HEAD_M, 0.07, 0, f + HEAD_M / 2, -leaf / 2 + 0.035],
           [DARK, 0.06, HEAD_M, 0.07, 0, f + HEAD_M / 2, leaf / 2 - 0.035],
           [DARK, 0.06, 0.1, leaf, 0, f + HEAD_M - 0.05, 0],
@@ -233,9 +251,11 @@ export function createBusModel(
   }
 
   const wheels: Mesh[] = [];
-  for (const z of [-length / 2 + 2, length / 2 - 2.4]) {
-    for (const wx of [-width / 2 + 0.14, width / 2 - 0.14]) {
-      const wheel = add(wheelMesh(scene, 'bus/wheel', WHEEL_M));
+  for (const z of busAxles(length)) {
+    for (const wx of [-width / 2 + 0.164, width / 2 - 0.164]) {
+      const wheel = add(
+        wheels[0]?.clone('bus/wheel', root, true) ?? wheelMesh(scene, 'bus/wheel', WHEEL_M),
+      );
       wheel.position.set(wx, WHEEL_M, z);
       wheels.push(wheel);
     }

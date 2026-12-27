@@ -3,6 +3,7 @@
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import type { Mesh } from '@babylonjs/core/Meshes/mesh';
 import type { Scene } from '@babylonjs/core/scene';
+import { groundShades } from './light/page-light-state';
 import { boardMesh } from './bus-board';
 import { boxMesh, type Box, type Colour } from './bus-parts';
 
@@ -16,6 +17,11 @@ const YELLOW: Colour = [0.95, 0.8, 0.25];
 const WHITE: Colour = [0.93, 0.93, 0.88];
 const CONCRETE: Colour = [0.62, 0.61, 0.58];
 const PLATE_Y_M = 2.3;
+const SHELTER_X_M = 2;
+const SHELTER_Z_M = 3.2;
+const ROOF_HEIGHT_M = 2.56;
+const ROOF_DEPTH_M = 1.9;
+const ROOF_LENGTH_M = 3.8;
 
 export interface StopModel {
   readonly root: TransformNode;
@@ -30,7 +36,7 @@ function shelterBoxes(x: number, z: number): Box[] {
   const back = x + 0.65;
   const boxes: Box[] = [
     [CONCRETE, 1.7, 0.16, 3.6, x, 0.02, z],
-    [ROOF, 1.9, 0.08, 3.8, x - 0.1, 2.56, z],
+    [ROOF, ROOF_DEPTH_M, 0.08, ROOF_LENGTH_M, x - 0.1, ROOF_HEIGHT_M, z],
     [WALL, 0.05, 2.0, 3.3, back, 1.2, z],
     [WALL, 0.06, 0.28, 3.4, x - 0.62, 2.34, z],
     [WOOD, 0.34, 0.07, 2.2, x + 0.35, 0.52, z],
@@ -73,8 +79,15 @@ export function createStopModel(
     [POST, 0.09, 1.9, 0.09, 0, 0.95, 0],
     [BLUE, 0.74, 0.82, 0.05, 0, PLATE_Y_M, 0],
   ];
-  if (shelter) solid.push(...shelterBoxes(2, 3.2));
-  add(boxMesh(scene, 'bus/stop-frame', solid));
+  if (shelter) solid.push(...shelterBoxes(SHELTER_X_M, SHELTER_Z_M));
+  const frame = add(boxMesh(scene, 'bus/stop-frame', solid));
+  if (shelter)
+    groundShades(scene)?.follow(frame, {
+      width: ROOF_DEPTH_M,
+      length: ROOF_LENGTH_M,
+      height: ROOF_HEIGHT_M,
+      centre: [SHELTER_X_M - 0.1, SHELTER_Z_M],
+    });
   const text = { lines: [`А ${numbers}`, name], paper: '#ffffff', ink: '#14438f' };
   // Readable from both ways along the road.
   for (const way of [1, -1]) {
