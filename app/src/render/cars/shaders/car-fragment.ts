@@ -63,7 +63,7 @@ void main() {
   // Two levels share the pixels of the change between them.
   float turn = fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(0.06711056, 0.00583715))));
   if (vNormal.w > 0.0 ? turn >= vNormal.w : turn < 1.0 + vNormal.w) discard;
-  bool lining = false;
+  bool lining = !gl_FrontFacing;
   if (vDoorway.w != 0.0) {
     // The driver's door is cut out of the shell; what is left shows its other face through the hole.
     float up = clamp((vLocal.y - vDoorway.x) / (vDoorway.y - vDoorway.x), 0.0, 1.0);
@@ -81,7 +81,6 @@ void main() {
         && vLocal.y > vDoor.z && vLocal.y < 1.43;
     }
     if (door != (vDoorway.w > 0.0)) discard;
-    lining = !gl_FrontFacing;
   }
 #endif
   int part = int(vPlace.w + 0.5);
@@ -111,7 +110,14 @@ void main() {
   if (lining) {
     vec3 d = normalize(vWay);
     vec3 inside = vec3(0.045) * (vAmbient + uSunLight.rgb * 0.12);
-    if (vDoorway.w < 0.0) {
+    if (vDoorway.w == 0.0) {
+      // Only a rider sees the inner metal of the closed shell. Keep normal driving
+      // back-face culled and leave the glazing to the transparent pass.
+      if (pane || wheel || lamp) discard;
+      float roof = smoothstep(vBoxMax.y - 0.13, vBoxMax.y + 0.02, vLocal.y);
+      float cloth = 0.12 + 0.6 * smoothstep(0.25, vBoxMin.y, vLocal.y) + roof * 1.5;
+      inside *= cloth;
+    } else if (vDoorway.w < 0.0) {
       // Seats and dashboard as the windows show them, seen from the doorway.
       vec3 way = vLocal.xyz + d * ((-vDoorway.z - vLocal.x) / (d.x == 0.0 ? 1e-4 : d.x));
       vec3 cabin = (vAmbient * 0.6 + ambientLight(vec3(0.0, 1.0, 0.0)) * 0.4) * 1.3;

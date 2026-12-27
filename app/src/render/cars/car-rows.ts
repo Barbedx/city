@@ -9,6 +9,7 @@ import { CAR_TEXEL, MODEL_ROWS, ROW_FLOATS } from './car-format';
 const SECTION_ROWS = {
   solid: 256,
   open: 32,
+  riding: 1, // The local passenger needs both sides of their shell.
   fading: 96,
   doors: 8,
   marks: 128,

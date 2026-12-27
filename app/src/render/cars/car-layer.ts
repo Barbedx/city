@@ -92,8 +92,8 @@ export function createCarLayer(context: CityContext, options: CarLayerOptions): 
   const shadow = context.lean ? null : context.raw(() => createCarShadow(context, stock));
   const programs = createCarPrograms(context, options, shadow);
   const rows = createCarRows();
-  const { solid, open, fading, doors, marks, shadows } = rows.sections;
-  const ofFrame = [solid, open, fading, doors, marks];
+  const { solid, open, riding, fading, doors, marks, shadows } = rows.sections;
+  const ofFrame = [solid, open, riding, fading, doors, marks];
   const standing = createStandingCars();
   const stats: CarStats = { draws: 0, cars: 0, triangles: 0, detail: 1 };
   const choice: LevelChoice = { level: 0, next: 0 };
@@ -129,8 +129,9 @@ export function createCarLayer(context: CityContext, options: CarLayerOptions): 
     const index = pushRow(rows, section, data, at, lean, view.eye, extra);
     if (index < 0) return;
     const { offset, count, solid: opaque } = level;
-    const atlas = section === open && extra.clearsAtlas;
-    section.counts[index] = section === open && !atlas ? opaque : count;
+    const glazed = section === open || section === riding;
+    const atlas = glazed && extra.clearsAtlas;
+    section.counts[index] = glazed && !atlas ? opaque : count;
     section.offsets[index] = offset;
     section.glassCounts[index] = atlas ? count : count - opaque;
     section.glassOffsets[index] = atlas ? offset : offset + opaque * 4;
@@ -196,7 +197,7 @@ export function createCarLayer(context: CityContext, options: CarLayerOptions): 
     if (occupied) {
       const nearest = model.levels[0]!;
       extra.clearsAtlas = nearest.solid === nearest.count;
-      push(open, model, nearest, 1, size, data, at, lean);
+      push(riding, model, nearest, 1, size, data, at, lean);
       return;
     }
     chooseLevel(model.starts, looks / stats.detail, choice);
@@ -278,11 +279,13 @@ export function createCarLayer(context: CityContext, options: CarLayerOptions): 
       stats.draws += programs.drawCars(solid, false);
       stats.draws += programs.drawCars(open, false);
       stats.draws += programs.drawCars(fading, true);
-      stats.draws += programs.drawDoors(doors);
+      stats.draws += programs.drawBothSides(doors);
+      stats.draws += programs.drawBothSides(riding);
     },
     drawLate() {
       stats.draws += programs.drawMarks(marks);
       stats.draws += programs.drawGlass(open);
+      stats.draws += programs.drawGlass(riding);
     },
     drawDepth(sun: SunView) {
       const { triangles } = stats;

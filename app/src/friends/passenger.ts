@@ -62,6 +62,7 @@ interface PendingSit {
 }
 
 interface ActiveRide {
+  cabin: string;
   driver: number;
   place: number;
   nick: string;
@@ -115,7 +116,7 @@ export function createFriendsPassenger(
     if (!ride) return { x: 0, y: 0, z: 0, yaw: 0 };
     const p = getDriverPose(ride.driver);
     if (p) ride.pose = { x: p.x, y: p.y, z: p.z, yaw: p.yaw };
-    const seat = seatWorldPose(ride.pose, ride.place, ride.dims);
+    const seat = seatWorldPose(ride.pose, ride.place, ride.dims, ride.cabin);
     return { x: seat.x, y: seat.y + SEAT_CAMERA_OFFSET_M, z: seat.z, yaw: input.yaw };
   };
 
@@ -251,13 +252,15 @@ export function createFriendsPassenger(
       const model = decodeCarModel(driver.car.model);
       const dims = carDimensions(kind, model || undefined);
       const startPose: CarPose3 = { x: pose.x, y: pose.y, z: pose.z, yaw: pose.yaw };
-      const seat = seatWorldPose(startPose, e.place, dims);
+      const cabin = model || 'hero/sedan';
+      const seat = seatWorldPose(startPose, e.place, dims, cabin);
       s.emotes?.stop();
       s.walker.place(seat.x, seat.z, seat.yaw);
       s.walker.mount(rideTick, true);
-      s.playerCamera.setPassengerSeat(passengerFigurePose(startPose, e.place, dims));
+      s.playerCamera.setPassengerSeat(passengerFigurePose(startPose, e.place, dims, cabin));
       carRenderer(s.scene).setPassengerCar?.(startPose);
       active = {
+        cabin,
         driver: e.driver,
         place: e.place,
         nick: driver.nick,
@@ -306,7 +309,9 @@ export function createFriendsPassenger(
         return finishRide(seated, true);
       const p = getDriverPose(ride.driver);
       if (p) ride.pose = { x: p.x, y: p.y, z: p.z, yaw: p.yaw };
-      s.playerCamera.setPassengerSeat(passengerFigurePose(ride.pose, ride.place, ride.dims));
+      s.playerCamera.setPassengerSeat(
+        passengerFigurePose(ride.pose, ride.place, ride.dims, ride.cabin),
+      );
       carRenderer(s.scene).setPassengerCar?.(ride.pose);
       const look = s.input.getLook();
       const round = ride.pose.yaw - ride.shownYaw;
