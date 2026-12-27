@@ -5,6 +5,7 @@ import { setIceWater } from '../season/ice';
 import { createNearProbe } from '../drive/drive';
 import { createWaterField } from '../drive/water-field';
 import { isCityGraded, setCityGradeAllowed } from '../render/classic-look';
+import { pagePostBytes } from '../render/zp-postprocess';
 import { installBabylonLight } from '../render/light/babylon-light';
 import { SHOW_MODES } from '../render/city/city-pass';
 import { markStart, recentEvents, startSteps } from '../render/city/city-log';
@@ -133,6 +134,11 @@ export async function loadPages(
 
   const renderer = await rendererComing.catch(goClassic);
   light.join(renderer);
+  renderer.context.memory.add('maps', 'контактні тіні й колір', () =>
+    s.zp.state().postProcess
+      ? pagePostBytes(s.engine.getRenderWidth(true), s.engine.getRenderHeight(true))
+      : 0,
+  );
   const city = (s.city = createPageCity(s, world, tiles, renderer));
   s.onDispose(() => city.dispose());
   Object.assign(globalThis, {
