@@ -32,7 +32,31 @@ describe.each(specs.map(spec => [spec.id, spec] as const))('%s', (id, spec) => {
         for (const part of ['frontLamp', 'rearLamp'] as const)
           expect(fittings.some((n, k) => k % 4 === 3 && n === partClassByte(part))).toBe(true);
         expect(shell.indices.length - refined.indices.length).toBeLessThan(6000);
+      } else if (id === 'jetta' && i === 1) {
+        expect(shell.indices.length - body.indices.length).toBeLessThan(1800);
       } else if (spec.role !== 'police') expect(shell).toBe(body);
+      if (id === 'jetta' && i <= 1) {
+        // Both the full and mobile starter car keep exactly four corners per
+        // registration, with the original atlas coordinates and a 52 cm width.
+        const plates = [];
+        for (let v = 0; v < body.positions.length / 3; v++) {
+          const x = shell.positions[3 * v]!,
+            z = shell.positions[3 * v + 2]!;
+          if (
+            shell.colours[v * 4 + 3] !== partClassByte('gloss') ||
+            Math.abs(z) < 2.315 ||
+            Math.abs(x) > 0.4
+          )
+            continue;
+          expect(Math.abs(x)).toBeCloseTo(0.26, 3);
+          expect(shell.uvs!.subarray(v * 2, v * 2 + 2)).toEqual(
+            body.uvs!.subarray(v * 2, v * 2 + 2),
+          );
+          plates.push(z > 0);
+        }
+        expect(plates.filter(Boolean)).toHaveLength(4);
+        expect(plates).toHaveLength(8);
+      }
       if (spec.role === 'police')
         expect(shell.positions.some((n, k) => k % 3 === 1 && n > height + 0.1)).toBe(true);
       return wheels ? withWheels(shell, wheels, i, undefined, id, true) : shell;

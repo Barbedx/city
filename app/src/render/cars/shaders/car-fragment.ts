@@ -132,18 +132,24 @@ void main() {
   if (painted) {
     albedo = texel.rgb * vTint.rgb * vPaint.rgb;
     coat = 1.0;
-    // Subtle edge tint in the base coat and a tighter reflection along the shoulder.
+    // A coloured base under the clear coat. The sides read deeper than the
+    // shoulders, which catch the sky. Preserve the value of white and silver.
     float graze = 1.0 - clamp(dot(N,V),0.0,1.0);
-    albedo *= 1.0 - 0.23 * graze * graze;
-    rough = 0.46;
-    if (vPaint.a > 0.5) {
-      // Flakes under the lacquer: the sheet itself answers the light from one side.
-      f0 = albedo * 0.5 + 0.02;
-      albedo *= 0.6;
-      rough = 0.41;
-    }
+    float chroma = max(albedo.r,max(albedo.g,albedo.b)) - min(albedo.r,min(albedo.g,albedo.b));
+    float pearl = smoothstep(0.06,0.42,chroma);
+    // A very shallow crown between rocker and shoulder keeps the horizon
+    // reflection moving across large, almost planar door panels.
+    float belt = max(vBoxMin.y, 0.65);
+    float panel = smoothstep(0.23,0.55,vLocal.y)*(1.0-smoothstep(belt-0.09,belt+0.07,vLocal.y));
+    N = normalize(N + vec3(0.0,0.16 * panel * (vLocal.y/belt-0.64) * (1.0-abs(N.y)),0.0));
+    float shoulder = smoothstep(-0.15,0.55,N.y);
+    albedo *= mix(0.83,1.0,shoulder) * mix(1.0,0.65+0.23*shoulder,pearl) * (1.0-0.42*graze*graze);
+    float metal = max(vPaint.a,0.48*pearl);
+    f0 = mix(vec3(0.018), albedo * 0.54 + 0.02, metal);
+    albedo *= 1.0 - 0.38 * metal;
+    rough = mix(0.39,0.32,metal);
   } else if (pane) {
-    coat = 1.6;
+    coat = 1.8;
   } else if (wheel) {
     ${WHEEL_FINISH_GLSL}
   } else if (${isPart('chrome')}) {
@@ -192,7 +198,9 @@ void main() {
       float lit = vLamps.x * max(night, 0.0);
       glow += vec3(1.0, 0.9, 0.72) * clear * lit * (0.6 + 9.0 * bulb) * (0.7 + 0.5 * ribs);
     } else {
-      albedo *= 0.55 + 0.7 * cells;
+      albedo *= 0.36 + 0.56 * cells;
+      // The unlit red reflector still returns the daylight falling into its housing.
+      glow += vec3(0.21, 0.002, 0.001) * red * (0.4 + cells) * bulb * ambient;
       float tail = vLamps.x * night;
       glow += vec3(1.0, 0.035, 0.015) * red * (0.35 + 1.5 * bulb) * (0.6 + 0.8 * cells)
         * max(tail * 0.8, vLamps.y * (2.2 + night));
@@ -203,19 +211,19 @@ void main() {
   }
 
   // Dust of the road: from the sills up, more behind the wheels, less on some cars.
-  float dusty = 0.25 + 0.75 * fract(seed * 0.618);
+  float dusty = 0.06 + 0.36 * fract(seed * 0.618);
   if (vPlace.w < ${PART_CLASS.tyre - 0.5} || ${isPart('gloss')}) {
     float splash = noise3(vLocal.xyz * vec3(5.0, 6.0, 3.0) + seed) * 0.6 + noise3(vLocal.xyz * vec3(23.0, 19.0, 11.0)) * 0.4;
-    float dust = dusty * smoothstep(0.62, 0.05, vLocal.y - 0.12 + (splash - 0.5) * 0.5) * (0.35 + 0.5 * splash);
+    float dust = dusty * (1.0 - smoothstep(0.08, 0.55, vLocal.y + (splash - 0.5) * 0.32)) * (0.35 + 0.5 * splash);
     dust += dusty * 0.05 * max(N.y, 0.0);
     albedo = mix(albedo, vec3(0.2, 0.165, 0.12), dust);
     f0 = mix(f0, vec3(0.03), dust);
     coat *= 1.0 - 0.9 * dust;
     glow *= 1.0 - 0.6 * dust;
   } else if (${isPart('tyre')}) {
-    albedo = mix(albedo, vec3(0.13, 0.105, 0.075), dusty * 0.35 * noise3(vLocal.xyz * 9.0 + seed));
+    albedo = mix(albedo, vec3(0.13, 0.105, 0.075), dusty * 0.11 * noise3(vLocal.xyz * 9.0 + seed));
   } else if (wheel) {
-    albedo = mix(albedo, vec3(0.13, 0.11, 0.085), dusty * 0.35);
+    albedo = mix(albedo, vec3(0.13, 0.11, 0.085), dusty * 0.08);
     f0 *= 1.0 - dusty * 0.4;
   }
 
@@ -244,6 +252,9 @@ void main() {
   vec3 sun = uSunLight.rgb * share;
   vec3 ways = reflect(-V, N);
   vec3 light;
+  // The paint and its clear coat share a single environment lookup.
+  vec3 finish = vec3(0.0);
+  if (coat > 0.0) finish = carMirror(ways, P, s, painted ? 0.055 : 0.025);
   if (pane) {
     float worn = 0.0;
     if (hurt > 0.05) {
@@ -285,7 +296,8 @@ void main() {
     light = albedo * (ambient * shade + sun * lit + lampLight(P, N));
     // Only what is smooth enough to show a picture pays for one.
     vec3 around = vAmbient;
-    if (rough < ROUGH_LIMIT) around = mix(carMirror(ways, P, s, rough), vAmbient, rough * rough);
+    if (painted) around = mix(finish, vAmbient, 0.58);
+    else if (rough < ROUGH_LIMIT) around = mix(carMirror(ways, P, s, rough), vAmbient, rough * rough);
     float a = rough * rough;
     light += around * mirrorShare(f0, rough, facing) * shade + f0 * 0.6 * glint(N, V, a * a) * sun * lit;
   }
@@ -294,11 +306,13 @@ void main() {
     // Clear lacquer, or both faces of a window.
     vec3 bent = dFdx(N) * dFdx(N) + dFdy(N) * dFdy(N);
     float wide = 0.0004 + 0.12 * min(bent.x + bent.y + bent.z, 0.5);
-    float bright = (0.04 + 0.96 * pow(1.0 - facing, 5.0)) * min(coat, 1.0 + 0.6 * facing);
+    float base = painted ? 0.085 : (pane ? 0.062 : 0.045);
+    float bright = (base + (1.0 - base) * pow(1.0 - facing, 5.0)) * min(coat, 1.0 + 0.6 * facing);
     bright = min(bright, 0.96);
     light *= 1.0 - bright;
     alpha = bright + 0.12;
-    light += carMirror(ways, P, s, 0.02) * bright * mix(0.5, 1.0, open) + sun * min(0.04 * glint(N, V, wide), 7.0) * min(coat, 1.0);
+    if (pane) finish *= vec3(0.68,0.85,0.98);
+    light += finish * bright * mix(0.5, 1.0, open) + sun * min(0.04 * glint(N, V, wide), 7.0) * min(coat, 1.0);
   }
   light += glow;
   light = throughAir(light, v);

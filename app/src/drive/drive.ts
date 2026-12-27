@@ -13,10 +13,11 @@ import {
   type NearProbe,
 } from './city-collision';
 import { mountHud, unmountHud } from '../ui/hud-regions';
+import { createRoadTilt } from './road-tilt';
 import { SURFACE_CLEARANCE_M } from './car-ground';
 import type { SurfaceHeightSource } from './surface-index';
 import { createCameraShake } from '../camera/shake';
-import { createChaseCamera } from './chase-camera';
+import { createChaseCamera, type ChaseCamera } from './chase-camera';
 import { createArmCollision, type DynamicObstacles } from './drive-arms';
 import {
   createVehicleState,
@@ -80,6 +81,8 @@ export interface DriveSurface {
 export interface DriveMotion {
   /** Height difference between axles divided by wheelbase. */
   roadPitch?: number;
+  /** Cross slope under the wheels, positive when the right side is higher, rad. */
+  roadRoll?: number;
   /** Signed longitudinal speed used for the direction indicator, m/s. */
   forward?: number;
   /** Travel speed whatever way the nose points, m/s. */
@@ -114,6 +117,7 @@ export interface DriveMode {
     handbrake?: boolean,
     nitro?: boolean,
   ): void;
+  readonly chase: ChaseCamera;
   /** Chase camera; call instead of the walking camera while active. */
   applyCamera(camera: TargetCamera, dt: number): void;
   /** Tractors and the like cope with soft ground. */
@@ -178,6 +182,7 @@ function showControls(hint: HTMLElement, arcade: boolean): void {
   control('A/D', 'кермо');
   control('Пробіл', 'дрифт');
   if (arcade) control('Shift', 'прискорення');
+  control('V', 'камера');
   control('G', 'вийти');
 }
 
@@ -250,6 +255,7 @@ export function createDriveMode(
       ? rendered + SURFACE_CLEARANCE_M
       : Math.max(heightAt(x, z) + ROAD_LIFT, iceAt(x, z) ?? -Infinity);
   };
+  const tilt = createRoadTilt(supportAt);
   let nearProbe: NearProbe | null = null;
   const arm = createArmCollision();
 
@@ -482,9 +488,12 @@ export function createDriveMode(
         y = Math.max(targetY, y - fallMps * step);
         if (y <= targetY) fallMps = 0;
       } else y = hop ? hop.step(step, targetY, y, rolling, travelSpeed(car)) : rolling;
+      if (deck !== null || bump.contact || hop?.airborne || floatOn || fallMps > 0) tilt.reset();
+      else tilt.update(x, z, car.yaw, input.real?.wheelbase ?? PLAIN_WHEELBASE_M, step);
       hud?.update(x, z, car.yaw);
       stuckHud?.show(ride.stuck);
     },
+    chase,
     applyCamera(camera, dt) {
       chase.apply(camera, dt, x, y, z, car.yaw, slipAngle(car) * car.slide, car.speed);
       const nudge = shake.step(dt);
@@ -503,7 +512,8 @@ export function createDriveMode(
     },
     pose: () => ({ x, y, z, yaw: car.yaw, speed: car.speed }),
     motion() {
-      motion.roadPitch = hop?.airborne ? 0 : bumps.ride.pitch;
+      motion.roadPitch = hop?.airborne ? 0 : bumps.ride.pitch + tilt.pitch;
+      motion.roadRoll = tilt.roll;
       motion.forward = car.speed;
       motion.travel = travelSpeed(car);
       motion.slipAngle = slipAngle(car);
@@ -523,6 +533,7 @@ export function createDriveMode(
       stuckHud?.show(null);
       car.yaw = nextYaw;
       bumps.reset();
+      tilt.reset();
       arm.reset();
       hop?.reset();
       onBump = false;

@@ -4,6 +4,7 @@ import { busLines, busTime, NETWORK } from '../bus/network';
 import { SHAPES } from '../bus/seats';
 import type { BusState, Line } from '../bus/timetable';
 import type { BusStop } from '../bus/types';
+import { shelterInView } from '../drive/shelter-view';
 import { loadDriveData } from '../drive/drive-data';
 import { boxFromPose } from '../drive/city-collision';
 import { createBusModel, type BusModel } from '../render/bus-mesh';
@@ -18,6 +19,8 @@ const SHOW_M = 450;
 const KEEP_M = 520;
 /** Buses this near are solid, m. */
 const SOLID_M = 80;
+/** Only nearby shelters can block the view from the driving camera, m. */
+const SIGHT_RANGE_M = 35;
 const RUNTIME_ID = 700_000;
 /** Buses closer than this would be inside one another, m. */
 const OVERLAP_M = 11;
@@ -149,7 +152,14 @@ export function createBuses(s: Session): Buses {
         continue;
       }
       // The drawn ground arrives later than the sign.
-      if (made) made.root.position.y = height!(stop.x, stop.z) - 0.1;
+      if (made) {
+        made.root.position.y = height!(stop.x, stop.z) - 0.1;
+        if (stop.shelter && !hidden) {
+          const eye = s.playerCamera.camera.position;
+          const blocked = s.driveActive && far < SIGHT_RANGE_M && shelterInView(stop, at, eye);
+          if (made.root.isEnabled() === blocked) made.root.setEnabled(!blocked);
+        }
+      }
     }
   };
 

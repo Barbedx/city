@@ -14,12 +14,14 @@ import { mountHud, setHudTouch, unmountHud } from './hud-regions';
 export { FLY_TOUCH_HINT_TEXT } from './touch-fly-hint';
 
 export type TouchMode = 'auto' | 'on' | 'off';
-type CameraMode = 'first' | 'third' | 'orbit';
+type CameraMode = 'first' | 'third' | 'orbit' | 'close' | 'wide';
 
 const CAMERA_LABEL: Record<CameraMode, string> = {
   first: '1\u2011а',
   third: '3\u2011я',
   orbit: 'орб',
+  close: 'ззаду',
+  wide: 'далі',
 };
 
 export interface TouchControls {
@@ -247,6 +249,7 @@ export function createTouchControls(options: TouchControlOptions): TouchControls
     setDriving(inCar) {
       if (driving === inCar) return;
       driving = inCar;
+      refreshCamera();
       applyMode();
     },
     setHelicopter(inHeli) {

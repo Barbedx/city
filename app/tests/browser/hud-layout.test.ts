@@ -281,3 +281,27 @@ test('Escape: the editor first, then the dashboard; a lost mouse lock opens it a
   await game.locator('#bell-dashboard').waitFor({ state: 'hidden' });
   await game.context().close();
 });
+
+test('car orbit, portrait: a right-thumb swipe circles the stationary car', async () => {
+  const page = await open(SCREENS[1], { mode: 'drive', query: 'quality=high&radius=60&minimal=0' });
+  const view = (name: string) => page.getByRole('button', { name: 'Вид: ' + name, exact: true });
+  await view('ззаду').tap();
+  const centre = await page.evaluate(() => window.__bell!.drive!.pose().x);
+  await page.waitForFunction(x => window.__bell!.camera.get().x < x - 5, centre);
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Input.dispatchTouchEvent', {
+    type: 'touchStart',
+    touchPoints: [{ x: 325, y: 430 }],
+  });
+  await cdp.send('Input.dispatchTouchEvent', {
+    type: 'touchMove',
+    touchPoints: [{ x: 150, y: 430 }],
+  });
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await page.waitForFunction(x => window.__bell!.camera.get().x > x + 1, centre);
+  await expectClean(page, 'portrait-orbit', ['bell-touch-pad']);
+  expect(await page.evaluate(() => window.__bell!.drive!.pose().x)).toBeCloseTo(centre);
+  await view('орб').tap();
+  await view('далі').tap();
+  expect(await view('ззаду').isVisible()).toBe(true);
+});

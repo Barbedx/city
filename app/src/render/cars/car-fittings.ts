@@ -1,6 +1,8 @@
 // Fixed fittings are baked once in the car worker, sharing the body's draw and damage transform.
 import { partClassByte, type PartClass } from '../../traffic/car-parts';
 import type { CarGeometryData } from '../../traffic/car-wheels';
+import { classicGrille, dusterTrim } from './fleet-trim';
+import { jettaTrim, seatPlates } from './jetta-trim';
 import { addOptics } from './car-optics';
 import { lightbarZ } from '../../police/lightbar';
 
@@ -13,7 +15,15 @@ export class Fittings {
   private indices: number[] = [];
 
   /** Supply outside-facing corners in mathematical order. WebGL takes the reverse winding. */
-  face(part: PartClass, rgb: number, a: Point, b: Point, c: Point, d?: Point): void {
+  face(
+    part: PartClass,
+    rgb: number,
+    a: Point,
+    b: Point,
+    c: Point,
+    d?: Point,
+    edgeNormals?: readonly [Point, Point],
+  ): void {
     const base = this.positions.length / 3;
     const u = b[0] - a[0],
       v = b[1] - a[1],
@@ -27,7 +37,8 @@ export class Fittings {
     const length = Math.hypot(nx, ny, nz);
     for (const point of d ? [a, b, c, d] : [a, b, c]) {
       this.positions.push(...point);
-      this.normals.push(nx / length, ny / length, nz / length);
+      if (edgeNormals) this.normals.push(...edgeNormals[point === a || point === d ? 0 : 1]);
+      else this.normals.push(nx / length, ny / length, nz / length);
       this.colours.push(rgb >> 16, (rgb >> 8) & 255, rgb & 255, partClassByte(part));
     }
     this.indices.push(base, base + 2, base + 1);
@@ -152,12 +163,18 @@ export function fitBody(
   level: number,
 ): CarGeometryData {
   const patrol = id === 'police-duster' || id === 'police-corolla';
-  if (level > 0 && !patrol) return body;
+  const jetta = id === 'jetta' && level <= 1;
+  if (level > 0 && !patrol && !jetta) return body;
   const mesh = new Fittings();
   if (level === 0) {
     addOptics(mesh, body, id);
-    if (id === 'jetta') grille(mesh);
+    if (id === 'police-duster') dusterTrim(mesh);
+    if (id === 'vaz2107') classicGrille(mesh);
+    if (jetta) grille(mesh);
   }
+  if (jetta) jettaTrim(mesh, level === 0);
   if (patrol) patrolBar(mesh, height, lightbarZ(id), level === 0);
-  return mesh.attach(body);
+  const fitted = mesh.attach(body);
+  if (id === 'jetta') seatPlates(fitted);
+  return fitted;
 }

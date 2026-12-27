@@ -7,13 +7,7 @@ import type { Fittings, Point } from './car-fittings';
 type Lens = readonly [x: number, y: number, rx: number, ry?: number];
 type Pair = readonly [front: Lens[], rear: Lens[]];
 const OPTICS: Record<string, Pair> = {
-  vaz2107: [
-    [
-      [0.48, 0.727, 0.064],
-      [0.625, 0.727, 0.06],
-    ],
-    [[0.5, 0.67, 0.118, 0.043]],
-  ],
+  vaz2107: [[[0.49, 0.727, 0.132, 0.094]], [[0.5, 0.67, 0.118, 0.043]]],
   vaz2101: [[[0.62, 0.63, 0.079]], [[0.465, 0.625, 0.098, 0.029]]],
   vaz2104: [
     [
@@ -63,11 +57,7 @@ const OPTICS: Record<string, Pair> = {
       [0.513, 0.636, 0.045],
       [0.635, 0.636, 0.042],
     ],
-    [
-      [0.488, 0.95, 0.092, 0.01],
-      [0.488, 0.864, 0.091, 0.019],
-      [0.663, 0.898, 0.06, 0.054],
-    ],
+    [],
   ],
   inster: [[[0.535, 0.795, 0.087]], [[0.54, 0.961, 0.086, 0.038]]],
   enyaq: [
@@ -127,6 +117,15 @@ const HEAD: Step[] = [
   [0.26, 21, 'frontLamp', 0xb7d4ee],
   [0, 23, 'frontLamp', 0xecfaff],
 ];
+// The classic saloon has a broad fluted glass lens over a single reflector.
+const FLUTED: Step[] = [
+  [1, -8, 'trim', 0x18191b],
+  [1, 10, 'trim', 0x282b30],
+  [0.94, 12, 'chrome', 0xc3c6cb],
+  [0.83, 8, 'frontLamp', 0x8b9aaa],
+  [0.53, 12, 'frontLamp', 0xd7dfea],
+  [0, 15, 'frontLamp', 0xfff8d7],
+];
 const SURROUND: Step[] = [
   [1, -12, 'trim', 0x121921],
   [1, 8, 'trim', 0x10141b],
@@ -176,7 +175,7 @@ function optic(
 ): void {
   const base = mount(body, rear, x, y);
   if (!base) return;
-  const count = steps === HEAD ? 16 : 12;
+  const count = steps === HEAD && rx > 0.05 ? 16 : 12;
   const sign = rear ? 1 : -1;
   const curve = (u: number) =>
     steps === HEAD ? u : Math.sign(u) * Math.abs(u) ** (rear ? 0.38 : 0.23);
@@ -206,6 +205,6 @@ export function addOptics(mesh: Fittings, body: CarGeometryData, id: string): vo
   const pair = OPTICS[id];
   if (!pair) return;
   if (id === 'jetta') optic(mesh, body, false, [0.577, 0.636, 0.137, 0.057], SURROUND);
-  for (const lens of pair[0]) optic(mesh, body, false, lens);
+  for (const lens of pair[0]) optic(mesh, body, false, lens, id === 'vaz2107' ? FLUTED : HEAD);
   for (const lens of pair[1]) optic(mesh, body, true, lens);
 }

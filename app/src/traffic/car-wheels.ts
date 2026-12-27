@@ -67,7 +67,7 @@ class WheelSoup {
         const phi = (2 * Math.PI * i) / count;
         const root = phi + side * 0.115,
           tip = phi + side * (wide ? 0.12 : 0.21);
-        const spread = wide ? 0.107 : 0.058;
+        const spread = wide ? 0.107 : 0.084;
         const corners = (depth: number) =>
           [
             point(face - 0.017 - depth, rim * 0.29, root - 0.11),
@@ -77,7 +77,19 @@ class WheelSoup {
           ] as const;
         const [a, b, c, d] = corners(0);
         const [e, f, g, h] = corners(0.025);
-        panel(a, b, c, d, [211, 216, 222]);
+        // Two chamfers catch a moving highlight on either edge of a spoke.
+        const bevel = (p: Point, q: Point): Point => [
+          p[0] + 0.003,
+          p[1] * 0.82 + q[1] * 0.18,
+          p[2] * 0.82 + q[2] * 0.18,
+        ];
+        const l = bevel(a, d),
+          r = bevel(d, a),
+          u = bevel(b, c),
+          v = bevel(c, b);
+        panel(a, b, u, l, [170, 181, 197]);
+        panel(l, u, v, r, [232, 235, 240]);
+        panel(r, v, c, d, [192, 203, 219]);
         panel(e, f, b, a, [60, 64, 70]);
         panel(d, c, g, h, [60, 64, 70]);
       }
