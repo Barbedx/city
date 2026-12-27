@@ -43,6 +43,8 @@ import { FLOAT_MAX_MPS, rideHeight } from './water-rules';
 import type { Handling } from './handling';
 import type { RealCar } from './realistic';
 import { createBumpRide, type Bump } from './speed-bumps';
+import { createHoleRide } from './hole-ride';
+import type { RoadHoles } from './potholes';
 import { createRoughRide } from './rough-ride';
 import { createStuckHud } from './stuck-hud';
 import { nearestRoadSpot } from './tow';
@@ -172,6 +174,9 @@ const BUMP_LOSS_PER_AXLE = 0.065;
 const BUMP_SHAKE = 0.28;
 const BUMP_AUDIBLE_MPS = 0.5;
 const PLAIN_WHEELBASE_M = 2.6;
+/** The hardest blow of a pothole: camera shake and share of the speed lost. */
+const HOLE_SHAKE = 0.45;
+const HOLE_LOSS = 0.05;
 /** Share of the speed left after a lowered arm stopped the car; below the limit it just stops. */
 const ARM_KEEP = 0.1;
 const ARM_STOP_MPS = 0.5;
@@ -239,6 +244,8 @@ interface DriveOptions {
   cameraPath?: CameraPath;
   tables?: Bump[];
   onBump?: (speed: number) => void;
+  /** Broken asphalt that throws the car; without it streets are whole. */
+  holes?: RoadHoles;
   hud?: boolean;
   minimap?: boolean;
   /** Rejects a resolved substep before its position and heading are committed. */
@@ -269,6 +276,7 @@ export function createDriveMode(
     onStuck,
     tables = [],
     onBump: thump,
+    holes,
   }: DriveOptions = {},
 ): DriveMode {
   const collision = sharedCollision ?? createCityCollision(surface);
@@ -280,7 +288,8 @@ export function createDriveMode(
       ? rendered + SURFACE_CLEARANCE_M
       : Math.max(heightAt(x, z) + ROAD_LIFT, iceAt(x, z) ?? -Infinity);
   };
-  const tilt = createRoadTilt(supportAt);
+  const holeRide = holes ? createHoleRide(holes) : null;
+  const tilt = createRoadTilt(holes ? (x, z) => supportAt(x, z) - holes.depthAt(x, z) : supportAt);
   let nearProbe: NearProbe | null = null;
   const arm = createArmCollision();
 
@@ -450,6 +459,16 @@ export function createDriveMode(
         scaleVelocity(car, 1 - hard * BUMP_LOSS_PER_AXLE);
       }
     }
+    if (holeRide) {
+      const base = input.real?.wheelbase ?? PLAIN_WHEELBASE_M;
+      const blow = hop?.airborne ? 0 : holeRide.step(x, z, car.yaw, base, travel);
+      if (blow > 0) {
+        thump?.(travel * blow);
+        shake.addTrauma(HOLE_SHAKE * blow);
+        scaleVelocity(car, 1 - HOLE_LOSS * blow);
+      }
+      holeRide.settle(dt);
+    }
     return true;
   };
 
@@ -548,6 +567,7 @@ export function createDriveMode(
           targetY = (supportAt(x - dx, z - dz) + supportAt(x + dx, z + dz)) / 2;
         } else targetY += bump.lift;
       }
+      if (deck === null && !hop?.airborne) targetY += holeRide?.lift ?? 0;
       if (floatOn) {
         const ride = rideHeight(targetY, floatOn(x, z));
         const travel = travelSpeed(car);
@@ -626,6 +646,7 @@ export function createDriveMode(
       stuckHud?.show(null);
       car.yaw = nextYaw;
       bumps.reset();
+      holeRide?.reset();
       tilt.reset();
       arm.reset();
       hop?.reset();

@@ -23,7 +23,7 @@ import { handlingOf, isElectric } from '../drive/handling';
 import { realCarOf, type RealCar } from '../drive/realistic';
 import { createMotorSound, playBump } from '../audio/street';
 import { CYBERTRUCK_MODEL, floats } from '../drive/water-rules';
-import { raisedCrossings } from './road-rules';
+import { raisedCrossings, roadHoles } from './road-rules';
 import { createBoating } from './boating';
 import { createCybertruck } from './cybertruck';
 import { createCybertruckHint } from './cybertruck-hint';
@@ -269,6 +269,7 @@ export function createDriving(s: Session, options: DrivingOptions): Driving {
           },
         }),
         tables: raisedCrossings(s),
+        holes: roadHoles(s),
         cameraPath: cityCameraPath(s),
         onBump: speed => playBump(s.audio, speed),
         onStuck(what, x, z) {
