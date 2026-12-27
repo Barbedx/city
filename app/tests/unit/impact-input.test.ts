@@ -79,6 +79,43 @@ describe('input during an impact', () => {
     input.dispose();
   });
 
+  test('bus seat taps between ticks survive once, with signed steering even in orbit', () => {
+    let riding = true;
+    const input = createPlayerInput(dom.canvas, () => undefined, {
+      getVehicle: () => riding,
+      getBusPassenger: () => riding,
+      getCameraMode: () => 'orbit',
+    });
+    try {
+      dom.key('keydown', 'Space');
+      expect(input.sampleInput(1).buttons).toBe(BUTTON.JUMP);
+      dom.key('keyup', 'Space');
+      expect(input.sampleInput(2).buttons).toBe(0);
+      for (const key of ['Space', 'KeyD']) {
+        dom.key('keydown', key);
+        dom.key('keyup', key);
+      }
+      const tap = input.sampleInput(3);
+      expect([tap.buttons, tap.strafe]).toEqual([BUTTON.JUMP, 1]);
+      const next = input.sampleInput(4);
+      expect([next.buttons, next.strafe]).toEqual([0, 0]);
+      dom.key('keydown', 'KeyA');
+      dom.key('keyup', 'KeyA');
+      expect(input.sampleInput(5).strafe).toBe(-1);
+      dom.key('keydown', 'Space');
+      dom.key('keyup', 'Space');
+      input.setBlocked(true);
+      input.setBlocked(false);
+      expect(input.sampleInput(6).buttons).toBe(0);
+      dom.key('keydown', 'Space');
+      expect(input.sampleInput(7).buttons).toBe(BUTTON.JUMP);
+      riding = false;
+      expect(input.sampleInput(8).buttons).toBe(0);
+    } finally {
+      input.dispose();
+    }
+  });
+
   test('Space is the handbrake in a car and no jump until it is pressed again on foot', () => {
     let driving = true;
     const input = createPlayerInput(dom.canvas, () => undefined, { getVehicle: () => driving });
