@@ -1,3 +1,4 @@
+import { palm, fingertips } from './hand-contact';
 import { entrySeat } from '../../src/app/bus-entry';
 import type { FleetCar } from '../../src/drive/car-fleet';
 import { doorOf } from '../../src/traffic/car-doors';
@@ -55,6 +56,9 @@ test('the chosen player keeps both palms on the steering rim and looks over it',
     const crowd = await parseCrowd(await read('player/' + body), MeshoptDecoder);
     const rest = rigOf(crowd, 0);
     const rig = createCrowdRig(rest, clips, body);
+    const fingers = new Map(
+      [BONE.hand_l, BONE.hand_r].map(hand => [hand, fingertips(crowd, rest, hand)]),
+    );
     const changes: boolean[] = [];
     const driver = createWheelFigure(
       () => ({ renderer, rig }),
@@ -86,9 +90,10 @@ test('the chosen player keeps both palms on the steering rim and looks over it',
         expect(visible).toBe(true);
         expect(joint(BONE.head).y - rim.y, body).toBeGreaterThan(0.16);
         for (const arm of [BONE.hand_l, BONE.hand_r]) {
-          const wrist = joint(arm);
-          const palm = wrist.add(wrist.subtract(joint(arm - 1)).scale(0.24));
-          const v = palm.subtract(rim),
+          const tips = fingers.get(arm)!(rows);
+          const around = tips.filter(p => Vector3.Dot(p.subtract(rim), axis) < -0.005);
+          expect(around.length, body).toBeGreaterThan(tips.length * 0.8);
+          const v = palm(rows, rest, arm).subtract(rim),
             offset = Vector3.Dot(v, axis);
           const radial = v.subtract(axis.scale(offset)).length();
           expect(Math.hypot(offset, radial - (bus ? RIM_RADIUS_M : RIM_M)), body).toBeLessThan(

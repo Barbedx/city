@@ -56,16 +56,36 @@ export function driverPose(kind: Seat, rig: CrowdRig, pose: CrowdPose): DriverPo
     seat.z + hip.z * height,
   );
   if (car) pose.legs = seatedLegs(carpetHeight(kind) + 0.01 - local.y, pose.scale);
-  const hand = { grip: true, x: 0, y: 0, z: 0, weight: 1 };
+  const hand = { x: 0, y: 0, z: 0, weight: 1 };
   return {
     kind,
     rig,
     pose,
     local,
     travel,
-    left: { ...hand, left: true },
-    right: { ...hand, left: false },
+    left: { ...hand, left: true, grip: new Quaternion() },
+    right: { ...hand, left: false, grip: new Quaternion() },
   };
+}
+
+// Calibrated to the relaxed curl of the shared hand mesh. In wheel coordinates
+// the knuckles face out, fingers behind the rim and thumbs on its inner edge.
+// Reflect across the wheel centre to fit the opposite hand.
+const LEFT = new Quaternion(-0.1801, 0.7788, 0.5948, 0.0857).normalize();
+const RIGHT = new Quaternion(LEFT.x, -LEFT.y, -LEFT.z, LEFT.w);
+const steering = new Quaternion(),
+  offset = new Vector3();
+function placeWrist(hand: HandTarget, hip: number) {
+  const rotation = hand.grip!;
+  steering.multiplyToRef(hand.left ? LEFT : RIGHT, rotation);
+  // Centre of the closed grip from the wrist in bind pose, per metre of hip height.
+  offset
+    .set(hand.left ? -0.01 : 0.01, -0.071, 0.073)
+    .scaleInPlace(hip)
+    .applyRotationQuaternionInPlace(rotation);
+  hand.x -= offset.x;
+  hand.y -= offset.y;
+  hand.z -= offset.z;
 }
 
 // Reach is solved before the crowd pose turns into the bus's frame. In
@@ -92,6 +112,10 @@ function grip(driver: DriverPose, kind: Seat, steer: number, near: boolean) {
   const z = local.z + (bus ? SHAPES[kind].length / 2 - RIM_FROM_NOSE_M : WHEEL_FORWARD_M - kind.z);
   left.z = z - rise * Math.sin(tilt);
   right.z = z + rise * Math.sin(tilt);
+  Quaternion.RotationYawPitchRollToRef(Math.PI, -tilt, a, steering);
+  const hip = driver.rig.hipM * pose.scale;
+  placeWrist(left, hip);
+  placeWrist(right, hip);
 }
 
 const flip = Quaternion.RotationYawPitchRoll(Math.PI, 0, 0);

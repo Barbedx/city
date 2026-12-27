@@ -28,7 +28,7 @@ function wheel(mesh: Fittings, cab: CarCabin, lean: boolean) {
   ];
   const steps = lean ? 16 : 28;
   const sections = lean ? 4 : 6;
-  const tube = classic ? 0.012 : 0.018;
+  const tube = classic ? 0.014 : 0.018;
   const rim = (i: number, j: number): Point => {
     const a = (i / steps) * Math.PI * 2,
       b = (j / sections) * Math.PI * 2;

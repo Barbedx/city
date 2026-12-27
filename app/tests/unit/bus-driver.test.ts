@@ -8,7 +8,7 @@ import { busEntry } from '../../src/app/bus-entry';
 import type { FleetCar } from '../../src/drive/car-fleet';
 import { DRIVER_X_M, driverSeat, routeBusModel, SHAPES } from '../../src/bus/seats';
 import { parseCrowd, rigOf } from '../../src/render/avatars/crowd-data';
-import { rotate } from '../../src/render/avatars/crowd-math';
+import { palm } from './hand-contact';
 import { ROW_FLOATS, type CrowdRenderer } from '../../src/render/avatars/crowd-renderer';
 import { createCrowdRowPool } from '../../src/render/avatars/crowd-rows';
 import { BONE } from '../../src/render/avatars/people-bones';
@@ -71,16 +71,6 @@ test('the scheduled driver holds the wheel on slopes and releases the crowd row 
         data,
         data.manifest.shapes.findIndex(m => m.key === shape),
       );
-      const joint = (bone: number) => {
-        const out: number[] = [];
-        const i = bone * 8,
-          k = bone * 3;
-        rotate(rows, i, rig[k]!, rig[k + 1]!, rig[k + 2]!, out, 0);
-        const point = Vector3.FromArray(out)
-          .scale(rows[i + 7]!)
-          .add(Vector3.FromArray(rows, i + 4));
-        return Vector3.TransformCoordinates(point, inverse);
-      };
       const rim = new Vector3(DRIVER_X_M, floor + RIM_ABOVE_FLOOR_M, -length / 2 + RIM_FROM_NOSE_M);
       const axis = new Vector3(0, Math.cos(COLUMN_ANGLE_RAD), Math.sin(COLUMN_ANGLE_RAD));
       let left: Vector3 | undefined;
@@ -89,15 +79,14 @@ test('the scheduled driver holds the wheel on slopes and releases the crowd row 
         expect(parts).toBeGreaterThan(0);
         expect(pool.free()).toBe(0);
         for (const arm of [BONE.hand_l, BONE.hand_r]) {
-          const wrist = joint(arm);
-          const palm = wrist.add(wrist.subtract(joint(arm - 1)).scale(0.24));
-          const v = palm.subtract(rim);
+          const contact = Vector3.TransformCoordinates(palm(rows, rig, arm), inverse);
+          const v = contact.subtract(rim);
           const offset = Vector3.Dot(v, axis);
           const radial = v.subtract(axis.scale(offset)).length();
           worst = Math.max(worst, Math.hypot(offset, radial - RIM_RADIUS_M));
           if (arm === BONE.hand_l) {
-            if (left) leastTurn = Math.min(leastTurn, Vector3.Distance(left, palm));
-            left = palm;
+            if (left) leastTurn = Math.min(leastTurn, Vector3.Distance(left, contact));
+            left = contact;
           }
         }
       }
