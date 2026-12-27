@@ -14,15 +14,24 @@ export function bindStreet(
   gl: WebGL2RenderingContext,
   program: GlProgram,
   street: StreetReflection,
+  capturing = false,
 ) {
   const { current, previous } = street;
   gl.activeTexture(gl.TEXTURE0 + STREET_UNITS.uStreetNow);
   gl.bindTexture(gl.TEXTURE_CUBE_MAP, current.texture);
   gl.activeTexture(gl.TEXTURE0 + STREET_UNITS.uStreetPrior);
-  gl.bindTexture(gl.TEXTURE_CUBE_MAP, previous.texture);
+  // The destination is attached to the framebuffer for a capture. Neither
+  // sampler may refer to it, even when the fragment takes the sky-only path.
+  gl.bindTexture(gl.TEXTURE_CUBE_MAP, capturing ? current.texture : previous.texture);
   const at = current.eye,
     from = previous.eye;
-  gl.uniform4f(program.uniform('uStreetAt'), at[0]!, at[1]!, at[2]!, +current.ready);
+  gl.uniform4f(
+    program.uniform('uStreetAt'),
+    at[0]!,
+    at[1]!,
+    at[2]!,
+    +(current.ready && !capturing),
+  );
   gl.uniform4f(program.uniform('uStreetFrom'), from[0]!, from[1]!, from[2]!, street.blend);
 }
 

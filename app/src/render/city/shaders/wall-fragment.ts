@@ -2,10 +2,11 @@
 // fences and leaves.
 //
 // Reads per pixel: one colour of a scan for everything that is not glass, one relief of it near by
-// (not on phones), one picture where the map brings its own. Windows, rooms, joints and dirt are
-// arithmetic. The scan is read outside of all branches: what a branch may change is its place.
+// (except on phones), one picture where the map brings its own. Nearby windows can reflect the
+// street. The scan is read outside of all branches so that its derivatives stay valid.
 import { FACADE_STYLE_STEP } from '../facade-contract';
 import { LOOK_KIND, SURFACE_TRAIT } from '../look-kinds';
+import { STREET_GLSL } from '../street-sampling';
 import { FRAGMENT_HEAD } from './fragment-kit';
 import { WALL_ATLAS } from './wall-atlas';
 import { WALL_FACADE } from './wall-facade';
@@ -15,6 +16,9 @@ import { WALL_WINDOW } from './wall-window';
 
 export const WALL_FRAGMENT = `${FRAGMENT_HEAD}
 ${WALL_KIT}
+#if !defined(CUT) && !defined(LEAN)
+${STREET_GLSL}
+#endif
 ${WALL_WINDOW}
 ${WALL_FACADE}
 ${WALL_ATLAS}
@@ -73,7 +77,12 @@ Pane drawOpenings(int kind, int kitCell, Wall w, inout Surface s, float seed, in
   Pane pane = NO_PANE;
   if (o.share > 0.0) {
     if (isHouse) dressWindow(o, w, s, trim, step(0.6, pick(seed, 25.0)));
-    if (kind != ${LOOK_KIND.glass}) sillStreaks(o, w, s, 0.35);
+    if (kind != ${LOOK_KIND.glass}) {
+      sillStreaks(o, w, s, 0.35);
+#ifndef LEAN
+      if (!isHouse && kind == ${LOOK_KIND.facade}) flashing(o,w,s);
+#endif
+    }
     pane = cutOpening(o, w, s, sunny, s.albedo * 0.8);
   }
   if (melted > 0.0) meltWindows(pane, o, w, melted);

@@ -189,12 +189,33 @@ void dressWindow(Opening o, Wall w, inout Surface s, vec3 trim, float shutters) 
     s.shade *= 1.0 - 0.35 * within(leaf + vec2(0.0, 0.06), vec2(0.42, 0.06), w.px);
   }
 }
+#ifndef LEAN
+/** Folded metal flashing on apartment windows. A sunlit lip, a dark return
+ *  and a shadow that falls away from the sun across the plaster. */
+void flashing(Opening o, Wall w, inout Surface s) {
+  if (o.at.y > w.px.y || o.at.y < -0.5 || w.px.y > 0.19) return;
+  vec2 q = o.at + vec2(0.08,0.07);
+  vec2 size = vec2(o.size.x+0.16,0.07);
+  float near = o.share * (1.0-smoothstep(0.065,0.19,w.px.y));
+  float front = near * within(q,size,w.px);
+  float edge = near * within(q-vec2(0.0,0.048),vec2(size.x,0.022),w.px);
+  float contact = within(q+vec2(0.0,0.12),vec2(size.x,0.12),w.px);
+  vec2 shadeWay = vec2(dot(uSun.xyz,w.T),uSun.y) * 0.12 / max(dot(uSun.xyz,w.N),0.25);
+  float shadow = within(q+vec2(shadeWay.x*0.5,shadeWay.y),vec2(size.x,shadeWay.y),w.px);
+  float sun = smoothstep(0.0,0.2,dot(uSun.xyz,w.N)) * (1.0-uSun.w);
+  s.shade *= 1.0 - near*(contact*0.24+shadow*sun*0.34);
+  s.albedo = mix(s.albedo,vec3(0.42,0.43,0.42),front);
+  s.rough = mix(s.rough,0.42,front);
+  smoothOver(s,w,front);
+  s.normal=normalize(s.normal+vec3(0.0,0.84*edge-0.18*front,0.0));
+}
+#endif
 /** Rain runs off the ends of a sill and leaves its marks. */
 void sillStreaks(Opening o, Wall w, inout Surface s, float amount) {
   float below = -o.at.y - 0.1;
   if (w.px.x > 0.1 || below < 0.0 || below > 1.3 || o.at.x < -0.15 || o.at.x > o.size.x + 0.15) return;
   float end = min(abs(o.at.x), abs(o.size.x - o.at.x));
   float mark = (0.35 + 0.65 * exp(-end * 9.0)) * noise(vec2(w.at.x * 14.0, 3.0 + o.id * 40.0));
-  s.albedo *= 1.0 - amount * mark * exp(-below * 2.2) * (1.0 - smoothstep(0.02, 0.1, w.px.x));
+  s.albedo *= 1.0 - (amount + 0.25*uHalo.w) * mark * exp(-below * 2.2) * (1.0 - smoothstep(0.02, 0.1, w.px.x));
 }
 `;

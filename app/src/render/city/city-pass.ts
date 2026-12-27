@@ -103,7 +103,7 @@ export function createCityPass(
   ): GlProgram =>
     createCityProgram(context, { name, vertex: PAGE_VERTEX, fragment, defines, units });
   const lit = ['SUN_MAP', ...(show ? [`SHOW_${show.toUpperCase()}`] : [])];
-  const wall = make('wall', WALL_FRAGMENT, lit);
+  const wall = make('wall', WALL_FRAGMENT, lit, STREET_UNITS);
   // What covers comes first: asphalt and paving, then soil and lawns.
   const grounds = ['ONLY_SEALED', 'ONLY_SOIL'].map(part =>
     make(`ground ${part}`, GROUND_FRAGMENT, [...lit, part], { ...GROUND_UNITS, ...STREET_UNITS }),
@@ -193,8 +193,9 @@ export function createCityPass(
     }
   }
 
-  function drawPages(program: GlProgram, buckets: number, view: CullView): void {
+  function drawPages(program: GlProgram, buckets: number, view: CullView, capturing = false): void {
     gl.useProgram(program.program);
+    if (program === wall && context.street) bindStreet(gl, wall, context.street, capturing);
     const place = program.uniform('uPage');
     const cells = program.uniform('uCells');
     const frames = program.uniform('uFrames');
@@ -257,7 +258,7 @@ export function createCityPass(
       bind(textures);
       // The cubemap looks down each face with a flipped vertical axis.
       gl.frontFace(gl.CW);
-      drawPages(wall, STANDING, view);
+      drawPages(wall, STANDING, view, true);
       runLayers('drawReflection', view);
       gl.frontFace(gl.CCW);
       gl.bindVertexArray(null);

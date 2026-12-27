@@ -14,7 +14,7 @@ void roofWear(inout Surface s, Wall w, vec3 P, vec2 m, int trait, float seed) {
   if (far < 0.16) fine = mix(0.5, noise(P.xz * 6.3), 1.0 - smoothstep(0.04, 0.16, far));
   float stain = wide * 0.45 + run * 0.35 + fine * 0.2;
   // Moss likes the side that never sees the sun.
-  float north = smoothstep(0.2, -0.3, s.normal.z);
+  float north = 1.0 - smoothstep(-0.3, 0.2, s.normal.z);
   if (trait == ${TRAIT.slate}) {
     vec2 at = vec2(m.x / 1.13, m.y / 1.6);
     float sheet = hash21(vec2(floor(at.x), floor(at.y + 0.3 * floor(at.x))) + seed * 57.0);
@@ -50,8 +50,14 @@ void wallWear(inout Surface s, Wall w, int trait, float height, float seed) {
   float broad = 0.5 + 0.25 * (sin(w.at.x * 0.61 + seed * 60.0 + 1.7 * sin(w.at.y * 0.47)) + sin(w.at.y * 0.83 - w.at.x * 0.23));
   float soft = trait == ${TRAIT.plaster} || trait == ${TRAIT.panel} ? 1.0 : 0.5;
   s.albedo *= 1.0 - soft * (0.13 * smoothstep(0.55, 0.95, run) + 0.12 * (broad - 0.35));
+  // Rain darkens porous finishes unevenly. Near the pavement they stay saturated.
+  if(uHalo.w>0.0) {
+    float wet = uHalo.w * clamp(0.65 + 0.5*run - 0.23*broad,0.0,1.0);
+    s.albedo *= 1.0-wet*0.32;
+    s.rough=mix(s.rough,0.46,wet);
+  }
   // Splashes and rising damp: the foot is dark and brown, its edge uneven.
-  float damp = 1.0 - smoothstep(0.1, 0.75 + 0.7 * run, height);
+  float damp = 1.0 - smoothstep(0.1, 0.75 + 0.7 * run + 0.35*uHalo.w, height);
   s.albedo *= mix(vec3(1.0), vec3(0.62, 0.58, 0.52), damp * 0.8);
 }
 

@@ -214,3 +214,22 @@ test('turning every frame still finishes a reflection and never draws two maps a
   expect(update()).toBeNull();
   street.dispose();
 });
+
+test('windows do not sample the destination cube while drawing a street reflection', () => {
+  const bound: WebGLTexture[] = [];
+  const gl = fakeGl({
+    bindTexture(target: number, texture: WebGLTexture) {
+      if (target === gl.TEXTURE_CUBE_MAP && texture) bound.push(texture);
+    },
+  });
+  const { street } = setup();
+  const { made, view, context } = fakePass(gl);
+  Object.assign(context, { street });
+  made.draw(view, textures);
+  expect(bound).toContain(street.previous.texture);
+  bound.length = 0;
+  made.drawReflection(view, textures);
+  expect(bound).toHaveLength(2);
+  expect(bound.every(t => t === street.current.texture)).toBe(true);
+  street.dispose();
+});
