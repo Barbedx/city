@@ -25,6 +25,8 @@ const MAX_FRAME_DT_S = 0.1;
 const ONE_SHOT_DT_S = 1 / 60;
 const MPS_TO_KMH = 3.6;
 
+const HOLD_MPS = 2.1;
+
 export interface Frame {
   /** A frame of the render loop; `dt` seconds since the previous one. */
   render(dt: number): void;
@@ -112,12 +114,18 @@ export function createFrame(s: Session, driving: Driving, panels: Panels): Frame
       s.helicopter.applyCamera(s.playerCamera.camera, dt);
     } else if (s.driveActive && s.drive) {
       const sample = s.input.sampleInput(++s.sequence);
-      const boost = (sample.buttons & BUTTON.SPRINT) !== 0;
+      const yielding = s.law?.surrendered();
+      const boost = !yielding && (sample.buttons & BUTTON.SPRINT) !== 0;
       const handbrake = (sample.buttons & BUTTON.HANDBRAKE) !== 0;
-      asks = sample.forward !== 0 && !handbrake;
-      const nitro = stunts.nitro((sample.buttons & BUTTON.NITRO) !== 0, dt);
+      asks = !yielding && sample.forward !== 0 && !handbrake;
+      const nitro = stunts.nitro(!yielding && (sample.buttons & BUTTON.NITRO) !== 0, dt);
       const lost = s.sinking?.step(dt) ?? false;
-      if (!lost)
+      if (!lost && yielding) {
+        // Brake against the current direction, then hold without engaging reverse.
+        const speed = s.drive.pose().speed;
+        const hold = Math.abs(speed) <= HOLD_MPS;
+        stepDrivenCar(s, s.drive, dt, hold ? 0 : -Math.sign(speed), 0, false, hold, false);
+      } else if (!lost)
         stepDrivenCar(s, s.drive, dt, sample.forward, sample.strafe, boost, handbrake, nitro);
       if (!lost) syncDrivenVisual(s);
       s.drive?.applyCamera(s.playerCamera.camera, dt);

@@ -87,6 +87,27 @@ Humans `build/custody.py`).
 A player whose health is gone falls, the screen says WASTED, and they wake up on a pavement
 300–900 m away (not in a building, water, a road lane or near an officer), with no stars.
 
+## Three-star pursuit
+
+From three stars, a helicopter searches near the last sighting and a tank joins from a
+clear street. The helicopter breaks off after each 23-second pass. Buildings hide the
+player from the tank. The aircraft checks the actual roof heights along its line of sight.
+The minimap zooms in during pursuit and highlights the unit lining up an attack.
+
+Only one unit can fire at a time. The amber mark follows briefly, then freezes and turns
+red. Leave the marked area, take cover or surrender. Press Y or tap the surrender button
+in a car to brake to a stop and hold. Press again to drive away. Stopping, surrendering,
+losing sight or dropping below three stars cancels an incoming attack.
+
+| Unit       | Warning | Locked area radius | Damage on foot | Damage in a vehicle |
+| ---------- | ------- | ------------------ | -------------- | ------------------- |
+| Tank       | 2.6 s   | 3.65 m             | 36             | 18                  |
+| Helicopter | 2.2 s   | 2.4 m              | 21             | 10.5                |
+
+At four and five stars the units reload sooner. The timing and rules live in
+`src/army/engagement.ts`. The collision and roof probes are in `src/app/army-world.ts`.
+`window.__bell.law()?.army` shows their positions and the current attack for testing.
+
 ## Armed police
 
 | Stars | Officers carry | Reach, damage (health is 100) |

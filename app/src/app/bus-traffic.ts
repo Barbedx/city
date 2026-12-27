@@ -51,6 +51,7 @@ export function createBusTraffic(s: Session, riding: () => BusAt | null) {
   const solid = new Map<number, MovingBody>();
   const bodies: RoadBody[] = [];
   const others: RoadBody[] = [];
+  const withArmour: RoadBody[] = [];
   const near: Service[] = [];
   const services = new Map<Coach, Service>();
   let passenger: string | undefined;
@@ -112,6 +113,8 @@ export function createBusTraffic(s: Session, riding: () => BusAt | null) {
     for (const id of solid.keys()) s.collision.removeSolid(id);
     solid.clear();
     bodies.length = others.length = near.length = 0;
+    const tank = s.law?.armour();
+    if (tank) others.push(tank);
     for (const { to, length, width } of s.friends?.roadCars() ?? [])
       others.push({ ...to, length, width });
     for (const { motor, spec } of s.law?.policeCars() ?? [])
@@ -143,7 +146,10 @@ export function createBusTraffic(s: Session, riding: () => BusAt | null) {
         boxFromPose(coach.x, coach.z, coach.yaw, coach.length / 2, coach.width / 2),
       );
     }
-    return coaches;
+    if (!tank) return coaches;
+    withArmour.length = 0;
+    withArmour.push(...coaches, tank);
+    return withArmour;
   };
 
   const forEachNearbyBus: NearbyCars = (x, z, radius, visit) => {

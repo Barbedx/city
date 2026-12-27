@@ -9,6 +9,7 @@ import type { DriveSurface } from './drive';
 import { mountHud, unmountHud } from '../ui/hud-regions';
 import { createMinimapImage } from './minimap-image';
 import { drawWaypoint, minimapOffset, type Waypoint } from '../ui/waypoint';
+import { paintPursuit, type Pursuit } from '../ui/pursuit-map';
 import { drawFoodPin } from '../ui/food-pin';
 import MACHINES from './vending-spots.json';
 
@@ -22,11 +23,13 @@ export interface DriveHudOptions {
   /** Clicking the round minimap opens the interactive city & region map. */
   onOpenMap?: () => void;
   waypoint?(): Waypoint | null;
+  pursuit?(): Pursuit | null;
 }
 
 const MAP_URL = '/okhtyrka/minimap.jpg';
 /** Visible ground width of the round minimap, metres. */
 const SPAN_M = 900;
+const PURSUIT_SPAN_M = 251;
 /** Canvas backing store is 2× the CSS size (200 px) for crisp text/lines on retina screens. */
 const CANVAS = 400;
 const HALF = CANVAS / 2;
@@ -71,7 +74,7 @@ export function createDriveHud(surface: DriveSurface, options?: DriveHudOptions)
   const worldSize = map?.size ?? terrain.n * terrain.cell;
   const mapX0 = map?.x0 ?? terrain.x0;
   const mapZ0 = map?.z0 ?? terrain.z0;
-  const zoom = CANVAS / SPAN_M;
+  let wasPursued = false;
 
   let x = 0;
   let z = 0;
@@ -82,7 +85,9 @@ export function createDriveHud(surface: DriveSurface, options?: DriveHudOptions)
   let targetX: number | undefined;
   let targetZ: number | undefined;
 
-  const draw = (target: Waypoint | null): void => {
+  const draw = (target: Waypoint | null, pursuit: Pursuit | null): void => {
+    const span = pursuit ? PURSUIT_SPAN_M : SPAN_M;
+    const zoom = CANVAS / span;
     if (!context) return;
     context.clearRect(0, 0, CANVAS, CANVAS);
     context.save();
@@ -122,7 +127,7 @@ export function createDriveHud(surface: DriveSurface, options?: DriveHudOptions)
           dz = (pz - z) * zoom;
         return { sx: HALF + dx * cos - dz * sin, sy: HALF + dx * sin + dz * cos };
       };
-      const reach = SPAN_M * 0.72;
+      const reach = span * 0.72;
       paintCorridorRoads(
         context,
         project,
@@ -159,12 +164,14 @@ export function createDriveHud(surface: DriveSurface, options?: DriveHudOptions)
         context.fillText(current, left, 75);
       }
     }
-    for (const machine of MACHINES) {
-      const dx = (machine.x - x) * zoom;
-      const dz = (machine.z - z) * zoom;
-      if (Math.abs(dx) > HALF || Math.abs(dz) > HALF) continue;
-      drawFoodPin(context, HALF + dx * cos - dz * sin, HALF + dx * sin + dz * cos, FOOD_PIN_PX);
-    }
+    if (pursuit) paintPursuit(context, { x, z, yaw }, zoom, HALF, pursuit);
+    else
+      for (const machine of MACHINES) {
+        const dx = (machine.x - x) * zoom;
+        const dz = (machine.z - z) * zoom;
+        if (Math.abs(dx) > HALF || Math.abs(dz) > HALF) continue;
+        drawFoodPin(context, HALF + dx * cos - dz * sin, HALF + dx * sin + dz * cos, FOOD_PIN_PX);
+      }
 
     if (target) {
       const offset = minimapOffset(target, { x, z, yaw }, zoom, WAYPOINT_LIMIT_PX);
@@ -202,9 +209,12 @@ export function createDriveHud(surface: DriveSurface, options?: DriveHudOptions)
       if (!minimap.visible(active)) return;
       const now = performance.now();
       if (!dirty && now - lastDraw < DRAW_INTERVAL_MS) return;
+      const pursuit = options?.pursuit?.() ?? null;
       const target = options?.waypoint?.() ?? null;
       if (
         !dirty &&
+        !pursuit &&
+        !wasPursued &&
         x === nextX &&
         z === nextZ &&
         yaw === nextYaw &&
@@ -219,7 +229,8 @@ export function createDriveHud(surface: DriveSurface, options?: DriveHudOptions)
       targetZ = target?.z;
       dirty = false;
       lastDraw = now;
-      draw(target);
+      wasPursued = !!pursuit;
+      draw(target, pursuit);
     },
     setActive(next) {
       active = next;

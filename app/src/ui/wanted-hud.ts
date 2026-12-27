@@ -1,10 +1,11 @@
 // The wanted stars at the top of the screen.
 import './wanted-hud.css';
+import type { Attack } from '../army/engagement';
 import { MAX_STARS } from '../police/wanted';
 import { mountHud, unmountHud } from './hud-regions';
 
 export interface WantedHud {
-  show(stars: number, seen: boolean): void;
+  show(stars: number, seen: boolean, army?: Attack | null): void;
   dispose(): void;
 }
 
@@ -23,14 +24,24 @@ export function createWantedHud(): WantedHud {
   let key = '';
 
   return {
-    show(count, seen) {
-      const next = `${count}:${seen}`;
+    show(count, seen, army) {
+      const seconds = army ? Math.ceil(army.leftS) : 0;
+      const next = `${count}:${seen}:${army === undefined ? 'off' : army?.unit}:${army?.phase}:${seconds}`;
       if (next === key) return;
       key = next;
       chip.hidden = count === 0;
       chip.classList.toggle('bell-wanted--seen', seen);
       stars.textContent = 'Розшук ' + '★'.repeat(count) + '☆'.repeat(MAX_STARS - count);
-      note.textContent = seen ? 'Поліція тебе бачить' : 'Сховайся — і розшук згасне';
+      chip.classList.toggle('bell-wanted--danger', !!army);
+      if (army) {
+        const source = army.unit === 'tank' ? 'Танк' : 'Вертоліт';
+        note.textContent =
+          army.phase === 'track'
+            ? source + ' · Постріл через ' + seconds + ' с'
+            : source + ' · Відійди вбік!';
+      } else if (army === null) {
+        note.textContent = seen ? 'ЗСУ · Тебе помітили' : 'ЗСУ · Триває пошук';
+      } else note.textContent = seen ? 'Поліція тебе бачить' : 'Сховайся — і розшук згасне';
     },
     dispose() {
       unmountHud(chip);
