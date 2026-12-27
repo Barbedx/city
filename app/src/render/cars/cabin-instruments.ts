@@ -1,9 +1,9 @@
-// Share the existing vehicle atlas. A vertical margin of the number-plate sheet holds
-// the cockpit panels and upholstery, so there is no new layer, sampler or network request.
+// Six panels in one cell of the existing car texture array, with enough
+// resolution on small devices for the scales behind the needles.
 import { DIAL_LIMIT_KMH } from '../../drive/engine-speed';
 
-export const PANEL_SHARE = 1 / 8;
-export const PANEL_ROWS = 6;
+export const PANEL_COLUMNS = 3;
+export const PANEL_ROWS = 2;
 export const DIAL_START = Math.PI * 0.77;
 export const DIAL_TRAVEL = Math.PI * 1.46;
 export const DIAL_MAX_RPM = 8000;
@@ -154,16 +154,26 @@ function cloth(p: Pen) {
     p.fillRect(x + 1, 0, 1, 108);
   }
 }
-export function instruments(p: Pen) {
-  p.save();
-  const { width: w, height: h } = p.canvas;
-  p.translate(w * (1 - PANEL_SHARE), 0);
-  p.scale((w * PANEL_SHARE) / 256, h / PANEL_ROWS / 108);
-  for (const paint of [cluster, strip, radio, electric, (p: Pen) => cluster(p, true), cloth]) {
+const PANELS = [cluster, strip, radio, electric, (p: Pen) => cluster(p, true), cloth];
+export function instrumentSize(side: number) {
+  const cell = Math.min(Math.floor(side / PANEL_COLUMNS), side > 1024 ? 320 : 256);
+  return { width: cell * PANEL_COLUMNS, height: Math.ceil((cell * 108) / 256) * PANEL_ROWS };
+}
+
+export function drawInstruments(side: number) {
+  const { width, height } = instrumentSize(side);
+  const canvas = new OffscreenCanvas(width, height);
+  const p = canvas.getContext('2d')!;
+  p.textBaseline = 'middle';
+  p.textAlign = 'center';
+  p.scale(width / PANEL_COLUMNS / 256, height / PANEL_ROWS / 108);
+  PANELS.forEach((paint, i) => {
+    p.save();
+    p.translate((i % PANEL_COLUMNS) * 256, Math.floor(i / PANEL_COLUMNS) * 108);
     p.fillStyle = '#11161b';
     p.fillRect(0, 0, 256, 108);
     paint(p);
-    p.translate(0, 108);
-  }
-  p.restore();
+    p.restore();
+  });
+  return canvas.transferToImageBitmap();
 }

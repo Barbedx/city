@@ -4,6 +4,8 @@ import type { CityContext } from '../city/city-layer';
 import { WINDSCREENS } from './car-windscreens';
 import {
   MAX_CAR_MODELS,
+  PICTURE_ROW,
+  PICTURE_TEXEL,
   CAR_ATTRIBUTE,
   CAR_VERTEX_BYTES,
   MODEL_ROWS,
@@ -43,6 +45,11 @@ export interface CarStock {
   find(id: string): StockModel | undefined;
   /** Inside `context.raw`. `coarse`: the silhouette that follows the last level. */
   addMany(cars: readonly PackedCar[], coarse?: (id: string) => StockModel | undefined): void;
+  placeShared(
+    id: 'plates' | 'panels',
+    layer: number,
+    uv: readonly [number, number, number, number],
+  ): void;
   place(id: string, layer: number, uv: readonly [number, number, number, number]): void;
   dispose(): void;
 }
@@ -50,6 +57,9 @@ export interface CarStock {
 export function createCarStock({ gl }: CityContext): CarStock {
   const models = new Map<string, StockModel>();
   const rows = new Float32Array(MODEL_ROWS * ROW_FLOATS);
+  const shared = PICTURE_ROW * ROW_FLOATS;
+  const layers = shared + PICTURE_TEXEL.layers * 4;
+  rows[layers] = rows[layers + 1] = -1;
   const vertices = gl.createVertexArray();
   let vertexBuffer: WebGLBuffer | null = null;
   let indexBuffer: WebGLBuffer | null = null;
@@ -147,6 +157,11 @@ export function createCarStock({ gl }: CityContext): CarStock {
         this.revision++;
       }
       gl.bindBuffer(gl.COPY_WRITE_BUFFER, null);
+    },
+    placeShared(id, layer, uv) {
+      rows[layers + PICTURE_TEXEL[id]] = layer;
+      rows.set(uv, shared + PICTURE_TEXEL[id] * 4);
+      this.revision++;
     },
     place(id, layer, uv) {
       const model = models.get(id);

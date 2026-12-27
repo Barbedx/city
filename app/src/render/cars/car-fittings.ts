@@ -1,5 +1,5 @@
 // Fixed fittings are baked once in the car worker, sharing the body's draw and damage transform.
-import { PANEL_ROWS } from './cabin-instruments';
+import { PANEL_COLUMNS, PANEL_ROWS } from './cabin-instruments';
 import { COLUMN_RANGE_M, LENS_UV_RADIUS } from './car-format';
 import { clearWagonCabin } from './clear-cabin';
 import { coachwork } from './coachwork';
@@ -92,7 +92,11 @@ export class Fittings {
     this.face('cloth', rgb, ...quad, normals);
     for (let i = 0; i < 4; i++) {
       const v = i === 0 || i === 3 ? bottom : top;
-      this.extraUvs.push(from + i, i < 2 ? -1.02 : -1.98, -2 + (0.04 + v * 0.92) / PANEL_ROWS);
+      this.extraUvs.push(
+        from + i,
+        -2 + (i < 2 ? 0.98 : 0.02) / PANEL_COLUMNS,
+        -2 + (0.04 + v * 0.92) / PANEL_ROWS,
+      );
     }
   }
 
@@ -109,8 +113,8 @@ export class Fittings {
     for (let i = 0; i < 4; i++)
       this.extraUvs.push(
         from + i,
-        i === 1 || i === 2 ? 0.99 : 0.01,
-        (k + (i < 2 ? 0.98 : 0.02)) / PANEL_ROWS,
+        ((k % PANEL_COLUMNS) + (i === 1 || i === 2 ? 0.99 : 0.01)) / PANEL_COLUMNS,
+        (Math.floor(k / PANEL_COLUMNS) + (i < 2 ? 0.98 : 0.02)) / PANEL_ROWS,
       );
   }
 

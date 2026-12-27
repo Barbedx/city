@@ -9,13 +9,7 @@ import {
   STEER_RATIO,
 } from '../../../traffic/car-cabin';
 import { DIAL_LIMIT_KMH, GEAR_IDLE_MPS } from '../../../drive/engine-speed';
-import {
-  DIAL_START,
-  DIAL_TRAVEL,
-  TICK_M,
-  STRIP_LIMIT_KMH,
-  PANEL_SHARE,
-} from '../cabin-instruments';
+import { DIAL_START, DIAL_TRAVEL, TICK_M, STRIP_LIMIT_KMH } from '../cabin-instruments';
 import { PART_CLASS } from '../../../traffic/car-parts';
 import { FRAME_GLSL } from '../../light/frame-block';
 import { SKY_GLSL } from '../../light/light-glsl';
@@ -28,6 +22,8 @@ import {
   PLACE_STEPS,
   DRIVER_SEAT,
   PLAIN_TINT,
+  PICTURE_ROW,
+  PICTURE_TEXEL,
   WHEEL_SHIFT,
   PLATE_COUNT,
   WHEEL_CODE,
@@ -90,8 +86,6 @@ layout(location = ${CAR_ATTRIBUTE.tint}) in vec4 aTint;
 ${MULTI_DRAW_GLSL}
 ${CAR_ROWS_GLSL}
 ${FRAME_GLSL}
-uniform vec4 uPlates;      // place and size of the plates in their layer
-uniform float uPlateLayer;
 #ifndef DEPTH_ONLY
 ${SKY_GLSL}
 ${carVaryings('out')}
@@ -244,15 +238,14 @@ void main() {
     // Every car carries one of the plates of the game.
     int plate = int(mod(who.x, ${PLATE_COUNT}.0));
     vec2 cell = vec2(plate % ${PLATE_COLUMNS}, plate / ${PLATE_COLUMNS});
-    vec4 all = uPlates;
-    all.z *= ${1 - PANEL_SHARE};
-    vPicture.xyz = vec3(all.xy + (cell + clamp(aUv, 0.01, 0.99)) / vec2(${PLATE_COLUMNS}.0, ${PLATE_ROWS}.0) * all.zw, uPlateLayer);
+    vec4 all = rowTexel(${PICTURE_ROW}, ${PICTURE_TEXEL.plates});
+    vPicture.xyz = vec3(all.xy + (cell + clamp(aUv, 0.01, 0.99)) / vec2(${PLATE_COLUMNS}.0, ${PLATE_ROWS}.0) * all.zw, rowTexel(${PICTURE_ROW}, ${PICTURE_TEXEL.layers}).x);
   } else if (part == ${PART_CLASS.panel} && plain) {
     vPicture.z = -1.0;
   } else if (part == ${PART_CLASS.panel} || part == ${PART_CLASS.cloth}) {
     if (part == ${PART_CLASS.cloth}) vPlace.w = ${PART_CLASS.interior}.0;
-    vec2 uv = vec2(${1 - PANEL_SHARE} + aUv.x*${PANEL_SHARE}, aUv.y);
-    vPicture.xyz = vec3(uPlates.xy + uv*uPlates.zw, uPlateLayer);
+    vec4 panels = rowTexel(${PICTURE_ROW}, ${PICTURE_TEXEL.panels});
+    vPicture.xyz = vec3(panels.xy + aUv*panels.zw, rowTexel(${PICTURE_ROW}, ${PICTURE_TEXEL.layers}).y);
   } else if (plain) {
     // Coloured fittings have no atlas. The lenses have their own centre and radius.
     if(aUv.x > 0.0) vPicture.z = -2.0;

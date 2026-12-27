@@ -19,7 +19,8 @@ import type { CityContext } from '../city/city-layer';
 import { createCarLayer, type CarLayer } from './car-layer';
 import { createCarLists } from './car-lists';
 import { packCar, type PackedCar } from './car-pack';
-import { layoutSheet, sheetBytes, uploadSheet } from './car-sheet';
+import { picturePlace } from './car-picture';
+import { layoutSheet, sheetBytes, uploadSheet, type PictureArea } from './car-sheet';
 import { createCarStock } from './car-stock';
 import type { CarOrder, CarsReply, CarsRequest } from './car-worker';
 
@@ -30,6 +31,7 @@ const TRIANGLE_BUDGET: Record<CarQuality, number> = { low: 40_000, medium: 160_0
 const PICTURE_SIDE: Record<CarQuality, number> = { low: 512, medium: 1024, high: 2080 };
 /** Name of the picture with the number plates among those of the models. */
 const PLATES = 'plates';
+const PANELS = 'panels';
 const FAR_WHEEL_M = 0.33;
 
 export interface PageCars {
@@ -49,6 +51,7 @@ export interface PageCarsOptions {
 interface NamedPicture {
   id: string;
   picture: ImageBitmap;
+  area?: PictureArea;
 }
 
 const farId = (kind: CarKind): string => `far/${kind}`;
@@ -144,14 +147,18 @@ export function createPageCars(options: PageCarsOptions): PageCars {
             upload(traffic);
             traffic.length = 0;
             resolve(pictures);
-          } else if ('plates' in data) pictures.push({ id: PLATES, picture: data.plates });
-          else if ('error' in data) onProblem(`car ${data.id}: ${data.error}`);
+          } else if ('plates' in data) {
+            pictures.push(
+              { id: PLATES, picture: data.plates },
+              { id: PANELS, picture: data.panels },
+            );
+          } else if ('error' in data) onProblem(`car ${data.id}: ${data.error}`);
           else {
             const { id, packed, picture } = data;
             const spec = findCarSpec(specs, id);
             if (!spec || spec.role === 'hero') upload([packed]);
             else traffic.push(packed);
-            if (picture) pictures.push({ id, picture });
+            if (picture) pictures.push({ id, picture, area: data.area });
           }
         } catch (error) {
           reject(error);
@@ -170,21 +177,20 @@ export function createPageCars(options: PageCarsOptions): PageCars {
 
   async function showPictures(pictures: readonly NamedPicture[]): Promise<void> {
     const bitmaps = pictures.map(({ picture }) => picture);
-    const layout = layoutSheet(bitmaps, side, textureLimit);
+    const layout = layoutSheet(
+      pictures.map(p => p.area ?? p.picture),
+      side,
+      textureLimit,
+    );
     const texture = await uploadSheet(gl, raw, bitmaps, layout, nextTask);
     if (disposed) return gl.deleteTexture(texture);
     layer.setPictures(texture);
     pictureBytes = sheetBytes(layout);
     pictures.forEach(({ id }, i) => {
-      const { x, y, width, height, layer: slot } = layout.cells[i]!;
-      const uv = [
-        x / layout.width,
-        y / layout.height,
-        width / layout.width,
-        height / layout.height,
-      ] as const;
-      if (id !== PLATES) stock.place(id, slot, uv);
-      else layer.setPlates(slot, uv);
+      const cell = layout.cells[i]!;
+      const uv = picturePlace(cell, layout);
+      if (id === PLATES || id === PANELS) stock.placeShared(id, cell.layer, uv);
+      else stock.place(id, cell.layer, uv);
     });
   }
 

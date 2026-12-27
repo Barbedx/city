@@ -42,8 +42,6 @@ export interface CarStats {
 
 export interface CarLayer extends CityLayer {
   setPictures(texture: WebGLTexture): void;
-  /** Layer and place of the number plates (x, y, width, height), 0…1. */
-  setPlates(layer: number, place: readonly [number, number, number, number]): void;
   readonly stats: CarStats;
 }
 
@@ -250,7 +248,6 @@ export function createCarLayer(context: CityContext, options: CarLayerOptions): 
   return {
     stats,
     setPictures: programs.setPictures,
-    setPlates: programs.setPlates,
     ready: programs.ready,
     updateMap: () => shadow?.update() ?? false,
     prepare(next) {

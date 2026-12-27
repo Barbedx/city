@@ -29,7 +29,10 @@ export const ROW_TEXELS = 8;
 export const ROW_FLOATS = ROW_TEXELS * 4;
 export const MAX_CAR_MODELS = 64;
 /** A second static row holds the windscreen shape. Neither row changes per frame. */
-export const MODEL_ROWS = 2 * MAX_CAR_MODELS;
+export const PICTURE_ROW = 2 * MAX_CAR_MODELS;
+/** One extra row with the plate and cabin rectangles and their layers. */
+export const MODEL_ROWS = PICTURE_ROW + 1;
+export const PICTURE_TEXEL = { plates: 0, panels: 1, layers: 2 } as const;
 
 /**
  * Texels of a car. `xAxis` … `zAxis`: axes of the car in the world, and its place from the eye
