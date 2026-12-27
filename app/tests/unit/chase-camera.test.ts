@@ -44,3 +44,18 @@ test('the camera comes in at once and goes back smoothly', () => {
   for (let i = 0; i < 120; i++) frame();
   expect(frame()).toBeCloseTo(9.2);
 });
+
+test('road speed raises the view smoothly and stopping settles it back', () => {
+  const camera = { position: new Vector3(), setTarget: () => {} } as unknown as TargetCamera;
+  const chase = createChaseCamera(() => 0);
+  const frame = (speed: number) => {
+    chase.apply(camera, 1 / 60, 0, 0, 0, 0, 0, speed);
+    return camera.position.y;
+  };
+  const still = frame(0);
+  const first = frame(30);
+  expect(first).toBeGreaterThan(still);
+  expect(frame(30)).toBeGreaterThan(first);
+  for (let i = 0; i < 60; i++) frame(0);
+  expect(frame(0)).toBeCloseTo(still, 3);
+});

@@ -1,6 +1,7 @@
 // Pure arcade flight of the parked helicopter: forward thrust, tail-rotor turn, climb/descend,
 // landing on whatever is under the skids and the rule of what counts as a crash. No Babylon or DOM
 // so unit tests can drive the exact production step.
+import { followShare } from '../game/motion';
 import { BUTTON, type PlayerInput } from '../game/state';
 import type { HelicopterWorld, SurfaceKind } from './helicopter-obstacles';
 
@@ -156,4 +157,30 @@ export function stepHelicopterFlight(
   }
   state.grounded = state.y - floor.height < 0.04 && Math.abs(state.vy) < 0.05;
   return null;
+}
+
+const PITCH_RAD = 0.14;
+const BANK_RAD = 0.21;
+const TILT_PER_S = 5;
+
+/** Visual attitude only. Keep the collision hull level and the skids flat on touchdown. */
+export function tiltHelicopter(
+  rotation: { x: number; z: number },
+  state: HelicopterFlightState,
+  previousSpeed: number,
+  previousYaw: number,
+  dt: number,
+): void {
+  if (state.grounded) {
+    rotation.x = rotation.z = 0;
+    return;
+  }
+  if (dt <= 0) return;
+  const cfg = HELICOPTER_FLIGHT;
+  const thrust = clamp((state.speed - previousSpeed) / (dt * cfg.accelMps2), -1, 1);
+  const turn = clamp((state.yaw - previousYaw) / (dt * cfg.yawRateRadS), -1, 1);
+  const travel = state.speed / cfg.maxForwardMps;
+  const k = followShare(TILT_PER_S, dt);
+  rotation.x += (-PITCH_RAD * (0.6 * thrust + 0.4 * travel) - rotation.x) * k;
+  rotation.z += (BANK_RAD * turn * travel - rotation.z) * k;
 }

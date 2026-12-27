@@ -2,6 +2,7 @@
 // Pure arithmetic in flat arrays without allocations; the result is one row of the bone texture.
 //
 // Body space: metres, y up, the person looks to +z and their left hand is at +x.
+import { easeProgress } from '../../game/motion';
 import { handleContact, type HandTarget } from './reach';
 import { mealContact } from './meal-contact';
 import { BONE, BONE_PARENT, PEOPLE_BONES } from './people-bones';
@@ -205,10 +206,12 @@ function bend(i: number, x: number, y: number, angle: number): void {
 }
 
 function mixClips({ clips }: CrowdRig, pose: CrowdPose): void {
-  const act = Math.min(1, Math.max(0, pose.actWeight));
+  // Ease the whole action layer so hands and hips arrive together. Keep the gait
+  // weights linear: they are already filtered by the locomotion controller.
+  const act = easeProgress(pose.actWeight);
   const walk = Math.min(1, Math.max(0, pose.walk));
   const run = Math.min(1 - walk, Math.max(0, pose.run));
-  const past = pose.pastWeight * (1 - act);
+  const past = easeProgress(pose.pastWeight) * (1 - act);
   const rest = 1 - act - past;
   const { clips: info } = clips;
   beginMix(mix);

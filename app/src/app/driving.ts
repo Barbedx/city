@@ -528,6 +528,10 @@ export function createDriving(s: Session, options: DrivingOptions): Driving {
   const boating = createBoating(s);
   s.boating = boating;
 
+  // Keep the action key and the prompt in agreement when a bus opens its doors
+  // beside a parked car. A passenger must still be able to get off.
+  const besideCar = (distance: number | undefined) => distance !== undefined && distance < 1.5;
+
   const update = (dt: number): void => {
     const { collision, fleet } = s;
     aftermath.step(dt);
@@ -591,9 +595,9 @@ export function createDriving(s: Session, options: DrivingOptions): Driving {
     const bike = rides.reach();
     if (!s.heliCandidate && bike !== null && !(carDist !== undefined && carDist < bike))
       rides.prompt(hint);
-    if (!s.heliCandidate && !(carDist !== undefined && carDist < 1.5)) vending.prompt(hint);
-    if (!s.heliCandidate && !(carDist !== undefined && carDist < 1.5)) s.holiday?.prompt(hint);
-    if (!s.heliCandidate && !(carDist !== undefined && carDist < 1.5)) buses.prompt(hint);
+    if (!s.heliCandidate && !besideCar(carDist)) vending.prompt(hint);
+    if (!s.heliCandidate && !besideCar(carDist)) s.holiday?.prompt(hint);
+    if (!s.heliCandidate && !besideCar(carDist)) buses.prompt(hint);
     if (!candidate && !friendCar && !near && !s.walker!.aloft() && boating.near(x, z))
       s.touchControls.setCanEnter(true);
   };
@@ -611,7 +615,7 @@ export function createDriving(s: Session, options: DrivingOptions): Driving {
       else if (boating.aboard()) boating.leave();
       else if (rides.riding()) rides.leave();
       else if (s.friends?.passenger?.riding()) s.friends.passenger.leave();
-      else if (!s.driveActive && !s.heliActive && buses.toggle()) return;
+      else if (buses.aboard()) buses.toggle();
       else if (s.driveActive) leave();
       else if (s.heliActive) heliBoarding.leave();
       else {
@@ -620,11 +624,12 @@ export function createDriving(s: Session, options: DrivingOptions): Driving {
         const preferFriend =
           friendCar !== null && (!s.enterCandidate || friendCar.dist <= s.enterCandidate.dist);
         const nearCarDist = preferFriend ? friendCar!.dist : s.enterCandidate?.dist;
+        if (!s.heliCandidate && !besideCar(nearCarDist) && buses.toggle()) return;
         if (s.onFoot() && s.heliCandidate) heliBoarding.board();
         else if (s.onFoot() && gliderPlay.toggle()) return;
         else if (s.onFoot() && ladderClimb.toggle()) return;
-        else if (!(nearCarDist !== undefined && nearCarDist < 1.5) && vending.toggle()) return;
-        else if (!(nearCarDist !== undefined && nearCarDist < 1.5) && s.holiday?.toggle()) return;
+        else if (!besideCar(nearCarDist) && vending.toggle()) return;
+        else if (!besideCar(nearCarDist) && s.holiday?.toggle()) return;
         else if (
           s.onFoot() &&
           rides.reach() !== null &&

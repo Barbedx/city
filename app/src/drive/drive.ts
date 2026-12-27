@@ -486,7 +486,7 @@ export function createDriveMode(
       stuckHud?.show(ride.stuck);
     },
     applyCamera(camera, dt) {
-      chase.apply(camera, dt, x, y, z, car.yaw, slipAngle(car) * car.slide);
+      chase.apply(camera, dt, x, y, z, car.yaw, slipAngle(car) * car.slide, car.speed);
       const nudge = shake.step(dt);
       camera.rotation.x -= nudge.pitch;
       camera.rotation.y += nudge.yaw;

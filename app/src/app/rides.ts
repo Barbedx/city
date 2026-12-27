@@ -13,6 +13,7 @@ import {
 import type { RideKind } from '../drive/ride-spots';
 import type { SurfaceKind } from '../drive/surface-kind';
 import { RENTAL } from '../game/economy';
+import { followShare } from '../game/motion';
 import { BUTTON, type PlayerInput } from '../game/state';
 import { createRideModel, METRES_PER_TURN, type RideModel } from '../render/ride-mesh';
 import { weatherNow } from '../weather/state';
@@ -46,6 +47,7 @@ const PUSH_FROM_S = 1;
 const PUSH_S = 0.68;
 const PUSH_BELOW_MPS = 3.5;
 /** Pedals level: coasting. */
+const PEDAL_SETTLE_PER_S = 12;
 const COAST_S = 0.25;
 
 const NAMES: Record<RideKind, string> = { bicycle: 'велосипед', scooter: 'самокат' };
@@ -156,7 +158,6 @@ export function createRides(s: Session): Rides {
       dt,
     );
     const speed = Math.abs(state.speed);
-    view.metres += state.speed * dt;
     view.steer = state.steer;
     const clear = collision.collideCircle(state.x, state.z, RADIUS_M);
     const closing = closingSpeed(state, clear.x - state.x, clear.z - state.z);
@@ -179,14 +180,19 @@ export function createRides(s: Session): Rides {
     ride.inHole = hole;
     if (skid) return spill(speed);
 
+    const distance = Math.sign(state.speed) * Math.hypot(state.x - before.x, state.z - before.z);
+    view.metres += distance;
     const pedalling = input.forward > 0;
     if (vehicle.kind === 'bicycle') {
       if (speed < 0.2) Object.assign(view, { clip: 'ride_wait', timeS: (view.timeS + dt) % 4 });
       else {
-        if (pedalling) view.turns += (state.speed * dt) / METRES_PER_TURN;
+        if (pedalling) view.turns += distance / METRES_PER_TURN;
+        else {
+          const rest = Math.round(view.turns - COAST_S) + COAST_S;
+          view.turns += (rest - view.turns) * followShare(PEDAL_SETTLE_PER_S, dt);
+        }
         view.clip = 'bike_ride';
-        view.timeS = pedalling ? ((view.turns % 1) + 1) % 1 : COAST_S;
-        if (!pedalling) view.turns = COAST_S;
+        view.timeS = ((view.turns % 1) + 1) % 1;
       }
     } else if (speed < 0.2) Object.assign(view, { clip: 'scooter_start', timeS: PUSH_FROM_S });
     else if (pedalling && speed < PUSH_BELOW_MPS) {

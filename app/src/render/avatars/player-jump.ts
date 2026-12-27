@@ -1,6 +1,7 @@
 // The jump of the own body, in step with the physics of the walker: crouch with the arms back,
 // push off, fly with the arms up and the knees drawn in, land and give in the knees. Somebody who
 // runs leaps from one stride into the next instead. No Babylon imports.
+import { followShare } from '../../game/motion';
 import { changeAct, type ArmPose, type CrowdPose, type CrowdRig } from './crowd-pose';
 import { clipPlace } from './people-clips';
 
@@ -82,7 +83,7 @@ export function createPlayerJump(): PlayerJump {
 
   /** Steers the arms, or lets them hang again. */
   const arms = (pose: CrowdPose, to: Arms | null, weight: number, dt: number): void => {
-    const share = Math.min(1, dt * ARMS_PER_S);
+    const share = followShare(ARMS_PER_S, dt);
     for (const arm of pose.arms)
       moveArm(arm, to ?? [arm.upper, arm.lower] as unknown as Arms, to ? weight : 0, share); // prettier-ignore
   };
@@ -98,12 +99,12 @@ export function createPlayerJump(): PlayerJump {
     const share = clamp((TAKE_OFF_MPS - vy) / (2 * TAKE_OFF_MPS), LONGEST_FALL);
     const bow = Math.sin(Math.PI * clamp(share));
     const most = leaping ? TUCK.leaping : TUCK.standing;
-    pose.tuck += (most * bow - pose.tuck) * Math.min(1, dt * ARMS_PER_S);
+    pose.tuck += (most * bow - pose.tuck) * followShare(ARMS_PER_S, dt);
     if (leaping) {
       const to = SPLITS.reduce((a, b) =>
         Math.abs(b - pose.phase) < Math.abs(a - pose.phase) ? b : a,
       );
-      pose.phase += (to + LEAP_DRIFT * share - pose.phase) * Math.min(1, dt * SPLIT_PER_S);
+      pose.phase += (to + LEAP_DRIFT * share - pose.phase) * followShare(SPLIT_PER_S, dt);
       pose.stoop = LEAP_LEAN * (1 - share);
       pose.actWeight = Math.max(0, pose.actWeight - dt * FADE_IN_PER_S);
       arms(pose, share < 0.7 ? ARMS_UP : ARMS_OUT, 0.55 * bow, dt);
@@ -121,7 +122,7 @@ export function createPlayerJump(): PlayerJump {
   const land = (pose: CrowdPose, { dt, speed }: JumpStep): boolean => {
     landS! += dt;
     pose.tuck = 0;
-    pose.stoop *= Math.max(0, 1 - dt * ARMS_PER_S);
+    pose.stoop *= Math.exp(-ARMS_PER_S * dt);
     const running = speed > LEAP_FROM_MPS;
     const at = landS! / (running ? LAND_RUNNING_S : LAND_S);
     const depth = clamp(fallMps / TAKE_OFF_MPS);
@@ -137,7 +138,8 @@ export function createPlayerJump(): PlayerJump {
 
   const settle = (pose: CrowdPose, dt: number): void => {
     pose.tuck = 0;
-    if (pose.stoop !== 0) pose.stoop = Math.abs(pose.stoop) < 0.005 ? 0 : pose.stoop * 0.8;
+    if (pose.stoop !== 0)
+      pose.stoop = Math.abs(pose.stoop) < 0.005 ? 0 : pose.stoop * Math.exp(-ARMS_PER_S * dt);
     if (pose.arms[0].weight > 0.01) arms(pose, null, 0, dt);
     else pose.arms[0].weight = pose.arms[1].weight = 0;
   };
