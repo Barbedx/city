@@ -251,16 +251,21 @@ describe('B2 city editor in Chrome', () => {
     await readyToFinish();
     await primary().tap();
     expect((await session())?.roads?.[0]?.pts).toHaveLength(2);
+    // The longer unsaved status appears after the edit has reached the HUD.
+    await page.locator('.bell-build-stat--dirty').waitFor();
     for (const [width, height] of [
       [320, 680],
       [390, 844],
+      [716, 360],
       [844, 390],
+      [901, 640],
+      [901, 641],
       [1280, 720],
     ] as const) {
       await page.setViewportSize({ width, height });
       await page
         .locator(
-          width > 900
+          width > 900 && height > 640
             ? '.bell-plan__options[open]:visible'
             : '.bell-plan__options:not([open]):visible',
         )
