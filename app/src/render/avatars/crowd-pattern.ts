@@ -14,4 +14,5 @@ export const PATTERN = {
   cat: 10,
   smile: 11,
   sixSeven: 12,
+  field: 13,
 } as const;

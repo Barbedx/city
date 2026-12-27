@@ -171,7 +171,7 @@ export function createCityImpacts(options: CityImpactsOptions): CityImpacts {
     kind: () => kind,
     recordDrive(from, to, size, dt) {
       if (!movesForImpact(from, to, size, dt)) return;
-      sweeps.push({ from: { ...from }, to: { ...to }, ...size });
+      sweeps.push({ from: { ...from }, to: { ...to }, ...size, localDriver: true });
       if (sweeps.length > MAX_DRIVE_SWEEPS) sweeps.shift();
     },
     update({ dt, active, walker, car, traffic, crossings }) {

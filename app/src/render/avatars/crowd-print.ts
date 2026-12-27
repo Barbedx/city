@@ -49,6 +49,24 @@ vec2 bellCloth(vec3 p) {
   if (abs(p.x) > 0.115 && p.y > 0.6) return vec2(p.z, p.x);
   return vec2(atan(p.x, abs(p.z) + 0.02) * sign(p.z) * 0.12, p.y);
 }
+/** Cloth coordinates are in the rest pose. Fade the weave at a distance. */
+vec3 bellField(vec3 p, vec3 base, bool vest) {
+  vec2 cloth = (p.y > 0.57 ? bellCloth(p) : p.xy + vec2(p.z * 0.72, 0.0)) * 118.0;
+  float nearby = 1.0 - smoothstep(0.9, 3.2, length(fwidth(cloth)));
+  vec2 cell = floor(cloth);
+  vec2 large = floor(cell / 3.0);
+  float patches = fract(0.389 * large.x + 0.618 * large.y + 0.113 * large.x * large.y);
+  float flecks = fract(dot(cell, vec2(0.213, 0.455)));
+  float band = patches * 0.74 + flecks * 0.26;
+  vec3 paint = mix(vec3(0.21, 0.22, 0.149), vec3(0.47, 0.48, 0.335), step(0.31, band));
+  paint = mix(paint, vec3(0.62, 0.59, 0.419), step(0.56, band));
+  paint = mix(paint, vec3(0.29, 0.245, 0.189), step(0.74, band));
+  if (!vest) return mix(base,paint,nearby*0.86);
+  vec3 carrier = mix(vec3(0.28, 0.29, 0.197), paint, nearby*0.18);
+  if(p.z > 0.035 && abs(p.x + 0.046) < 0.025 && abs(p.y-0.748) < 0.014)
+    return p.y>0.748 ? vec3(0.08,0.38,0.72) : vec3(0.99,0.8,0.14);
+  return carrier;
+}
 /** Pictures; q spans -1 … 1, y up. */
 float bellPicture(int kind, vec2 q) {
   if (kind == ${PATTERN.star}) {

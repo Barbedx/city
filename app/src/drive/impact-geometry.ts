@@ -22,6 +22,8 @@ export interface MovingBody {
   wrecked?: boolean;
   /** A patrol driver, never the player. */
   police?: boolean;
+  /** Only local driving substeps can generate a driving offence. */
+  localDriver?: boolean;
   from: ImpactPose;
   to: ImpactPose;
   length: number;

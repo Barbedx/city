@@ -281,7 +281,7 @@ export function createDriving(s: Session, options: DrivingOptions): Driving {
       },
     );
     // Crossings may have loaded first; otherwise they attach themselves when they arrive.
-    car.setObstacles(s.crossings?.obstacles ?? null);
+    car.setObstacles(s.roadObstacles());
     car.setNearProbe(s.nearProbe);
     s.drive = car;
     s.drift = createDriftEffects(s.scene, {

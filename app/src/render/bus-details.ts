@@ -31,6 +31,27 @@ export class BusDetails {
     this.colours.push(rgb[0] * brightness, rgb[1] * brightness, rgb[2] * brightness, 1);
   }
 
+  /** Flat or gently curved coachwork. The outward hint makes mirrored faces light alike. */
+  panel(paint: Colour, a: Point, b: Point, c: Point, d: Point, out: Point) {
+    const ux = b[0] - a[0],
+      uy = b[1] - a[1],
+      uz = b[2] - a[2];
+    const vx = d[0] - a[0],
+      vy = d[1] - a[1],
+      vz = d[2] - a[2];
+    const x = uy * vz - uz * vy,
+      y = uz * vx - ux * vz,
+      z = ux * vy - uy * vx;
+    const length = Math.hypot(x, y, z);
+    if (length < 1e-8) return;
+    const direction = (x * out[0] + y * out[1] + z * out[2] < 0 ? -1 : 1) / length;
+    const start = this.positions.length / 3;
+    for (const p of [a, b, c, d])
+      this.vertex(p[0], p[1], p[2], x * direction, y * direction, z * direction, paint);
+    if (direction > 0) this.indices.push(start, start + 1, start + 2, start, start + 2, start + 3);
+    else this.indices.push(start, start + 2, start + 1, start, start + 3, start + 2);
+  }
+
   private join(start: number, count: number) {
     for (let i = 0; i < count; i++) {
       const a = start + i,

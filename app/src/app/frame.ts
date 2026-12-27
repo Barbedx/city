@@ -16,6 +16,7 @@ import type { Session } from './session';
 import { createStuntMode } from './stunt-mode';
 import { createWeatherDirector } from '../weather/director';
 import { createStreetSound } from './street-sound';
+import { createInspection } from './inspection';
 import { createNatureSound } from '../nature/sound';
 import { handOver } from './sites';
 import { flightAltitude } from './travel';
@@ -46,6 +47,7 @@ export function createFrame(s: Session, driving: Driving, panels: Panels): Frame
   const stunts = createStuntMode(s);
   const weather = createWeatherDirector(s);
   const nature = createNatureSound(s);
+  const inspection = createInspection(s);
   const streetSound = createStreetSound(s);
   const ticks = createTickLoop(() => {
     const sample = s.input.sampleInput(++s.sequence);
@@ -220,6 +222,7 @@ export function createFrame(s: Session, driving: Driving, panels: Panels): Frame
     updatePedestrians(dt, impacts);
     s.rescue?.update(dt);
     driving.update(dt);
+    inspection(dt);
     updateSpeed();
     const slowFlight = !s.walk && !s.driveActive && !s.heliActive && !s.gliding && s.free.isSlow();
     s.hud.setSpeedMode(slowFlight ? 'повільно · C' : null);

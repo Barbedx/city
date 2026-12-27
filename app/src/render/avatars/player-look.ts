@@ -1,6 +1,7 @@
 // The look of the player: one choice per lane, kept in the browser, with the looks saved by older
 // versions of the game brought over. No Babylon imports.
 import { APPEARANCE_PANTS, APPEARANCE_SHIRTS, APPEARANCE_SKINS } from './appearance-palette';
+import { savedAge } from './character-age';
 import { PATTERN } from './crowd-pattern';
 import {
   HAIR_TONES,
@@ -24,6 +25,8 @@ import {
 
 export interface PlayerLook {
   body: PlayerBody;
+  /** Local character setting, never sent with a multiplayer appearance. */
+  age?: number;
   top: string;
   bottom: string;
   shoes: string;
@@ -80,7 +83,16 @@ const OLD_CAP = 3;
 
 /** Friends protocol keeps look values scalar. Old servers take the same base choices as before. */
 export function lookForRoom(look: PlayerLook, full = false): Record<string, string | number> {
-  const { dyes, trims, shoeSole, shoeLaces, glassOpacity, art, ...base } = normalizeLook(look);
+  const {
+    age: _age,
+    dyes,
+    trims,
+    shoeSole,
+    shoeLaces,
+    glassOpacity,
+    art,
+    ...base
+  } = normalizeLook(look);
   const colors = { dyes, trims, shoeSole, shoeLaces, glassOpacity };
   return {
     ...base,
@@ -125,6 +137,7 @@ export function normalizeLook(value: unknown): PlayerLook {
   };
   const look: PlayerLook = {
     body,
+    ...savedAge(body, saved.age),
     top: one('top'),
     bottom: one('bottom'),
     shoes: one('shoes'),

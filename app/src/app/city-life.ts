@@ -55,13 +55,15 @@ export function startTraffic(s: Session): void {
     limit: TRAFFIC_LIMIT[s.quality.get()],
     collide: (x, z, radius) => s.collision!.collideCircle(x, z, radius),
     transit: (eye, cars, player, walker) => s.buses?.transit(eye, cars, player, walker),
-    parked: add =>
+    parked: add => {
+      if (s.postArea) add(s.postArea);
       addStandingCars(
         s.scene.activeCamera?.globalPosition ?? null,
         s.destruction?.forEachDisplaced,
         s.fleet?.list() ?? NO_CARS,
         add,
-      ),
+      );
+    },
     rules: roadRules(s),
     people: add => {
       for (const ped of s.pedestrians?.people() ?? [])
@@ -71,7 +73,7 @@ export function startTraffic(s: Session): void {
     onProblem: message => console.warn(message),
   });
   // Crossings may finish loading before or after traffic; both sides wire the arms.
-  s.traffic?.setObstacles(s.crossings?.obstacles ?? null);
+  s.traffic?.setObstacles(s.roadObstacles());
 }
 
 const player: RoadBody = { x: 0, z: 0, yaw: 0, length: 0, width: 0, vx: 0, vz: 0 };
@@ -167,7 +169,7 @@ export function startPedestrians(s: Session): void {
       if (!shown) wheel.hide();
     },
     onBlow: from => s.brawl?.onBlow(from),
-    onKnock: (at, officer) => s.law?.knocked(at, officer),
+    onKnock: officer => s.law?.offence(officer ? 'runOverOfficer' : 'runOver'),
     wet: wetAt(s),
     rules: roadRules(s),
     raining: () => weatherNow.kind === 'rain' && !seasonNow.winter,
@@ -195,8 +197,8 @@ export async function loadCrossings(s: Session): Promise<void> {
       return;
     }
     s.crossings = loaded;
-    s.drive?.setObstacles(loaded?.obstacles ?? null);
-    s.traffic?.setObstacles(loaded?.obstacles ?? null);
+    s.drive?.setObstacles(s.roadObstacles());
+    s.traffic?.setObstacles(s.roadObstacles());
   } catch (error) {
     console.warn(`crossings: ${String(error)}`);
   }

@@ -19,6 +19,7 @@ import {
   type WardrobeLane,
 } from '../render/avatars/player-wardrobe';
 import { civilianLettering, type ArtSlot } from '../render/avatars/wardrobe-art';
+import { characterAge, ADULT_YEARS, MAX_YEARS } from '../render/avatars/character-age';
 import { artControls, colorField } from './appearance-art-controls';
 
 const NAMES: Record<string, string> = {
@@ -157,11 +158,29 @@ export function createLookControls(
     return label;
   };
 
+  const card = (): HTMLElement => {
+    const age = characterAge(look);
+    const title = 'Вік героя';
+    const list = document.createElement('select');
+    list.className = 'bell-appearance__choice';
+    list.setAttribute('aria-label', title);
+    for (let i = ADULT_YEARS; i <= MAX_YEARS; i++) {
+      const item = document.createElement('option');
+      item.value = item.textContent = String(i);
+      item.selected = age === i;
+      list.append(item);
+    }
+    list.addEventListener('change', () => choose({ ...look, age: Number(list.value) }));
+    const note = document.createElement('span');
+    note.textContent = 'З 26 років після перевірки ТЦК починається ігрова служба.';
+    return group(title, [list, note]);
+  };
   const TABS: readonly [name: string, rows: () => HTMLElement[]][] = [
     [
       'Хто',
       () => [
         names('Герой', 'body', PLAYER_BODY_KEYS),
+        ...(PLAYER_BODIES[look.body].adult ? [card()] : []),
         colors('Шкіра', 'skin', APPEARANCE_SKINS),
         presets(),
       ],

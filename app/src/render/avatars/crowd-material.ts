@@ -19,6 +19,7 @@ import {
 } from './crowd-format';
 import { BONE_TEXELS } from './crowd-pose';
 import { POLICE_COLORS } from './police-wardrobe';
+import { PATTERN } from './crowd-pattern';
 import { PRINT_GLSL } from './crowd-print';
 import { ART_ATLAS_CELL, ART_ATLAS_COLUMNS, ART_ATLAS_PAD, ART_SLOTS } from './wardrobe-art';
 
@@ -128,7 +129,9 @@ vec3 bellCrowdP = vec3(0.0);
     ? bellRegionColor(row, ${REGION.glassesOpacity}).r : float(w.w & 255u) / 255.0);
   vec4 print = texelFetch(bellCrowdRows, ivec2(${PRINT_TEXEL}, row), 0);
   vBellCrowdRest = vec4(vec3(rest.x, rest.y - print.w, rest.z) * print.z + vec3(0.0, 0.735, 0.0), float(region));
-  vBellCrowdPrint = vec4(bellUnpackColor(print.y), region == ${REGION.shirt} ? print.x : 0.0);
+  bool field = int(print.x) == ${PATTERN.field} &&
+    (region == ${REGION.pants} || region == ${REGION.policeVest});
+  vBellCrowdPrint = vec4(bellUnpackColor(print.y), region == ${REGION.shirt} || field ? print.x : 0.0);
 }
 #endif
 `;
@@ -181,9 +184,11 @@ if (bellClothRegion == ${REGION.glassesLens}) {
 }
 float bellSkin = bellClothRegion == ${REGION.skin} ? 1.0 : 0.0;
 vec3 bellCrowdAlbedo = vBellCrowdColor.rgb;
-if (bellClothRegion == ${REGION.policeVest})
+if (bellPrintKind == ${PATTERN.field})
+  bellCrowdAlbedo = bellField(vBellCrowdRest.xyz, bellCrowdAlbedo, bellClothRegion == ${REGION.policeVest});
+else if (bellClothRegion == ${REGION.policeVest})
   bellCrowdAlbedo = mix(bellCrowdAlbedo, vec3(0.96), bellPolice(vBellCrowdRest.xyz));
-if (bellPrintKind > 0)
+else if (bellPrintKind > 0)
   bellCrowdAlbedo = mix(bellCrowdAlbedo, vBellCrowdPrint.rgb, bellPrint(bellPrintKind, vBellCrowdRest.xyz));
 #ifdef ${ART_DEFINE}
 bellCrowdAlbedo = bellGarmentArt(bellClothRegion, vBellCrowdRest.xyz, bellCrowdAlbedo);

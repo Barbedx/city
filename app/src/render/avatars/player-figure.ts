@@ -42,7 +42,7 @@ export interface PlayerFigure {
   setHeight(height: number): void;
   setLook(look: PlayerLook): void;
   /** Gameplay-only override, never a field of the editable or saved look. */
-  setServiceUniform(uniform: 'police' | null): boolean;
+  setServiceUniform(uniform: 'police' | 'field' | null): boolean;
   setVisible(visible: boolean): void;
   /** Fetches the body although nobody sees it yet. */
   preload(): void;
@@ -88,7 +88,7 @@ export function createPlayerFigure(scene: Scene, name: string, height: number): 
   root.isPickable = false;
   let tall = height;
   let look = DEFAULT_LOOK;
-  let serviceUniform: 'police' | null = null;
+  let serviceUniform: 'police' | 'field' | null = null;
   let artwork: ReturnType<typeof createPlayerArtTexture> | null = null;
   let visible = true;
   let seat: { y: number; share: number } | undefined;

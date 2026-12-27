@@ -2,7 +2,7 @@
 import { APPEARANCE_PANTS, APPEARANCE_SHIRTS, APPEARANCE_SKINS } from './appearance-palette';
 import { WARDROBE_PALETTE_SLOTS, REGION } from './crowd-format';
 import { PATTERN } from './crowd-pattern';
-import { POLICE_COLORS, POLICE_PARTS } from './police-wardrobe';
+import { FIELD_COLORS, POLICE_COLORS, POLICE_PARTS } from './police-wardrobe';
 import type { PlayerLook } from './player-look';
 import {
   CIVILIAN_GLOVES_HIDE_HANDS,
@@ -44,10 +44,12 @@ function hairPart(look: PlayerLook, hat: string): string[] {
 
 export function outfitOf(
   look: PlayerLook,
-  serviceUniform: 'police' | null = null,
+  serviceUniform: 'police' | 'field' | null = null,
   inside = false,
 ): PlayerOutfit {
-  const issued = serviceUniform === 'police' && PLAYER_BODIES[look.body].adult;
+  const issued = serviceUniform !== null && PLAYER_BODIES[look.body].adult;
+  const field = issued && serviceUniform === 'field';
+  const colors = field ? FIELD_COLORS : POLICE_COLORS;
   const wornCoat = look.outer !== 'none';
   const onePiece = ONE_PIECE_TOPS.has(look.top);
   const top = look.top === 'none' ? 'base-top' : look.top;
@@ -88,28 +90,22 @@ export function outfitOf(
   const accent = hex(HAT_TONES[look.hatTone]!);
   const prop = color('back', accent);
   const palette = Array<number>(WARDROBE_PALETTE_SLOTS).fill(DARK_PRINT);
-  const pattern = issued ? PATTERN.plain : PRINTS[look.print]!;
+  const pattern = field ? PATTERN.field : issued ? PATTERN.plain : PRINTS[look.print]!;
   const set = (region: number, value: number): void => {
     palette[region] = value;
   };
   set(REGION.skin, hex(APPEARANCE_SKINS[look.skin]!));
-  set(REGION.shirt, issued ? POLICE_COLORS.shirt : shirt);
-  set(
-    REGION.pants,
-    issued ? POLICE_COLORS.navy : color('bottom', hex(APPEARANCE_PANTS[look.pants]!)),
-  );
-  set(
-    REGION.shoes,
-    issued ? POLICE_COLORS.boots : color('shoes', SHOE_COLORS[look.shoes] ?? WHITE),
-  );
+  set(REGION.shirt, issued ? colors.shirt : shirt);
+  set(REGION.pants, issued ? colors.navy : color('bottom', hex(APPEARANCE_PANTS[look.pants]!)));
+  set(REGION.shoes, issued ? colors.boots : color('shoes', SHOE_COLORS[look.shoes] ?? WHITE));
   set(REGION.hair, color('hair', hex(HAIR_TONES[look.hairTone]!)));
-  set(REGION.accent, issued ? POLICE_COLORS.navy : color('hat', accent));
+  set(REGION.accent, issued ? colors.navy : color('hat', accent));
   set(REGION.prop, prop);
   set(REGION.propTrim, trim('back', light(prop) ? DARK_PRINT : WHITE));
-  set(REGION.outer, issued ? POLICE_COLORS.navy : color('outer', shirt));
+  set(REGION.outer, issued ? colors.navy : color('outer', shirt));
   set(REGION.iris, IRIS);
   set(REGION.lips, LIPS[look.skin]!);
-  set(REGION.neckscarf, issued ? POLICE_COLORS.navy : color('neck', accent));
+  set(REGION.neckscarf, issued ? colors.navy : color('neck', accent));
   set(REGION.gloves, color('gloves', DARK_PRINT));
   set(REGION.mask, color('mask', DARK_PRINT));
   set(REGION.bag, color('bag', accent));
@@ -137,6 +133,12 @@ export function outfitOf(
     parts,
     palette,
     pattern,
-    patternColor: pattern === PATTERN.embroidery ? RED_THREAD : light(shirt) ? DARK_PRINT : WHITE,
+    patternColor: field
+      ? 0x4c5138
+      : pattern === PATTERN.embroidery
+        ? RED_THREAD
+        : light(shirt)
+          ? DARK_PRINT
+          : WHITE,
   };
 }

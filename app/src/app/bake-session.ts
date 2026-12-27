@@ -61,7 +61,7 @@ export function connectBakeSession(
         // The new source and collision data now agree. Decoration failures are independent and
         // never roll the HUD back onto a retired city.
         for (const item of retired) finishSwap(() => item?.dispose());
-        finishSwap(() => s.drive?.setObstacles(nextCrossings?.obstacles ?? null));
+        finishSwap(() => s.drive?.setObstacles(s.roadObstacles()));
         finishSwap(() => applyClassicLook(s.scene, loaded));
         for (const { id, meshes } of changed) {
           finishSwap(() => hideBakedParkedCars(meshes));

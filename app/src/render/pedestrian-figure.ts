@@ -93,6 +93,7 @@ type DressedPerson = Pick<
   | 'transitDriver'
   | 'officer'
   | 'medic'
+  | 'inspector'
   | 'running'
   | 'walking'
   | 'x'
@@ -118,7 +119,9 @@ function outfitOf(
     running: ped.running,
     evening,
   };
-  const outfit = ped.officer ? uniform(person, shape, ped.medic) : dress(person, shape);
+  const outfit = ped.officer
+    ? uniform(person, shape, ped.medic, ped.inspector)
+    : dress(person, shape);
   return { habit, outfit };
 }
 

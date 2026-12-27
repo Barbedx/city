@@ -186,6 +186,20 @@ for (const screen of SCREENS) {
       await page.locator('#bell-settings-open').click();
       await page.locator(`#${row}`).click();
       await expectClean(page, `${name}-${panel}`, [panel]);
+      if (panel === 'bell-appearance') {
+        const editor = page.locator('.bell-appearance');
+        const age = editor.getByRole('combobox', { name: 'Вік героя' });
+        await editor.getByRole('button', { name: 'Чоловік', exact: true }).click();
+        await age.selectOption('25');
+        expect(await age.inputValue()).toBe('25');
+        await age.selectOption('26');
+        expect(
+          await page.evaluate(() => JSON.parse(localStorage.getItem('bell-appearance')!).age),
+        ).toBe(26);
+        await expectClean(page, `${name}-hero-age`, [panel]);
+        await editor.getByRole('button', { name: 'Юнак', exact: true }).click();
+        expect(await age.count()).toBe(0);
+      }
       await page.keyboard.press('Escape');
       expect(await page.locator(`.${panel}`).isVisible()).toBe(false);
       expect(await page.locator('#bell-dashboard').isVisible()).toBe(false);
