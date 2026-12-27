@@ -8,16 +8,23 @@ import { createBusModel } from '../../src/render/bus-mesh';
 import { SHAPES, DOOR_WIDTH_M } from '../../src/bus/seats';
 
 function fixture() {
+  const labels: string[] = [];
   const engine = new NullEngine();
   // The route number uses a canvas. This test needs only the physical meshes around it.
   engine.createCanvas = (width, height) =>
     ({
       width,
       height,
-      getContext: () => ({ fillRect() {}, fillText() {}, measureText: () => ({ width: 90 }) }),
+      getContext: () => ({
+        fillRect() {},
+        fillText(text: string) {
+          labels.push(text);
+        },
+        measureText: () => ({ width: 90 }),
+      }),
     }) as unknown as ReturnType<typeof engine.createCanvas>;
   const scene = new Scene(engine);
-  return { engine, scene };
+  return { engine, scene, labels };
 }
 
 for (const kind of ['city', 'intercity'] as const)
@@ -124,6 +131,33 @@ test('the actual foundation meets the road under every corner of a rotated stop'
         expect(Math.max(...heights)).toBeGreaterThan(0);
       }
     dispose();
+    expect(scene.meshes).toHaveLength(0);
+  } finally {
+    scene.dispose();
+    engine.dispose();
+  }
+});
+
+test('the route changes on the bus without replacing its meshes or allocating a new texture', () => {
+  const { engine, scene, labels } = fixture();
+  try {
+    const model = createBusModel(scene, 'city', '1', 'Вокзал');
+    const before = model.root.getChildMeshes();
+    const textures = scene.textures.slice();
+    expect(textures).toHaveLength(1);
+    const signs = before.find(m => m.name === 'bus/signs')!;
+    expect(signs.getTotalIndices()).toBe(5 * 6);
+    for (let n = 0; n < 8; n++) {
+      labels.length = 0;
+      const stop = n % 2 ? 'Вокзал' : 'Центр';
+      model.setDestination(stop);
+      expect(labels).toEqual(['1 ' + stop, '1 ' + stop, '1', 'РЕЙС 1']);
+      expect(model.root.getChildMeshes().every((m, i) => m === before[i])).toBe(true);
+      expect(scene.textures).toHaveLength(1);
+      expect(scene.textures[0]).toBe(textures[0]);
+    }
+    model.dispose();
+    expect(scene.textures).toHaveLength(0);
     expect(scene.meshes).toHaveLength(0);
   } finally {
     scene.dispose();

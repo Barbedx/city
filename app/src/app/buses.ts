@@ -81,8 +81,8 @@ export function createBuses(s: Session): Buses {
       route.stops[(pose(at)?.state ?? at.line.state(at.bus, busTime())).next]!.towards;
     let made = models.get(key);
     if (made && made.towards !== towards) {
-      made.model.dispose();
-      made = undefined;
+      made.model.setDestination(towards);
+      made.towards = towards;
     }
     if (!made) {
       const next = createBusModel(s.scene, route.kind, route.number, towards);

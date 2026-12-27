@@ -6,7 +6,7 @@ import { busAxles, halfTrack } from '../bus/ground';
 import { DOOR_WIDTH_M, placesOf, routeBusModel, SHAPES, type BusShape } from '../bus/seats';
 import type { BusKind } from '../bus/types';
 import { groundShades } from './light/page-light-state';
-import { boardMesh } from './bus-board';
+import { busSigns } from './bus-signs';
 import { doorOf, type CarDoor } from '../traffic/car-doors';
 import { boxMesh, wheelMesh, type Box, type Colour } from './bus-parts';
 import { busPanels, WHEEL_M } from './bus-panels';
@@ -48,6 +48,7 @@ export interface BusModel {
   readonly root: Mesh;
   /** `doors` 0 shut … 1 open; `metres` rolled so far. */
   set(doors: number, metres: number, twist?: number, steer?: number): void;
+  setDestination(towards: string): void;
   setShown(on: boolean): void;
   setDriverDoor(angle: number): void;
   dispose(): void;
@@ -184,7 +185,7 @@ function shell(shape: BusShape, paint: Livery, driver: CarDoor): { solid: Box[];
   for (const s of [-1, 1]) {
     solid.push(
       [DARK, width - 0.18, 0.052, 0.1, 0, f + 0.65, s * end],
-      [[0.8, 0.85, 0.89], 0.49, 0.112, 0.027, 0, f - 0.108, s * (end + 0.125)],
+      [DARK, 0.514, 0.133, 0.027, 0, f - 0.108, s * (end + 0.125)],
       [DARK, 0.108, 0.188, 1.49, s * width * 0.293, h + 0.126, 0.524],
     );
   }
@@ -227,7 +228,7 @@ export function createBusModel(
   towards: string,
 ): BusModel {
   const shape = SHAPES[kind];
-  const { length, width, floor: f, height: h } = shape;
+  const { length, width, floor: f } = shape;
   const paint = LIVERY[kind];
   const root = new Mesh(`bus/${kind}-${number}`, scene);
   root.isPickable = false;
@@ -299,22 +300,10 @@ export function createBusModel(
     }
   }
 
-  const sign = { lines: [`${number} ${towards}`], paper: '#101010', ink: '#ffb020' };
-  const front = add(boardMesh(scene, 'bus/front', 1.9, 0.3, sign));
-  front.position.set(0, h - 0.24, -length / 2 - 0.01);
-  const flank = add(boardMesh(scene, 'bus/side', 1.6, 0.3, sign));
-  flank.position.set(width / 2 + 0.01, h - 0.24, -1.8);
-  flank.rotation.y = -Math.PI / 2;
-  const back = add(boardMesh(scene, 'bus/back', 0.6, 0.3, { ...sign, lines: [number] }));
-  back.position.set(0.6, h - 0.24, length / 2 + 0.01);
-  back.rotation.y = Math.PI;
-  for (const board of [front, flank, back]) {
-    const material = board.material;
-    board.onDisposeObservable.addOnce(() => material?.dispose(false, true));
-  }
-
+  const setDestination = busSigns(root, shape, number, towards);
   return {
     root,
+    setDestination,
     set(doors, metres, twist = 0, steer = 0) {
       // A leaf steps out of the wall, then slides along it.
       for (const { mesh, z, way } of leaves) {
