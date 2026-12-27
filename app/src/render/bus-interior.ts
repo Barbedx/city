@@ -1,13 +1,11 @@
 // The passenger saloon. Use the actual boarding places so a window or an
 // aisle seat has the same view as the passenger who sits there.
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
-import type { Geometry } from '@babylonjs/core/Meshes/geometry';
 import type { Scene } from '@babylonjs/core/scene';
-import { busAxles } from '../bus/ground';
 import { placesOf, ROW_M, SHAPES, type BusShape } from '../bus/seats';
 import type { BusKind } from '../bus/types';
 import { BusDetails } from './bus-details';
-import type { Colour } from './bus-parts';
+import { sharedPart, type Colour } from './bus-parts';
 import { cabinMaterial, CLOTH } from './bus-upholstery';
 import { cabFittings } from './bus-dashboard';
 
@@ -31,7 +29,7 @@ function seats(m: BusDetails, kind: BusKind) {
   for (const { x, z, seated, floor: f } of placesOf(kind)) {
     if (!seated) continue;
     if (f > base && Math.abs(x) > 0.65)
-      m.boxes.push([FRAME, 0.998, f - base, ROW_M, Math.sign(x) * 0.68, (base + f) / 2, z]);
+      m.boxes.push([FRAME, 0.51, f - base, ROW_M, Math.sign(x) * 0.435, (base + f) / 2, z]);
     const top = f + 0.452;
     const rim = top + h;
     m.pad(face, FRAME, [x, top - 0.058, z], 0.421, 0.443, PAD_DEPTH_M, Math.PI / 2 + 0.065, CLOTH);
@@ -67,7 +65,7 @@ function seats(m: BusDetails, kind: BusKind) {
       m.boxes.push(
         [FRAME, 0.883, 0.063, 0.078, x * 0.753, f + 0.313, z],
         [FRAME, 0.1, 0.325, 0.092, x * 0.762, f + 0.152, z],
-        [DARK, 0.214, 0.032, 0.266, x * 0.762, f + 0.016, z],
+        [DARK, 0.136, 0.032, 0.266, x * 0.762, f + 0.016, z],
       );
   }
 }
@@ -75,7 +73,7 @@ function seats(m: BusDetails, kind: BusKind) {
 function ceiling(m: BusDetails, { floor: f, length, height: h }: BusShape, coach: boolean) {
   const run = length - 1.82;
   const rackY = f + 2.033;
-  m.boxes.push([CEILING, 2.37, 0.051, length - 0.14, 0, h - 0.069, 0]);
+  m.boxes.push([CEILING, 2.37, 0.051, length - 0.254, 0, h - 0.069, 0.057]);
   for (const s of [-1, 1]) {
     for (const z of [-run / 3, 0, run / 3]) {
       m.boxes.push(
@@ -84,8 +82,8 @@ function ceiling(m: BusDetails, { floor: f, length, height: h }: BusShape, coach
       );
     }
     m.boxes.push(
-      [CEILING, 0.17, h - f - 2.067, length - 0.15, s * 1.126, (h + f + 1.975) / 2, 0],
-      [FRAME, 0.056, 0.042, length - 0.158, s * 1.06, f + 2.049, 0],
+      [CEILING, 0.17, h - f - 2.067, length - 0.264, s * 1.126, (h + f + 1.975) / 2, 0.057],
+      [FRAME, 0.056, 0.042, length - 0.272, s * 1.06, f + 2.049, 0.057],
     );
     if (coach) {
       m.boxes.push(
@@ -162,13 +160,6 @@ function lining(m: BusDetails, shape: BusShape) {
   const { floor: f, length, doors } = shape;
   for (const s of [-1, 1]) {
     m.boxes.push([METAL, 0.032, 0.01, length - 0.247, s * 0.194, f + 0.004, 0]);
-    for (const z of busAxles(length)) {
-      const top = 1.054;
-      m.boxes.push(
-        [FRAME, 0.348, top - f, 1.127, s * 1.065, (top + f) / 2, z],
-        [DARK, 0.355, 0.039, 1.161, s * 1.065, top, z],
-      );
-    }
   }
   for (const z of doors)
     m.boxes.push(
@@ -177,15 +168,8 @@ function lining(m: BusDetails, shape: BusShape) {
     );
 }
 
-const interiors = new WeakMap<Scene, Map<BusKind, Geometry>>();
-/** Nearby coaches share one set of buffers. The last bus releases them. */
 export function busInterior(scene: Scene, kind: BusKind) {
-  const mesh = new Mesh('bus/interior', scene);
-  let group = interiors.get(scene);
-  if (!group) interiors.set(scene, (group = new Map()));
-  const geometry = group.get(kind);
-  if (geometry && !geometry.isDisposed()) geometry.applyToMesh(mesh);
-  else {
+  const mesh = sharedPart(scene, 'bus/interior', kind, () => {
     const m = new BusDetails();
     const shape = SHAPES[kind];
     seats(m, kind);
@@ -193,10 +177,11 @@ export function busInterior(scene: Scene, kind: BusKind) {
     lining(m, shape);
     if (kind === 'city') rails(m, shape);
     cabFittings(m, shape);
-    m.data().applyToMesh(mesh);
-    group.set(kind, mesh.geometry!);
-  }
-  mesh.material = cabinMaterial(scene);
+    const part = new Mesh('bus/interior', scene);
+    m.data().applyToMesh(part);
+    part.material = cabinMaterial(scene);
+    return part;
+  });
   mesh.addLODLevel(CABIN_RANGE_M, null);
   mesh.isPickable = false;
   return mesh;

@@ -1,33 +1,13 @@
 import { expect, test } from 'bun:test';
 import { FreeCamera } from '@babylonjs/core/Cameras/freeCamera';
-import { NullEngine } from '@babylonjs/core/Engines/nullEngine';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
-import { Scene } from '@babylonjs/core/scene';
-import { busSupport, floorHeight, stopHeight } from '../../src/bus/ground';
+import { busSupport, floorHeight, stopHeight, BUS_TYRE_WIDTH_M } from '../../src/bus/ground';
 import { createStopModel } from '../../src/render/bus-stop-mesh';
 import { keepBusVisual, placeBoardedBus } from '../../src/render/boarded-bus';
 import { createBusModel } from '../../src/render/bus-mesh';
 import { SHAPES, DOOR_WIDTH_M, placesOf } from '../../src/bus/seats';
 
-function fixture() {
-  const labels: string[] = [];
-  const engine = new NullEngine();
-  // The route number uses a canvas. This test needs only the physical meshes around it.
-  engine.createCanvas = (width, height) =>
-    ({
-      width,
-      height,
-      getContext: () => ({
-        fillRect() {},
-        fillText(text: string) {
-          labels.push(text);
-        },
-        measureText: () => ({ width: 90 }),
-      }),
-    }) as unknown as ReturnType<typeof engine.createCanvas>;
-  const scene = new Scene(engine);
-  return { engine, scene, labels };
-}
+import { fixture } from './bus-scene';
 
 for (const kind of ['city', 'intercity'] as const)
   test(kind + ' bus panels clear all tyres and the sliding doorway', () => {
@@ -35,37 +15,40 @@ for (const kind of ['city', 'intercity'] as const)
     try {
       const model = createBusModel(scene, kind, '5', 'Вокзал');
       const list = model.root.getChildMeshes();
-      const body = list.find(m => m.name === 'bus/body')!;
-      const p = body.getVerticesData('position')!;
-      const indices = body.getIndices()!;
       const wheels = list.filter(m => m.name === 'bus/wheel');
       expect(wheels).toHaveLength(4);
-      let through = 0;
-      for (const { position: w } of wheels) {
-        for (let i = 0; i < indices.length; i += 3) {
-          const a = 3 * indices[i]!,
-            b = 3 * indices[i + 1]!,
-            c = 3 * indices[i + 2]!;
-          if ([a, b, c].some(k => p[k]! * Math.sign(w.x) < SHAPES[kind].width / 2 - 0.025))
-            continue;
-          const dy = p[b + 1]! - p[a + 1]!,
-            dz = p[b + 2]! - p[a + 2]!,
-            ex = p[c + 1]! - p[a + 1]!,
-            ey = p[c + 2]! - p[a + 2]!;
-          const det = dy * ey - dz * ex;
-          if (!det) continue;
-          for (let j = -4; j <= 4; j++)
-            for (let k = -4; k <= 4; k++) {
-              if (j * j + k * k > 20) continue;
-              const y = w.y + j * 0.1 - p[a + 1]!,
-                z = w.z + k * 0.1 - p[a + 2]!;
-              const u = (ey * y - ex * z) / det,
-                v = (dy * z - dz * y) / det;
-              if (u >= 0 && v >= 0 && u + v <= 1) through++;
-            }
+      // A floor or a seat plinth just inboard of the rim can still cut through the wheel.
+      for (const name of ['bus/body', 'bus/interior']) {
+        const body = list.find(m => m.name === name)!;
+        const p = body.getVerticesData('position')!;
+        const indices = body.getIndices()!;
+        let through = 0;
+        for (const { position: w } of wheels) {
+          for (let i = 0; i < indices.length; i += 3) {
+            const a = 3 * indices[i]!,
+              b = 3 * indices[i + 1]!,
+              c = 3 * indices[i + 2]!;
+            if ([a, b, c].some(k => p[k]! * Math.sign(w.x) < Math.abs(w.x) - BUS_TYRE_WIDTH_M / 2))
+              continue;
+            const dy = p[b + 1]! - p[a + 1]!,
+              dz = p[b + 2]! - p[a + 2]!,
+              ex = p[c + 1]! - p[a + 1]!,
+              ey = p[c + 2]! - p[a + 2]!;
+            const det = dy * ey - dz * ex;
+            if (!det) continue;
+            for (let j = -4; j <= 4; j++)
+              for (let k = -4; k <= 4; k++) {
+                if (j * j + k * k > 20) continue;
+                const y = w.y + j * 0.1 - p[a + 1]!,
+                  z = w.z + k * 0.1 - p[a + 2]!;
+                const u = (ey * y - ex * z) / det,
+                  v = (dy * z - dz * y) / det;
+                if (u >= 0 && v >= 0 && u + v <= 1) through++;
+              }
+          }
         }
+        expect(through, name).toBe(0);
       }
-      expect(through).toBe(0);
       for (const wheel of wheels)
         for (const door of SHAPES[kind].doors)
           expect(Math.abs(wheel.position.z - door)).toBeGreaterThan(

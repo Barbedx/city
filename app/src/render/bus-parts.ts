@@ -1,11 +1,10 @@
-// Boxes and discs of one colour, joined into a single mesh: what the buses and their stops are
+// Vertex-coloured boxes and fixed fittings, joined into one mesh. Buses and their stops are
 // made of. One shared material per scene; the colour is in the vertices.
-import { BUS_TYRE_WIDTH_M } from '../bus/ground';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
-import { Matrix } from '@babylonjs/core/Maths/math.vector';
 import { CreateBoxVertexData } from '@babylonjs/core/Meshes/Builders/boxBuilder';
-import { CreateCylinderVertexData } from '@babylonjs/core/Meshes/Builders/cylinderBuilder';
+import type { Geometry } from '@babylonjs/core/Meshes/geometry';
+import type { Material } from '@babylonjs/core/Materials/material';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import type { Scene } from '@babylonjs/core/scene';
@@ -71,18 +70,30 @@ export function busBoxes(boxes: readonly Box[]): VertexData {
   return data;
 }
 
-function joined(scene: Scene, name: string, parts: VertexData[], glass: boolean): Mesh {
+function joined(
+  scene: Scene,
+  name: string,
+  parts: VertexData[],
+  glass: boolean,
+  sliding = false,
+): Mesh {
   const [first, ...rest] = parts;
   if (rest.length) first!.merge(rest, true);
   const mesh = new Mesh(name, scene);
-  first!.applyToMesh(mesh);
+  first!.applyToMesh(mesh, sliding);
   mesh.material = paint(scene, glass);
   mesh.isPickable = false;
   return mesh;
 }
 
-export function detailedMesh(scene: Scene, name: string, data: VertexData) {
-  return joined(scene, name, [data], false);
+export function detailedMesh(
+  scene: Scene,
+  name: string,
+  data: VertexData,
+  glass = false,
+  sliding = false,
+) {
+  return joined(scene, name, [data], glass, sliding);
 }
 
 export function boxMesh(
@@ -96,41 +107,26 @@ export function boxMesh(
   return joined(scene, name, sides ? [data, sides] : [data], glass);
 }
 
-/** A wheel on its axle along x, with a light hub. */
-export function wheelMesh(scene: Scene, name: string, radius: number): Mesh {
-  const disc = (
-    colour: Colour,
-    diameter: number,
-    height: number,
-    tessellation = 24,
-  ): VertexData => {
-    const data = CreateCylinderVertexData({ diameter, height, tessellation });
-    data.uvs = null;
-    const values = new Float32Array((data.positions!.length / 3) * 4);
-    for (let i = 0; i < values.length; i += 4) {
-      values.set(colour, i);
-      values[i + 3] = 1;
-    }
-    data.colors = values;
-    data.transform(Matrix.RotationZ(Math.PI / 2));
-    return data;
-  };
-  const metal: Colour = [0.66, 0.69, 0.74];
-  const parts = [
-    disc([0.06, 0.06, 0.07], radius * 2, BUS_TYRE_WIDTH_M),
-    disc(metal, radius * 1.22, 0.346),
-    disc([0.29, 0.31, 0.34], radius * 1.03, 0.358),
-    disc(metal, radius * 0.57, 0.373),
-    disc([0.12, 0.13, 0.15], radius * 0.32, 0.391),
-  ];
-  // Offset lugs give a visible rotation cue even at low speed.
-  for (let i = 0; i < 6; i++) {
-    const angle = (Math.PI * i) / 3;
-    const bolt = disc(metal, 0.042, 0.38, 6);
-    bolt.transform(
-      Matrix.Translation(0, radius * 0.39 * Math.sin(angle), radius * 0.39 * Math.cos(angle)),
-    );
-    parts.push(bolt);
+interface SharedPart {
+  geometry: Geometry;
+  paint: Material;
+}
+const partsByScene = new WeakMap<Scene, Map<string, SharedPart>>();
+/** Share buffers, never transforms. Babylon releases a geometry after the
+ * last vehicle using it leaves the scene. The next one rebuilds it. */
+export function sharedPart(scene: Scene, name: string, variant: string, make: () => Mesh): Mesh {
+  let parts = partsByScene.get(scene);
+  if (!parts) partsByScene.set(scene, (parts = new Map()));
+  const key = name + '/' + variant;
+  const found = parts.get(key);
+  if (found && !found.geometry.isDisposed()) {
+    const mesh = new Mesh(name, scene);
+    found.geometry.applyToMesh(mesh);
+    mesh.material = found.paint;
+    mesh.isPickable = false;
+    return mesh;
   }
-  return joined(scene, name, parts, false);
+  const next = make();
+  parts.set(key, { geometry: next.geometry!, paint: next.material! });
+  return next;
 }

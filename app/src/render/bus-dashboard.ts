@@ -1,6 +1,6 @@
 import { Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector';
 import type { Mesh } from '@babylonjs/core/Meshes/mesh';
-import { detailedMesh } from './bus-parts';
+import { detailedMesh, sharedPart } from './bus-parts';
 import { DRIVER_X_M, SEAT_FROM_NOSE_M, type BusShape } from '../bus/seats';
 import { BusDetails } from './bus-details';
 import type { Colour } from './bus-parts';
@@ -52,16 +52,19 @@ function steering(m: BusDetails, { floor: f, length }: BusShape) {
 
 /** The rim is circular. Only the spokes and horn need to move. */
 export function steeringSpokes(root: Mesh, shape: BusShape) {
-  const m = new BusDetails();
   const s = Math.sin(COLUMN_ANGLE_RAD),
     c = Math.cos(COLUMN_ANGLE_RAD),
     r = RIM_RADIUS_M;
-  for (const a of [-0.48, Math.PI + 0.48, -1.37, -1.77]) {
-    const d = r * Math.sin(a);
-    m.tube(BLACK, 0.019, [0, -0.012, 0], [r * Math.cos(a), s * d, -c * d]);
-  }
-  m.tube(METAL, 0.009, [-0.043, 0.018, 0.01], [0.043, 0.018, 0.01]);
-  const mesh = detailedMesh(root.getScene(), 'bus/spokes', m.data());
+  const scene = root.getScene();
+  const mesh = sharedPart(scene, 'bus/spokes', 'black', () => {
+    const m = new BusDetails();
+    for (const a of [-0.48, Math.PI + 0.48, -1.37, -1.77]) {
+      const d = r * Math.sin(a);
+      m.tube(BLACK, 0.019, [0, -0.012, 0], [r * Math.cos(a), s * d, -c * d]);
+    }
+    m.tube(METAL, 0.009, [-0.043, 0.018, 0.01], [0.043, 0.018, 0.01]);
+    return detailedMesh(scene, 'bus/spokes', m.data());
+  });
   mesh.position.set(
     DRIVER_X_M,
     shape.floor + RIM_ABOVE_FLOOR_M,

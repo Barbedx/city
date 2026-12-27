@@ -4,6 +4,7 @@ import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTextur
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import type { BusShape } from '../bus/seats';
+import { rake } from './bus-windows';
 import { boardSurface } from './bus-board';
 
 const WIDTH_PX = 512;
@@ -63,7 +64,7 @@ export function busSigns(root: Mesh, shape: BusShape, number: string, towards: s
   const scene = root.getScene();
   const signs = new Mesh('bus/signs', scene);
   signs.parent = root;
-  faces(shape).applyToMesh(signs);
+  rake(faces(shape), shape).applyToMesh(signs);
   const texture = new DynamicTexture(
     signs.name,
     { width: WIDTH_PX, height: HEIGHT_PX },
