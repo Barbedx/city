@@ -4,6 +4,8 @@ import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import { Scene } from '@babylonjs/core/scene';
+import { createCityCollision } from '../../src/drive/city-collision';
+import { FLOAT_DRAFT_M } from '../../src/drive/water-rules';
 import { SURFACE_CLEARANCE_M } from '../../src/drive/car-ground';
 import { createSurfaceIndex } from '../../src/drive/surface-index';
 
@@ -84,5 +86,45 @@ describe('M2: hero car rests on the rendered road surface', () => {
     const car = createDriveMode(sceneFor(), surface as any);
     car.place(0, 0, 0);
     expect(car.pose().y).toBeCloseTo(10.2, 5);
+  });
+});
+
+describe('placing the car on a bridge', () => {
+  const crossing = { ...surface, bridges: [[3, 0, -20, 12, 0, 20, 16]] };
+  test('the starting pose is already on the sloping deck', () => {
+    const car = createDriveMode(sceneFor(), crossing as any);
+    expect(car.pose().y).toBeCloseTo(14, 5);
+  });
+  test('water only carries a floater above the road and a broken edge releases the car', () => {
+    const map = {
+      ...crossing,
+      buildings: [[-0.09, 0, -0.09, 4, 0.09, 4, 0.09, 0, 0, 2]],
+      railings: [[0, 1, 0, 0, 1, 4]],
+    };
+    const city = createCityCollision(map);
+    const car = createDriveMode(sceneFor(), map, city);
+    car.setFloat(() => 12);
+    car.place(0.5, 2, 0);
+    expect(car.pose().y).toBeCloseTo(14.2, 5);
+    const broken = city.breakRails(-1, 2, 1.35, 12, 0);
+    expect(broken).toHaveLength(1);
+    car.place(0.5, 2, 0);
+    expect(car.pose().y).toBeCloseTo(12 - FLOAT_DRAFT_M, 5);
+    car.setFloat(null);
+    car.place(0.5, 2, 0);
+    expect(car.pose().y).toBeCloseTo(10.2, 5);
+  });
+  test('a placed car is at deck height before the first frame and stays there', () => {
+    const scene = sceneFor();
+    const index = createSurfaceIndex();
+    index.addTile('road', [roadMesh(scene, 10.3)]);
+    const car = createDriveMode(scene, crossing as any, undefined, undefined, index);
+    car.place(0, 10, 0);
+    const before = car.pose().y;
+    car.setActive(true);
+    car.update(1 / 60, 0, 0, false);
+    expect([before, car.pose().y]).toEqual([15, 15]);
+    car.place(10, 10, 0);
+    expect(car.pose().y).toBeCloseTo(10.3 + SURFACE_CLEARANCE_M, 5);
   });
 });

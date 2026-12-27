@@ -261,6 +261,10 @@ export function createDriveMode(
   const arm = createArmCollision();
 
   const bridgeHeightAt = readBridges(surface.bridges).heightAt;
+  // A fresh pose is visible before the suspension has taken its first step.
+  const deckAt = (x: number, z: number, beyond = collision.beyondBrokenRail(x, z)) =>
+    beyond ? null : bridgeHeightAt(x, z);
+  const restAt = (x: number, z: number, deck = deckAt(x, z)) => deck ?? supportAt(x, z);
   const bumps = createBumpRide(surface.bumps ?? [], tables);
 
   let x = surface.spawn.x;
@@ -274,7 +278,7 @@ export function createDriveMode(
   const chase = createChaseCamera(heightAt, inHouse);
   const shake = createCameraShake();
   const at = { x: 0, z: 0 };
-  let y = supportAt(x, z);
+  let y = restAt(x, z);
   let active = false;
   let hop: Hop | null = null;
   let onBump = false;
@@ -431,8 +435,8 @@ export function createDriveMode(
       for (let i = 0; i < substeps; i++) if (!move(step / substeps)) break;
       contacts?.end();
       const beyond = collision.beyondBrokenRail(x, z);
-      const deck = beyond ? null : bridgeHeightAt(x, z);
-      let targetY = deck ?? supportAt(x, z);
+      const deck = deckAt(x, z, beyond);
+      let targetY = restAt(x, z, deck);
       const bump = bumps.ride;
       if (deck === null && bump.contact && !hop?.airborne) {
         if (bump.indexed) {
@@ -506,7 +510,7 @@ export function createDriveMode(
       onBump = false;
       // A move by hand ends whatever trick was running.
       crashed = true;
-      y = floatOn ? rideHeight(supportAt(x, z), floatOn(x, z)) : supportAt(x, z);
+      y = rideHeight(restAt(x, z), floatOn?.(x, z) ?? null);
       chase.reset();
     },
     setActive(next) {
