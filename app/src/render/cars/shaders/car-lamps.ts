@@ -1,3 +1,4 @@
+import { LENS_UV_RADIUS } from '../car-format';
 // Headlamps, rear lights, brake lights and turn signals share a reflector.
 import { PART_CLASS } from '../../../traffic/car-parts';
 import { OVERCAST_BEAM } from '../../light/hour-look';
@@ -9,7 +10,7 @@ export const CAR_LAMPS_GLSL = /* glsl */ `
     // A bowl of mirrors behind the lens, seen a little sideways as the eye moves.
     vec2 on = (vLocal.xy - vBoxMin.xy) / vec2(vBoxMin.w, vBoxMax.x);
     bool lens = vPicture.z < -1.5;
-    vec2 aperture = lens ? (vPicture.xy - 0.5) / 0.47 : on;
+    vec2 aperture = lens ? (vPicture.xy - 0.5) / ${LENS_UV_RADIUS} : on;
     float most = max(albedo.r, 0.002);
     float orange = smoothstep(0.03, 0.1, albedo.g / most) * (1.0 - smoothstep(0.1, 0.35, albedo.b / most));
     float red = (1.0 - smoothstep(0.03, 0.1, albedo.g / most)) * step(0.02, albedo.r);

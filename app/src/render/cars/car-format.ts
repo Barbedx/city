@@ -6,6 +6,9 @@ import { PART_CLASS_STEP } from '../../traffic/car-parts';
 export const CAR_VERTEX_BYTES = 20;
 /** Steps of a place per metre: half a millimetre, up to 16 m from the middle of the car. */
 export const PLACE_STEPS = 2048;
+/** The tail lens runs out to 1 / 0.91 radii at its return.
+ * Keep even the outer edge strictly inside (0,1) and clear of the plain UV sentinel. */
+export const LENS_UV_RADIUS = 0.45;
 /** The code of a vertex: part, wheel, untextured tint and adjustable driver seat. */
 export const DRIVER_SEAT = 1 << 8;
 export const PLAIN_TINT = 1 << 7;

@@ -1,6 +1,6 @@
 // Fixed fittings are baked once in the car worker, sharing the body's draw and damage transform.
 import { PANEL_ROWS } from './cabin-instruments';
-import { COLUMN_RANGE_M } from './car-format';
+import { COLUMN_RANGE_M, LENS_UV_RADIUS } from './car-format';
 import { clearWagonCabin } from './clear-cabin';
 import { coachwork } from './coachwork';
 import { alignCorollaLamps } from './corolla-trim';
@@ -54,8 +54,8 @@ export class Fittings {
         // Reserve (0,0) for ordinary fittings. Negative UVs skip the model atlas.
         this.extraUvs.push(
           this.positions.length / 3,
-          -1.5 - (0.47 * (point[0] - cx)) / rx,
-          -1.5 - (0.47 * (point[1] - cy)) / ry,
+          -1.5 - (LENS_UV_RADIUS * (point[0] - cx)) / rx,
+          -1.5 - (LENS_UV_RADIUS * (point[1] - cy)) / ry,
         );
       }
       this.positions.push(...point);
