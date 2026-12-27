@@ -1,0 +1,240 @@
+import { TICK_DT } from '../game/state';
+import { busy, install } from './inspection-road';
+import { tone } from '../audio/synth';
+import { inspecting, stepEncounter, STILL_MPS, type Phase } from '../inspection/encounter';
+import {
+  delivery,
+  local,
+  offset,
+  range,
+  roadside,
+  type Ground,
+  type Place,
+  type Point,
+} from '../inspection/roadside';
+import { characterAge } from '../render/avatars/character-age';
+import { playsRough } from '../render/avatars/player-wardrobe';
+import type { Officer } from '../render/pedestrian-officers';
+import { isTextField } from '../ui/escape';
+import { createInspectionHud } from '../ui/inspection-hud';
+import { drivenSize } from './driving';
+import type { Session } from './session';
+import { wetAt } from './wet';
+
+const INSPECTOR_SEED = 17301;
+const SEARCH_S = 2.2;
+const START_S = 4;
+const INTERVAL_S = 95;
+const SERVED_S = 330;
+const RELEASE_M = 104;
+const MEET_M = 8;
+const APPROACH_MPS = 1.65;
+const ON_FOOT_M = 1.56;
+const STEP_M = 0.46;
+const CUE_HZ = 722;
+const DROP_RETRY_S = 1.5;
+
+function guide(
+  officer: Officer,
+  toward: Point,
+  player: Point,
+  phase: Phase,
+  time: number,
+  dt: number,
+) {
+  if (range(officer, toward) > STEP_M && phase !== 'card' && phase !== 'checking') {
+    officer.act(null, 0);
+    officer.walkTo(toward.x, toward.z, APPROACH_MPS, dt);
+    return;
+  }
+  officer.stand(player.x, player.z, dt);
+  const clip =
+    phase === 'card'
+      ? 'talk'
+      : phase === 'checking'
+        ? 'think'
+        : phase === 'cleared'
+          ? 'nod_yes'
+          : phase === 'enlisted'
+            ? 'point'
+            : phase === 'waiting' && time % 5 < 1.6
+              ? 'wave'
+              : null;
+  officer.act(clip, time % (phase === 'waiting' ? 5 : 1.75));
+}
+
+export function createInspection(s: Session) {
+  const wet = wetAt(s);
+  const ground: Ground = ({ x, z }, radius, paved) => {
+    if (
+      !s.collision ||
+      (paved && s.surfaceIndex.kindAt?.(x, z) !== 'asphalt') ||
+      wet(x, z) ||
+      s.collision.fenced(x, z, radius) ||
+      !s.collision.isClear(x, z, radius)
+    )
+      return null;
+    return s.surfaceIndex.heightAt(x, z);
+  };
+  let live: ReturnType<typeof install> | null = null;
+  let hud: ReturnType<typeof createInspectionHud> | null = null;
+  let next = START_S,
+    vanNext = false,
+    presented = false,
+    serial = 0;
+  const present = () => {
+    if (live?.state.phase === 'card' && !s.keyboardOwned() && !s.stage) presented = true;
+  };
+  const key = (e: KeyboardEvent) => {
+    if (
+      e.code === 'KeyK' &&
+      !e.repeat &&
+      !e.metaKey &&
+      !e.ctrlKey &&
+      !e.altKey &&
+      !isTextField(e.target)
+    )
+      present();
+  };
+  addEventListener('keydown', key);
+  const retire = (delay: number) => {
+    if (live?.state.phase === 'duty' || live?.state.phase === 'enlisted')
+      s.playerCamera.setServiceUniform(null);
+    live?.dispose();
+    live = null;
+    next = delay;
+    presented = false;
+    hud?.hide();
+  };
+  s.onDispose(() => {
+    removeEventListener('keydown', key);
+    retire(0);
+    hud?.dispose();
+  });
+  const start = (player: Place, speed: number) => {
+    next = SEARCH_S;
+    if (!s.pedestrians || !s.surface?.roads || !s.collision || s.stage || s.keyboardOwned()) return;
+    if (s.driveActive && (speed < 3 || speed > 32)) return;
+    const kind = !s.driveActive || vanNext ? 'van' : 'gate';
+    const post = roadside(s.surface.roads, player, s.driveActive, speed, kind, ground);
+    if (!post || busy(s, post, player)) return;
+    const { x, z } = post.guard;
+    const officer = s.pedestrians.addOfficer(INSPECTOR_SEED + serial++, x, z, 'inspector');
+    if (!officer) return;
+    vanNext = kind === 'gate';
+    hud ??= createInspectionHud(present);
+    live = install(s, post, officer);
+  };
+  return (dt: number) => {
+    if (dt <= 0) return;
+    if (!live && (next -= dt) > 0) return;
+    if (
+      !s.policeOn ||
+      s.editor ||
+      s.survey ||
+      s.heliActive ||
+      s.site ||
+      s.impacts.kind() ||
+      s.law?.detained() ||
+      s.law?.stars() ||
+      s.sinking?.active() ||
+      s.patrolAttempt ||
+      !playsRough(s.look.body) ||
+      s.rides?.riding()
+    ) {
+      if (live) retire(INTERVAL_S);
+      else next = SEARCH_S;
+      return;
+    }
+    if (s.stage) return;
+    const walk = s.driveActive ? null : s.walkerOnRoad();
+    const player = s.driveActive ? s.drive?.pose() : walk;
+    if (!player || walk?.swimming) {
+      if (live) retire(INTERVAL_S);
+      else next = SEARCH_S;
+      return;
+    }
+    const speed = s.driveActive ? Math.abs(s.drive!.motion().travel) : 0;
+    if (!live) {
+      start(player, speed);
+      return;
+    }
+    const { post, arm, state, officer, view } = live;
+    const { stop, guard, kind } = post;
+    const old = state.phase;
+    if (live.people !== s.pedestrians || s.collision !== live.collision || officer.down())
+      return retire(INTERVAL_S);
+    live.clock += dt;
+    if (range(player, stop) > RELEASE_M && (inspecting(old) || old === 'away'))
+      return retire(live.served ? SERVED_S : INTERVAL_S);
+    const { side, ahead } = local(stop, player);
+    const aim = s.driveActive && kind === 'gate' ? stop : guard;
+    const near =
+      range(player, aim) < MEET_M &&
+      Math.abs(player.y - aim.y) < 1.55 &&
+      (!s.driveActive || (Math.abs(side) < 2.57 && (kind !== 'gate' || ahead < 0)));
+    const half = s.driveActive ? drivenSize(s).width / 2 : 0;
+    const approach = s.driveActive ? offset(player, half + 0.65, 0.27) : player;
+    const here = s.driveActive
+      ? range(officer, approach) < 0.89
+      : range(officer, player) < ON_FOOT_M;
+    const moving = walk && s.previous && range(walk, s.previous) > STILL_MPS * TICK_DT;
+    const still = s.driveActive
+      ? speed < STILL_MPS
+      : !!walk?.grounded && (old === 'waiting' || old === 'approach' || !moving);
+    const age = characterAge(s.look);
+    const drop = state.drop;
+    const metresToDrop = drop
+      ? Math.hypot(drop.x - player.x, drop.z - player.z, drop.y - player.y)
+      : Infinity;
+    stepEncounter(
+      state,
+      { near, still, age, officerHere: here, presented, passed: ahead > 13, metresToDrop },
+      dt,
+    );
+    presented = false;
+    if (old !== state.phase && state.phase === 'enlisted')
+      s.playerCamera.setServiceUniform('field');
+    if (old === 'duty' && state.phase === 'released') s.playerCamera.setServiceUniform(null);
+    if (state.phase !== old && ['card', 'cleared', 'enlisted', 'released'].includes(state.phase)) {
+      s.audio.play({ sound: 'service-card', gain: 0.19 }, v =>
+        tone(v, { type: 'sine', fromHz: CUE_HZ, toHz: CUE_HZ * 1.52, seconds: 0.18, gain: 0.75 }),
+      );
+    }
+    if (state.phase === 'duty' && !state.drop) {
+      if (drop) live.dropFrom = { ...drop, ...offset(drop, -1.72, 0) };
+      if ((live.retry -= dt) <= 0) {
+        state.drop = delivery(live.dropFrom, ground);
+        live.retry = state.drop ? 0 : DROP_RETRY_S;
+      }
+    }
+    if (state.phase === 'released') live.served = true;
+    const goal =
+      state.phase === 'approach' && !here
+        ? approach
+        : here && inspecting(state.phase) && state.phase !== 'waiting'
+          ? officer
+          : guard;
+    guide(officer, goal, player, state.phase, state.elapsed, dt);
+    const lift = arm && !inspecting(state.phase) ? arm.raise(dt) : 0;
+    view.display(
+      live.clock,
+      (s.dayCycle?.state().time ?? s.params.time) !== 'day',
+      lift,
+      state.drop,
+    );
+    live.hudIn -= dt;
+    if (state.phase === old && (old === 'away' || live.hudIn > 0)) return;
+    live.hudIn = 0.07;
+    const target = state.drop ?? aim;
+    const dir = local(player, target);
+    hud!.display(
+      state,
+      kind,
+      age,
+      range(player, target),
+      Math.atan2(dir.side, dir.ahead),
+      s.driveActive,
+    );
+  };
+}

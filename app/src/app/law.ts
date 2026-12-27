@@ -30,8 +30,6 @@ import { playerOnWater, wetAt } from './wet';
 export interface Law {
   army: ReturnType<typeof createArmy>['state'];
   offence(kind: Offence): void;
-  /** A vehicle has knocked somebody down there. */
-  knocked(at: Point, officer: boolean): void;
   update(dt: number): void;
   /** Detains the player, as after a successful hold; false where that cannot be. */
   arrest(officer?: EscortOfficer): boolean;
@@ -68,8 +66,6 @@ export interface LawState {
 const LOOK_EVERY_S = 0.2;
 /** The call from the bank to a player on the water, s apart. */
 const HAIL_EVERY_S = 9;
-/** A vehicle that knocks somebody this near to the player's car is the player's, m. */
-const OWN_CAR_M = 4.5;
 
 export function createLaw(s: Session, driving: () => Driving): Law {
   const wanted = createWanted();
@@ -228,11 +224,6 @@ export function createLaw(s: Session, driving: () => Driving): Law {
     detained: custody.active,
     inCell: custody.inCell,
     custodyPhase: custody.phase,
-    knocked(at, officer) {
-      const me = s.driveActive ? s.drive?.pose() : null;
-      if (!me || Math.hypot(me.x - at.x, me.z - at.z) > OWN_CAR_M) return;
-      offence(officer ? 'runOverOfficer' : 'runOver');
-    },
     update(dt) {
       timeS += dt;
       panic.update(dt);

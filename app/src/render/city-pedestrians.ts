@@ -102,8 +102,8 @@ export interface PedestrianOptions {
   ground?: GroundProbe;
   /** A passer-by hits the player back. */
   onBlow?(from: Spot): void;
-  /** A vehicle has knocked somebody down. */
-  onKnock?(at: Spot, officer: boolean): void;
+  /** The car driven by the local player knocked somebody down. */
+  onKnock?(officer: boolean): void;
   /** Whether it rains now: umbrellas are open only then. */
   raining?(): boolean;
   /** Water: nobody walks there. */
@@ -138,7 +138,7 @@ export function createCityPedestrians(
         return figure ? placeInClip(figure, clip, timeS) : null;
       },
       onBlow: ped => options.onBlow?.(ped),
-      onKnock: ped => options.onKnock?.(ped, ped.officer),
+      onKnock: ped => options.onKnock?.(ped.officer),
       ...(options.wet && { wet: options.wet }),
       ...(options.rules && { rules: options.rules }),
     },

@@ -55,6 +55,30 @@ A taser or pistol shot frightens everybody within 200 m (`PANIC_RADIUS_M`): grow
 squat, children run, every other driver stops and the rest speed away. It ends 8 s after the last
 shot.
 
+## Roadside document checks
+
+This is a fictional local game rule. It has no connection to real recruitment criteria,
+identity records or actual locations. The character editor sets an adult hero's age under
+«Хто». Older adult saves start at 28. Only the appearance saved in this browser includes
+that choice. Neither version of the multiplayer appearance payload sends it.
+
+With «Поліція» enabled, the game can place a roadside van or a staffed barrier on a
+loaded street. Stop before the arm or approach the parked «ТЦК» van. The officer walks
+to the car or pedestrian. Use K or the on-screen button to show the character's card.
+Moving away cancels the check. The barrier opens if the inspector cannot reach the
+player, the wait expires or a pursuit begins.
+
+- A hero of 25 or younger passes the check. The smallest child characters skip the encounter.
+- At 26 or older the check starts a temporary «ЗСУ» shift. Follow the arrow and stop beside
+  each medical crate to make three deliveries, on foot or by car. The original clothes and
+  normal play return when the route is complete or the two-minute shift ends.
+- Traffic and buses leave space for the van and officer. The arm is combined with existing
+  rail crossing obstacles. Only contact by the locally driven vehicle counts as the
+  player's driving offence.
+
+See `src/inspection` for the rules and layout, `src/app/inspection*.ts` for the encounter
+and its lifecycle and `src/render/inspection` for the van, gate and deliveries.
+
 ## Detention
 
 Handcuffs → walk to the police car → ride along the roads to the station (a long way shows its first

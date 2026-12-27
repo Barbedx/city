@@ -2,12 +2,17 @@
 import { dress, type CrowdOutfit, type DressedAs } from './crowd-wardrobe';
 import type { ShapePieces } from './crowd-format';
 import { PATTERN } from './crowd-pattern';
-import { POLICE_COLORS, POLICE_PARTS } from './police-wardrobe';
+import { FIELD_COLORS, POLICE_COLORS, POLICE_PARTS } from './police-wardrobe';
 
 const WHITE = 0xe9eef2;
 const RED = 0xd6322a;
 
-export function uniform(person: DressedAs, shape: ShapePieces, medic = false): CrowdOutfit {
+export function uniform(
+  person: DressedAs,
+  shape: ShapePieces,
+  medic = false,
+  inspector = false,
+): CrowdOutfit {
   const has = (part: string): boolean => part in shape.parts;
   const first = (...names: string[]): string => names.find(has) ?? names[0]!;
   const usual = dress({ ...person, habit: 'plain', running: false }, shape);
@@ -18,13 +23,14 @@ export function uniform(person: DressedAs, shape: ShapePieces, medic = false): C
       name.endsWith('-hat') === covered &&
       /^(sidepart|crop|long|messy|bob|ponytail|bun)/.test(name),
   );
+  const colors = inspector ? FIELD_COLORS : POLICE_COLORS;
   const palette = [...usual.palette];
-  palette[1] = medic ? WHITE : POLICE_COLORS.shirt;
-  palette[2] = POLICE_COLORS.navy;
-  palette[3] = POLICE_COLORS.boots;
-  palette[5] = medic ? WHITE : POLICE_COLORS.navy;
-  palette[8] = medic ? WHITE : POLICE_COLORS.navy;
-  palette[11] = POLICE_COLORS.navy;
+  palette[1] = medic ? WHITE : colors.shirt;
+  palette[2] = colors.navy;
+  palette[3] = colors.boots;
+  palette[5] = medic ? WHITE : colors.navy;
+  palette[8] = medic ? WHITE : colors.navy;
+  palette[11] = colors.navy;
   const parts = [
     'head',
     medic ? first('shirt', 'longsleeve') : first(POLICE_PARTS.top, 'shirt', 'longsleeve'),
@@ -41,7 +47,7 @@ export function uniform(person: DressedAs, shape: ShapePieces, medic = false): C
     parts,
     props: [],
     palette,
-    pattern: medic ? PATTERN.block : PATTERN.plain,
-    patternColor: RED,
+    pattern: medic ? PATTERN.block : inspector ? PATTERN.field : PATTERN.plain,
+    patternColor: inspector ? 0x4c5138 : RED,
   };
 }

@@ -143,6 +143,7 @@ export interface SimPed {
   officer: boolean;
   /** An officer in the white of an ambulance. */
   medic?: boolean;
+  inspector?: boolean;
   /** Stands up to the player, see pedestrian-resistance.ts. */
   brave: boolean;
   /** On the way over a zebra. */
@@ -181,7 +182,7 @@ export interface PedestrianSim {
   scare(id: number, from: Spot): void;
   addDriver(seed: number, x: number, z: number, role?: 'patrol' | 'bus'): Guest | null;
   /** A police officer on the pavement nearest to (x, z). */
-  addOfficer(seed: number, x: number, z: number, role?: 'medic'): Officer | null;
+  addOfficer(seed: number, x: number, z: number, role?: 'medic' | 'inspector'): Officer | null;
   /** Shooting at `at`: people round it panic; null when it is over. */
   panic(at: Spot | null): void;
   /** Who lies beaten. */
@@ -219,7 +220,7 @@ export function createPedestrianSim(
   /** People in a dense district; fewer elsewhere. */
   mostPeople: () => number = () => MAX_PEDESTRIANS,
   deeds: Partial<Pick<DeedWorld, 'placeIn' | 'onBlow'>> & {
-    /** A vehicle has knocked somebody down. */
+    /** The car driven by the local player knocked somebody down. */
     onKnock?(ped: SimPed): void;
     wet?(x: number, z: number): boolean;
     /** Zebras and lights to cross the streets by; without them nobody crosses. */
@@ -754,7 +755,7 @@ export function createPedestrianSim(
             vehicles,
             category === 'boy' || category === 'girl',
           );
-          if (hitter && !hitter.police) deeds.onKnock?.(ped);
+          if (hitter?.localDriver) deeds.onKnock?.(ped);
           if (ped.knock && !ped.officer) {
             interrupt(ped.mood);
             if (ped.deed) leaveLane(ped);
@@ -867,6 +868,7 @@ export function createPedestrianSim(
       const ped = makePed(seed, rng, lane.path, lane.s, 1, px, pz, tx, tz, true, 'man');
       ped.guest = ped.officer = true;
       ped.medic = role === 'medic';
+      ped.inspector = role === 'inspector';
       ped.deed = scene();
       return createOfficer(ped, {
         network,

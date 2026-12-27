@@ -11,6 +11,7 @@ import type { createPlayerCamera } from '../camera/player-camera';
 import type { CarFleet } from '../drive/car-fleet';
 import type { CityCollision, NearProbe } from '../drive/city-collision';
 import type { EnterCandidate } from '../drive/city-enter';
+import type { PostArm } from '../inspection/arm';
 import type { CrossingDynamics } from '../drive/crossing-dynamics';
 import type { DriveMode, DriveSurface } from '../drive/drive';
 import type { PhysicsChoice } from '../drive/realistic';
@@ -263,6 +264,13 @@ export class Session {
   traffic: CityTraffic | null = null;
   pedestrians: CityPedestrians | null = null;
   crossings: CrossingDynamics | null = null;
+  postArm: PostArm | null = null;
+  /** A van and the short length of shoulder behind it left clear by traffic. */
+  postArea: import('../traffic/traffic-bodies').RoadBody | null = null;
+  roadObstacles() {
+    const rail = this.crossings?.obstacles ?? null;
+    return this.postArm?.alongside(rail) ?? rail;
+  }
   /** Bumped when the crossings are replaced, so a late load of the old ones is dropped. */
   crossingGeneration = 0;
   /** The hour the player asked for; `params.time` is the one on screen. */

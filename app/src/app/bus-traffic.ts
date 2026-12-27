@@ -119,6 +119,8 @@ export function createBusTraffic(s: Session, riding: () => BusAt | null) {
       others.push({ ...to, length, width });
     for (const { motor, spec } of s.law?.policeCars() ?? [])
       others.push({ ...motor.pose(), length: spec.length, width: spec.width });
+    if (s.postArea) others.push(s.postArea);
+    if (s.postArm?.down) others.push(s.postArm.body);
     const coaches = dispatch.update(
       busTime(),
       eye,

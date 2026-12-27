@@ -260,6 +260,7 @@ describe('city impacts', () => {
     impacts.recordDrive(pose(20, 0), pose(20, -1), size, 0.05);
     const frame = step({ walker: null, car: car(-1, -1, 20), cars: [car(40, 39), car(60, 59)] });
     expect(frame.moving.map(body => body.to.z)).toEqual([39, 59, -1]);
+    expect(frame.moving.map(body => !!body.localDriver)).toEqual([false, false, true]);
     expect(frame.stoppedCar).toBeNull();
     expect(step()).toEqual({ moving: [], stoppedCar: null });
   });
