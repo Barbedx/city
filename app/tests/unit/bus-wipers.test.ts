@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 import { FreeCamera } from '@babylonjs/core/Cameras/freeCamera';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { createBusModel } from '../../src/render/bus-mesh';
+import { busWiperPhase } from '../../src/render/bus-wipers';
 import { weatherNow } from '../../src/weather/state';
 import { fixture } from './bus-scene';
 
@@ -34,10 +35,16 @@ test('rain sweeps paired blades across the glass without touching plates and lam
     bus.root.position.x = 80;
     step(120);
     expect(updates).toBe(0);
+    expect(busWiperPhase(bus.root)).toBe(0);
     bus.root.position.x = 0;
     step(46);
     expect(updates).toBeGreaterThan(10);
     expect(updates).toBeLessThan(34);
+    const angle = busWiperPhase(bus.root);
+    expect(angle).toBeGreaterThan(2.8);
+    expect(angle).toBeLessThan(Math.PI);
+    step(1);
+    expect(busWiperPhase(bus.root)).toBe(angle);
     const p = signs.getVerticesData('position')!;
     const outside = [false, false];
     for (let i = 0; i < p.length; i += 3) {
@@ -53,6 +60,7 @@ test('rain sweeps paired blades across the glass without touching plates and lam
     weatherNow.kind = 'clear';
     step(120);
     expect(Array.from(signs.getVerticesData('position')!)).toEqual(home);
+    expect(busWiperPhase(bus.root)).toBe(0);
     const before = updates;
     step(120);
     expect(updates).toBe(before);
