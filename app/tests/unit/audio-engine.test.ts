@@ -150,3 +150,65 @@ test('the AudioContext is created and resumed only on the first gesture', () => 
   expect(stats.created).toBe(1); // one shared context for every module
   expect(stats.started).toBeGreaterThan(0);
 });
+
+test('muted input leaves the device closed until an audible setting is chosen', () => {
+  for (const search of ['', '?audio=0']) {
+    const { Ctor, stats } = fakeContext();
+    const engine = createAudioEngine({ ...quiet, audioContext: Ctor, search });
+    if (!search) engine.setMuted(true);
+    for (let i = 0; i < 5; i++) {
+      engine.unlock();
+      expect(engine.play(BEEP)).toBe(false);
+    }
+    expect(stats.created).toBe(0);
+    expect(stats.resumed).toBe(0);
+    engine.setVolume(0.9);
+    expect(stats.created).toBe(0);
+    engine.setMuted(false);
+    expect(stats.created).toBe(1);
+    expect(stats.resumed).toBe(1);
+    engine.play(BEEP, voice => voice.ctx.createOscillator().start());
+    expect(stats.started).toBe(1);
+    engine.setMuted(true);
+    engine.setMuted(false);
+    expect(stats.created).toBe(1);
+    engine.dispose();
+  }
+});
+
+test('zero volume keeps the debug log without building unheard sources', () => {
+  const { Ctor, stats } = fakeContext();
+  const storage = memoryStorage({ [VOLUME_KEY]: '0' });
+  const engine = createAudioEngine({ ...quiet, audioContext: Ctor, storage });
+  engine.unlock();
+  expect(engine.play(BEEP, voice => voice.ctx.createOscillator().start())).toBe(true);
+  expect(engine.debug().played).toHaveLength(1);
+  expect(stats.created).toBe(0);
+  expect(stats.started).toBe(0);
+  engine.setVolume(0.4);
+  expect(stats.created).toBe(1);
+  engine.setVolume(0);
+  engine.play(BEEP, voice => voice.ctx.createOscillator().start());
+  expect(stats.started).toBe(0);
+  engine.setVolume(1);
+  engine.play(BEEP, voice => voice.ctx.createOscillator().start());
+  expect(stats.started).toBe(1);
+  expect(stats.created).toBe(1);
+  engine.dispose();
+});
+
+test('settings never open an audio device before a gesture or reopen it after disposal', () => {
+  const { Ctor, stats } = fakeContext();
+  const engine = createAudioEngine({ ...quiet, audioContext: Ctor });
+  engine.setMuted(true);
+  engine.setVolume(1);
+  engine.setMuted(false);
+  expect(stats.created).toBe(0);
+  engine.setMuted(true);
+  engine.unlock();
+  engine.dispose();
+  engine.setMuted(false);
+  engine.unlock();
+  engine.play(BEEP);
+  expect(stats.created).toBe(0);
+});

@@ -92,7 +92,10 @@ export function createAudioEngine(deps: EngineDeps = {}): AudioEngine {
   const settings = loadSettings(storage, search);
   const played: PlayedEntry[] = [];
   const listeners = new Set<() => void>();
+  // Accept the gesture even when the device can stay asleep. Opening an
+  // AudioContext can block input while the browser starts its audio service.
   let unlocked = false;
+  let disposed = false;
   let duck = 1;
   let ctx: AudioContext | null = null;
   let master: GainNode | null = null;
@@ -103,6 +106,7 @@ export function createAudioEngine(deps: EngineDeps = {}): AudioEngine {
   };
 
   const ensureContext = (): AudioContext | null => {
+    if (disposed || settings.muted || settings.volume === 0) return null;
     if (ctx || !unlocked || !Ctor) return ctx;
     try {
       ctx = new Ctor();
@@ -125,10 +129,13 @@ export function createAudioEngine(deps: EngineDeps = {}): AudioEngine {
     if (c.state !== 'running') void c.resume().catch(() => undefined);
   };
 
-  const unlock = (): void => {
-    unlocked = true;
+  const activate = (): void => {
     const c = ensureContext();
     if (c) resume(c);
+  };
+  const unlock = (): void => {
+    unlocked = true;
+    activate();
     detachGestures();
   };
   const detachGestures = (): void => {
@@ -197,8 +204,9 @@ export function createAudioEngine(deps: EngineDeps = {}): AudioEngine {
     if (settings.muted) return false;
     played.push({ sound, gain, at: now() });
     if (played.length > PLAYED_LOG_SIZE) played.splice(0, played.length - PLAYED_LOG_SIZE);
+    if (!render || settings.volume === 0) return true;
     const c = ensureContext();
-    if (!c || !master || !noise || !render) return true;
+    if (!c || !master || !noise) return true;
     resume(c);
     let tracked: ReturnType<typeof trackVoice> | null = null;
     try {
@@ -219,6 +227,14 @@ export function createAudioEngine(deps: EngineDeps = {}): AudioEngine {
     for (const cb of [...listeners]) cb();
   };
 
+  const changed = () => {
+    // The settings button may itself be the first gesture. Resume in the same event.
+    if (unlocked && !ctx) activate();
+    applyVolume();
+    saveSettings(storage, settings);
+    notify();
+  };
+
   return {
     play,
     unlock,
@@ -230,15 +246,11 @@ export function createAudioEngine(deps: EngineDeps = {}): AudioEngine {
     },
     setMuted(muted) {
       settings.muted = muted;
-      applyVolume();
-      saveSettings(storage, settings);
-      notify();
+      changed();
     },
     setVolume(volume) {
       settings.volume = clampVolume(volume);
-      applyVolume();
-      saveSettings(storage, settings);
-      notify();
+      changed();
     },
     setDuck(share) {
       duck = share;
@@ -260,6 +272,7 @@ export function createAudioEngine(deps: EngineDeps = {}): AudioEngine {
       };
     },
     dispose() {
+      disposed = true;
       detachGestures();
       void ctx?.close().catch(() => undefined);
       ctx = null;
