@@ -6,6 +6,7 @@ import { RIBBON_STEP_M, type Ribbon } from './traffic-ribbon';
 
 /** Free room beside the car on either side, m. */
 const SIDE_MARGIN_M = 0.3;
+const LONG_HALF_M = 3;
 const BUS_END_MARGIN_M = 1.15;
 const BUS_SIDE_MARGIN_M = 0.1;
 const SAME_APPROACH_COS = 0.55;
@@ -62,6 +63,7 @@ export class BodyTable {
 
   /** Speed along the way of the body `gapTo` found, m/s. */
   private meetingSpeed = 0;
+  private traffic: readonly TrafficCar[] = [];
 
   constructor(readonly capacity: number) {
     const column = (): Float64Array => new Float64Array(capacity);
@@ -97,6 +99,7 @@ export class BodyTable {
     transit: readonly RoadBody[] | undefined,
     parked: ((add: (body: RoadBody) => void) => void) | null,
   ) {
+    this.traffic = cars;
     this.count = cars.length;
     for (let index = 0; index < cars.length; index++) {
       const car = cars[index]!;
@@ -205,7 +208,13 @@ export class BodyTable {
           continue;
       }
       let gap = this.gapTo(self, ribbon, nose, shift, slot, out.gap);
-      const bus = this.scheduled[slot];
+      // The short route minibuses in the car pool also have a rear overhang.
+      // Check their turning envelope against a waiting car, in both directions.
+      const bus =
+        this.scheduled[slot] ??
+        (this.halfLength[self]! > LONG_HALF_M || this.halfLength[slot]! > LONG_HALF_M
+          ? this.traffic[slot]
+          : undefined);
       if (bus && dx * dx + dz * dz < CORNER_REACH_M ** 2) {
         const room = cornerGap(
           ribbon,

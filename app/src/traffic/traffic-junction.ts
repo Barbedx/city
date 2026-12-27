@@ -1,5 +1,6 @@
 // Only conflicting paths compete for priority. On equal streets give way to the right,
 // then to oncoming traffic when turning left. The driver resolves circular waits.
+import type { BodyTable } from './traffic-bodies';
 import { NO_BLOCKER, SIGNAL_BLOCKER, STANDING_MPS, type TrafficCar } from './traffic-car';
 import { RIBBON_STEP_M } from './traffic-ribbon';
 import { junctionAt, type JunctionAhead } from './traffic-route';
@@ -131,6 +132,45 @@ function mustYield(
   return false;
 }
 
+const OPPOSING_COS = -0.65;
+const CREEP_MPS = 2.8;
+const FRONT_GAP_M = 2;
+/** Scheduled buses do not have a traffic ribbon. Before a left turn, test
+ * the crossing of the oncoming lane against their current approach. */
+function oncomingBus(
+  car: TrafficCar,
+  way: JunctionAhead,
+  clearTime: number,
+  bodies: BodyTable,
+  first: number,
+) {
+  const r = car.ribbon;
+  const start = Math.max(r.first, Math.floor(way.enter / RIBBON_STEP_M));
+  const stop = Math.min(r.end - 1, Math.ceil(exitOf(way) / RIBBON_STEP_M));
+  for (let i = first; i < bodies.count; i++) {
+    const bus = bodies.scheduled[i];
+    if (!bus || bus.reservedBy) continue;
+    const hx = bodies.hx[i]!,
+      hz = bodies.hz[i]!;
+    if (hx * r.hx(start) + hz * r.hz(start) > OPPOSING_COS) continue;
+    const speed = hx * bodies.vx[i]! + hz * bodies.vz[i]!;
+    if (speed < STANDING_MPS && car.wait > PATIENCE_S) continue;
+    const range = Math.max(speed, CREEP_MPS) * clearTime + FRONT_GAP_M;
+    for (let k = start; k <= stop; k++) {
+      const x = r.x(k) - bus.x,
+        z = r.z(k) - bus.z;
+      const along = x * hx + z * hz - bus.length / 2;
+      if (
+        along >= -bus.length &&
+        along < range &&
+        Math.abs(x * hz - z * hx) < (car.width + bus.width) / 2
+      )
+        return i;
+    }
+  }
+  return NO_BLOCKER;
+}
+
 /** Why a car waits at a junction. */
 export interface JunctionWait {
   /** Metres it may still drive before the stop line (Infinity: go on). */
@@ -151,6 +191,7 @@ export function readJunction(
   standingAt: number,
   out: JunctionWait,
   breakTie = false,
+  bodies?: BodyTable,
 ): void {
   out.room = Number.POSITIVE_INFINITY;
   out.yieldTo = NO_BLOCKER;
@@ -192,6 +233,8 @@ export function readJunction(
     out.yieldTo = standing;
   const clearTime =
     (Math.max(room, 0) + exit - way.enter + car.length) / Math.max(v, ESTIMATE_SPEED_MPS) + GAP_S;
+  if (way.signal < 0 && bodies && out.yieldTo === NO_BLOCKER)
+    out.yieldTo = oncomingBus(car, way, clearTime, bodies, cars.length);
   for (let i = 0; i < cars.length && out.yieldTo === NO_BLOCKER; i++) {
     const other = cars[i]!;
     if (i === index || !other.active || other.wrecked) continue;

@@ -184,7 +184,7 @@ function check(site: number, centre: TrafficPoint) {
       }
       previous.active = car.active;
     }
-    if (coaches) audit!.sample(time, eye, cars, coaches);
+    if (coaches) audit!.sample(time, cars, coaches);
   }
   if (!active || contacts || crossings.red || audit?.stats.busRed || audit?.stats.busContacts)
     process.exitCode = 1;

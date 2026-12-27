@@ -183,6 +183,7 @@ export function createDriver() {
         nose + ahead.gap,
         junction,
         car.yielding && car.wait >= KNOT_TURN_S && inKnot(cars, index),
+        bodies,
       );
     contact = Math.min(contact, give.room, junction.room);
     const turn = stopWithin(junction.room, JUNCTION_BRAKE_MPS2);

@@ -43,3 +43,7 @@ export const TWO_LANE_IDS: ReadonlySet<string> = new Set([
   'osm/84424857',
   'osm/269388967',
 ]);
+
+/** The two halves of the access loop serving the railway station. Through
+ * traffic stays on Станційний провулок. Both directions remain legal. */
+export const STATION_LOOP_IDS: ReadonlySet<string> = new Set(['osm/199420381', 'osm/1154728889']);

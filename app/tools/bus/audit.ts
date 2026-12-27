@@ -3,10 +3,7 @@ import type { Coach } from '../../src/bus/driver';
 import type { RoadRules } from '../../src/traffic/road-rules';
 import type { BodyTable } from '../../src/traffic/traffic-bodies';
 import type { TrafficCar } from '../../src/traffic/traffic-car';
-import type { TrafficPoint } from '../../src/traffic/traffic-roads';
 
-/** Same radius as runtime collisions in app/buses.ts. */
-const SOLID_M = 80;
 const STILL_MPS = 0.02;
 const JUMP_M = 3;
 
@@ -22,12 +19,13 @@ export function createBusAudit(site: number, rules: RoadRules, bodies: BodyTable
   const seen = new Map<Coach, number>();
   const waiting = new Map<Coach, number>();
   const name = (b: Coach) => b.plan.route.id + ':' + b.bus;
-  function sample(
-    time: number,
-    eye: TrafficPoint,
-    cars: readonly TrafficCar[],
-    buses: readonly Coach[],
-  ) {
+  function sample(time: number, cars: readonly TrafficCar[], buses: readonly Coach[]) {
+    // Check every simulated bus, including those outside the player collision radius.
+    for (const bus of seen.keys())
+      if (!bus.active) {
+        seen.delete(bus);
+        waiting.delete(bus);
+      }
     for (const [j, bus] of buses.entries()) {
       if (!Number.isFinite(bus.x + bus.z + bus.s + bus.speed))
         throw new Error('Invalid pose of ' + name(bus));
@@ -46,10 +44,6 @@ export function createBusAudit(site: number, rules: RoadRules, bodies: BodyTable
           else stats.busGreen++;
         }
       seen.set(bus, bus.s);
-      if ((bus.x - eye.x) ** 2 + (bus.z - eye.z) ** 2 > SOLID_M ** 2) {
-        waiting.delete(bus);
-        continue;
-      }
       stats.busSteps++;
       if (bus.state.stop === null && bus.speed < STILL_MPS) {
         const since = waiting.get(bus) ?? time;
@@ -57,16 +51,10 @@ export function createBusAudit(site: number, rules: RoadRules, bodies: BodyTable
         stats.maxBusWaitS = Math.max(stats.maxBusWaitS, Math.round(time - since));
       } else waiting.delete(bus);
       const slot = cars.length + j;
-      for (let i = 0; i < cars.length + buses.length; i++) {
+      for (let i = 0; i < slot; i++) {
         const car = cars[i];
         if (car && !car.active) continue;
         const other = car ?? buses[i - cars.length]!;
-        if (
-          !car &&
-          (i === slot ||
-            (i < slot && (other.x - eye.x) ** 2 + (other.z - eye.z) ** 2 <= SOLID_M ** 2))
-        )
-          continue;
         const reach = (other.length + bus.length) / 2 + Math.max(other.width, bus.width);
         if (
           Math.abs(other.x - bus.x) > reach ||
