@@ -162,8 +162,8 @@
     "license_files": ["CDLA.txt"]
   },
   "budgets": {
-    "max_raw_bytes": 64000000,
-    "max_gzip_bytes": 25000000,
+    "max_raw_bytes": 70000000,
+    "max_gzip_bytes": 27000000,
     "max_window_raw_bytes": 8000000,
     "max_window_gzip_bytes": 3000000
   },
