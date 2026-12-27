@@ -16,6 +16,8 @@ export const PART_CLASS = {
   gloss: 10,
   /** Seats, dashboard and door cards of a model that has them; its glass is really see-through. */
   interior: 11,
+  /** Worker-fitted articulated trim. */
+  wiper: 12,
 } as const;
 export type PartClass = keyof typeof PART_CLASS;
 

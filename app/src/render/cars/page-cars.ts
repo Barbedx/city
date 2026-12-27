@@ -16,11 +16,10 @@ import { CYBERTRUCK_MODEL } from '../../drive/water-rules';
 import { getHeightfieldState } from '../city-heightfield';
 import { publicUrl } from '../public-url';
 import type { CityContext } from '../city/city-layer';
-import { textureBytes } from '../city/memory-ledger';
 import { createCarLayer, type CarLayer } from './car-layer';
 import { createCarLists } from './car-lists';
 import { packCar, type PackedCar } from './car-pack';
-import { layoutSheet, uploadSheet } from './car-sheet';
+import { layoutSheet, sheetBytes, uploadSheet } from './car-sheet';
 import { createCarStock } from './car-stock';
 import type { CarOrder, CarsReply, CarsRequest } from './car-worker';
 
@@ -123,10 +122,8 @@ export function createPageCars(options: PageCarsOptions): PageCars {
   raw(() => stock.addMany(CAR_KINDS.map(silhouette)));
 
   const worker = new Worker(new URL('./car-worker.ts', import.meta.url), { type: 'module' });
-  const highDetail =
-    quality === 'high' &&
-    !context.lean &&
-    gl.getParameter(gl.MAX_TEXTURE_SIZE) >= PICTURE_SIDE.high;
+  const textureLimit: number = gl.getParameter(gl.MAX_TEXTURE_SIZE);
+  const highDetail = quality === 'high' && !context.lean && textureLimit >= PICTURE_SIDE.high;
   const side = PICTURE_SIDE[quality === 'high' && !highDetail ? 'medium' : quality];
   let disposed = false;
   let pictureBytes = 0;
@@ -173,16 +170,21 @@ export function createPageCars(options: PageCarsOptions): PageCars {
 
   async function showPictures(pictures: readonly NamedPicture[]): Promise<void> {
     const bitmaps = pictures.map(({ picture }) => picture);
-    const layout = layoutSheet(bitmaps, side);
-    const texture = await uploadSheet(gl, raw, bitmaps, layout, side, nextTask);
+    const layout = layoutSheet(bitmaps, side, textureLimit);
+    const texture = await uploadSheet(gl, raw, bitmaps, layout, nextTask);
     if (disposed) return gl.deleteTexture(texture);
     layer.setPictures(texture);
-    pictureBytes = textureBytes(side, { layers: layout.layers });
+    pictureBytes = sheetBytes(layout);
     pictures.forEach(({ id }, i) => {
-      const cell = layout.cells[i]!;
-      if (id !== PLATES) return stock.place(id, cell, side);
-      const { x, y, width, height } = cell;
-      layer.setPlates(cell.layer, [x / side, y / side, width / side, height / side]);
+      const { x, y, width, height, layer: slot } = layout.cells[i]!;
+      const uv = [
+        x / layout.width,
+        y / layout.height,
+        width / layout.width,
+        height / layout.height,
+      ] as const;
+      if (id !== PLATES) stock.place(id, slot, uv);
+      else layer.setPlates(slot, uv);
     });
   }
 

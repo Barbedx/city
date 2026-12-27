@@ -23,7 +23,9 @@ export const CAR_ATTRIBUTE = { place: 0, normal: 1, uv: 2, tint: 3 } as const;
 /** Texels of a row; a row is a model (the first MODEL_ROWS of them) or a car. */
 export const ROW_TEXELS = 8;
 export const ROW_FLOATS = ROW_TEXELS * 4;
-export const MODEL_ROWS = 64;
+export const MAX_CAR_MODELS = 64;
+/** A second static row holds the windscreen shape. Neither row changes per frame. */
+export const MODEL_ROWS = 2 * MAX_CAR_MODELS;
 
 /**
  * Texels of a car. `xAxis` … `zAxis`: axes of the car in the world, and its place from the eye

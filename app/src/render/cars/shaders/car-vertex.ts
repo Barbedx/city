@@ -8,12 +8,14 @@ import {
   CAR_ATTRIBUTE,
   CAR_TEXEL,
   MODEL_TEXEL,
+  MAX_CAR_MODELS,
   PLACE_STEPS,
   PLAIN_TINT,
   WHEEL_SHIFT,
   PLATE_COUNT,
   WHEEL_CODE,
 } from '../car-format';
+import { LIFT_SCALE_M, SPINDLE_M } from '../car-wipers';
 import { PLATE_COLUMNS, PLATE_ROWS } from '../car-plates';
 
 /** Reads the rows of the cars; `carRow()` is the row of the sub-draw. */
@@ -86,6 +88,25 @@ vec2 turned(vec2 v, float angle) {
   float s = sin(angle), c = cos(angle);
   return vec2(c * v.x + s * v.y, c * v.y - s * v.x);
 }
+#if !defined(LEAN) && !defined(SEE_THROUGH) && !defined(DEPTH_ONLY)
+// Rotate along the local pane, then follow its crown. No scene nodes or per-frame CPU uploads.
+void wipe(inout vec3 p, inout vec3 n, int model, float seed) {
+  int slot = model + ${MAX_CAR_MODELS};
+  vec4 glass = rowTexel(slot, 0), shape = rowTexel(slot, 1);
+  vec2 up = glass.zw, outwards = vec2(up.y, -up.x);
+  float phase = uEye.w * 4.82 + 6.283 * fract(0.618 * seed);
+  float angle = -shape.w * 0.5 * (1.0 - cos(phase)) * smoothstep(0.0, 0.45, uHalo.w);
+  vec2 pivot = vec2((aUv.x - 0.5) * 4.0, ${SPINDLE_M});
+  vec2 q = pivot + turned(vec2(p.x, dot(p.yz - glass.xy, up)) - pivot, angle);
+  vec2 cell = clamp(vec2(abs(q.x), q.y) / shape.xy, 0.0, 1.0) * vec2(3.0, 5.0);
+  ivec2 at = min(ivec2(cell), ivec2(2, 4));
+  vec4 depths = mix(rowTexel(slot, 2 + at.y), rowTexel(slot, 3 + at.y), cell.y - float(at.y));
+  float d = mix(depths[at.x], depths[at.x+1], cell.x - float(at.x)) + q.x * shape.z;
+  p = vec3(q.x, glass.xy + q.y * up + (d + ${LIFT_SCALE_M} * aUv.y) * outwards);
+  vec2 along = turned(vec2(n.x, dot(n.yz, up)), angle);
+  n = vec3(along.x, along.y * up + dot(n.yz, outwards) * outwards);
+}
+#endif
 vec3 linear(vec3 c) { return c * (c * (c * 0.305306011 + 0.682171111) + 0.012522878); }
 void main() {
   int row = uFirst + CAR_DRAW;
@@ -105,6 +126,12 @@ void main() {
   if (n.y < 0.0) n.xz = (1.0 - abs(n.zx)) * vec2(n.x < 0.0 ? -1.0 : 1.0, n.z < 0.0 ? -1.0 : 1.0);
   n = normalize(n);
   vec4 blow = vec4(0.0, 0.0, dent.zw);
+#if !defined(LEAN) && !defined(SEE_THROUGH) && !defined(DEPTH_ONLY)
+  if (part == ${PART_CLASS.wiper}) {
+    part = ${PART_CLASS.trim};
+    if (uHalo.w > 0.0 && mod(who.y, 2.0) > 0.5) wipe(p, n, model, who.x);
+  }
+#endif
   vec3 still = p;
   if (wheel > 0) {
     vec3 centre = wheelCentre(wheel, model);

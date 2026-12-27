@@ -162,6 +162,7 @@ function modelRow(
 }
 
 export interface PackOptions {
+  wipers?: CarGeometryData;
   id: string;
   size: CarSize;
   /** Radius of the wheels, m, by WHEEL_KIND. */
@@ -170,16 +171,18 @@ export interface PackOptions {
 
 /** `levels`: finest first. */
 export function packCar(levels: readonly CarGeometryData[], options: PackOptions): PackedCar {
-  const vertexCount = levels.reduce((n, { positions }) => n + positions.length / 3, 0);
+  // Prefix the finest level with solid triangles. Glass must stay at the end of its draw.
+  const pieces = options.wipers ? [options.wipers, ...levels] : levels;
+  const vertexCount = pieces.reduce((n, { positions }) => n + positions.length / 3, 0);
   const vertices = new Uint8Array(vertexCount * CAR_VERTEX_BYTES);
   const shorts = new Int16Array(vertices.buffer);
   const words = new Uint16Array(vertices.buffer);
-  const indices = new Uint32Array(levels.reduce((n, level) => n + level.indices.length, 0));
+  const indices = new Uint32Array(pieces.reduce((n, level) => n + level.indices.length, 0));
   const measures = measure(levels[0]!, options.size);
   const out: CarLevel[] = [];
   let base = 0;
   let first = 0;
-  for (const level of levels) {
+  for (const level of pieces) {
     const { positions, normals, uvs, colours, wheels } = level;
     const { plates } = level === levels[0] ? measures : measure(level, options.size);
     const count = positions.length / 3;
@@ -222,7 +225,15 @@ export function packCar(levels: readonly CarGeometryData[], options: PackOptions
     }
     const { sorted, solid } = splitCarGlass(level.indices, colours);
     for (let i = 0; i < sorted.length; i++) indices[first + i] = sorted[i]! + base;
-    out.push({ first, count: sorted.length, solid, interior });
+    if (level !== options.wipers) {
+      const prefix = level === levels[0] ? first : 0;
+      out.push({
+        first: first - prefix,
+        count: sorted.length + prefix,
+        solid: solid + prefix,
+        interior,
+      });
+    }
     base += count;
     first += sorted.length;
   }
