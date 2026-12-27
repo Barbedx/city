@@ -44,6 +44,7 @@ const FLOOR: Colour = [0.28, 0.27, 0.26];
 
 export interface BusModel {
   readonly root: Mesh;
+  readonly shape: BusShape;
   /** `doors` 0 shut … 1 open; `metres` rolled so far. */
   set(doors: number, metres: number, twist?: number, steer?: number): void;
   setDestination(towards: string): void;
@@ -272,6 +273,7 @@ export function createBusModel(
   const setDestination = busSigns(root, shape, number, towards);
   return {
     root,
+    shape,
     setDestination,
     set(doors, metres, twist = 0, steer = 0) {
       turnWheel(steer);
@@ -292,35 +294,4 @@ export function createBusModel(
     },
     dispose: () => root.dispose(),
   };
-}
-
-// After the player takes a route bus its original model goes through the car fleet.
-const boarded = new WeakMap<Mesh, { model: BusModel; metres: number; x: number; z: number }>();
-
-export function keepBusVisual(model: BusModel, metres: number, at: { x: number; z: number }): void {
-  boarded.set(model.root, { model, metres, ...at });
-}
-
-export function placeBoardedBus(
-  mesh: Mesh,
-  x: number,
-  y: number,
-  z: number,
-  yaw: number,
-  steer?: number,
-): void {
-  const bus = boarded.get(mesh);
-  if (!bus) return;
-  const moved = Math.hypot(x - bus.x, z - bus.z);
-  if (moved < 3)
-    bus.metres += moved * Math.sign((bus.x - x) * Math.sin(yaw) + (bus.z - z) * Math.cos(yaw));
-  bus.x = x;
-  bus.z = z;
-  mesh.position.set(x, y, z);
-  mesh.rotation.set(0, yaw, 0);
-  bus.model.set(0, bus.metres, 0, steer);
-}
-
-export function swingBoardedBus(mesh: Mesh, angle: number): void {
-  boarded.get(mesh)?.model.setDriverDoor(angle);
 }

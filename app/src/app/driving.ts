@@ -1,3 +1,4 @@
+import { placeBoardedBus } from '../render/boarded-bus';
 import { streamSurvey } from './survey-stream';
 // The drivable car: getting in and out, one driving step, and the hint that a car can be entered.
 import type { Mesh } from '@babylonjs/core/Meshes/mesh';
@@ -62,7 +63,13 @@ export function syncDrivenVisual(s: Session): void {
   if (!s.driveActive || !s.drive || !s.drivenCar || !s.fleet) return;
   const pose = s.drive.pose();
   const motion = s.drive.motion();
-  s.fleet.setPose(s.drivenCar.mesh, pose.x, pose.y, pose.z, pose.yaw, frontWheelAngle(motion));
+  const steer = frontWheelAngle(motion);
+  if (
+    routeBusKind(s.drivenCar.model) &&
+    placeBoardedBus(s.drivenCar.mesh, pose.x, pose.y, pose.z, pose.yaw, steer, motion)
+  )
+    return;
+  s.fleet.setPose(s.drivenCar.mesh, pose.x, pose.y, pose.z, pose.yaw, steer);
   s.drivenCar.mesh.rotation.x = -(motion.roadPitch ?? 0);
   s.drivenCar.mesh.rotation.z = motion.roadRoll ?? 0;
 }

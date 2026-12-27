@@ -5,6 +5,7 @@ import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { Scene } from '@babylonjs/core/scene';
 import { busSupport, floorHeight, stopHeight } from '../../src/bus/ground';
 import { createStopModel } from '../../src/render/bus-stop-mesh';
+import { keepBusVisual, placeBoardedBus } from '../../src/render/boarded-bus';
 import { createBusModel } from '../../src/render/bus-mesh';
 import { SHAPES, DOOR_WIDTH_M, placesOf } from '../../src/bus/seats';
 
@@ -224,3 +225,40 @@ for (const kind of ['city', 'intercity'] as const)
       engine.dispose();
     }
   });
+
+test('taking and parking a bus retain contact on a sloped stop, but an airborne bus stays aloft', () => {
+  const { scene, engine } = fixture();
+  try {
+    const model = createBusModel(scene, 'city', '1', 'Вокзал');
+    let samples = 0;
+    const road = (x: number, z: number) => 10 - 0.045 * z + 0.026 * x + 0.005 * x * z;
+    const ground = (x: number, z: number) => {
+      samples++;
+      return road(x, z);
+    };
+    const at = { x: 3, z: -1, yaw: 0.79 };
+    keepBusVisual(model, 31, at, () => ground);
+    const fit = busSupport(at, SHAPES.city, road);
+    placeBoardedBus(model.root, at.x, fit.y, at.z, at.yaw, 0);
+    expect(model.root.rotation.x).toBeCloseTo(fit.pitch, 5);
+    expect(model.root.rotation.z).toBeCloseTo(fit.roll, 5);
+    expect(samples).toBe(4);
+    placeBoardedBus(model.root, at.x, fit.y, at.z, at.yaw, 0);
+    expect(samples).toBe(4);
+    placeBoardedBus(model.root, at.x, fit.y + 2, at.z, at.yaw, 0, { grounded: false });
+    expect(model.root.position.y).toBeCloseTo(fit.y + 2, 5);
+    expect(model.root.rotation.x).toBeCloseTo(0, 5);
+    const parked = { x: at.x + 1, z: at.z + 2, yaw: -0.61 };
+    placeBoardedBus(model.root, parked.x, road(parked.x, parked.z), parked.z, parked.yaw);
+    expect(samples).toBe(8);
+    for (const wheel of model.root.getChildMeshes().filter(m => m.name === 'bus/wheel')) {
+      wheel.computeWorldMatrix(true);
+      const { x, y, z } = wheel.absolutePosition;
+      expect(Math.abs(y - 0.48 - road(x, z))).toBeLessThan(0.005);
+    }
+    model.dispose();
+  } finally {
+    scene.dispose();
+    engine.dispose();
+  }
+});

@@ -11,7 +11,8 @@ import { loadDriveData } from '../drive/drive-data';
 import type { DriveSurface } from '../drive/drive';
 import { carFootprintDistance } from '../drive/car-fleet';
 import type { BusDrivers } from '../render/bus-drivers';
-import { createBusModel, keepBusVisual, type BusModel } from '../render/bus-mesh';
+import { keepBusVisual } from '../render/boarded-bus';
+import { createBusModel, type BusModel } from '../render/bus-mesh';
 import { createStopModel, type StopModel } from '../render/bus-stop-mesh';
 import { createRoadHeight, type RoadHeight } from '../traffic/traffic-height';
 import { createBusRide, type BusRide } from './bus-ride';
@@ -229,7 +230,7 @@ export function createBuses(s: Session): Buses {
       const service = traffic.take(key);
       if (!service) return null;
       models.delete(key);
-      keepBusVisual(drawn, target.line.path.travel(here.state.s), here);
+      keepBusVisual(drawn, target.line.path.travel(here.state.s), here, () => height);
       return { model: drawn, pose: here, key: `bus:${key}`, driver: service.id };
     },
     restore(key, kind, x, z) {
@@ -245,7 +246,7 @@ export function createBuses(s: Session): Buses {
           route?.stops[service?.coach.state.next ?? 0]?.towards ?? '',
         );
       models.delete(routeKey);
-      keepBusVisual(drawn, 0, { x, z });
+      keepBusVisual(drawn, 0, { x, z }, () => height);
       return drawn;
     },
   };
