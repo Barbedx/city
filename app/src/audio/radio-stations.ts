@@ -1,4 +1,7 @@
-// Curated HTTPS live Ukrainian FM radio stations for Okhtyrka city simulator.
+// The radio dials in both live stations and three original local programmes.
+import { publicUrl } from '../render/public-url';
+
+export const STREAMS_ENABLED = import.meta.env.VITE_RADIO_STREAMS !== '0';
 
 export interface RadioStation {
   id: string;
@@ -7,9 +10,37 @@ export interface RadioStation {
   genre: string;
   url: string;
   fallbackUrl?: string;
+  local?: boolean;
 }
 
-export const CITY_RADIO_STATIONS: readonly RadioStation[] = [
+const LOFI: readonly RadioStation[] = [
+  {
+    id: 'lofi-vorskla',
+    name: 'Тиха Ворскла',
+    frequency: 'LO-FI',
+    genre: 'Тихе піаніно',
+    url: publicUrl('/assets/radio/vorskla.mp3'),
+    local: true,
+  },
+  {
+    id: 'lofi-nightbus',
+    name: 'Нічний рейс',
+    frequency: 'LO-FI',
+    genre: 'Електропіано · біт',
+    url: publicUrl('/assets/radio/nightbus.mp3'),
+    local: true,
+  },
+  {
+    id: 'lofi-rain',
+    name: 'Дощ на склі',
+    frequency: 'LO-FI',
+    genre: 'Клавіші · дощ',
+    url: publicUrl('/assets/radio/rain.mp3'),
+    local: true,
+  },
+];
+
+const STATIONS: readonly RadioStation[] = [
   {
     id: 'hit-fm',
     name: 'Хіт FM',
@@ -26,6 +57,7 @@ export const CITY_RADIO_STATIONS: readonly RadioStation[] = [
     url: 'https://online.radioroks.ua/RadioROKS',
     fallbackUrl: 'https://online.radioroks.ua/RadioROKS_HD',
   },
+  ...LOFI,
   {
     id: 'kiss-fm',
     name: 'Kiss FM',
@@ -120,10 +152,20 @@ export const CITY_RADIO_STATIONS: readonly RadioStation[] = [
   },
 ];
 
+export const CITY_RADIO_STATIONS = STREAMS_ENABLED ? STATIONS : LOFI;
+
+export function youtubePage(raw: string): boolean {
+  try {
+    return /(^|\.)(youtube\.com|youtu\.be|youtube-nocookie\.com)\.?$/i.test(new URL(raw).hostname);
+  } catch {
+    return false;
+  }
+}
+
 /** Validates a user-entered stream URL: HTTPS only (or HTTP on localhost for local tests). */
 export function parseCustomRadioUrl(raw: string): string | null {
   const trimmed = raw.trim();
-  if (!trimmed) return null;
+  if (!STREAMS_ENABLED || !trimmed || youtubePage(trimmed)) return null;
   let parsed: URL;
   try {
     parsed = new URL(trimmed);

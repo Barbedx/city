@@ -1,5 +1,6 @@
 // One pedestrian as the crowd renderer draws them: outfit, pose and the pieces of each level of
 // detail. Everything per frame works in place.
+import { loadOf } from './avatars/body-load';
 import type { CrowdData } from './avatars/crowd-data';
 import { rigOf } from './avatars/crowd-data';
 import {
@@ -178,7 +179,7 @@ export function createFigure(
     habit,
     raining,
     outfit,
-    rig: createCrowdRig(rigOf(data, shapeIndex), clips),
+    rig: createCrowdRig(rigOf(data, shapeIndex), clips, undefined, loadOf(variant)),
     pose,
     doing: { habit, waving: false, startled: false, talking: false, down: false, timeS: 0 },
     pet: null,

@@ -47,7 +47,10 @@ export function lobby(href: string) {
     saved = loadPreferences(localStorage);
   } catch {}
   const time = choice({ day: 'День', dusk: 'Вечір', night: 'Ніч' }, saved.time);
-  const weather = choice({ clear: 'Ясно', rain: 'Опади', fog: 'Туман' }, saved.weather);
+  const weather = choice(
+    { clear: 'Ясно', rain: 'Опади', fog: 'Туман', random: 'Змінна' },
+    saved.weather,
+  );
   const season = choice(
     { summer: 'Літо', winter: 'Зима' },
     saved.season === 'auto'

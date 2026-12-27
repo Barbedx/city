@@ -6,6 +6,7 @@ import type { AppParams } from '../app/params';
 import type { Session } from '../app/session';
 import { setBusClock } from '../bus/network';
 import { findSafeLandingSpot } from '../drive/city-places';
+import { roomTime } from '../net/room-time';
 import { RoomLink } from '../net/room-link';
 import { roomPanel } from '../ui/friends/panel';
 import { carModelForRoomStart, HERO_CAR_MODEL } from '../traffic/car-catalog';
@@ -52,8 +53,11 @@ export async function enter(params: AppParams) {
   panel.append(leave);
   return {
     panel,
+    breaks: link.breaks,
+    clock: roomTime(link),
     cars: null as FriendsCars | null,
     combat: null as FriendsCombat | null,
+    following: () => false,
     roadCars: (): readonly RoomRoadCar[] => [],
     custodyCar: (_spot: Spot | null) => {},
     passenger: null as FriendsPassenger | null,
@@ -82,6 +86,7 @@ export async function enter(params: AppParams) {
       const runtime = await world(s, link, driving);
       this.cars = runtime.cars;
       this.combat = runtime.combat;
+      this.following = runtime.following;
       this.roadCars = runtime.roadCars;
       this.custodyCar = runtime.custodyCar;
       this.passenger = runtime.passenger;

@@ -86,6 +86,7 @@ export interface Traffic {
 
 /** The rendered traffic layer: lists the cars around a point, and lets them be crashed. */
 export interface CityTraffic extends Traffic {
+  street: import('./street-cars').StreetCars;
   /** Bring a passenger's car to a stop and hold it until they get out. */
   setPassengerStop(index: number, stopping: boolean): void;
   /** Rendered cars near (x, z), stopped ones too; the body is reused by the next call. */
@@ -99,6 +100,8 @@ export interface CityTraffic extends Traffic {
 }
 
 export interface TrafficOptions {
+  roomSeed?: number | undefined;
+  following?: () => boolean;
   /** Preloaded library or a promise; defaults to loading /assets/cars/manifest.json. */
   library?: CarLibrary | Promise<CarLibrary>;
   libraryDeps?: CarLibraryDeps;
@@ -180,6 +183,7 @@ export function createTraffic(
 ): CityTraffic | null {
   const path = createTrafficPath(surface, options.capacity ?? TRAFFIC_CAR_COUNT, {
     surface: options.surface,
+    roomSeed: options.roomSeed,
     collide: options.collide,
     onHorn: options.onHorn,
   });
@@ -321,6 +325,7 @@ export function createTraffic(
       const car = cars[index];
       if (car && !car.route.bus) car.stopForPassenger = stopping;
     },
+    street: path.street,
     setObstacles: path.setObstacles,
     panic: path.panic,
     setCarLimit: path.setLimit,
@@ -336,13 +341,17 @@ export function createTraffic(
       if (held) dt = 0;
       moving.fill(0);
       lamps?.update();
-      aimViewer(viewer, cameraPosition, scene.activeCamera?.getWorldMatrix().m);
+      aimViewer(
+        viewer,
+        cameraPosition,
+        options.roomSeed === undefined ? scene.activeCamera?.getWorldMatrix().m : undefined,
+      );
       // Cars change places first: a jump to another street is not a movement.
       const transit = options.transit?.(viewer, cars, player, walker, held) ?? buses;
       // During the observance keep the same cars, even when the viewer looks away.
       // A first visit or a jump to another district still needs a street population.
       if (!held || Math.hypot(viewer.x - lastPoolX, viewer.z - lastPoolZ) > VISIBLE_RADIUS_M) {
-        path.populate(dt, viewer, transit);
+        if (!options.following?.()) path.populate(dt, viewer, transit);
         lastPoolX = viewer.x;
         lastPoolZ = viewer.z;
       }
@@ -353,7 +362,7 @@ export function createTraffic(
         }
       }
       for (let i = 0; i < cars.length; i++) copyPose(cars[i]!, sweeps[i]!.from);
-      path.update(dt, viewer, walker, player);
+      path.update(dt, viewer, walker, player, transit);
       if (batches.length === 0) return;
       if (dt > 0) clock = (clock + dt) % BLINK_S;
       const lit = clock < BLINK_S / 2;

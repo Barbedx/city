@@ -148,7 +148,40 @@ export function createCrossingWalks(
     return far - step <= ARRIVED_M;
   };
 
+  const phases = ['kerb', 'wait', 'over', 'off'] as const;
   return {
+    save(ped: SimPed): [number, number, number] {
+      const at = ped.crossing;
+      const zebra = at?.zebra ?? seen.get(ped);
+      if (!zebra) return [0, 0, 0];
+      const id = rules.zebras.indexOf(zebra) + 1;
+      if (!at) return [id, 0, 0];
+      return [
+        sidesOf(zebra)?.[0] === at.near ? id : -id,
+        phases.indexOf(at.phase) + 1,
+        Math.round(at.waitedS * 100),
+      ];
+    },
+    restore(ped: SimPed, id: number, phase: number, waited: number) {
+      const zebra = rules.zebras[Math.abs(id) - 1];
+      if (!zebra) {
+        seen.delete(ped);
+        return;
+      }
+      seen.set(ped, zebra);
+      if (!phase) return;
+      const pair = sidesOf(zebra);
+      if (!pair) return;
+      const [near, far] = id > 0 ? pair : ([pair[1], pair[0]] as const);
+      ped.crossing = {
+        zebra,
+        near,
+        far,
+        phase: phases[phase - 1]!,
+        waitedS: waited / 100,
+        margin: phase === 3 ? INTENT_MARGIN_M : 0,
+      };
+    },
     /** True while the crossing moves this person instead of the pavement. */
     step(ped: SimPed, dt: number, vehicles: readonly MovingBody[] = []): boolean {
       if (!ped.crossing) consider(ped);

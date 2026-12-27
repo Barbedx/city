@@ -36,6 +36,8 @@ export class Ribbon {
   private readonly limits = new Float64Array(CAPACITY);
   private readonly rooms = new Float64Array(CAPACITY);
   private readonly edges = new Int32Array(CAPACITY);
+  private readonly seeds = new Uint32Array(CAPACITY);
+  private readonly directions = new Int8Array(CAPACITY);
   private readonly alongs = new Float64Array(CAPACITY);
 
   clear(): void {
@@ -64,7 +66,15 @@ export class Ribbon {
   }
 
   /** Notes the street of the newest point and the distance along it; −1 between streets. */
-  mark(edge: number, along: number): void {
+  direction(index: number): number {
+    return this.directions[index & MASK]!;
+  }
+  seed(index: number): number {
+    return this.seeds[index & MASK]!;
+  }
+  mark(edge: number, along: number, seed = 0, direction = 1): void {
+    this.seeds[(this.end - 1) & MASK] = seed;
+    this.directions[(this.end - 1) & MASK] = direction;
     this.edges[(this.end - 1) & MASK] = edge;
     this.alongs[(this.end - 1) & MASK] = along;
   }

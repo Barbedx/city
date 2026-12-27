@@ -1,3 +1,5 @@
+import { breakAt } from './room-breaks';
+import { readStreet, type Street } from './street';
 // What the game and a room say to each other. JSON for what must arrive; binary frames are motion:
 // one byte (to the room: the bits of the places it is for; from the room: the place it is from),
 // then the bytes of motion.ts. Everything that comes in is checked here, on both sides.
@@ -137,6 +139,8 @@ export type ToRoom =
       code?: string;
       resume?: string;
     }
+  | { t: 'break'; key: string }
+  | { t: 'street'; state: Street; at: number }
   | { t: 'time'; c: number }
   | { t: 'signal'; to: number; data: string }
   /** The room as a witness: where the player is, every two seconds. */
@@ -159,6 +163,7 @@ export type FromRoom =
       cars: MovedCar[];
       /** Motion packets a second that the room passes on for a player without a direct way. */
       relayHz: number;
+      breaks?: string[];
       wardrobeArt?: true;
       race?: RoomRace | null;
     }
@@ -166,6 +171,8 @@ export type FromRoom =
   | { t: 'player'; player: Player }
   | { t: 'left'; id: number }
   | { t: 'code'; code: string }
+  | { t: 'break'; key: string; broken: boolean }
+  | { t: 'street'; state: Street; at: number; from: number }
   | { t: 'time'; c: number; s: number }
   | { t: 'signal'; from: number; data: string }
   | { t: 'event'; by: number; at: number; e: GameEvent; key?: string }
@@ -342,6 +349,16 @@ export function readToRoom(text: string): ToRoom | null {
       const { to, data } = value;
       return isPlace(to) && typeof data === 'string' && data.length <= SIGNAL_MAX
         ? { t: 'signal', to, data }
+        : null;
+    }
+    case 'break':
+      return typeof value.key === 'string' && breakAt(value.key)
+        ? { t: 'break', key: value.key }
+        : null;
+    case 'street': {
+      const state = readStreet(value.state);
+      return state && isWhole(value.at, 0, Number.MAX_SAFE_INTEGER)
+        ? { t: 'street', state, at: value.at }
         : null;
     }
     case 'seen': {

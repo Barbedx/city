@@ -1,5 +1,7 @@
 // Pure Okhtyrka traffic: cars that live on the street network round the player. No Babylon
 // imports: driving, junctions, wrecks, level crossings and stops for people are testable alone.
+import { streetCars, type StreetCars } from './street-cars';
+import { roomWord } from '../net/room-time';
 import type { SurfaceHeightSource } from '../drive/surface-index';
 import type { ImpactPoint } from '../drive/impact-geometry';
 import type { TrafficObstacles } from './traffic-arms';
@@ -78,6 +80,7 @@ export interface TrafficSurface {
 }
 
 export interface TrafficPathOptions {
+  roomSeed?: number | undefined;
   /** Rendered ground surface; absent falls back to DEM + ROAD_LIFT_M. */
   surface?: SurfaceHeightSource | null;
   /** Walls for sliding wrecks. */
@@ -87,6 +90,7 @@ export interface TrafficPathOptions {
 }
 
 export interface TrafficPath {
+  street: StreetCars;
   readonly graph: TrafficGraph;
   readonly cars: readonly TrafficCar[];
   /** Advances visible cars; dt in seconds. Cars stop for `walker` and for `player`, a car. */
@@ -122,13 +126,14 @@ export function createTrafficPath(
   options: TrafficPathOptions = {},
 ): TrafficPath {
   const graph = buildTrafficGraph(source);
+  const seed = options.roomSeed === undefined ? SEED : roomWord(options.roomSeed, 3);
   const heightAt = createRoadHeight(source, options.surface ?? null);
   const pen = createPen(graph);
   const drive = createDriver();
   const collide = options.collide ?? null;
   const total = graph.edges.length > 0 ? count : 0;
   const cars = Array.from({ length: total }, (_, index) =>
-    createTrafficCar(SEED + index * 7919, index % TRAFFIC_COLOR_COUNT),
+    createTrafficCar(seed + index * 7919, index % TRAFFIC_COLOR_COUNT),
   );
   const bodies = new BodyTable(total + 1 + EXTRA_BODIES + TRANSIT_BODIES);
   const people = createPeopleGrid();
@@ -161,7 +166,7 @@ export function createTrafficPath(
   };
 
   const scatter = (): void => {
-    const random: Seeded = { seed: SEED };
+    const random: Seeded = { seed };
     let length = 0;
     const sums = graph.edges.map(edge => (length += edge.length));
     for (let i = 0; i < cars.length; i++) {
@@ -210,7 +215,12 @@ export function createTrafficPath(
     const inTheWay =
       car.held || car.blocker >= cars.length || (cars[car.blocker]?.wrecked ?? false);
     if (!inTheWay) return;
-    car.quietUntil = world.now + HORN_REST_S * (1 + nextRandom(car.route));
+    // Whether the listener heard a horn cannot change the next turn.
+    const jitter =
+      options.roomSeed === undefined
+        ? nextRandom(car.route)
+        : roomWord(car.route.seed, 6, index) / 2 ** 32;
+    car.quietUntil = world.now + HORN_REST_S * (1 + jitter);
     options.onHorn?.(car.x, car.z, index);
   };
 
@@ -245,13 +255,32 @@ export function createTrafficPath(
     }
   };
 
-  const pool = createTrafficPool(graph, cars, place);
+  const street = streetCars(cars, graph, (index, edge, along, dir, seed, pace, travel) => {
+    const car = cars[index]!;
+    resetTrafficCar(car);
+    reset(index);
+    const { route, ribbon } = car;
+    route.seed = seed;
+    route.pace = pace;
+    pen.place(route, ribbon, edge, along, dir, 0);
+    car.travel = travel;
+    for (let k = ribbon.first; k < ribbon.end; k++) probeRibbon(ribbon, k, heightAt);
+    extend(car);
+    car.speed = ribbon.limitAt(travel);
+  });
+  const pool = createTrafficPool(
+    graph,
+    cars,
+    place,
+    options.roomSeed === undefined ? undefined : roomWord(options.roomSeed, 4),
+  );
   const measure = (car: TrafficCar, viewer: TrafficViewer): void => {
     car.cameraDistance = Math.hypot(car.x - viewer.x, car.z - viewer.z);
   };
 
   return {
     graph,
+    street,
     cars,
     setObstacles(next) {
       world.obstacles = next;
@@ -282,6 +311,7 @@ export function createTrafficPath(
     },
     update(dt, viewer, walker = null, player = null, buses) {
       const step = Number.isFinite(dt) && dt > 0 ? dt : 0;
+      if (buses) transit = buses;
       world.walker = walker;
       world.now += step;
       for (const car of cars) {

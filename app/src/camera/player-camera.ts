@@ -295,6 +295,8 @@ export function createPlayerCamera(scene: Scene) {
     /** The own body: moves, and the moments of a scene. */
     body: {
       act: body.act,
+      pray: body.pray,
+      needsScarf: body.needsScarf,
       stop: body.stopAct,
       acting: body.acting,
       hold: body.hold,

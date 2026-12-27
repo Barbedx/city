@@ -1,3 +1,5 @@
+import { roomBreaks } from './room-breaks';
+import { STREET_RADIUS_M, STREET_PERIOD_MS } from '../../app/src/net/street';
 // A room of friends: who is in it, what has happened, and the way for motion that cannot go
 // directly. No Cloudflare here. Nothing runs by itself: the owner calls `wake` at the time that
 // `nextWake` names. What must survive a sleep is in `Saved` and in the state of each connection.
@@ -60,6 +62,7 @@ interface Lost {
 }
 
 export interface Saved {
+  breaks?: [string, number][];
   info: RoomInfo;
   cars: MovedCar[];
   lost: Lost[];
@@ -102,6 +105,7 @@ export function createRoom(saved: Saved, deps: RoomDeps): Room {
   const tries = createLimiter<string>(TRIES_A_MINUTE, 60_000);
   const events = createLimiter<Connection>(20, 5_000);
   const chats = createLimiter<Connection>(5, 10_000);
+  const streets = createLimiter<Connection>(2, STREET_PERIOD_MS);
   const signals = createLimiter<Connection>(200, 10_000);
   const frames = createLimiter<Connection>(RELAY_HZ * 3, 2_000);
   const messages = createLimiter<Connection>(400, 10_000);
@@ -116,6 +120,7 @@ export function createRoom(saved: Saved, deps: RoomDeps): Room {
   const tell = (connection: Connection, message: FromRoom): void =>
     connection.send(JSON.stringify(message));
   const present = (): Connection[] => [...deps.connections()].filter(c => c.link.player);
+  const broken = roomBreaks(saved, present, save);
   const everybody = (): Player[] => [
     ...present().map(c => c.link.player!),
     ...saved.lost.map(({ player }) => player),
@@ -229,6 +234,7 @@ export function createRoom(saved: Saved, deps: RoomDeps): Room {
     tell(connection, {
       ...{ t: 'welcome', you: player.id, resume: connection.link.resume, room: info, now },
       ...{
+        breaks: broken.keys(),
         players: everybody(),
         cars: [...cars.values()],
         relayHz: RELAY_HZ,
@@ -397,6 +403,36 @@ export function createRoom(saved: Saved, deps: RoomDeps): Room {
       switch (message?.t) {
         case 'time':
           return tell(connection, { t: 'time', c: message.c, s: now });
+        case 'break':
+          return broken.hit(connection, message.key, now);
+        case 'street': {
+          // Transient: never store a simulation or run a timer in the room. A lower numbered
+          // neighbour may correct a higher one, never the reverse. Both must actually be here.
+          const origin = link.seen;
+          if (
+            !origin ||
+            link.player.away ||
+            now - origin.at > STREET_PERIOD_MS ||
+            Math.abs(now - message.at) > 1000 ||
+            !streets.allow(connection, now)
+          )
+            return;
+          const from = link.player.id;
+          for (const to of present()) {
+            const { player, seen } = to.link;
+            if (
+              !player ||
+              player.away ||
+              player.id <= from ||
+              !seen ||
+              now - seen.at > STREET_PERIOD_MS
+            )
+              continue;
+            if (Math.hypot(origin.x - seen.x, origin.z - seen.z) <= STREET_RADIUS_M)
+              tell(to, { ...message, from });
+          }
+          return;
+        }
         case 'signal':
           if (signals.allow(connection, now)) {
             const to = connectionOf(message.to);
@@ -406,6 +442,7 @@ export function createRoom(saved: Saved, deps: RoomDeps): Room {
         case 'seen': {
           const { t: _, ...pose } = message;
           link.seen = { ...pose, at: now };
+          broken.check(now);
           return connection.keep();
         }
         case 'event':

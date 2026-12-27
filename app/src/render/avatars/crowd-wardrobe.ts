@@ -121,6 +121,7 @@ function shade(color: number, by: number): number {
 
 export interface DressedAs {
   transit?: boolean;
+  worship?: boolean;
   id: number;
   variant: PeopleVariant;
   look: NpcLook;
@@ -142,21 +143,36 @@ function choose(person: DressedAs, has: (part: string) => boolean, names: string
     const light = all.filter(name => SPORTY.has(name));
     return running && light.length > 0 ? light : all;
   };
-  const winter = seasonNow.winter;
-  const hats = (winter ? WINTER_HATS : HATS).filter(has);
+  const traditional = category.startsWith('old') && !person.transit;
+  const winter = seasonNow.winter && !person.worship;
+  const hats = (traditional ? ['scarf', 'flatcap'] : winter ? WINTER_HATS : HATS).filter(has);
   const share = winter
     ? 0.95
     : running || evening
       ? HAT_SHARE[category] * 0.4
       : HAT_SHARE[category];
-  const hat =
-    !person.transit && habit !== 'headphones' && hats.length > 0 && roll(SALT.hat) < share
+  const hat = person.worship
+    ? has('scarf')
+      ? 'scarf'
+      : null
+    : !person.transit && habit !== 'headphones' && hats.length > 0 && roll(SALT.hat) < share
       ? pick(hats, roll(SALT.whichHat))
       : null;
   const covers = hat !== null && !LIGHT_HATS.has(hat);
-  const hair = names.filter(name => !NOT_HAIR.has(name) && name.endsWith('-hat') === covers);
+  const hair = names.filter(
+    name =>
+      !name.startsWith('police-') &&
+      name !== 'vestments' &&
+      !NOT_HAIR.has(name) &&
+      name.endsWith('-hat') === covers,
+  );
   // Skirts take turns with everything else: half of those who can wear one do.
-  const skirt = !person.transit && !winter && !running && has('skirt') && roll(SALT.skirt) < 0.5;
+  const skirt =
+    !person.transit &&
+    !winter &&
+    !running &&
+    has('skirt') &&
+    (traditional || roll(SALT.skirt) < 0.5);
   return {
     hat,
     // A kerchief hides the hair.
@@ -174,7 +190,13 @@ function choose(person: DressedAs, has: (part: string) => boolean, names: string
               winter ? WINTER_BOTTOMS.filter(has) : own(BOTTOMS.filter(b => b !== 'skirt')),
               roll(SALT.bottom),
             ),
-    shoes: running ? 'sneakers' : pick(own(SHOE_KINDS), roll(SALT.whichShoes)),
+    shoes: traditional
+      ? has('flats')
+        ? 'flats'
+        : 'loafers'
+      : running
+        ? 'sneakers'
+        : pick(own(SHOE_KINDS), roll(SALT.whichShoes)),
   };
 }
 
@@ -194,7 +216,7 @@ export function dress(person: DressedAs, shape: ShapePieces): CrowdOutfit {
   if (has('glasses') && roll(SALT.glasses) < (old ? 0.5 : 0.22)) parts.push('glasses');
   if (habit === 'headphones' && has('headphones')) parts.push('headphones');
   if (habit === 'backpack' && has('backpack')) parts.push('backpack');
-  if (top !== 'hoodie' && !running && has('neckscarf') && roll(SALT.neck) < 0.16)
+  if (hat !== 'scarf' && top !== 'hoodie' && !running && has('neckscarf') && roll(SALT.neck) < 0.16)
     parts.push('neckscarf');
 
   const colors = look === 'a' ? variant.npc : variant.alt;
@@ -216,7 +238,7 @@ export function dress(person: DressedAs, shape: ShapePieces): CrowdOutfit {
     hex(APPEARANCE_SKINS[colors.skin]!),
     shirt,
     isDress ? shirt : pick(bottom === 'skirt' ? PANTS.concat(BRIGHT) : PANTS, roll(SALT.pants)),
-    pick(SHOES, roll(SALT.shoes)),
+    pick(old ? [0x453329, 0x29292b, 0x563336] : SHOES, roll(SALT.shoes)),
     hex(HAIR_COLORS[colors.hair] ?? HAIR_COLORS.brown!),
     hatColor,
     pick(BRIGHT, roll(SALT.prop)),
@@ -229,6 +251,7 @@ export function dress(person: DressedAs, shape: ShapePieces): CrowdOutfit {
 
   let pattern: number = PATTERN.plain;
   if (embroidered) pattern = PATTERN.embroidery;
+  else if (old) pattern = category === 'oldMan' ? PATTERN.plaid : PATTERN.dots;
   else if (roll(SALT.pattern) < 0.6) {
     const printed = ['tee', 'oversize', 'longsleeve', 'hoodie'].includes(top);
     const kinds: readonly number[] = isDress
@@ -255,7 +278,9 @@ export function dress(person: DressedAs, shape: ShapePieces): CrowdOutfit {
     patternColor: pick(contrast, roll(SALT.patternColor)),
     scale: 1 + height * 0.09,
     headScale: HEAD_SCALE[category] ?? HEAD_SCALE_DEFAULT,
-    girth: 1 + (roll(SALT.girth) - 0.4) * (child ? 0.05 : 0.08),
-    stoop: old ? 0.1 + 0.08 * roll(SALT.girth) : 0,
+    girth:
+      (variant.shape.endsWith('Heavy') ? 1.055 : 1) +
+      (roll(SALT.girth) - 0.4) * (child ? 0.05 : 0.08),
+    stoop: variant.shape.startsWith('elder') ? 0.21 : old ? 0.1 + 0.08 * roll(SALT.girth) : 0,
   };
 }

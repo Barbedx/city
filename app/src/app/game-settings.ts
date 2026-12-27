@@ -83,6 +83,7 @@ export function createGameSettings(s: Session, deps: GameSettingsDeps): Settings
     time: {
       get: () => s.timeChoice,
       set(value) {
+        if (s.friends) return;
         stored.time.set(value);
         s.timeChoice = value;
         dropLaunchOption('time');
@@ -91,6 +92,7 @@ export function createGameSettings(s: Session, deps: GameSettingsDeps): Settings
     weather: {
       get: () => weatherNow.choice,
       set(value) {
+        if (s.friends) return;
         stored.weather.set(value);
         dropLaunchOption('weather');
         weatherNow.choice = value;
@@ -99,6 +101,7 @@ export function createGameSettings(s: Session, deps: GameSettingsDeps): Settings
     season: {
       get: () => seasonNow.choice,
       set(value) {
+        if (s.friends) return;
         stored.season.set(value);
         dropLaunchOption('season');
         seasonNow.choice = value;

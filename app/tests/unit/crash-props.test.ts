@@ -1,3 +1,4 @@
+import { RoomBreaks } from '../../src/net/room-breaks';
 // Street furniture: taking a merged tile apart, breaking a thing, and putting it back.
 import { NullEngine } from '@babylonjs/core/Engines/nullEngine';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
@@ -427,4 +428,46 @@ test('a thrown plank lands flat, on the ground, and sleeps', () => {
   expect(Math.hypot(body.x, body.z)).toBeGreaterThan(2);
   const [a, b, c] = [body.r[0]!, body.r[3]!, body.r[6]!];
   expect(a * a + b * b + c * c).toBeCloseTo(1, 1);
+});
+
+test('late shared fence opens the same collision gap without flying planks or reporting a new hit', () => {
+  addStreet();
+  const { all, index } = openIndex(() => ({ chunkMeshes: new Map([['t', tile]]) }));
+  const panel = all().find(t => t.kind === 'fence')!;
+  const hits: string[] = [];
+  const room = new RoomBreaks(key => hits.push(key));
+  const gaps = new Set<string>();
+  const walls = {
+    ...never,
+    openGap: (key: string) => gaps.add(key),
+    closeGap: (key: string) => gaps.delete(key),
+  };
+  const props = createBrokenProps({
+    scene,
+    room,
+    quality: 'low',
+    effects: silent,
+    walls,
+    terrainAt: () => 0,
+    surfaceAt: () => 0,
+    inView: () => false,
+  });
+  room.replace([panel.key]);
+  props.sync(index);
+  expect(props.has(panel)).toBe(true);
+  expect(gaps.has(panel.key)).toBe(true);
+  props.update(60, { x: 100, z: 100 });
+  expect(props.has(panel)).toBe(true);
+  expect(hits).toEqual([]);
+  expect(props.pieces()).toEqual([]);
+  room.change(panel.key, false);
+  props.sync(index);
+  expect(props.has(panel)).toBe(false);
+  expect(gaps.size).toBe(0);
+  props.break(panel, blow);
+  expect(hits).toEqual([panel.key]);
+  room.replace([]);
+  props.sync(index);
+  expect(gaps.size).toBe(0);
+  props.dispose();
 });

@@ -16,6 +16,7 @@ import type { Vec } from './light';
 import { createMaterials } from './materials';
 import { paintPictures, type Pictures } from './pictures';
 import { CENTRE, NAVE_V, NODE_YAW } from './plan';
+import { createService } from './service';
 import { shell } from './shell';
 
 export interface Interior {
@@ -79,9 +80,11 @@ export async function buildInterior(
   scene: Scene,
   floorY: number,
   small: boolean,
+  elapsed?: () => number,
 ): Promise<Interior> {
   // Each pause lets the loading screen draw.
   const breathe = (): Promise<void> => new Promise(done => setTimeout(done, 0));
+  const service = await createService(scene, elapsed);
   const pixels = small ? ATLAS_SIZE / 2 : ATLAS_SIZE;
   const texture = new DynamicTexture('cathedral-atlas', pixels, scene, true);
   const pictures = paintPictures(texture.getContext() as CanvasRenderingContext2D, pixels);
@@ -119,6 +122,8 @@ export async function buildInterior(
   root.computeWorldMatrix(true);
   const toLocal = Matrix.Invert(root.getWorldMatrix());
   const observer = scene.onBeforeRenderObservable.add(() => {
+    if (!meshes[0]!.isEnabled()) return;
+    service.step(Math.min(0.1, scene.getEngine().getDeltaTime() / 1000), floorY);
     const eye = scene.activeCamera?.globalPosition;
     if (eye) materials.update(Vector3.TransformCoordinates(eye, toLocal), performance.now() / 1000);
   });
@@ -126,8 +131,9 @@ export async function buildInterior(
     meshes.map(mesh => mesh.material!.forceCompilationAsync(mesh).catch(() => undefined)),
   );
   return {
-    meshes,
+    meshes: [...meshes, ...service.meshes],
     dispose() {
+      service.dispose();
       scene.onBeforeRenderObservable.remove(observer);
       for (const mesh of meshes) mesh.dispose();
       root.dispose();

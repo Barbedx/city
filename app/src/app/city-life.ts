@@ -1,4 +1,5 @@
 // What moves in the city besides the player: traffic, pedestrians, level crossings and the train.
+import { STREET_CARS } from '../net/street';
 import { seasonNow } from '../season/state';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { createCityPedestrians } from '../render/city-pedestrians';
@@ -52,11 +53,17 @@ export function startTraffic(s: Session): void {
   s.traffic = createTraffic(s.scene, s.surface!, {
     library: loadCars(s),
     surface: s.surfaceIndex,
-    capacity: TRAFFIC_LIMIT.high,
-    limit: TRAFFIC_LIMIT[s.quality.get()],
+    roomSeed: s.friends?.clock.seed,
+    following: () => !!s.friends?.following(),
+    capacity: s.friends ? STREET_CARS : TRAFFIC_LIMIT.high,
+    limit: s.friends ? STREET_CARS : TRAFFIC_LIMIT[s.quality.get()],
     collide: (x, z, radius) => s.collision!.collideCircle(x, z, radius),
     transit: (eye, cars, player, walker, held) => s.buses?.transit(eye, cars, player, walker, held),
     parked: add => {
+      // A neighbour driving into a queue is an obstacle for our drivers too.
+      if (s.friends)
+        for (const { to, length, width, vx, vz } of s.friends.roadCars())
+          add({ x: to.x, z: to.z, yaw: to.yaw, length, width, vx, vz });
       if (s.postArea) add(s.postArea);
       addStandingCars(
         s.scene.activeCamera?.globalPosition ?? null,
@@ -102,7 +109,8 @@ function playerOnRoad(s: Session): RoadBody | null {
 export function updateTraffic(s: Session, dt: number, eye: Vector3, held = false): void {
   const walker = s.buses?.aboard() ? null : s.walkerOnRoad();
   const driver = playerOnRoad(s);
-  if (s.traffic) s.traffic.update(dt, eye, walker, driver, undefined, held);
+  const centre = s.friends && (driver ?? walker);
+  if (s.traffic) s.traffic.update(dt, centre ?? eye, walker, driver, undefined, held);
   else s.buses?.transit(eye, [], driver, walker, held);
 }
 
@@ -137,6 +145,8 @@ function pageGround(s: Session, city: PageCity): GroundProbe {
 
 export function startPedestrians(s: Session): void {
   s.pedestrians = createCityPedestrians(s.scene, s.collision!, s.surface as PedestrianSurface, {
+    roomSeed: s.friends?.clock.seed,
+    following: () => !!s.friends?.following(),
     quality: () => s.quality.get(),
     time: s.params.time,
     sun: s.lighting.sun,
@@ -193,8 +203,8 @@ export function updatePedestrians(s: Session, dt: number, impacts: PedestrianTra
     horizontal > 0.05 ? Math.atan2(-direction.x / horizontal, -direction.z / horizontal) : yaw;
   s.pedestrians.update(
     dt,
-    camera.position.x,
-    camera.position.z,
+    s.friends ? x : camera.position.x,
+    s.friends ? z : camera.position.z,
     facing,
     impacts?.moving,
     impacts?.stoppedCar,
@@ -216,7 +226,11 @@ export async function loadCrossings(s: Session): Promise<void> {
   const generation = ++s.crossingGeneration;
   try {
     const { loadCrossingDynamics } = await import('../drive/crossing-dynamics');
-    const loaded = await loadCrossingDynamics(s.scene, s.cityRoot + '/crossings.json');
+    const loaded = await loadCrossingDynamics(
+      s.scene,
+      s.cityRoot + '/crossings.json',
+      s.friends?.clock.elapsed,
+    );
     if (s.scene.isDisposed || generation !== s.crossingGeneration) {
       loaded?.dispose();
       return;

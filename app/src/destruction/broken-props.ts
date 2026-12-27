@@ -1,6 +1,8 @@
 // Broken street furniture from the hit until it stands again: what lies around, what is missing in
 // the tiles, and when it comes back.
 import type { Scene } from '@babylonjs/core/scene';
+import { breakAt, type RoomBreaks } from '../net/room-breaks';
+import type { PropIndex } from './prop-index';
 import type { GroundBox } from '../drive/city-collision';
 import { blocksPeople } from '../drive/fences';
 import type { Quality } from '../render/quality-levels';
@@ -46,6 +48,7 @@ interface Broken {
 }
 
 export interface BrokenPropsOptions {
+  room?: RoomBreaks | undefined;
   scene: Scene;
   /** Who draws the town; without one its merged meshes do. */
   stage?: PropStage | undefined;
@@ -60,6 +63,7 @@ export interface BrokenPropsOptions {
 }
 
 export interface BrokenProps {
+  sync(index: Pick<PropIndex, 'forEachNear'>): void;
   has(thing: Prop): boolean;
   break(thing: Prop, blow: Blow): void;
   /** A tile came (back): what is broken in it is taken out again. */
@@ -78,6 +82,10 @@ export interface BrokenProps {
 export function createBrokenProps(options: BrokenPropsOptions): BrokenProps {
   const { scene, quality, effects, terrainAt } = options;
   const stage: PropStage = options.stage ?? createMeshStage(scene);
+  const room = options.room;
+  let revision = -1;
+  let retryAt = 0;
+  const missing = new Set<string>();
   const broken = new Map<string, Broken>();
   let bodies: DebrisBody[] = [];
   let repack = false;
@@ -155,17 +163,42 @@ export function createBrokenProps(options: BrokenPropsOptions): BrokenProps {
     effects.sound('thud', landed / 14);
   };
 
+  const remove = (thing: Prop) => {
+    broken.set(thing.key, { thing, age: 0 });
+    if (blocksPeople(thing)) options.walls.openGap?.(thing.key, thing.box);
+    takeOut(thing);
+  };
   return {
+    sync(index) {
+      if (!room) return;
+      if (revision !== room.revision) {
+        revision = room.revision;
+        for (const [key, entry] of broken) if (breakAt(key) && !room.keys.has(key)) restore(entry);
+        missing.clear();
+        for (const key of room.keys) if (!broken.has(key)) missing.add(key);
+        retryAt = 0;
+      }
+      // The record can precede streaming the tile. Do not simulate a second impact.
+      if (!missing.size || performance.now() < retryAt) return;
+      retryAt = performance.now() + 250;
+      for (const key of missing) {
+        const at = breakAt(key)!;
+        index.forEachNear(at.x, at.z, 1, thing => {
+          if (thing.key !== key || broken.has(key)) return;
+          missing.delete(key);
+          remove(thing);
+        });
+      }
+    },
     has: thing => broken.has(thing.key),
     break(thing, blow) {
       const started = performance.now();
-      broken.set(thing.key, { thing, age: 0 });
-      if (blocksPeople(thing)) options.walls.openGap?.(thing.key, thing.box);
       bodies.push(...breakUp(thing, stage.read(thing), blow, PLANK_M[quality]));
       if (bodies.length > BODIES[quality]) bodies = bodies.slice(-BODIES[quality]);
       repack = true;
       awake = true;
-      takeOut(thing);
+      remove(thing);
+      room?.hit(thing.key);
       slowestHit = Math.max(slowestHit, performance.now() - started);
       if (!stage.wired(thing)) return;
       const { cx, cz } = thing.box;
@@ -209,6 +242,7 @@ export function createBrokenProps(options: BrokenPropsOptions): BrokenProps {
         checkIn = CHECK_EVERY_S;
         drop(({ x, z }) => Math.hypot(x - player.x, z - player.z) > FORGET_BODIES_M);
         for (const entry of [...broken.values()]) {
+          if (room && breakAt(entry.thing.key)) continue;
           const { cx, cz } = entry.thing.box;
           const away = Math.hypot(cx - player.x, cz - player.z);
           if (entry.age < RESTORE_AFTER_S || away < RESTORE_DISTANCE_M) continue;

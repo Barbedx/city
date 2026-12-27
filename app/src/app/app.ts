@@ -206,7 +206,7 @@ export async function startApp(canvas: HTMLCanvasElement): Promise<void> {
     initialQuality,
     quality => {
       cityArt(scene)?.setQuality(quality);
-      s.traffic?.setCarLimit(TRAFFIC_LIMIT[quality]);
+      if (!s.friends) s.traffic?.setCarLimit(TRAFFIC_LIMIT[quality]);
       // The quality switch re-applies the day grade's sky: paint the chosen hour again.
       if (s.worldSource) {
         s.lighting.setDay(isCityGraded(scene));

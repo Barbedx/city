@@ -2,11 +2,13 @@
 // and hop aside from a fast car. Pure state and maths; the crowd renderer turns it into poses.
 import type { MovingBody } from '../drive/impact-geometry';
 import type { PeopleCategory } from './avatars/people-variants';
+import type { Errand } from './pedestrian-errand';
 import { personRoll } from './pedestrian-traits';
 
 export type Company = 'none' | 'walk' | 'chat';
 
 export interface Mood {
+  plan?: Errand | undefined;
   /** Stands still for this long, s. */
   waitS: number;
   /** Where the body turns while standing; null keeps the walking direction. */
@@ -223,9 +225,14 @@ function noticeViewer(who: Walker, viewer: Viewer): void {
   if (distance > WAVE_M || viewer.speed > CALM_VIEWER_MPS) return;
   const inFront = (-Math.sin(who.yaw) * dx - Math.cos(who.yaw) * dz) / (distance || 1);
   if (inFront < -0.1) return;
-  if (distance < LOOK_AT_VIEWER_M && personRoll(id, SALT.curious) < SHARE.curious)
+  const trait = mood.plan?.character;
+  if (trait === 'private') return;
+  if (
+    distance < LOOK_AT_VIEWER_M &&
+    (trait === 'curious' || personRoll(id, SALT.curious) < SHARE.curious)
+  )
     lookAt(mood, viewer.x, viewer.z);
-  if (mood.waveRestS <= 0 && personRoll(id, SALT.wave) < SHARE.wave) {
+  if (mood.waveRestS <= 0 && (trait === 'outgoing' || personRoll(id, SALT.wave) < SHARE.wave)) {
     mood.waveS = WAVE_S;
     mood.waveRestS = WAVE_REST_S * between(id, SALT.wait, 0.7, 1.4);
   }
@@ -251,6 +258,15 @@ export function stepMood(
   if (mood.company === 'chat') {
     if (partner?.mood.company === 'chat') lookAt(mood, partner.x, partner.z);
     else walkOn(mood);
+  } else if (
+    partner &&
+    mood.company === 'walk' &&
+    mood.plan?.party &&
+    (mood.waitS > 0 ||
+      partner.mood.waitS > 0 ||
+      (mood.plan.party === 'family' && Math.hypot(who.x - partner.x, who.z - partner.z) > 1.5))
+  ) {
+    lookAt(mood, partner.x, partner.z);
   } else noticeViewer(who, viewer);
   if (vehicles?.length) noticeCars(who, dt, vehicles);
 

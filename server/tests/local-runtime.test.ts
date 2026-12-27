@@ -234,3 +234,25 @@ test('statistics: a packet is taken, added up by the alarm of its object, shown 
 test('nothing of the local runtime reaches the outside', () => {
   expect(outside).toEqual([]);
 });
+
+test('two local sockets exchange a checked street with a shared room epoch', async () => {
+  const { base, room } = await start();
+  const info = await room();
+  const url = `${base.replace('http', 'ws')}/ws/${info.slug}`;
+  const a = open(url);
+  const first = await enter(a, { ...HELLO, key: info.key });
+  const b = open(url);
+  const other = await enter(b, { ...HELLO, key: info.key });
+  expect(other.room).toEqual(first.room);
+  for (const who of [a, b]) send(who, { t: 'seen', x: 4, z: 3, mode: 'foot' });
+  send(b, { t: 'time', c: 1 });
+  await b.wait(m => m.t === 'time');
+  const state = {
+    cars: [[0, 3, 2500, -1, 4294967295, 450, 9500, 900, 0, 0]],
+    wrecks: [],
+    people: [[1, 2, 3, 400, 1, 130, 0, 300, 0, 0, 0, 0, 0, 600, 450, 840, 0, 0, 0]],
+  };
+  const at = Date.now();
+  send(a, { t: 'street', at, state });
+  expect(await b.wait(m => m.t === 'street')).toEqual({ t: 'street', at, state, from: 0 });
+});

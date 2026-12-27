@@ -1,6 +1,7 @@
 // People on the pavements around the viewer. The simulation says who stands where; here everybody
 // gets a row of the crowd renderer, a level of detail and a pose. The whole crowd is two draws:
 // figures and their soft shadows.
+import { STREET_PEOPLE } from '../net/street';
 import { BONE_FLOATS } from './avatars/crowd-pose';
 import { ANCHOR_BASE } from './avatars/crowd-format';
 import type { DirectionalLight } from '@babylonjs/core/Lights/directionalLight';
@@ -45,6 +46,7 @@ import type { RoadRules } from '../traffic/road-rules';
 import type { Quality } from './quality-levels';
 
 export interface CityPedestrians {
+  street: PedestrianSim['street'];
   update(
     dt: number,
     viewerX: number,
@@ -94,6 +96,8 @@ export interface CityPedestrians {
 }
 
 export interface PedestrianOptions {
+  roomSeed?: number | undefined;
+  following?: () => boolean;
   drivers?: BusDrivers;
   carDrivers?: CarDrivers;
   quality(): Quality;
@@ -133,8 +137,10 @@ export function createCityPedestrians(
     surface,
     groundProbe.isWalkable,
     groundProbe.surfaceYAt,
-    () => CROWD_BUDGET[options.quality()].people,
+    () => (options.roomSeed === undefined ? CROWD_BUDGET[options.quality()].people : STREET_PEOPLE),
     {
+      roomSeed: options.roomSeed,
+      following: options.following,
       placeIn(ped, clip, timeS) {
         const figure = figures.get(ped.id);
         return figure ? placeInClip(figure, clip, timeS) : null;
@@ -147,6 +153,7 @@ export function createCityPedestrians(
   );
   sim.setHour(options.time);
   const figures = new Map<number, Figure>();
+  const models = new WeakMap<Figure, number>();
   const rowPool = createCrowdRowPool(CROWD_ROWS);
   const drivers = createBusDrivers(rowPool);
   const ranked: Ranked[] = [];
@@ -230,9 +237,14 @@ export function createCityPedestrians(
     const raining = options.raining?.() ?? false;
     for (const ped of sim.values()) {
       let figure = figures.get(ped.id);
+      if (figure && models.get(figure) !== ped.key) {
+        remove(ped.id, figure, renderer);
+        figure = undefined;
+      }
       if (!figure) {
         if (rowPool.free() < 2) continue;
         figure = createFigure(ped, data, clips, renderer, rowPool.take, hour !== 'day', raining);
+        models.set(figure, ped.key);
         figures.set(ped.id, figure);
       }
       if (followRain(figure, ped, renderer, hour !== 'day', raining)) listStale = true;
@@ -306,6 +318,7 @@ export function createCityPedestrians(
       sim.update(step, viewerX, viewerZ, viewerYaw, vehicles, stoppedCar);
       draw(drawS, viewerX, viewerZ, viewerYaw, observing);
     },
+    street: sim.street,
     count: () => sim.count(),
     snapshot: () => snapshotPedestrians(scene, sim, figures),
     force(count: number | null): void {

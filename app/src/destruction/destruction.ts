@@ -1,5 +1,6 @@
 // Everything the driven car can break or push, behind one door: the drive asks for its contacts,
 // the frame loop lets time pass, the session says which car is driven.
+import type { RoomBreaks } from '../net/room-breaks';
 import type { Mesh } from '@babylonjs/core/Meshes/mesh';
 import type { Scene } from '@babylonjs/core/scene';
 import type { AudioEngine } from '../audio/engine';
@@ -44,6 +45,7 @@ const CROSSING_M = 3.5;
 const PROP_DENT = 0.35;
 
 export interface DestructionOptions {
+  breaks?: RoomBreaks | undefined;
   scene: Scene;
   quality: Quality;
   /** 0…1 daylight. */
@@ -177,6 +179,7 @@ export function createDestruction(options: DestructionOptions): Destruction {
   const town: PropTown = options.town ?? createMeshTown(scene, options.world);
   const props = createBrokenProps({
     scene,
+    room: options.breaks,
     stage: town.stage,
     quality,
     effects,
@@ -284,6 +287,7 @@ export function createDestruction(options: DestructionOptions): Destruction {
         steam(dt, player);
         // On foot too: fences stop whoever walks.
       } else index.pump(player.x, player.z, INDEX_BUDGET_MS);
+      props.sync(index);
       props.update(dt, player);
       if (damage.update(dt) && mesh) options.dent(mesh, 0, 0, 0);
       bridges.update(dt, player);

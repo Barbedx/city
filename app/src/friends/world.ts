@@ -1,3 +1,4 @@
+import { shareStreet } from './street';
 import type { Driving } from '../app/driving';
 import type { Session } from '../app/session';
 import { MOTION_FLAG, type Motion } from '../net/motion';
@@ -26,6 +27,7 @@ export interface FriendsWorld {
   passenger: FriendsPassenger;
   race: FriendsRace;
   combat: FriendsCombat;
+  following(): boolean;
   roadCars(): readonly RoomRoadCar[];
   custodyCar(spot: Spot | null): void;
   frame(dt: number): void;
@@ -38,6 +40,7 @@ export async function world(s: Session, link: RoomLink, driving: Driving): Promi
     const now = performance.now();
     return q?.length && now - q.at(-1)!.at < ROAD_POSE_MS ? sample(q, now) : null;
   };
+  const street = shareStreet(s, link, getPose);
   const getDriverPose = (id: number): Motion | null => {
     const p = link.players.get(id);
     const m = getPose(id);
@@ -126,6 +129,7 @@ export async function world(s: Session, link: RoomLink, driving: Driving): Promi
     link.denied = link.onCars = link.onRace = undefined;
     social.dispose();
     link.onEvent = undefined;
+    link.onStreet = undefined;
     race.dispose();
     passenger.dispose();
     cars.dispose();
@@ -168,6 +172,7 @@ export async function world(s: Session, link: RoomLink, driving: Driving): Promi
     social.prune(link.players, now);
     visibility();
     if (!away) publish(now);
+    street.frame(away || s.site || s.heliActive ? null : (last ?? null));
     roadCars = [];
     passenger.frame();
     race.frame();
@@ -214,6 +219,7 @@ export async function world(s: Session, link: RoomLink, driving: Driving): Promi
     race,
     frame,
     combat,
+    following: street.following,
     roadCars: () => roadCars,
     custodyCar(spot) {
       report();

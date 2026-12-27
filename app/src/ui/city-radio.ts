@@ -1,7 +1,7 @@
 // Car-head-unit DOM controller for the Okhtyrka city online radio receiver.
 import { symbol } from './hud-symbol';
 import type { CityRadio, RadioState } from '../audio/city-radio';
-import { CITY_RADIO_STATIONS } from '../audio/radio-stations';
+import { CITY_RADIO_STATIONS, STREAMS_ENABLED } from '../audio/radio-stations';
 import { pushEscapeLayer } from './escape';
 import { mountHud, unmountHud } from './hud-regions';
 
@@ -29,7 +29,7 @@ export function createCityRadioUi(radio: CityRadio, options: CityRadioUiOptions)
   const toggle = document.createElement('button');
   toggle.type = 'button';
   toggle.className = 'bell-hud-button bell-radio bell-radio__toggle';
-  toggle.title = 'Онлайн-радіо (R — увімк./вимк., [ / ] — перемкнути)';
+  toggle.title = 'Авторадіо (R — увімк./вимк., [ / ] — перемкнути)';
   toggle.setAttribute('aria-label', 'Радіо');
   const toggleIcon = document.createElement('span');
   toggleIcon.className = 'bell-radio__icon';
@@ -47,12 +47,12 @@ export function createCityRadioUi(radio: CityRadio, options: CityRadioUiOptions)
   const panel = document.createElement('section');
   panel.className = 'bell-hud-panel bell-radio bell-radio__panel';
   panel.hidden = true;
-  panel.setAttribute('aria-label', 'Онлайн-радіо');
+  panel.setAttribute('aria-label', 'Авторадіо');
 
   const top = document.createElement('div');
   top.className = 'bell-radio__top';
   const heading = document.createElement('h2');
-  heading.textContent = 'Онлайн-радіо';
+  heading.textContent = 'Авторадіо';
   const close = document.createElement('button');
   close.type = 'button';
   close.className = 'bell-radio__close';
@@ -165,7 +165,9 @@ export function createCityRadioUi(radio: CityRadio, options: CityRadioUiOptions)
   hint.className = 'bell-radio__hint';
   hint.textContent = 'R — увімк./вимк. · [ / ] — перемкнути станцію';
 
-  panel.append(top, display, transport, volRow, stationsList, customForm, hint);
+  panel.append(top, display, transport, volRow, stationsList);
+  if (STREAMS_ENABLED) panel.append(customForm);
+  panel.append(hint);
   options.toggleParent.append(toggle, play);
   mountHud(panel, 'left', { order: 1 });
 
@@ -212,7 +214,7 @@ export function createCityRadioUi(radio: CityRadio, options: CityRadioUiOptions)
     const active = state.power || state.status === 'playing' || state.status === 'loading';
     toggle.title = active
       ? `${state.stationName} — радіо (R — увімк./вимк., [ / ] — перемкнути)`
-      : 'Онлайн-радіо (R — увімк./вимк., [ / ] — перемкнути)';
+      : 'Авторадіо (R — увімк./вимк., [ / ] — перемкнути)';
     freqEl.textContent = state.frequency;
     nameEl.textContent = state.stationName;
     metaEl.textContent = state.genre;

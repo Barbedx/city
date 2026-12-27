@@ -50,6 +50,7 @@ export function outfitOf(
   inside = false,
   /** The player looks out of this body: it ends at the collar. */
   eyes = false,
+  scarf = false,
 ): PlayerOutfit {
   const issued = serviceUniform !== null && PLAYER_BODIES[look.body].adult;
   const field = issued && serviceUniform === 'field';
@@ -64,7 +65,9 @@ export function outfitOf(
   const parts = issued
     ? headless
       ? ['hands', POLICE_PARTS.top, POLICE_PARTS.bottom, POLICE_PARTS.shoes]
-      : ['head', 'hands', ...Object.values(POLICE_PARTS)]
+      : scarf
+        ? ['head', 'hands', POLICE_PARTS.top, POLICE_PARTS.bottom, POLICE_PARTS.shoes, 'scarf']
+        : ['head', 'hands', ...Object.values(POLICE_PARTS)]
     : [
         ...(headless ? [] : ['head']),
         ...(CIVILIAN_GLOVES_HIDE_HANDS.has(look.gloves) ? [] : ['hands']),
@@ -75,8 +78,8 @@ export function outfitOf(
             ? `${bottom}-bare-waist`
             : bottom,
         look.shoes === 'none' ? 'bare-feet' : look.shoes,
-        ...(headless ? [] : hairPart(look, look.hat)),
-        ...(headless || look.hat === 'none' ? [] : [look.hat]),
+        ...(headless || scarf ? [] : hairPart(look, look.hat)),
+        ...(headless ? [] : scarf ? ['scarf'] : look.hat === 'none' ? [] : [look.hat]),
         ...(wornCoat ? [wardrobePart('outer', look.outer)] : []),
         ...accessorySlots.flatMap(slot =>
           (inside && slot !== 'gloves') ||
@@ -106,7 +109,7 @@ export function outfitOf(
   set(REGION.pants, issued ? colors.navy : color('bottom', hex(APPEARANCE_PANTS[look.pants]!)));
   set(REGION.shoes, issued ? colors.boots : color('shoes', SHOE_COLORS[look.shoes] ?? WHITE));
   set(REGION.hair, color('hair', hex(HAIR_TONES[look.hairTone]!)));
-  set(REGION.accent, issued ? colors.navy : color('hat', accent));
+  set(REGION.accent, scarf ? 0xf1dfc3 : issued ? colors.navy : color('hat', accent));
   set(REGION.prop, prop);
   set(REGION.propTrim, trim('back', light(prop) ? DARK_PRINT : WHITE));
   set(REGION.outer, issued ? colors.navy : color('outer', shirt));

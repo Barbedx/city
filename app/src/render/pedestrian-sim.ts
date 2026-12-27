@@ -1,6 +1,10 @@
 // Pure sidewalk pedestrian simulation for Okhtyrka: density by district, spawn
 // selection around the viewer, sidewalk path walking, recycling and the small
 // stress/perf seam. No Babylon imports; visuals are driven by city-pedestrians.
+import { roomWord } from '../net/room-time';
+import { streetWalkers, type StreetWalkers } from './street-walkers';
+import { advanceErrand, errand, joinErrand } from './pedestrian-errand';
+import { loadOf } from './avatars/body-load';
 import type { CityCollision } from '../drive/city-collision';
 import { hitsPerson, type MovingBody } from '../drive/impact-geometry';
 import { PEOPLE_VARIANTS, type PeopleCategory } from './avatars/people-variants';
@@ -157,6 +161,7 @@ export interface PedestrianSimInfo {
 }
 
 export interface PedestrianSim {
+  street: StreetWalkers;
   update(
     dt: number,
     viewerX: number,
@@ -220,6 +225,8 @@ export function createPedestrianSim(
   /** People in a dense district; fewer elsewhere. */
   mostPeople: () => number = () => MAX_PEDESTRIANS,
   deeds: Partial<Pick<DeedWorld, 'placeIn' | 'onBlow'>> & {
+    roomSeed?: number | undefined;
+    following?: (() => boolean) | undefined;
     /** The car driven by the local player knocked somebody down. */
     onKnock?(ped: SimPed): void;
     wet?(x: number, z: number): boolean;
@@ -239,8 +246,10 @@ export function createPedestrianSim(
     }
     return pedestrianGroundY(collision.walkHeight.bind(collision), x, z);
   };
+  const shared = deeds.roomSeed !== undefined;
   let nextId = 1;
-  let nextSeed = 1;
+  let guestId = 0x40000000;
+  let nextSeed = shared ? (roomWord(deeds.roomSeed!, 5) % 1000000) + 1 : 1;
   let disposed = false;
   let refreshTimer = 0;
   let anchorX = NaN;
@@ -284,9 +293,10 @@ export function createPedestrianSim(
     tz: number,
     forcedPed: boolean,
     category?: PeopleCategory,
+    restored?: { id: number; key?: number },
   ): SimPed => {
-    const id = nextId++;
-    const key = pickKey(id, seed, category);
+    const id = restored?.id ?? nextId++;
+    const key = restored?.key ?? pickKey(id, seed, category);
     const variantId = Math.floor(key / 2);
     const look: NpcLook = key % 2 === 1 ? 'b' : 'a';
     const variant = PEOPLE_VARIANTS[variantId]!;
@@ -306,7 +316,7 @@ export function createPedestrianSim(
       path,
       s,
       dir,
-      speed,
+      speed: speed * (loadOf(variant)?.pace ?? 1),
       running,
       distanceWalked: rng() * 60,
       timeOffset: rng() * 4,
@@ -321,7 +331,7 @@ export function createPedestrianSim(
       laneX: tx,
       laneZ: tz,
       walking: true,
-      mood: createMood(),
+      mood: { ...createMood(), plan: errand(id, variant.category, running) },
       deed: null,
       offX: 0,
       offZ: 0,
@@ -363,6 +373,8 @@ export function createPedestrianSim(
       true,
       category,
     );
+    if (first.mood.plan && friend.mood.plan)
+      joinErrand(first.mood.plan, friend.mood.plan, categoryOf(first), categoryOf(friend), talk);
     if (talk) {
       talkTogether(first, friend, laneYaw);
       friend.dir = dir === 1 ? -1 : 1;
@@ -563,6 +575,16 @@ export function createPedestrianSim(
     const { x, z, tx, tz } = sampleScratch;
     ped.laneX = tx;
     ped.laneZ = tz;
+    const side = ped.mood.sideM;
+    if (
+      side !== 0 &&
+      (!isSidewalkPoint(network, x - tz * side, z + tx * side, isWalkableGround) ||
+        !collision.isClear(x - tz * side, z + tx * side, 0.29))
+    ) {
+      // A car may startle a walker but must not put them inside a wall or onto the road.
+      ped.mood.sideM = 0;
+      ped.mood.hopS = Infinity;
+    }
     ped.x = x - tz * ped.mood.sideM;
     ped.z = z + tx * ped.mood.sideM;
     if (ped.offX !== 0 || ped.offZ !== 0) {
@@ -631,6 +653,17 @@ export function createPedestrianSim(
       }
     }
     blockAhead ||= fenceAhead(ped, nextS);
+    const plan = mood.plan;
+    if (ped.hurryS === 0 && plan && !plan.returning && !ped.guest && !ped.officer) {
+      const stop = advanceErrand(plan, blockAhead ? plan.remaining : speed * dt);
+      if (stop) {
+        mood.waitS = stop;
+        ped.dir = ped.dir === 1 ? -1 : 1;
+        ped.walking = false;
+        settle(ped, dt);
+        return;
+      }
+    }
     if (blockAhead && ped.hurryS === 0) pauseAtEnd(ped.id, mood);
     if (nextS >= path.total - 0.2) {
       ped.s = path.total - 0.2;
@@ -700,7 +733,18 @@ export function createPedestrianSim(
     return down;
   };
 
+  const street = streetWalkers(
+    peds,
+    network,
+    crossings,
+    (id, key, path) => {
+      nextId = Math.max(nextId, id + 1);
+      return makePed(id, mulberry32(id), path, 0, 1, 0, 0, 0, 1, true, undefined, { id, key });
+    },
+    groundAt,
+  );
   return {
+    street,
     update(dt, viewerX, viewerZ, viewerYaw, vehicles, stoppedCar = null): void {
       playerCar = stoppedCar;
       const crossingTraffic = stoppedCar ? [...(vehicles ?? []), stoppedCar] : vehicles;
@@ -714,9 +758,9 @@ export function createPedestrianSim(
       const movedFromAnchor =
         !Number.isFinite(anchorX) ||
         Math.hypot(viewerX - anchorX, viewerZ - anchorZ) >= RECYCLE_MOVE_M;
-      if (refreshTimer <= 0 || movedFromAnchor) {
+      if ((refreshTimer <= 0 || movedFromAnchor) && !deeds.following?.()) {
         refreshTimer = REFRESH_INTERVAL_S;
-        refresh(viewerX, viewerZ, viewerYaw);
+        refresh(viewerX, viewerZ, shared ? 0 : viewerYaw);
       }
       for (const ped of peds.values()) {
         const fromS = ped.s;
@@ -838,7 +882,20 @@ export function createPedestrianSim(
       if (disposed || !lane) return null;
       samplePathAt(lane.path, lane.s, sampleScratch);
       const { tx, tz } = sampleScratch;
-      const ped = makePed(seed, mulberry32(seed), lane.path, lane.s, 1, x, z, tx, tz, true, 'man');
+      const ped = makePed(
+        seed,
+        mulberry32(seed),
+        lane.path,
+        lane.s,
+        1,
+        x,
+        z,
+        tx,
+        tz,
+        true,
+        'man',
+        shared ? { id: guestId++ } : undefined,
+      );
       ped.key = driverKey(seed);
       ped.driverSeed = seed;
       ped.transitDriver = role === 'bus';
@@ -865,7 +922,20 @@ export function createPedestrianSim(
       samplePathAt(lane.path, lane.s, sampleScratch);
       const { x: px, z: pz, tx, tz } = sampleScratch;
       const rng = mulberry32(seed);
-      const ped = makePed(seed, rng, lane.path, lane.s, 1, px, pz, tx, tz, true, 'man');
+      const ped = makePed(
+        seed,
+        rng,
+        lane.path,
+        lane.s,
+        1,
+        px,
+        pz,
+        tx,
+        tz,
+        true,
+        'man',
+        shared ? { id: guestId++ } : undefined,
+      );
       ped.guest = ped.officer = true;
       ped.medic = role === 'medic';
       ped.inspector = role === 'inspector';

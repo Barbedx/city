@@ -1,8 +1,13 @@
-// Online FM radio controller for the Okhtyrka city simulator.
+// Car radio controller for the Okhtyrka city simulator.
 // Uses plain <audio> without crossOrigin so public Icecast/MP3/AAC streams without CORS headers
 // still play cleanly in browsers; authentic FM tuning static comes from the shared Web Audio mixer.
 import type { AudioEngine } from './engine';
-import { CITY_RADIO_STATIONS, parseCustomRadioUrl, type RadioStation } from './radio-stations';
+import {
+  CITY_RADIO_STATIONS,
+  parseCustomRadioUrl,
+  youtubePage,
+  type RadioStation,
+} from './radio-stations';
 import { clampRadioVolume, loadRadio, saveRadio, type RadioChoice } from './radio-store';
 import type { StorageLike } from './settings';
 import { noiseBurst } from './synth';
@@ -33,6 +38,9 @@ export interface RadioState {
 export interface RadioAudioElement {
   src: string;
   preload: string;
+  loop: boolean;
+  readonly duration: number;
+  currentTime: number;
   volume: number;
   muted: boolean;
   play(): Promise<void> | void;
@@ -183,8 +191,8 @@ export function createCityRadio(deps: CityRadioDeps = {}): CityRadio {
     if (!audio) return;
     try {
       audio.pause();
-      audio.removeAttribute?.('src');
-      audio.src = '';
+      if (audio.removeAttribute) audio.removeAttribute('src');
+      else audio.src = '';
       audio.load();
     } catch {
       // Some minimal test stubs throw on load/pause after detach.
@@ -244,6 +252,12 @@ export function createCityRadio(deps: CityRadioDeps = {}): CityRadio {
     notify();
   };
 
+  // Local programmes follow the dial even when the car is parked or another station is playing.
+  const onMetadata = (): void => {
+    if (!power || !audio?.loop || !Number.isFinite(audio.duration) || audio.duration <= 0) return;
+    audio.currentTime = (Date.now() / 1000) % audio.duration;
+  };
+
   const onPlaying = (): void => {
     if (disposed || !power) return;
     clearStallTimer();
@@ -269,6 +283,7 @@ export function createCityRadio(deps: CityRadioDeps = {}): CityRadio {
     const created = createAudio();
     if (!created) return null;
     created.preload = 'none';
+    created.addEventListener('loadedmetadata', onMetadata);
     created.addEventListener('playing', onPlaying);
     created.addEventListener('waiting', onWaiting);
     created.addEventListener('error', onError);
@@ -307,6 +322,7 @@ export function createCityRadio(deps: CityRadioDeps = {}): CityRadio {
     const el = ensureAudio();
     if (!el) return;
     syncElementVolume();
+    el.loop = preset?.local === true;
     el.src = url;
     stallTimer = setTimeout(() => handleFailure(gen), connectTimeoutMs);
 
@@ -417,7 +433,9 @@ export function createCityRadio(deps: CityRadioDeps = {}): CityRadio {
       if (disposed) return false;
       const parsed = parseCustomRadioUrl(rawUrl);
       if (!parsed) {
-        error = 'Введіть коректну HTTPS-адресу потоку.';
+        error = youtubePage(rawUrl)
+          ? 'YouTube потребує відеоплеєра. Для радіо потрібне пряме посилання на аудіопотік.'
+          : 'Введіть коректну HTTPS-адресу потоку.';
         notify();
         return false;
       }
@@ -444,6 +462,7 @@ export function createCityRadio(deps: CityRadioDeps = {}): CityRadio {
       unsubscribeMaster?.();
       stopStream();
       if (audio) {
+        audio.removeEventListener('loadedmetadata', onMetadata);
         audio.removeEventListener('playing', onPlaying);
         audio.removeEventListener('waiting', onWaiting);
         audio.removeEventListener('error', onError);

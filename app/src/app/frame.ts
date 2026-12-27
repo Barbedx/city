@@ -74,7 +74,11 @@ export function createFrame(s: Session, driving: Driving, panels: Panels): Frame
     s.emotes?.steer(sample);
     if (!observing) s.brawl?.steer(sample, s.walker.get());
     s.previous = s.current ?? s.walker.get();
-    s.current = s.walker.step(sample, TICK_DT);
+    const waiting = s.cathedral?.threshold.busy();
+    s.current = s.walker.step(
+      waiting ? { ...sample, forward: 0, strafe: 0, buttons: 0 } : sample,
+      TICK_DT,
+    );
   });
 
   /**
@@ -210,7 +214,7 @@ export function createFrame(s: Session, driving: Driving, panels: Panels): Frame
     s.emotes?.update(dt);
     movePlayer(dt, alpha);
     stunts.update(cityDt);
-    handOver(s, lastSample);
+    handOver(s, lastSample, ticking ? cityDt : 0);
     const siteEye = s.scene.activeCamera?.globalPosition;
     if (siteEye) {
       s.school?.update(siteEye.x, siteEye.z);

@@ -213,7 +213,7 @@ export function createPen(graph: TrafficGraph) {
     route.mode === U_TURN ? 0 : shiftRoom(edges[route.edge]!);
 
   const mark = (route: Route, ribbon: Ribbon): void =>
-    ribbon.mark(route.mode === LANE ? route.edge : -1, route.distance);
+    ribbon.mark(route.mode === LANE ? route.edge : -1, route.distance, route.seed, route.direction);
 
   /** Draws one more ribbon point, RIBBON_STEP_M of travel further. */
   const extend = (route: Route, ribbon: Ribbon): void => {

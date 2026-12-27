@@ -1,5 +1,6 @@
 // The own body: one figure of the crowd renderer in a finer cut, with its soft shadow. The file of a
 // body (public/people/player) is fetched on first use and shared with the seated driver pose.
+import { covered, needsScarf, pray } from './devotion';
 import { createWheelFigure } from './wheel-figure';
 import { Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
@@ -41,6 +42,8 @@ export interface PlayerFigure {
   /** Middle of the body, `height` tall; whoever moves the player places it. */
   readonly root: Mesh;
   readonly wheel: ReturnType<typeof createWheelFigure>;
+  needsScarf(): boolean;
+  pray(seconds: number | null): void;
   /** Height of the tallest body, m; children are smaller in proportion. */
   setHeight(height: number): void;
   setLook(look: PlayerLook): void;
@@ -115,9 +118,16 @@ export function createPlayerFigure(scene: Scene, name: string, height: number): 
   let held = false;
   const joint = new Vector3();
 
+  let prayer: number | null = null;
   let atWheel = false;
   const dress = ({ renderer, shape }: Loaded): void => {
-    const outfit = outfitOf(look, serviceUniform, atWheel, eyes && visible);
+    const outfit = outfitOf(
+      look,
+      serviceUniform,
+      atWheel,
+      eyes && visible,
+      covered(prayer) && needsScarf(look.body),
+    );
     if (look.art && !serviceUniform) {
       artwork ??= createPlayerArtTexture(scene);
       artwork.update(look.art);
@@ -231,6 +241,13 @@ export function createPlayerFigure(scene: Scene, name: string, height: number): 
   return {
     root,
     wheel,
+    needsScarf: () => needsScarf(look.body),
+    pray(time) {
+      const changed = covered(time) !== covered(prayer);
+      if (prayer === null && time !== null) motion.stop();
+      prayer = time;
+      if (changed && loaded && needsScarf(look.body)) dress(loaded);
+    },
     setHeight(next) {
       tall = next;
     },
@@ -289,7 +306,12 @@ export function createPlayerFigure(scene: Scene, name: string, height: number): 
         // No shadow floats in the river.
         groundY = -Infinity;
       }
-      draw(loaded);
+      if (prayer !== null && Number.isFinite(prayer) && !held && !cuffed) {
+        const { lookPitch, stoop, target, secondTarget } = pose;
+        pray(pose, PLAYER_BODIES[look.body].heightM * pose.scale, prayer, needsScarf(look.body));
+        draw(loaded);
+        Object.assign(pose, { lookPitch, stoop, target, secondTarget });
+      } else draw(loaded);
       if (eyes) show();
     },
     act: motion.act,

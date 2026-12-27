@@ -11,10 +11,8 @@ import { createRainMesh } from './rain-mesh';
 import { createPrecipitationSound } from './precipitation-sound';
 import { WEATHERS, weatherNow, type Weather } from './state';
 
-const WET: Readonly<Record<Weather, number>> = { clear: 0, rain: 1, fog: 0.15 };
-/** Per second: the ground soaks in seconds and dries in half a minute. */
-const WETTING_PER_S = 0.15;
-const DRYING_PER_S = 0.03;
+import { roomWeather, WET, WETTING_PER_S, DRYING_PER_S } from './room-weather';
+
 const RANDOM_MIN_S = 120;
 const RANDOM_MAX_S = 300;
 /** The renderer is told when the wetness has moved this far. */
@@ -84,15 +82,19 @@ export function createWeatherDirector(s: Session) {
     update(dt: number): void {
       if (s.editor) return;
       time += dt;
-      weatherNow.kind = pick(dt);
+      const clock = s.friends?.clock;
+      const shared =
+        clock && roomWeather(clock.seed, clock.elapsed(), weatherNow.choice, seasonNow.winter);
+      weatherNow.kind = shared?.kind ?? pick(dt);
       // In winter the same precipitation is snow, and nothing gets wet.
       const winter = seasonNow.winter;
       const target = winter ? 0 : WET[weatherNow.kind];
       const step = (target > weatherNow.wet ? WETTING_PER_S : DRYING_PER_S) * dt;
       weatherNow.wet =
-        !started || winter
+        shared?.wet ??
+        (!started || winter
           ? target
-          : weatherNow.wet + Math.min(Math.max(target - weatherNow.wet, -step), step);
+          : weatherNow.wet + Math.min(Math.max(target - weatherNow.wet, -step), step));
       started = true;
       const { kind, wet } = weatherNow;
 

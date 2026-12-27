@@ -28,6 +28,7 @@ function drawShoved(s: Session, { source, id, x, z, yaw, damage, dent }: ShovedC
 
 export function createCrashes(s: Session): Destruction {
   return createDestruction({
+    breaks: s.friends?.breaks,
     scene: s.scene,
     quality: s.quality.get(),
     light: effectLight(s),

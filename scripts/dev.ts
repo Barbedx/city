@@ -43,6 +43,7 @@ run(
   'app',
   isOffline
     ? {
+        VITE_RADIO_STREAMS: '0',
         VITE_STATS_URL: process.env.VITE_STATS_URL ?? '',
         VITE_ROOM_SERVER: process.env.VITE_ROOM_SERVER ?? '',
         VITE_STUN_SERVER: process.env.VITE_STUN_SERVER ?? '',

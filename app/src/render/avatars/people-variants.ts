@@ -15,6 +15,10 @@ export const PEOPLE_SHAPES = {
   boy: 1.22,
   oldWoman: 1.57,
   oldMan: 1.72,
+  elderMan: 1.67,
+  elderWoman: 1.53,
+  manHeavy: 1.76,
+  womanHeavy: 1.65,
 } as const;
 export type PeopleShape = keyof typeof PEOPLE_SHAPES;
 
@@ -62,6 +66,14 @@ const ROWS: readonly Row[] = [
   ['oldWoman', 'oldWoman', 1.584, 2, 'grey', 'silver'],
   ['oldMan', 'oldMan', 1.7, 1, 'silver', 'grey'],
   ['oldMan', 'oldMan', 1.752, 2, 'grey', 'silver'],
+  ['oldWoman', 'elderWoman', 1.51, 0, 'silver', 'grey'],
+  ['oldMan', 'elderMan', 1.67, 2, 'grey', 'silver'],
+  ['woman', 'womanHeavy', 1.62, 1, 'auburn', 'brown'],
+  ['man', 'manHeavy', 1.71, 2, 'dark', 'grey'],
+  ['woman', 'womanHeavy', 1.69, 2, 'brown', 'grey'],
+  ['man', 'manHeavy', 1.81, 0, 'brown', 'brown'],
+  ['oldWoman', 'elderWoman', 1.59, 2, 'grey', 'silver'],
+  ['oldMan', 'elderMan', 1.73, 1, 'silver', 'grey'],
 ];
 
 export const PEOPLE_VARIANTS: readonly PeopleVariant[] = ROWS.map(

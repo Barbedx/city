@@ -1,3 +1,4 @@
+import { SERVICE } from './congregation';
 // The plan of the Pokrovsky cathedral interior, in its own metres: `u` runs east along the long
 // axis (to the altar), `v` south, origin at the centre of the OSM footprint. Proportions follow
 // the measured plan and the 1961 cross-section (sources in docs/cathedral.md).
@@ -137,7 +138,10 @@ export const walkable = (u: number, v: number, radius: number): boolean => {
     const pv = v + at.v * radius;
     if (!free(pu, pv) || within(COUNTER, pu, pv)) return false;
   }
-  return !STANDS.some(s => Math.hypot(u - s.u, v - s.v) < s.r + radius);
+  return (
+    !STANDS.some(s => Math.hypot(u - s.u, v - s.v) < s.r + radius) &&
+    !SERVICE.some(p => Math.hypot(u - p.u, v - p.v) < 0.25 + radius)
+  );
 };
 
 export interface Door {

@@ -103,6 +103,7 @@ export function createTrafficPool(
   graph: TrafficGraph,
   cars: readonly TrafficCar[],
   place: (index: number, edge: number, distance: number, direction: 1 | -1) => void,
+  seed = SEED,
 ): TrafficPool {
   const spotEdge: number[] = [];
   const spotDistance: number[] = [];
@@ -137,7 +138,7 @@ export function createTrafficPool(
   let lastZ = 0;
   let settling = false;
   let scan = 0;
-  const random: Seeded = { seed: SEED };
+  const random: Seeded = { seed };
 
   const refresh = (viewer: TrafficViewer): void => {
     centreX = viewer.x;
@@ -244,7 +245,10 @@ export function createTrafficPool(
         refresh(viewer);
       let present = 0;
       for (const car of cars) {
-        if (car.wrecked) car.unseen = seesPoint(viewer, car.x, car.z) ? 0 : car.unseen + dt;
+        if (car.wrecked) {
+          const far = Math.hypot(car.x - viewer.x, car.z - viewer.z) > VISIBLE_RADIUS_M;
+          car.unseen = !far && seesPoint(viewer, car.x, car.z) ? 0 : car.unseen + dt;
+        }
         if (car.absent) {
           car.absentFor += dt;
           continue;

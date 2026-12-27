@@ -1,3 +1,5 @@
+import { RoomBreaks } from './room-breaks';
+import { readStreet, type Street } from './street';
 import { tiles } from '../../../map.lock.json';
 import { decodeMotion, encodeMotion, type Motion } from './motion';
 import { createP2pMesh, type P2pMesh } from './p2p';
@@ -32,7 +34,7 @@ const iceServers = (): RTCIceServer[] | undefined => {
 const map = tiles.content.slice(0, 32);
 const WAIT_MS = 5000;
 const RETRY_MS = 2000;
-const TIME_SYNC_MS = 30_000;
+const TIME_SYNC_MS = 5_000;
 const TIME_MAX_RTT_MS = 5000;
 const TIME_DRIFT_MS = 250;
 const MOST_CARS = 64;
@@ -81,6 +83,10 @@ export class RoomLink {
   motion = (_id: number, _motion: Motion) => {};
   denied?: (id: number, why: Denial) => void;
   onEvent?: (by: number, at: number, e: GameEvent, key?: string) => void;
+  onStreet?: (from: number, at: number, state: Street) => void;
+  street(state: Street): void {
+    this.send({ t: 'street', at: Math.round(this.roomNow()), state });
+  }
   onCars?: () => void;
   onRace?: () => void;
   private socket?: WebSocket;
@@ -171,6 +177,7 @@ export class RoomLink {
     await link.connect();
     return link;
   }
+  readonly breaks = new RoomBreaks(key => this.send({ t: 'break', key }));
   private send(message: ToRoom) {
     if (this.socket?.readyState === WebSocket.OPEN) this.socket.send(JSON.stringify(message));
   }
@@ -267,6 +274,7 @@ export class RoomLink {
             this.wardrobeArt = msg.wardrobeArt === true;
             this.connectionGeneration++;
             this.room = msg.room;
+            this.breaks.replace(msg.breaks ?? []);
             this.ticket = {
               slug,
               nick: this.ticket.nick,
@@ -324,6 +332,14 @@ export class RoomLink {
                 this.hasTimeSample = true;
               }
             }
+            return;
+          }
+          case 'break':
+            this.breaks.change(msg.key, msg.broken);
+            break;
+          case 'street': {
+            const state = readStreet(msg.state);
+            if (state && Number.isSafeInteger(msg.at)) this.onStreet?.(msg.from, msg.at, state);
             return;
           }
           case 'signal':

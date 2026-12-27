@@ -25,6 +25,9 @@ function memoryStorage(): StorageLike & { store: Map<string, string> } {
 class FakeAudio implements RadioAudioElement {
   src = '';
   preload = 'auto';
+  loop = false;
+  duration = Infinity;
+  currentTime = 0;
   volume = 1;
   muted = false;
   pauseCount = 0;
@@ -82,8 +85,8 @@ function fakeAudioFactory(playImpl?: (el: FakeAudio) => Promise<void> | void) {
 }
 
 describe('radio stations catalogue and URL validator', () => {
-  test('all 15 curated stations have unique IDs, Ukrainian labels, and valid HTTPS URLs', () => {
-    expect(CITY_RADIO_STATIONS.length).toBe(15);
+  test('stations have unique IDs, labels and local audio or HTTPS streams', () => {
+    expect(CITY_RADIO_STATIONS.filter(s => !s.local)).toHaveLength(15);
     const ids = new Set<string>();
     for (const st of CITY_RADIO_STATIONS) {
       expect(ids.has(st.id)).toBe(false);
@@ -91,7 +94,8 @@ describe('radio stations catalogue and URL validator', () => {
       expect(st.name.length).toBeGreaterThan(0);
       expect(st.frequency.length).toBeGreaterThan(0);
       expect(st.genre.length).toBeGreaterThan(0);
-      expect(st.url.startsWith('https://')).toBe(true);
+      if (st.local) expect(st.url.startsWith('/assets/radio/')).toBe(true);
+      else expect(st.url.startsWith('https://')).toBe(true);
       if (st.fallbackUrl) expect(st.fallbackUrl.startsWith('https://')).toBe(true);
     }
   });
@@ -144,6 +148,49 @@ describe('createCityRadio', () => {
     expect(el.src).toBe('');
     expect(el.pauseCount).toBe(1);
     expect(el.loadCount).toBe(1);
+    radio.dispose();
+  });
+
+  test('local programmes loop on the wall clock; live streams never seek or loop', () => {
+    const audioSpy = fakeAudioFactory();
+    const radio = createCityRadio({ storage: null, createAudio: audioSpy.createAudio });
+    const local = CITY_RADIO_STATIONS.filter(s => s.local);
+    expect(local).toHaveLength(3);
+    for (const station of local) {
+      radio.selectStation(station.id);
+      const el = audioSpy.created[0]!;
+      expect(el.src).toBe(station.url);
+      expect(el.loop).toBe(true);
+      el.duration = 200;
+      const before = Date.now() / 1000;
+      el.emit('loadedmetadata');
+      expect(el.currentTime).toBeCloseTo(before % el.duration, 1);
+      el.emit('playing');
+      expect(radio.getState().status).toBe('playing');
+    }
+    radio.selectStation('radio-roks');
+    const el = audioSpy.created[0]!;
+    expect(el.loop).toBe(false);
+    el.currentTime = 0;
+    el.emit('loadedmetadata');
+    expect(el.currentTime).toBe(0);
+    radio.dispose();
+  });
+
+  test('YouTube pages give a useful hint without interrupting the current station', () => {
+    const audioSpy = fakeAudioFactory();
+    const radio = createCityRadio({ storage: null, createAudio: audioSpy.createAudio });
+    radio.selectStation('lofi-vorskla');
+    for (const url of [
+      'https://www.youtube.com/playlist?list=X',
+      'https://music.youtube.com/watch?v=X',
+      'https://youtu.be/X',
+    ]) {
+      expect(radio.playCustomUrl(url)).toBe(false);
+      expect(radio.getState().error).toContain('YouTube');
+    }
+    expect(radio.getState().stationId).toBe('lofi-vorskla');
+    expect(audioSpy.created[0]!.playCalls).toHaveLength(1);
     radio.dispose();
   });
 

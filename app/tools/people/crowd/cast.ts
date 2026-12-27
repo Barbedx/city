@@ -41,7 +41,8 @@ const neck = part('neckscarf', { neck: 'scarf' });
 /** Nobody in the town frowns. */
 const FRIENDLY = { smile: 0.85, browAngle: 0.45, browHeight: 0.4 };
 
-const CROWD: Record<PeopleShape, Omit<ShapeRequest, 'key' | 'heightM' | 'detail'>> = {
+type Body = Omit<ShapeRequest, 'key' | 'heightM' | 'detail'>;
+const BASE = {
   womanSlim: {
     character: 'woman',
     sliders: { ...FRIENDLY, eyeSize: 0.55, cheekbones: 0.3 },
@@ -187,7 +188,15 @@ const CROWD: Record<PeopleShape, Omit<ShapeRequest, 'key' | 'heightM' | 'detail'
   },
   oldWoman: {
     character: 'woman',
-    sliders: { ...FRIENDLY, weight: 0.5, faceRound: 0.4, cheeks: 0.4, mouthWidth: 0.1 },
+    sliders: {
+      ...FRIENDLY,
+      weight: 0.5,
+      age: 0.76,
+      muscle: -0.3,
+      faceRound: 0.4,
+      cheeks: 0.4,
+      mouthWidth: 0.1,
+    },
     face: { brows: 'thin' },
     parts: [
       HEAD,
@@ -217,6 +226,62 @@ const CROWD: Record<PeopleShape, Omit<ShapeRequest, 'key' | 'heightM' | 'detail'
       ...hats('sunhat'),
       glasses('square'),
     ],
+  },
+} satisfies Record<string, Body>;
+
+const CROWD: Record<PeopleShape, Body> = {
+  ...BASE,
+  elderWoman: {
+    ...BASE.oldWoman,
+    sliders: {
+      age: 1,
+      muscle: -0.7,
+      weight: -0.2,
+      cheekbones: 0.62,
+      eyeFold: 0.7,
+      noseLength: 0.4,
+      smile: 0.35,
+    },
+    face: { brows: 'natural' },
+  },
+  elderMan: {
+    ...BASE.oldMan,
+    sliders: {
+      age: 1,
+      muscle: -0.65,
+      weight: -0.32,
+      jawWidth: -0.35,
+      earSize: 0.5,
+      noseHump: 0.48,
+      smile: 0.26,
+    },
+    face: { brows: 'thick', beard: 'beard', beardAmount: 0.92 },
+  },
+  womanHeavy: {
+    ...BASE.womanFull,
+    sliders: {
+      age: 0.48,
+      muscle: 0.18,
+      weight: 1,
+      neckWidth: 0.4,
+      faceFat: 0.74,
+      cheeks: 0.45,
+      smile: 0.56,
+    },
+    face: { brows: 'natural' },
+  },
+  manHeavy: {
+    ...BASE.manFull,
+    sliders: {
+      age: 0.52,
+      muscle: 0.32,
+      weight: 1,
+      neckWidth: 0.58,
+      faceFat: 0.7,
+      jawWidth: 0.36,
+      smile: 0.42,
+    },
+    face: { brows: 'thick', beard: 'moustache', beardAmount: 0.74 },
   },
 };
 

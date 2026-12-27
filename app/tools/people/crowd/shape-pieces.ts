@@ -14,6 +14,7 @@ import { dot, join, smoothNormals, type Piece, type Vec3 } from './mesh-kit';
 import { readShape } from './shape-file';
 import { bakeOcclusion, createProbe } from './shape-probe';
 import { NEAR_CAP } from './skull-cap';
+import { vestments } from './vestments';
 
 export interface BakedShape {
   bones: Vec3[];
@@ -23,9 +24,16 @@ export interface BakedShape {
 
 /** Hats of the town that `humans` has not got. */
 const OWN_HATS: Record<string, readonly ('wreath' | 'scarf' | 'flatcap')[]> = {
-  womanSlim: ['wreath'],
-  teenGirl: ['wreath'],
-  girl: ['wreath'],
+  'player-woman': ['scarf'],
+  'player-girl': ['scarf'],
+  'player-girl13': ['scarf'],
+  womanSlim: ['wreath', 'scarf'],
+  womanFull: ['scarf'],
+  womanHeavy: ['scarf'],
+  elderWoman: ['scarf'],
+  elderMan: ['flatcap'],
+  teenGirl: ['wreath', 'scarf'],
+  girl: ['wreath', 'scarf'],
   oldWoman: ['scarf'],
   oldMan: ['flatcap'],
 };
@@ -77,7 +85,7 @@ function bakeShape(dir: string, { key, detail, parts }: ShapeRequest): BakedShap
     finest.set(name, simplify(dense, levels[kindOf(name)][0]!, bones));
   }
   const map = measureHead(finest.get('head')!, face);
-  for (const hat of (crowd && OWN_HATS[key]) || []) finest.set(hat, buildHat(hat, map, NEAR_CAP));
+  for (const hat of OWN_HATS[key] || []) finest.set(hat, buildHat(hat, map, NEAR_CAP));
 
   const worn = DRESSED.map(names => names.find(name => finest.has(name))!);
   const rough = worn.map(name => simplify(finest.get(name)!, ROUGH_OCCLUDER, bones));
@@ -104,8 +112,18 @@ function bakeShape(dir: string, { key, detail, parts }: ShapeRequest): BakedShap
       else out[name] = [join(near, smoothNormals(head.eyes!))];
       continue;
     }
+    // Lower the cloth hem, not the calves carried in the same piece. Flare it for walking.
+    if (name === 'skirt' && (key === 'elderWoman' || key === 'oldWoman')) {
+      for (const piece of pieces)
+        for (const v of piece.vertices) {
+          if (v.region !== REGION.pants) continue;
+          const hem = Math.min(1, Math.max(0, (0.73 - v.p[1]) / 0.24));
+          v.p = [v.p[0] * (1 + 0.12 * hem), v.p[1] - 0.13 * hem, v.p[2] * (1 + 0.26 * hem)];
+        }
+    }
     out[name] = pieces;
   }
+  if (key === 'elderMan') out.vestments = [32, 24, 12].map(vestments);
   const chestM = (bones[BONE.spine_03]![1] + bones[BONE.upperarm_l]![1]) / 2;
   return { bones, chestM, parts: out };
 }

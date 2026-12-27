@@ -155,7 +155,22 @@ export async function ensureCityGround(
     });
   }
   if (!s.cathedral && s.params.mode !== 'build') {
+    let watching = false;
     const cathedral = createCathedralSite({
+      elapsed: s.friends?.clock.elapsed,
+      visitor: {
+        scarf: s.playerCamera.body.needsScarf,
+        pray: s.playerCamera.body.pray,
+        watch(on) {
+          if (on && s.playerCamera.shown === 'first') {
+            s.playerCamera.borrow('third');
+            watching = true;
+          } else if (!on && watching) {
+            watching = false;
+            s.playerCamera.borrow(null);
+          }
+        },
+      },
       scene: s.scene,
       groundAt: (x, z) => collision.heightAt(x, z),
       isActive: () => s.site !== null && s.site === s.cathedral,

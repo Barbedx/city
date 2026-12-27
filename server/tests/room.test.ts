@@ -490,3 +490,62 @@ test('an escort car is visible to existing players and players who join during t
   expect(act(a, { k: 'custodyCar', spot: null }).t).toBe('accepted');
   expect(last(c, 'event')).toMatchObject({ by: 0, e: { k: 'custodyCar', spot: null } });
 });
+
+test('street updates are transient, bounded, nearby, fresh and one way', () => {
+  const { enter, say, writes, now, wait } = setup();
+  const a = enter(),
+    b = enter(),
+    c = enter();
+  const seen = (who: Client, x: number) => say(who, { t: 'seen', x, z: 0, mode: 'foot' });
+  const send = (who: Client, at = now()) =>
+    say(who, { t: 'street', at, state: { cars: [], people: [], wrecks: [] } });
+  const received = (who: Client) => who.got.filter(m => m.t === 'street');
+  const before = writes();
+  send(a);
+  expect(received(b)).toHaveLength(0);
+  seen(a, 0);
+  seen(b, 10);
+  seen(c, 110);
+  send(a, now() - 2000);
+  send(b);
+  send(a);
+  send(a);
+  send(a);
+  expect(received(a)).toHaveLength(0);
+  expect(received(b)).toHaveLength(2);
+  expect(last(b, 'street').from).toBe(0);
+  expect(received(c)).toHaveLength(0);
+  wait(3000);
+  seen(a, 0);
+  send(a);
+  expect(received(b)).toHaveLength(2);
+  expect(writes()).toBe(before);
+});
+
+test('a street gap survives sleep and late entry; no repair until everyone has moved away', () => {
+  const { enter, say, wait, sleep, writes } = setup();
+  const a = enter(),
+    b = enter();
+  const key = 'fence:-2.0:0.0:0.0';
+  const hit = () => say(a, { t: 'break', key });
+  const seen = (who: Client, x: number) => say(who, { t: 'seen', x, z: 0, mode: 'car' });
+  seen(a, 120);
+  hit();
+  expect(last(a, 'break').broken).toBe(false);
+  seen(a, 1);
+  hit();
+  expect(last(b, 'break')).toEqual({ t: 'break', key, broken: true });
+  const count = writes();
+  hit();
+  expect(writes()).toBe(count);
+  sleep();
+  expect(last(enter(), 'welcome').breaks).toEqual([key]);
+  wait(41000);
+  seen(b, 4);
+  seen(a, 120);
+  expect(last(b, 'break').broken).toBe(true);
+  wait(2100);
+  seen(b, 100);
+  expect(last(a, 'break').broken).toBe(false);
+  expect(last(enter(), 'welcome').breaks).toEqual([]);
+});

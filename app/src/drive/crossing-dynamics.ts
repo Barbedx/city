@@ -14,6 +14,7 @@ import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
 import type { ArmVisitor, DynamicObstacles } from './drive';
 import { createCrossingVisuals } from './crossing-visuals';
 import type { MovingBody } from './impact-geometry';
+import { railClock } from './rail-clock';
 import { createTrainSweeps } from './train-impacts';
 import { chooseTrainRoutes, ON_ROUTE, sharedIntervals, type TrainRoute } from './rail-routes';
 
@@ -416,6 +417,7 @@ export function createCrossingDynamics(
   scene: Scene,
   manifest: CrossingManifest,
   routes: readonly TrainRoute[] = chooseCrossingRoutes(manifest),
+  elapsed?: () => number,
 ): CrossingDynamics {
   const root = new TransformNode('dynamic/crossings', scene);
 
@@ -641,13 +643,7 @@ export function createCrossingDynamics(
     },
   };
 
-  const update = (dt: number): void => {
-    clock += dt;
-    sweeps.clear();
-    for (let t = 0; t < trains.length; t++) {
-      if (paused) placeTrain(trains[t]!);
-      else driveTrain(t, dt);
-    }
+  const gates = (dt: number, display: boolean): void => {
     const flash = Math.floor(clock * FLASH_HZ * 2) % 2;
     for (const crossing of crossings) {
       let train = false;
@@ -672,8 +668,9 @@ export function createCrossingDynamics(
           target > crossing.arm
             ? Math.min(1, crossing.arm + step)
             : Math.max(0, crossing.arm - step);
-        applyArms(crossing);
+        if (display) applyArms(crossing);
       }
+      if (!display) continue;
       // Lamps alternate left/right while closing, closed or still rising.
       const lit = crossing.closed || crossing.arm > 0 ? flash : -1;
       if (lit !== crossing.lit) {
@@ -681,6 +678,46 @@ export function createCrossingDynamics(
         visuals.setLit(crossing.index, lit);
       }
     }
+  };
+  const directions = trains.map(t => t.motion.direction);
+  const fromRoom =
+    elapsed &&
+    railClock(
+      elapsed,
+      (dt, barriers) => {
+        for (let i = 0; i < trains.length; i++) stepTrain(i, dt);
+        if (barriers) gates(dt, false);
+      },
+      (time, sweep) => {
+        clock = time;
+        for (let i = 0; i < trains.length; i++) {
+          const train = trains[i]!;
+          const moved =
+            sweep &&
+            directions[i] === train.motion.direction &&
+            !train.waiting &&
+            !train.motion.pause;
+          if (moved) sweeps.begin(i);
+          placeTrain(train);
+          if (moved) sweeps.end(i);
+          directions[i] = train.motion.direction;
+        }
+        for (const crossing of crossings) applyArms(crossing);
+        gates(0, true);
+      },
+    );
+  const update = (dt: number): void => {
+    sweeps.clear();
+    if (fromRoom) {
+      if (!paused && dt > 0) fromRoom();
+      return;
+    }
+    clock += dt;
+    for (let t = 0; t < trains.length; t++) {
+      if (paused) placeTrain(trains[t]!);
+      else driveTrain(t, dt);
+    }
+    gates(dt, true);
   };
   resetOwner();
   for (const train of trains) placeTrain(train);
@@ -775,6 +812,7 @@ export function createCrossingDynamics(
 export async function loadCrossingDynamics(
   scene: Scene,
   url: string,
+  elapsed?: () => number,
 ): Promise<CrossingDynamics | null> {
   const res = await fetch(url, { cache: 'no-cache' });
   if (!res.ok) return null;
@@ -783,5 +821,5 @@ export async function loadCrossingDynamics(
   // Route search and mesh building run in separate tasks so neither stalls a streaming frame long.
   const routes = chooseCrossingRoutes(manifest);
   await new Promise(resolve => setTimeout(resolve, 0));
-  return createCrossingDynamics(scene, manifest, routes);
+  return createCrossingDynamics(scene, manifest, routes, elapsed);
 }

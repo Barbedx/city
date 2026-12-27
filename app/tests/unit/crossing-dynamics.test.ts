@@ -333,3 +333,30 @@ describe('three trains', () => {
     dynamics.dispose();
   });
 });
+
+test('room trains, shared track and gates agree at different frame rates and after a late join', () => {
+  const map = parseCrossingManifest(manifest())!;
+  let now = 0;
+  const create = () => createCrossingDynamics(sceneFor(), map, undefined, () => now);
+  const a = create(),
+    b = create();
+  for (let i = 1; i <= 60 * 60; i++) {
+    now = i / 60;
+    a.update(1 / 60);
+    if (i % 3 === 0) b.update(1 / 20);
+  }
+  expect(a.debug.state()).toEqual(b.debug.state());
+  const c = create();
+  c.update(1 / 60);
+  expect(c.debug.state()).toEqual(a.debug.state());
+  now = 930;
+  for (let i = 0; i < 6; i++) c.update(0.1);
+  let sweeps = 0;
+  c.forEachMovingTrain(() => sweeps++);
+  expect(sweeps).toBe(0);
+  for (let i = 601; i <= 9300; i++) {
+    now = i / 10;
+    a.update(0.1);
+  }
+  expect(c.debug.state()).toEqual(a.debug.state());
+});
