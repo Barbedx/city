@@ -4,7 +4,7 @@ import { readPeopleFile } from './people-assets';
 import { addMoves, parseClips, type PeopleClips } from './people-clips';
 
 const parsed = new WeakMap<Uint8Array, PeopleClips>();
-const complete = new WeakSet<PeopleClips>();
+const moves = new WeakMap<PeopleClips, Promise<void>>();
 
 /** The same object for everybody who asks. */
 export async function loadClips(): Promise<PeopleClips> {
@@ -15,13 +15,17 @@ export async function loadClips(): Promise<PeopleClips> {
 }
 
 /** Adds the moves to `clips`; without them people only walk, wave and dance as before. */
-export async function loadMoves(clips: PeopleClips): Promise<void> {
-  if (complete.has(clips)) return;
-  complete.add(clips);
-  try {
-    addMoves(clips, parseClips(await readPeopleFile('moves.bin')));
-  } catch (error) {
-    complete.delete(clips);
-    console.warn(`people moves: ${String(error)}`);
-  }
+export function loadMoves(clips: PeopleClips): Promise<void> {
+  // A station can load while the player's download is in flight. Everyone
+  // waits for the parse and append too, not just for the network response.
+  const current = moves.get(clips);
+  if (current) return current;
+  const pending = readPeopleFile('moves.bin')
+    .then(file => addMoves(clips, parseClips(file)))
+    .catch(error => {
+      moves.delete(clips);
+      console.warn(`people moves: ${String(error)}`);
+    });
+  moves.set(clips, pending);
+  return pending;
 }

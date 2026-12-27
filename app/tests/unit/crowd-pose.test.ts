@@ -118,3 +118,19 @@ describe('crowd pose', () => {
     expect(rig.restPlace[BONE.hand_l * 3]!).toBeGreaterThan(0.2);
   });
 });
+
+test('missing action clips leave the underlying movement intact, even during a blend', () => {
+  const rig = rigFor('womanSlim');
+  const pose = createCrowdPose();
+  pose.walk = 0.45;
+  pose.timeS = 1;
+  const regular = row(),
+    fallback = row();
+  writeCrowdPose(rig, pose, regular, 0);
+  pose.past = 'lie_bunk';
+  pose.pastWeight = 0.7;
+  pose.act = 'sit_bench';
+  pose.actWeight = 0.6;
+  writeCrowdPose(rig, pose, fallback, 0);
+  expect(fallback).toEqual(regular);
+});
