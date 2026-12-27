@@ -1,4 +1,5 @@
 // The round fullscreen button of the top-right HUD row. State follows fullscreenchange.
+import { symbol } from './hud-symbol';
 import { isFullscreen, toggleFullscreen } from './fullscreen';
 
 export function createFullscreenButton(): HTMLButtonElement {
@@ -6,7 +7,6 @@ export function createFullscreenButton(): HTMLButtonElement {
   button.type = 'button';
   button.id = 'bell-fullscreen-toggle';
   button.className = 'bell-hud-button bell-hud-button--fullscreen';
-  button.textContent = '⛶';
   button.setAttribute('aria-label', 'Повний екран');
   button.title = 'Повний екран';
   const sync = (): void => {
@@ -15,6 +15,7 @@ export function createFullscreenButton(): HTMLButtonElement {
     button.setAttribute('aria-label', label);
     button.title = label;
     button.classList.toggle('bell-hud-button--on', active);
+    button.replaceChildren(symbol(active ? 'shrink' : 'expand'));
   };
   button.addEventListener('click', () => {
     void toggleFullscreen().then(sync);

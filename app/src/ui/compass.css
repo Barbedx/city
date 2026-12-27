@@ -27,13 +27,13 @@
   align-items: center;
   gap: 6px;
   padding: 4px 11px 4px 9px;
-  border: 2px solid var(--mark);
+  border: 1px solid var(--mark);
   border-radius: 999px;
-  background: rgba(14, 22, 17, 0.82);
-  box-shadow: 0 3px 14px rgba(0, 0, 0, 0.45);
+  background: rgb(14 26 39 / 89%);
+  box-shadow: 0 3px 13px rgb(3 14 26 / 26%);
   color: #fff;
   font:
-    700 14px/1.3 system-ui,
+    650 13px/1.3 system-ui,
     sans-serif;
   white-space: nowrap;
 }
@@ -41,7 +41,7 @@
   display: none;
 }
 .bell-compass__mark span {
-  font-size: 19px;
+  font-size: 16px;
 }
 .bell-compass__arrow {
   width: 15px;
@@ -51,7 +51,7 @@
 }
 /* In view the arrow points down at the thing; at the edge the whole pill is brighter. */
 .bell-compass__mark--edge {
-  background: rgba(14, 22, 17, 0.9);
+  background: rgb(14 26 39 / 93%);
 }
 .bell-compass__mark--quest {
   --mark: #ff5fa2;

@@ -1,4 +1,5 @@
 // Car-head-unit DOM controller for the Okhtyrka city online radio receiver.
+import { symbol } from './hud-symbol';
 import type { CityRadio, RadioState } from '../audio/city-radio';
 import { CITY_RADIO_STATIONS } from '../audio/radio-stations';
 import { pushEscapeLayer } from './escape';
@@ -33,7 +34,7 @@ export function createCityRadioUi(radio: CityRadio, options: CityRadioUiOptions)
   const toggleIcon = document.createElement('span');
   toggleIcon.className = 'bell-radio__icon';
   toggleIcon.setAttribute('aria-hidden', 'true');
-  toggleIcon.textContent = '📻';
+  toggleIcon.append(symbol('radio'));
   const toggleDot = document.createElement('span');
   toggleDot.className = 'bell-radio__dot';
   toggleDot.setAttribute('aria-hidden', 'true');

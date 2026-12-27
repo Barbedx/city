@@ -1,6 +1,8 @@
 import type { TouchStickState } from '../input/player-input';
 import { setTouchAction } from './touch-actions';
 import { bindHold, type HoldBinding } from './touch-hold';
+import { symbol } from './hud-symbol';
+import { STICK_DEAD_ZONE_PX } from '../input/touch-stick';
 import { createTouchStickView } from './touch-stick-view';
 import { installTouchGestureGuards } from './touch-guards';
 import { createTouchFlyHint } from './touch-fly-hint';
@@ -79,7 +81,25 @@ export function createTouchControls(options: TouchControlOptions): TouchControls
   // Floating movement joystick: appears where the left thumb touches down. Its travel, base
   // size and dead zone come from touch-stick.ts, the same geometry the input logic uses.
   const stickView = createTouchStickView(root);
-  const updateStick = (state: TouchStickState | null): void => stickView.update(state);
+  // A first-use hint only. The real floating stick still starts anywhere on the left.
+  const guide = document.createElement('div');
+  guide.className = 'bell-stick-guide';
+  guide.setAttribute('aria-hidden', 'true');
+  guide.append(symbol('steer'), 'Проведіть');
+  mountHud(guide, 'left', { order: 99 });
+  let moved = false;
+  const updateStick = (state: TouchStickState | null): void => {
+    stickView.update(state);
+    if (moved) return;
+    if (
+      state?.active &&
+      Math.hypot(state.currentX - state.originX, state.currentY - state.originY) >
+        STICK_DEAD_ZONE_PX
+    )
+      moved = true;
+    const hide = moved || !!state?.active;
+    if (guide.hidden !== hide) guide.hidden = hide;
+  };
 
   // Action buttons under the right thumb (~1.5 cm diameter = 56px): hud-parts.css lays them out.
   const pad = document.createElement('div');
@@ -263,6 +283,7 @@ export function createTouchControls(options: TouchControlOptions): TouchControls
       media.removeEventListener('change', show);
       removeEventListener('keydown', keydown);
       document.body.classList.remove('bell--touch');
+      unmountHud(guide);
       unmountHud(pad);
       root.remove();
     },

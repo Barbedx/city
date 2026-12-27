@@ -1,4 +1,5 @@
 // Interactive Okhtyrka city & surrounding settlements fast-travel map + searchable menu.
+import { symbol } from './hud-symbol';
 import MACHINES from '../drive/vending-spots.json';
 import { drawFoodPin, FOOD_ICON } from './food-pin';
 import { drawQuestPins, type QuestMapPin } from './quest-pin';
@@ -141,7 +142,7 @@ export function createCityMapUi(options: CityMapOptions): CityMapUi {
   const toggleIcon = document.createElement('span');
   toggleIcon.className = 'bell-map__toggle-icon';
   toggleIcon.setAttribute('aria-hidden', 'true');
-  toggleIcon.textContent = '🗺';
+  toggleIcon.append(symbol('map'));
   toggle.append(toggleIcon);
 
   const backdrop = document.createElement('div');

@@ -223,6 +223,11 @@ edge are left to the system. Phones start with low quality.
   `order` and reflow, so nothing covers anything. `touch` moves an element to another region while the thumb
   buttons are shown; the editor docks the `left` region into its tool panel. `tests/browser/hud-layout.test.ts`
   compares the rectangles in every mode on three screens.
+- `ui/player-status.ts` groups the street, health and inventory. Each system owns its own row and
+  removes it on disposal. `ui/compass-focus.ts` chooses a nearby stop or task and keeps food directions
+  when hungry. During a pursuit only the nearest patrol gets a direction marker. The map pin is independent.
+- The left thumb starts a floating stick anywhere in its zone. The non-interactive guide goes away on the
+  first movement beyond the stick dead zone. A tap without movement keeps the guide.
 - `ui/escape.ts` has the only Escape listener: the top open layer closes, then the editor cancels its tool,
   then the dashboard opens. The browser swallows the Escape that frees the mouse, so `input/pointer-lock.ts`
   opens the dashboard when the lock is lost without the game asking.

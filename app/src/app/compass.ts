@@ -9,6 +9,7 @@ import { HUNGER } from '../game/economy';
 import { stationDoor } from '../site/police/site';
 import { createCompass, LARGE_SCREEN, type Mark, type MarkKind } from '../ui/compass';
 import { nearest, projectBounds, type Screen } from '../ui/compass-math';
+import { focusDirections, STOP_SEARCH_M } from '../ui/compass-focus';
 import { hungerLevel } from '../ui/hunger-text';
 import { drivenSize } from './driving';
 import { corridorPlaces, corridorSettlement, insideCorridorPlace } from './corridor-navigation';
@@ -16,13 +17,9 @@ import type { Session } from './session';
 
 /** The list of places is made anew this often, s; the markers move every frame. */
 const PICK_EVERY_S = 0.3;
-/** Places further than this are not worth a marker, m. */
-const WITHIN_M = { food: 1500, bike: 1000, boat: 1000, station: 2000, bus: 600 } as const;
-const CHASERS = 3;
 const WALKER = { length: 2 * PERSON_RADIUS, width: 2 * PERSON_RADIUS, height: PERSON_HEIGHT };
 /** The marker stands this far above the ground of its place, m. */
 const ABOVE_M = 2.5;
-const NEARBY_SETTLEMENTS = 3;
 const OKHTYRKA_CITY_RADIUS_M = 3000;
 
 interface Place {
@@ -56,26 +53,24 @@ export function createCompassFeed(s: Session): void {
     const add = (kind: MarkKind, icon: string, spot: { x: number; z: number } | null, id = '') => {
       if (spot) list.push({ id: kind + id, kind, icon, x: spot.x, z: spot.z });
     };
-    const hungry = s.hungerOn && hungerLevel(s.economy?.stomach() ?? HUNGER.max) !== null;
-    // A hungry player is shown food first, however far.
-    if (hungry) add('food', '🍔', nearest(MACHINES, at));
-    const quest = (s.holiday?.pins() ?? []).filter(pin => !pin.done);
-    add('quest', '📅', nearest(quest, at));
     if (s.law?.stars()) {
-      [...s.law.policeCars()]
-        .sort((a, b) => Math.hypot(a.x - at.x, a.z - at.z) - Math.hypot(b.x - at.x, b.z - at.z))
-        .slice(0, CHASERS)
-        .forEach((car, i) => add('police', '🚓', car, String(i)));
+      add('police', '🚓', nearest(s.law.policeCars(), at));
+      return list;
     }
+    const hungry = s.hungerOn && hungerLevel(s.economy?.stomach() ?? HUNGER.max) !== null;
     const onFoot = s.onFoot() && !s.driveActive && !s.heliActive;
-    if (!s.heliActive) add('heli', '🚁', s.helicopter?.pose() ?? null);
-    if (!hungry) add('food', '🍔', nearest(MACHINES, at, WITHIN_M.food));
-    if (onFoot && !s.walker?.riding()) {
-      add('bike', '🚲', nearest(s.rides?.waiting(at.x, at.z, WITHIN_M.bike) ?? [], at));
-      add('boat', '🛶', nearest(boatRows, at, WITHIN_M.boat));
-      add('bus', '🚌', s.buses?.nearestStop(at.x, at.z, WITHIN_M.bus) ?? null);
+    if (s.walk) {
+      add('food', '🍔', nearest(MACHINES, at, hungry ? Infinity : STOP_SEARCH_M));
+      const quest = (s.holiday?.pins() ?? []).filter(pin => !pin.done);
+      add('quest', '📅', nearest(quest, at));
+      if (!s.heliActive) add('heli', '🚁', s.helicopter?.pose() ?? null);
+      if (onFoot && !s.walker?.riding()) {
+        add('bike', '🚲', nearest(s.rides?.waiting(at.x, at.z, STOP_SEARCH_M) ?? [], at));
+        add('boat', '🛶', nearest(boatRows, at, STOP_SEARCH_M));
+        add('bus', '🚌', s.buses?.nearestStop(at.x, at.z, STOP_SEARCH_M) ?? null);
+      }
+      add('station', '🚔', stationDoor());
     }
-    add('station', '🚔', nearest([stationDoor()], at, WITHIN_M.station));
     const current = corridorSettlement(at.x, at.z);
     const outskirts = Math.hypot(at.x, at.z) > OKHTYRKA_CITY_RADIUS_M;
     if (outskirts) {
@@ -99,12 +94,11 @@ export function createCompassFeed(s: Session): void {
         .filter(place => place.name !== current && !here.has(place.name))
         .map(place => ({ ...place, far: Math.hypot(place.x - at.x, place.z - at.z) }))
         .filter(place => place.far > 100)
-        .sort((a, b) => a.far - b.far)
-        .slice(0, NEARBY_SETTLEMENTS);
+        .sort((a, b) => a.far - b.far);
       for (const { id, name, x, z } of nearby)
         list.push({ id, kind: 'settlement', icon: '', name, x, z });
     }
-    return s.walk ? list : list.filter(place => place.kind === 'settlement');
+    return focusDirections(list, at, onFoot, hungry);
   };
 
   const frame = (): void => {
@@ -130,9 +124,14 @@ export function createCompassFeed(s: Session): void {
       next = now + PICK_EVERY_S;
       places = pick(at);
       // Read the HUD bounds at the slow target refresh rate, before writing any markers.
-      minimap = s.driveActive
-        ? (document.getElementById('bell-drive-map')?.getBoundingClientRect() ?? null)
-        : null;
+      minimap =
+        places.length && s.driveActive
+          ? (document.getElementById('bell-drive-map')?.getBoundingClientRect() ?? null)
+          : null;
+    }
+    if (!places.length) {
+      compass.hide();
+      return;
     }
     const matrix = camera.getViewMatrix(true);
     const forward = s.scene.useRightHandedSystem ? -1 : 1;

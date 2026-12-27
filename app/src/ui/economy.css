@@ -1,54 +1,6 @@
-/* Money, hunger and the panels of food (economy-hud.ts, food-panels.ts). */
-.bell-economy {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 4px 6px 4px 10px;
-  border-radius: 8px;
-  background: rgb(20 34 58 / 75%);
-  color: #fff;
-  font:
-    600 13px system-ui,
-    sans-serif;
-}
-.bell-economy[hidden],
-.bell-economy [hidden],
 .bell-economy__note[hidden],
 .bell-food[hidden] {
   display: none;
-}
-.bell-economy__money {
-  color: #ffd766;
-  white-space: nowrap;
-}
-.bell-economy__track {
-  width: 70px;
-  height: 10px;
-  border-radius: 5px;
-  background: rgb(255 255 255 / 25%);
-  overflow: hidden;
-}
-.bell-economy__fill {
-  height: 100%;
-  background: #f0a030;
-}
-.bell-economy[data-low] .bell-economy__fill {
-  background: #e5503c;
-}
-.bell-economy[data-low] .bell-economy__track {
-  outline: 2px solid #e5503c;
-}
-.bell-economy__bag {
-  min-width: 40px;
-  min-height: 32px;
-  border: 1px solid rgb(255 255 255 / 25%);
-  border-radius: 8px;
-  background: rgb(255 255 255 / 10%);
-  color: inherit;
-  font: inherit;
-  cursor: pointer;
-  pointer-events: auto;
-  touch-action: manipulation;
 }
 .bell-economy__note {
   max-width: 280px;

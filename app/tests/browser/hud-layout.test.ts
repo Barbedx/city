@@ -317,3 +317,32 @@ test('car orbit, portrait: a right-thumb swipe circles the stationary car', asyn
   await view('ззаду').waitFor();
   await page.context().close();
 });
+
+test('thumb hint takes no touches, steers the car and stays gone on rotation', async () => {
+  const page = await open(SCREENS[1], { mode: 'drive', query: 'quality=low&radius=60&minimal=0' });
+  await page.waitForFunction(() => window.__bell!.city?.().mode === 'driving');
+  const guide = page.locator('.bell-stick-guide');
+  await guide.waitFor();
+  const box = (await guide.locator('svg').boundingBox())!;
+  const point = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  const drag = await page.context().newCDPSession(page);
+  await drag.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [point] });
+  await drag.send('Input.dispatchTouchEvent', {
+    type: 'touchMove',
+    touchPoints: [{ x: point.x + 14, y: point.y - 78 }],
+  });
+  await page.waitForFunction(() => window.__bell!.drive!.pose().speed > 1);
+  await drag.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await guide.waitFor({ state: 'hidden' });
+  for (const { width, height } of [SCREENS[2], { width: 320, height: 568 }]) {
+    await page.setViewportSize({ width, height });
+    await expectClean(page, `rotate-${width}`, ['bell-status', 'bell-speed', 'bell-touch-pad']);
+    expect(await guide.isVisible()).toBe(false);
+    const meter = await page.locator('.bell-economy__food').boundingBox();
+    expect(meter!.height).toBeLessThan(30);
+    expect((await page.locator('.bell-economy__bag').boundingBox())!.width).toBeGreaterThanOrEqual(
+      44,
+    );
+  }
+  await page.context().close();
+});

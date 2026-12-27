@@ -1,5 +1,12 @@
 /* HUD regions (hud-regions.ts). Every region is a flex stack; the grid keeps them apart. */
 .bell-hud {
+  --hud-glass: linear-gradient(115deg, rgb(13 27 41 / 93%), rgb(12 22 35 / 85%));
+  --hud-edge: rgb(204 228 251 / 19%);
+  --hud-shadow: 0 3px 14px rgb(3 14 26 / 20%);
+  --hud-text: #f6fafc;
+  --hud-sub: #b7c8d8;
+  --hud-mint: #63edc6;
+  --hud-gold: #ffcf77;
   position: fixed;
   inset: 0;
   z-index: 20;
@@ -69,6 +76,16 @@
   align-items: flex-end;
   justify-content: flex-end;
 }
+/* Let the centre use only the space left by the two control groups. */
+@media (min-width: 641px) {
+  body:not(.bell-editor) .bell-hud__top {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(224px, 1fr);
+  }
+  .bell-hud__region--top-center {
+    max-width: min(52vw, calc(100vw - 460px));
+  }
+}
 /* Narrow screens: the middle gets its own rows instead of a squeezed column. */
 @media (max-width: 640px) {
   .bell-hud__top {
@@ -88,6 +105,16 @@
       'left right' minmax(0, 1fr)
       'bottom bottom' auto
       'corner corner' auto / minmax(0, 1fr) auto;
+  }
+}
+/* Leave the two lower corners free for thumbs, with prompts on their own row. */
+@media (max-width: 640px) {
+  body.bell--touch .bell-hud__body {
+    grid-template:
+      'center center' auto
+      'left right' minmax(0, 1fr)
+      'left corner' auto
+      'bottom bottom' auto / minmax(0, 1fr) auto;
   }
 }
 /* Side panels shrink and scroll inside their region. */
@@ -112,4 +139,42 @@ body.bell--hud-hidden .bell-touch-root,
 body:has(.bell-impact[data-kind='beaten']:not([hidden])) .bell-hud__body,
 body:has(.bell-impact[data-kind='train']:not([hidden])) .bell-hud__body {
   display: none !important;
+}
+
+@media (min-width: 1024px) and (min-height: 600px) {
+  body:not(.bell-editor) .bell-hud {
+    padding: max(16px, env(safe-area-inset-top)) max(18px, env(safe-area-inset-right))
+      max(16px, env(safe-area-inset-bottom)) max(18px, env(safe-area-inset-left));
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bell-hud *,
+  .bell-compass * {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* One thumb-width gauge alongside the player panel on a portrait screen. */
+@media (max-width: 640px) {
+  body.bell--touch .bell-hud__region--top-left:has(> .bell-speed:not([hidden])) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) max-content;
+    align-items: start;
+    gap: 6px;
+  }
+  .bell-hud__region--top-left > :not(.bell-speed) {
+    grid-column: 1/-1;
+  }
+  .bell-hud__region--top-left > .bell-status {
+    grid-row: 1;
+    grid-column: 1;
+  }
+  .bell-hud__region--top-left > .bell-speed {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  body.bell--touch .bell-hud__region--top-left .bell-speed {
+    width: clamp(77px, 24vw, 95px);
+  }
 }

@@ -6,7 +6,8 @@ import { createCityMapUi, type CityMapUi } from '../ui/city-map';
 import { createWaypointHud } from '../ui/waypoint-hud';
 import { createCoordinates } from '../ui/coordinates';
 import { isTextField } from '../ui/escape';
-import { mountHud, unmountHud } from '../ui/hud-regions';
+import { mountStatus, heading } from '../ui/player-status';
+import { symbol } from '../ui/hud-symbol';
 import type { Session } from './session';
 import {
   CORRIDOR_BOUNDS,
@@ -33,9 +34,11 @@ function createPlaceName(s: Session): () => void {
   const element = document.createElement('div');
   element.id = 'bell-place';
   element.className = 'bell-place';
-  element.textContent = CITY_NAME;
-  mountHud(element, 'top-left');
-  s.onDispose(() => unmountHud(element));
+  const road = document.createElement('span');
+  road.textContent = CITY_NAME;
+  const bearing = document.createElement('b');
+  element.append(symbol('place'), road, bearing);
+  s.onDispose(mountStatus(element));
   let checked = 0;
   return () => {
     const now = performance.now();
@@ -52,7 +55,12 @@ function createPlaceName(s: Session): () => void {
       const street = cityStreet ?? corridorStreet(x, z);
       name = [settlement, street].filter(Boolean).join(' · ') || 'Поза населеним пунктом';
     }
-    if (element.textContent !== name) element.textContent = name;
+    if (road.textContent !== name) {
+      road.textContent = name;
+      road.title = name;
+    }
+    const direction = heading(pose.yaw);
+    if (bearing.textContent !== direction) bearing.textContent = direction;
   };
 }
 
