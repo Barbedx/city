@@ -1,12 +1,14 @@
 // Pure arcade flight of the parked helicopter: forward thrust, tail-rotor turn, climb/descend,
 // landing on whatever is under the skids and the rule of what counts as a crash. No Babylon or DOM
 // so unit tests can drive the exact production step.
+import { followShare } from '../game/motion';
 import { BUTTON, type PlayerInput } from '../game/state';
 import type { HelicopterWorld, SurfaceKind } from './helicopter-obstacles';
 
 /** Speeds and response of the small sightseeing helicopter. */
 export const HELICOPTER_FLIGHT = {
   maxForwardMps: 42,
+  maxBoostMps: 500 / 3.6,
   maxReverseMps: 10,
   accelMps2: 14,
   coastMps2: 6,
@@ -121,12 +123,15 @@ export function stepHelicopterFlight(
   const forward = clamp(input.forward, -1, 1);
   const turn = clamp(input.strafe, -1, 1);
   const climb = (input.buttons & BUTTON.HANDBRAKE) !== 0 ? 1 : 0;
-  const descend = (input.buttons & BUTTON.SPRINT) !== 0 ? 1 : 0;
+  const shift = (input.buttons & BUTTON.SPRINT) !== 0;
+  const boost = shift && forward > 0;
+  const descend = shift && !boost ? 1 : 0;
 
   // Positive yaw turns left in the game's convention (yaw 0 looks to -z); D turns right.
   state.yaw -= turn * cfg.yawRateRadS * step;
 
-  const targetSpeed = forward >= 0 ? forward * cfg.maxForwardMps : forward * cfg.maxReverseMps;
+  const maxForwardMps = boost ? cfg.maxBoostMps : cfg.maxForwardMps;
+  const targetSpeed = forward >= 0 ? forward * maxForwardMps : forward * cfg.maxReverseMps;
   const speedRate = forward !== 0 ? cfg.accelMps2 : cfg.coastMps2;
   state.speed = approach(state.speed, targetSpeed, speedRate * step);
 
@@ -156,4 +161,30 @@ export function stepHelicopterFlight(
   }
   state.grounded = state.y - floor.height < 0.04 && Math.abs(state.vy) < 0.05;
   return null;
+}
+
+const PITCH_RAD = 0.14;
+const BANK_RAD = 0.21;
+const TILT_PER_S = 5;
+
+/** Visual attitude only. Keep the collision hull level and the skids flat on touchdown. */
+export function tiltHelicopter(
+  rotation: { x: number; z: number },
+  state: HelicopterFlightState,
+  previousSpeed: number,
+  previousYaw: number,
+  dt: number,
+): void {
+  if (state.grounded) {
+    rotation.x = rotation.z = 0;
+    return;
+  }
+  if (dt <= 0) return;
+  const cfg = HELICOPTER_FLIGHT;
+  const thrust = clamp((state.speed - previousSpeed) / (dt * cfg.accelMps2), -1, 1);
+  const turn = clamp((state.yaw - previousYaw) / (dt * cfg.yawRateRadS), -1, 1);
+  const travel = state.speed / cfg.maxForwardMps;
+  const k = followShare(TILT_PER_S, dt);
+  rotation.x += (-PITCH_RAD * (0.6 * thrust + 0.4 * travel) - rotation.x) * k;
+  rotation.z += (BANK_RAD * turn * travel - rotation.z) * k;
 }

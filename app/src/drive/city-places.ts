@@ -128,6 +128,16 @@ const LANDMARK_KINDS = new Set<string>([
 ]);
 
 const DEFAULT_SPAWN = { x: 573.9, z: 356.9, yaw: -0.312 };
+
+/** The central walking spawn is on the swept path of route 1. Start the car by the shelter,
+ * with enough room on the driver's side to get out as the bus passes. */
+const CENTRE_PARKING = { x: 577.15, z: 360.1, yaw: -0.42 };
+export function cityStart(spawn: typeof DEFAULT_SPAWN, driving: boolean): typeof DEFAULT_SPAWN {
+  return driving && spawn.x === DEFAULT_SPAWN.x && spawn.z === DEFAULT_SPAWN.z
+    ? CENTRE_PARKING
+    : spawn;
+}
+
 const HERO_DEDUP_RADIUS_M = 40;
 const CITY_CORE_RADIUS_M = 4200;
 

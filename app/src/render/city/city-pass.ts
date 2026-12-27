@@ -12,6 +12,8 @@ import { createDrawRuns, selectRuns, type CullView } from './page-cull';
 import { BUCKET, type Bucket } from './page-format';
 import type { PageStore, StoredPage } from './page-store';
 import type { PageView } from './page-view';
+import { bindStreet, STREET_UNITS } from './street-sampling';
+import { STREET_REACH_M } from './street-reflection';
 import { ARRAY_MAPS, UNIT, type SharedMap } from './texture-units';
 
 export type PassTextures = Record<SharedMap, WebGLTexture>;
@@ -27,6 +29,7 @@ export interface CityPass {
   /** All programs are linked; throws when one was refused. */
   ready(): boolean;
   draw(view: PageView, textures: PassTextures): void;
+  drawReflection(view: PageView, textures: PassTextures): void;
   /** Depth only, for the near sun map. */
   drawDepth(view: SunView): void;
   /** Kinds of ground from above, for the edge map. */
@@ -100,10 +103,10 @@ export function createCityPass(
   ): GlProgram =>
     createCityProgram(context, { name, vertex: PAGE_VERTEX, fragment, defines, units });
   const lit = ['SUN_MAP', ...(show ? [`SHOW_${show.toUpperCase()}`] : [])];
-  const wall = make('wall', WALL_FRAGMENT, lit);
+  const wall = make('wall', WALL_FRAGMENT, lit, STREET_UNITS);
   // What covers comes first: asphalt and paving, then soil and lawns.
   const grounds = ['ONLY_SEALED', 'ONLY_SOIL'].map(part =>
-    make(`ground ${part}`, GROUND_FRAGMENT, [...lit, part], GROUND_UNITS),
+    make(`ground ${part}`, GROUND_FRAGMENT, [...lit, part], { ...GROUND_UNITS, ...STREET_UNITS }),
   );
   const water = make('water', WATER_FRAGMENT, lit);
   const cut = make('cut', WALL_FRAGMENT, [...lit, 'CUT']);
@@ -140,13 +143,14 @@ export function createCityPass(
   let linked = false;
 
   /** Nearest first, so that near walls hide far ones before those are shaded. */
-  function sortPages(eye: Float64Array): void {
+  function sortPages(eye: Float64Array, reach = Infinity): void {
     pageCount = 0;
     for (const page of store.shown.values()) {
       const { bounds } = page;
       const dx = Math.max(bounds[0] - eye[0]!, 0, eye[0]! - bounds[2]);
       const dz = Math.max(bounds[1] - eye[2]!, 0, eye[2]! - bounds[3]);
       const distance = dx * dx + dz * dz;
+      if (distance > reach * reach) continue;
       if (pageCount === pages.length) pages.push({ page: null, distance: 0 });
       const entry = pages[pageCount]!;
       // Insertion: the order hardly changes from frame to frame, and `sort` would make garbage.
@@ -174,7 +178,10 @@ export function createCityPass(
     layers.splice(layers.indexOf(layer), 1);
     onProblem(`Шар міста вимкнено: ${String(error)}`);
   }
-  function runLayers(step: 'prepare' | 'draw' | 'drawLate', view: PageView): void {
+  function runLayers(
+    step: 'prepare' | 'draw' | 'drawLate' | 'drawReflection',
+    view: PageView,
+  ): void {
     for (let i = 0; i < present.length; i++) {
       const layer = present[i]!;
       try {
@@ -186,8 +193,9 @@ export function createCityPass(
     }
   }
 
-  function drawPages(program: GlProgram, buckets: number, view: CullView): void {
+  function drawPages(program: GlProgram, buckets: number, view: CullView, capturing = false): void {
     gl.useProgram(program.program);
+    if (program === wall && context.street) bindStreet(gl, wall, context.street, capturing);
     const place = program.uniform('uPage');
     const cells = program.uniform('uCells');
     const frames = program.uniform('uFrames');
@@ -234,8 +242,27 @@ export function createCityPass(
     gl.frontFace(gl.CCW);
   }
 
+  function bind(textures: PassTextures) {
+    setState();
+    for (const { name, unit, target } of shared) {
+      gl.activeTexture(unit);
+      gl.bindTexture(target, textures[name]);
+    }
+    frame.bind();
+    gatherLayers();
+  }
   return {
     stats,
+    drawReflection(view, textures) {
+      sortPages(view.eye, STREET_REACH_M);
+      bind(textures);
+      // The cubemap looks down each face with a flipped vertical axis.
+      gl.frontFace(gl.CW);
+      drawPages(wall, STANDING, view, true);
+      runLayers('drawReflection', view);
+      gl.frontFace(gl.CCW);
+      gl.bindVertexArray(null);
+    },
     layers,
     ready() {
       if (linked) return true;
@@ -247,19 +274,14 @@ export function createCityPass(
       stats.draws = stats.runs = stats.triangles = 0;
       stats.pages = store.shown.size;
       sortPages(view.eye);
-      setState();
-      for (const { name, unit, target } of shared) {
-        gl.activeTexture(unit);
-        gl.bindTexture(target, textures[name]);
-      }
-      frame.bind();
-      gatherLayers();
+      bind(textures);
       runLayers('prepare', view);
       drawPages(wall, STANDING, view);
       runLayers('draw', view);
       for (const ground of grounds) {
         gl.useProgram(ground.program);
         groundMaps.bind(ground);
+        if (context.street && ground === grounds[0]) bindStreet(gl, ground, context.street);
         drawPages(ground, GROUND, view);
       }
       drawPages(water, WATER, view);

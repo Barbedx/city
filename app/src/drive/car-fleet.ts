@@ -100,7 +100,7 @@ export function createCarFleet(scene: Scene, options: CarFleetOptions = {}): Car
       if (model === CYBERTRUCK_MODEL) return heroes.createCybertruck();
       if (model) {
         const library = options.library?.() ?? null;
-        const created = library?.createMesh(model, `fleet/${model}-${paint}`) ?? null;
+        const created = library?.createMesh(model, `fleet/${model}-${paint}`, 0, true) ?? null;
         const spec = library?.spec(model) ?? null;
         if (created && spec) {
           const { front, rear } = spec.wheels ?? DEFAULT_WHEELS;

@@ -44,6 +44,13 @@ export interface SceneView {
   aim: Vector3;
 }
 
+interface PassengerSeat {
+  x: number;
+  y: number;
+  z: number;
+  yaw: number;
+}
+
 export type PlayerCameraMode = 'first' | 'third' | 'orbit';
 
 const NEXT_MODE: Record<PlayerCameraMode, PlayerCameraMode> = {
@@ -89,6 +96,7 @@ export function createPlayerCamera(scene: Scene) {
   let sceneShare = 0;
   /** A scene has put the body somewhere unseen, such as inside a car. */
   let hidden = false;
+  let passenger = false;
   let viewYaw = 0;
   let viewPitch = 0;
   let bodyHeight = BODY_HEIGHT_M;
@@ -127,7 +135,7 @@ export function createPlayerCamera(scene: Scene) {
     // The heading glides too: a raw tick-rate yaw made the car and its camera step at 30 Hz.
     const yaw = interpolateAngle(a.yaw, b.yaw, alpha);
     const mode = borrowed ?? chosen;
-    body.setVisible(!hidden && (mode !== 'first' || sceneOn));
+    if (!passenger) body.setVisible(!hidden && (mode !== 'first' || sceneOn));
     const now = performance.now();
     const dt = Math.max(0, (now - lastSeenAt) / 1000);
     const distance = Math.hypot(x - lastX, z - lastZ);
@@ -141,21 +149,22 @@ export function createPlayerCamera(scene: Scene) {
     feet.y = y;
     feet.z = z;
     bodyYaw = yaw;
-    thrown.pose(feet, yaw, bodyHeight, fallen);
+    if (!passenger) thrown.pose(feet, yaw, bodyHeight, fallen);
     if (b.grounded || y < groundY) groundY = y;
     // A teleport is no step.
     const metres = distance > LONGEST_STEP_M ? 0 : distance;
-    body.step(
-      {
-        dt: Math.min(LONGEST_FRAME_S, dt),
-        metres,
-        airborne: !b.grounded,
-        windup: (b.windup ?? 0) > 0,
-        vy: b.vy,
-        swim: b.swimming === true,
-      },
-      groundY,
-    );
+    if (!passenger)
+      body.step(
+        {
+          dt: Math.min(LONGEST_FRAME_S, dt),
+          metres,
+          airborne: !b.grounded,
+          windup: (b.windup ?? 0) > 0,
+          vy: b.vy,
+          swim: b.swimming === true,
+        },
+        groundY,
+      );
     // Aim yaw of this frame: third person follows the body, orbit follows the look.
     const orbit = mode === 'orbit';
     const aimYaw = orbit ? (lookYaw ?? yaw) : yaw;
@@ -294,6 +303,35 @@ export function createPlayerCamera(scene: Scene) {
     setHidden(on: boolean) {
       hidden = on;
       if (on) body.setVisible(false);
+    },
+    /** Draw the same avatar at the latest vehicle pose, after traffic has moved. */
+    setPassengerSeat(seat: PassengerSeat | null) {
+      if (!seat) {
+        if (passenger) {
+          body.hold(null);
+          body.setVisible(false);
+        }
+        passenger = false;
+        return;
+      }
+      passenger = true;
+      const visible = !hidden && (borrowed ?? chosen) !== 'first';
+      body.setVisible(visible);
+      if (!visible) return;
+      const clip = 'sit_bench';
+      const pelvis = body.placeIn(clip, 0);
+      if (!pelvis) return;
+      // The clip's pelvis offset is in the model's +Z-forward frame.
+      const cos = Math.cos(seat.yaw),
+        sin = Math.sin(seat.yaw);
+      const at = {
+        x: seat.x + pelvis.x * cos + pelvis.z * sin,
+        y: seat.y - (body.hipM() ?? 0) - pelvis.y,
+        z: seat.z - pelvis.x * sin + pelvis.z * cos,
+      };
+      placeBody(body.root, at, bodyHeight, seat.yaw, 0);
+      body.hold({ clip, timeS: 0 });
+      body.step({ dt: 1 / 60, metres: 0, airborne: false, windup: false }, -Infinity);
     },
     /** Hides the own body while an external camera (the city drive) owns the frame. */
     setBodyVisible(visible: boolean) {

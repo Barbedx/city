@@ -5,6 +5,7 @@ import { Effect } from '@babylonjs/core/Materials/effect';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { Scene } from '@babylonjs/core/scene';
 import { WATER_MASK_ALPHA, createZpPostProcess } from '../../src/render/zp-postprocess';
+import { createFeatureList } from '../../src/render/pace/features';
 import { lensOf } from '../../src/render/post/pass';
 import type { ZpPostProcess } from '../../src/render/zp-postprocess';
 
@@ -111,4 +112,34 @@ describe('zp post-process lifecycle', () => {
     }).not.toThrow();
     expect(pp.isEnabled()).toBe(false);
   });
+});
+
+test('on pages a pace cut or an oversized target frees the pass and it can return after resize', () => {
+  const { scene, engine, camera, other } = setup('low');
+  const features = createFeatureList();
+  Object.defineProperty(engine, 'webGLVersion', { value: 2 });
+  let width = 1920;
+  engine.getRenderWidth = () => width;
+  engine.getRenderHeight = () => 1080;
+  const post = createZpPostProcess(scene, camera, 'high', features);
+  cleanup.push(() => post.dispose());
+  expect(post.isEnabled()).toBe(true);
+  const feature = features.all[0]!;
+  feature.apply(1);
+  post.attachCamera(other);
+  expect(post.isEnabled()).toBe(false);
+  feature.apply(0);
+  expect(post.isEnabled()).toBe(true);
+  width = 3840;
+  engine.onResizeObservable.notifyObservers(engine);
+  expect(post.isEnabled()).toBe(false);
+  width = 1280;
+  engine.onResizeObservable.notifyObservers(engine);
+  expect(post.isEnabled()).toBe(true);
+  post.setQuality('medium');
+  feature.apply(0);
+  expect(post.isEnabled()).toBe(false);
+  post.dispose();
+  feature.apply(0);
+  expect(post.isEnabled()).toBe(false);
 });

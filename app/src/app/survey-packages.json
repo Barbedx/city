@@ -1,0 +1,36 @@
+{
+  "poltava": {
+    "name": "Полтава",
+    "road": "Н-12",
+    "seam": {
+      "axis": "z",
+      "edge": 15640,
+      "outward": 1,
+      "terrainShift": -90.573,
+      "roadShift": -92.376
+    },
+    "datumShift": -93.333,
+    "start": {
+      "x": -9301.4,
+      "z": 15580,
+      "yaw": 2.8055926535897933
+    }
+  },
+  "sumy": {
+    "name": "Суми",
+    "road": "Н-12",
+    "seam": {
+      "axis": "z",
+      "edge": -15640,
+      "outward": -1,
+      "terrainShift": -97.007,
+      "roadShift": -99.269
+    },
+    "datumShift": -93.333,
+    "start": {
+      "x": 4809.53,
+      "z": -15580,
+      "yaw": -0.6020365840200511
+    }
+  }
+}

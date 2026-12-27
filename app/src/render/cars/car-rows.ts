@@ -60,6 +60,8 @@ export interface RowExtra {
   note: number;
   model: number;
   driver: boolean;
+  /** The rider needs to see through panes painted into the atlas, as well as mesh panes. */
+  clearsAtlas?: boolean;
   /** Factors of the axes, for silhouettes of a standard size. */
   sx: number;
   sy: number;
@@ -103,7 +105,7 @@ export function pushRow(
   data[o + CAR_TEXEL.lean * 4 + 3] = extra.note;
   const who = o + CAR_TEXEL.who * 4;
   data[who] = from[at + DENT_OFFSET + 3]!;
-  data[who + 1] = extra.driver ? 1 : 0;
+  data[who + 1] = Number(extra.driver) + (extra.clearsAtlas ? 2 : 0);
   data[who + 2] = extra.model;
   const { door } = extra;
   data[who + 3] = door ? (extra.swing ?? 0) : 0;

@@ -62,6 +62,7 @@ gh release create vX.Y.Z   # same, from GitHub Actions (.github/workflows/deploy
   no call outside; a new outside integration names its switch (`VITE_*`, `TG_*`) and its default must be
   "off" offline.
 - Text for players is Ukrainian; code, comments and commits are English.
+- Contributor guides written in English must have a Ukrainian version. Update both versions in the same change.
 - A visible change needs a screenshot that you looked at.
 - `map:publish`, `sources:publish` and `deploy` publish to the outside: only on the owner's word.
 - A push to `main` puts the game on Fly.io (`.github/workflows/deploy-fly.yml`, setup in its header) once the

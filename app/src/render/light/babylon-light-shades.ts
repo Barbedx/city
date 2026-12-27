@@ -26,6 +26,8 @@ export interface ShadeSize {
   width: number;
   length: number;
   height: number;
+  /** Offset on the ground from the mesh origin, in its local metres. */
+  centre?: readonly [number, number];
 }
 
 export interface GroundShades extends CityLayer {
@@ -94,10 +96,16 @@ export function createGroundShades(context: CityContext): GroundShades {
   function addFollowed(eye: ArrayLike<number>): void {
     for (const [mesh, size] of followed) {
       if (!mesh.isEnabled()) continue;
-      const { m } = mesh.getWorldMatrix();
+      const { m } = mesh.computeWorldMatrix();
       const far = Math.hypot(m[12]! - eye[0]!, m[14]! - eye[2]!) > VEHICLE_REACH_M;
       if (far) continue;
+      if (used === MOST) return;
+      const origin = used * ROW_FLOATS + 12;
       add(m, 0, size.width / 2, size.length / 2, size.height, VEHICLE_KIND.block);
+      if (size.centre) {
+        const [x, z] = size.centre;
+        for (let i = 0; i < 3; i++) rows[origin + i]! += m[i]! * x + m[8 + i]! * z;
+      }
     }
   }
 

@@ -1,5 +1,7 @@
 // The city under the player: drive.json, collision, water, parked cars and the tile registration
 // that keeps them in step with streaming.
+import { drawCrossings } from '../render/raised-crossings';
+import { raisedCrossings } from './road-rules';
 import { createWinterFir } from './winter-fir';
 import { setIceWater } from '../season/ice';
 import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
@@ -91,6 +93,15 @@ export async function ensureCityGround(
   registerLoadedTiles(s);
   if (!railed.has(s)) {
     railed.add(s);
+    if (!s.editor && s.params.mode !== 'build')
+      s.onDispose(
+        drawCrossings(
+          s.scene,
+          s.surfaceIndex,
+          raisedCrossings(s),
+          (x, z) => s.nearProbe?.(x, z) ?? true,
+        ),
+      );
     const railings = (s.railings = createBridgeRailings(s.scene, surface.railings ?? []));
     s.ladders = createLadders(LADDERS as number[][]);
     const ladders = createFireLadders(s.scene, s.ladders.all, (x, z) => collision.heightAt(x, z));
@@ -105,7 +116,7 @@ export async function ensureCityGround(
     const helicopter = createHelicopter(s.scene, {
       world: createHelicopterWorld({
         surface,
-        groundAt: (x, z) => collision.heightAt(x, z),
+        groundAt: (x, z) => s.survey?.heightAt(x, z) ?? collision.heightAt(x, z),
         deckAt: (x, z) => collision.deckAt(x, z),
         treesInBox: (minX, minZ, maxX, maxZ) => s.zp.treesInBox(minX, minZ, maxX, maxZ),
         carsNear: (x, z, reach) => carQuads(collision, x, z, reach),

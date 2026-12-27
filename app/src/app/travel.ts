@@ -1,11 +1,14 @@
 // Where the player is, whatever moves them, and jumps to another place in the city.
 import type { CameraPose } from '../camera/pose';
-import { findSafeLandingSpot } from '../drive/city-places';
+import { corridorLanding, inOkhtyrkaMap } from './corridor-navigation';
+import { findSafeLandingSpot, type CityPlace } from '../drive/city-places';
 import { ensureCityGround } from './city-ground';
 import { syncDrivenVisual } from './driving';
 import { CAR_LANDING_RADIUS_M } from './player-impacts';
 import type { Session } from './session';
 import { leaveSite } from './sites';
+import { signedSurveyDistance, surveyPackages } from './survey-catalog';
+import { enableSurvey, surveyNear } from './survey-stream';
 
 /** Free space a person needs to appear in, m. */
 const WALKER_LANDING_RADIUS_M = 1;
@@ -13,6 +16,7 @@ const WALKER_LANDING_RADIUS_M = 1;
 const MIN_FLY_Y_M = 60;
 
 export interface CityTarget {
+  place?: CityPlace;
   x: number;
   z: number;
   yaw?: number;
@@ -42,7 +46,8 @@ export function flightAltitude(s: Session): number | null {
   if (s.heliActive && s.helicopter) return s.helicopter.pose().altitude;
   if (s.walk || !s.collision) return null;
   const pose = s.free.get();
-  return Math.max(0, pose.y - s.collision.heightAt(pose.x, pose.z));
+  const ground = s.survey?.heightAt(pose.x, pose.z) ?? s.collision.heightAt(pose.x, pose.z);
+  return Math.max(0, pose.y - ground);
 }
 
 export async function travelTo(s: Session, target: CityTarget): Promise<void> {
@@ -52,6 +57,23 @@ export async function travelTo(s: Session, target: CityTarget): Promise<void> {
     s.editor.goTo(target.x, target.z);
     s.refreshStreaming();
     return;
+  }
+  if (!inOkhtyrkaMap(target.x, target.z)) {
+    const landing = target.place ? corridorLanding(target.place) : null;
+    const point = landing ?? target;
+    const id = landing?.corridor ?? surveyNear(point.x, point.z);
+    const pack = id && surveyPackages[id];
+    if (id && pack && signedSurveyDistance(pack, point.x, point.z) >= 0) {
+      if (s.impacts.kind() || s.friends) return;
+      const stream = enableSurvey(s, id);
+      const height = await stream.prepare(point.x, point.z);
+      if (height === null || s.impacts.kind() || s.law?.detained()) {
+        s.economy?.say('Не вдалося підготувати дорогу');
+        return;
+      }
+      const y = s.walk || s.heliActive ? height : (target.y ?? height + MIN_FLY_Y_M);
+      target = { ...target, ...point, y, exactPose: true };
+    }
   }
   if (!s.collision) await ensureCityGround(s).catch(() => undefined);
   // A knocked-down player cannot jump away through the map.

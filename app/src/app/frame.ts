@@ -11,9 +11,11 @@ import { updateTraffic, updateWalkingVehicles } from './city-life';
 import { stepDrivenCar, syncDrivenVisual, updateDriftEffects, type Driving } from './driving';
 import { updateImpacts } from './player-impacts';
 import type { Panels } from './panels';
+import { streamSurvey, SURVEY_FLIGHT_RADIUS_TILES } from './survey-stream';
 import type { Session } from './session';
 import { createStuntMode } from './stunt-mode';
 import { createWeatherDirector } from '../weather/director';
+import { createStreetSound } from './street-sound';
 import { createNatureSound } from '../nature/sound';
 import { handOver } from './sites';
 import { flightAltitude } from './travel';
@@ -44,6 +46,7 @@ export function createFrame(s: Session, driving: Driving, panels: Panels): Frame
   const stunts = createStuntMode(s);
   const weather = createWeatherDirector(s);
   const nature = createNatureSound(s);
+  const streetSound = createStreetSound(s);
   const ticks = createTickLoop(() => {
     const sample = s.input.sampleInput(++s.sequence);
     lastSample = sample;
@@ -97,8 +100,12 @@ export function createFrame(s: Session, driving: Driving, panels: Panels): Frame
     s.free.setTouchMove({ forward, right, up, boost: s.flyTouch.boost });
   };
 
+  const streamFlightGround = ({ x, z }: { x: number; z: number }): void =>
+    streamSurvey(s, x, z, SURVEY_FLIGHT_RADIUS_TILES);
+
   const movePlayer = (dt: number, alpha: number): void => {
     if (s.heliActive && s.helicopter) {
+      streamFlightGround(s.helicopter.pose());
       const sample = s.input.sampleInput(++s.sequence);
       asks = false;
       s.helicopter.update(dt, sample);
@@ -119,7 +126,10 @@ export function createFrame(s: Session, driving: Driving, panels: Panels): Frame
       s.pitch = look.pitch;
       s.playerCamera.update(s.previous, s.current, alpha, look.pitch, look.yaw);
     } else if (!s.walk && s.editor) s.editor.update(dt);
-    else if (!s.walk && !s.keyboardOwned()) s.free.update(dt);
+    else if (!s.walk) {
+      if (!s.keyboardOwned()) s.free.update(dt);
+      streamFlightGround(s.free.get());
+    }
   };
 
   const updatePedestrians = (dt: number, { moving, stoppedCar }: PedestrianTraffic): void => {
@@ -137,12 +147,16 @@ export function createFrame(s: Session, driving: Driving, panels: Panels): Frame
     s.pedestrians.update(dt, camera.position.x, camera.position.z, facing, moving, stoppedCar);
   };
 
-  const speedKmh = (): number | null => {
-    if (s.gliding) return s.gliding.kmh;
-    if (s.heliActive && s.helicopter) return Math.abs(s.helicopter.pose().speed) * MPS_TO_KMH;
-    if (s.driveActive && s.drive)
-      return s.impacts.kind() ? 0 : s.drive.motion().travel * MPS_TO_KMH;
-    return s.walk ? null : s.free.getSpeed() * MPS_TO_KMH;
+  const updateSpeed = (): void => {
+    if (s.gliding) return s.hud.setSpeed(s.gliding.kmh);
+    if (s.heliActive && s.helicopter)
+      return s.hud.setSpeed(Math.abs(s.helicopter.pose().speed) * MPS_TO_KMH);
+    if (s.driveActive && s.drive) {
+      if (s.impacts.kind()) return s.hud.setSpeed(0, 0);
+      const motion = s.drive.motion();
+      return s.hud.setSpeed(motion.travel * MPS_TO_KMH, motion.forward);
+    }
+    s.hud.setSpeed(s.walk ? null : s.free.getSpeed() * MPS_TO_KMH);
   };
 
   /** The game stands still: only the replay moves and the town streams round it. */
@@ -168,6 +182,7 @@ export function createFrame(s: Session, driving: Driving, panels: Panels): Frame
       return;
     }
     const walkerFrom = s.walkerOnRoad();
+    if (walkerFrom) streamSurvey(s, walkerFrom.x, walkerFrom.z);
     // Tick before the frame readers: the avatar and the camera blend the same pair of states.
     const blending =
       ticking && !s.stage && !s.driveActive && !s.heliActive && s.walk && s.previous && s.current;
@@ -202,12 +217,13 @@ export function createFrame(s: Session, driving: Driving, panels: Panels): Frame
     updatePedestrians(dt, updateImpacts(s, dt, walkerFrom));
     s.rescue?.update(dt);
     driving.update(dt);
-    s.hud.setSpeed(speedKmh());
+    updateSpeed();
     const slowFlight = !s.walk && !s.driveActive && !s.heliActive && !s.gliding && s.free.isSlow();
     s.hud.setSpeedMode(slowFlight ? 'повільно · C' : null);
     s.hud.setAltitude(s.gliding ? s.gliding.metres : flightAltitude(s));
     weather.update(dt);
     nature.update(dt);
+    streetSound(dt);
     panels.update();
     s.economy?.update(dt);
     s.friends?.frame(dt);

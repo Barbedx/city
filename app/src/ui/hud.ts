@@ -49,7 +49,7 @@ export interface HudOptions {
 
 export interface Hud {
   /** City drive/fly speed in km/h; null hides the readout. */
-  setSpeed(kmh: number | null): void;
+  setSpeed(kmh: number | null, forwardMps?: number): void;
   /** Flight height above the ground in metres; null hides it (walking, driving). */
   setAltitude(metres: number | null): void;
   /** Desktop free-fly keyboard line; touch flight shows its own buttons and hint instead. */
@@ -133,8 +133,8 @@ export function createHud(options: HudOptions): Hud {
     setSpeedVisible(visible) {
       speed.setVisible(visible);
     },
-    setSpeed(kmh) {
-      speed.setSpeed(kmh);
+    setSpeed(kmh, forwardMps) {
+      speed.setSpeed(kmh, forwardMps);
     },
     setSpeedMode(text) {
       speed.setMode(text);

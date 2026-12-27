@@ -59,6 +59,15 @@ test('forward thrust moves along the nose', () => {
   expect(Math.abs(state.x)).toBeLessThan(1e-6);
 });
 
+test('Shift with forward thrust reaches 500 km/h in level flight and releases back to cruise', () => {
+  const state = fresh({ y: 60, grounded: false });
+  expect(fly(state, 1, BUTTON.SPRINT, 12)).toBeNull();
+  expect(state.speed * 3.6).toBeCloseTo(500);
+  expect(state.y).toBe(60);
+  expect(fly(state, 1, 0, 8)).toBeNull();
+  expect(state.speed).toBe(42);
+});
+
 test('it lands on a flat roof and stays there instead of sinking', () => {
   const state = fresh({ y: 40, z: -30, grounded: false });
   expect(fly(state, 0, BUTTON.SPRINT, 12, world([HOUSE]))).toBeNull();
@@ -94,5 +103,5 @@ test('flying into a tree crown at speed breaks it', () => {
 
 test('diving fast into the ground is a hard landing', () => {
   const state = fresh({ y: 30, speed: 30, grounded: false });
-  expect(fly(state, 1, BUTTON.SPRINT, 8)?.kind).toBe('hard');
+  expect(fly(state, 0, BUTTON.SPRINT, 8)?.kind).toBe('hard');
 });

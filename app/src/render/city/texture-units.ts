@@ -49,3 +49,24 @@ export const ARRAY_MAPS: ReadonlySet<SharedMap> = new Set<SharedMap>([
 
 /** Units from here on belong to the layer that draws. */
 export const FIRST_LAYER_UNIT = 12;
+
+// Streaming replaces and deletes preview arrays between frames. The reflection
+// may run before the next main draw, so both passes must read the live handles.
+export function passTextures(
+  surfaces: { colours: WebGLTexture; reliefs: WebGLTexture },
+  pictures: { texture: WebGLTexture },
+  others: Record<Exclude<SharedMap, 'uColours' | 'uReliefs' | 'uPictures'>, WebGLTexture>,
+): Record<SharedMap, WebGLTexture> {
+  return {
+    ...others,
+    get uColours() {
+      return surfaces.colours;
+    },
+    get uReliefs() {
+      return surfaces.reliefs;
+    },
+    get uPictures() {
+      return pictures.texture;
+    },
+  };
+}

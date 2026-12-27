@@ -18,7 +18,7 @@ uniform sampler2D aoSampler;
 uniform sampler2D bloomSampler;
 ${DEPTH_GLSL}
 uniform mat4 viewMat;
-// x: seconds for the ripples, y: reflections on, z: contact shade strength
+// x: seconds for the ripples, y: reflections on, z: contact shade strength, w: pages
 uniform vec4 zpParams;
 // rgb: colour and strength of the glow
 uniform vec4 zpGlow;
@@ -94,15 +94,20 @@ void main() {
   vec3 color = pixel.rgb;
   float dist = zpDistance(vUV);
   if (dist < 5000.0) {
-    color *= mix(1.0, contactShade(dist), zpParams.z);
+    if (dist < 130.0 && zpParams.z > 0.0) color *= mix(1.0, contactShade(dist), zpParams.z);
     if (zpParams.y > 0.5 && pixel.a < 0.75 && pixel.a > 0.05)
       color = waterMirror(zpViewPoint(vUV, dist), color);
   }
-  vec3 glow = textureLod(bloomSampler, vUV, 0.0).rgb * zpGlow.rgb;
+  vec3 glow = zpGlow.r > 0.0 ? textureLod(bloomSampler, vUV, 0.0).rgb * zpGlow.rgb : vec3(0.0);
   color = 1.0 - (1.0 - clamp(color, 0.0, 1.0)) * (1.0 - clamp(glow, 0.0, 1.0));
   // Grade: a little more colour, cool shadows against warm lights, a gentle vignette.
   float luma = dot(color, vec3(0.299, 0.587, 0.114));
-  color = mix(vec3(luma), color, 1.07);
+  if (zpParams.w > 0.5) {
+    // Deeper midtones under trees and eaves. Both ends of the curve and
+    // the brightness of signs at night stay put.
+    color = mix(vec3(luma),color,0.98);
+    color += color * (1.0-color) * (luma-0.58) * 0.48 * smoothstep(0.06,0.28,luma);
+  } else color = mix(vec3(luma), color, 1.07);
   color += mix(vec3(-0.008, 0.0, 0.016), vec3(0.014, 0.004, -0.012), smoothstep(0.1, 0.8, luma));
   vec2 q = vUV - 0.5;
   color *= 1.0 - 0.22 * smoothstep(0.12, 0.62, dot(q, q));

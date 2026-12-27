@@ -70,6 +70,11 @@ card, gets the classic town, and the diagnostics say why (`app/page-support.ts`)
   the numbers of a frame in one uniform block (`frame-block.ts`). `near-sun-map.ts` holds the shadows around the
   player and is drawn again only after some metres of travel or when the town has changed; `light-map.ts` is baked
   once for the whole town. `babylon-light*.ts` puts what Babylon draws into the same light.
+- **Reflections.** `street-reflection.ts` draws nearby walls and trees a face at a time around the featured car,
+  or in rain around the pedestrian. Paint, glass and wet paving share the last two complete views. The sky
+  comes from the current frame. The renderer schedules this work between sun, ground and car shadow updates.
+  Low quality skips the street capture. High quality can add contact shading and night bloom when the frame
+  and memory budgets allow. Lamp halos and wet streaks join the scene before `zp-postprocess.ts` resolves it.
 - **Layers.** `app/page-layers.ts` lists them: trees (`render/forest`), grass and bushes (`render/cover`), yards
   (`city/ground-map`), water, street things, debris, landmarks (`city/heroes`), the land up to the horizon, lamps
   and headlights (`city/night`), cars (`render/cars`). They load behind the game and join when they are ready;
@@ -120,8 +125,9 @@ card, gets the classic town, and the diagnostics say why (`app/page-support.ts`)
   `car-layer.ts` copies the visible cars of a frame into rows of one float texture (`car-rows.ts`), so a street
   of cars is two or three `multiDraw` calls. `car-levels.ts` picks levels by size on the screen, cross-fades
   them and makes all of them coarser when the triangle budget is reached. Standing cars cast into the near sun
-  map (`car-standing.ts` asks for a new map when one comes to rest or leaves); driven ones get a box shadow in
-  `shaders/car-marks-shader.ts`, which also darkens the ground under every car and draws lamp light. What a new
+  map when they come to rest. `car-shadow.ts` projects the driven model into a small texture that follows it
+  until its orientation or the light changes. `shaders/car-marks-shader.ts` draws that silhouette, projects
+  simple body and cabin shapes for traffic and adds contact shadows under the tires and chassis. What a new
   car file may hold (levels, own wheels, an inside) is at the top of `car-file.ts`. `&cars=meshes` brings the
   Babylon cars back for comparisons.
 - Cars the player drives are meshes of their own with the same shader (`drive/car-bodies.ts`);

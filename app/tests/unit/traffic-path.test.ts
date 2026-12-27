@@ -216,6 +216,25 @@ describe('traffic path', () => {
     expect(car.y).toBeCloseTo(terrainHeightAt(terrain(), car.x, car.z) + ROAD_LIFT_M, 9);
   });
 
+  test('a passenger can stop a moving car between junctions and release it after getting out', () => {
+    const path = createTrafficPath(surface(straight(10000)), 1);
+    path.place(0, 0, 5000);
+    const car = path.cars[0]!;
+    const speed = car.currentSpeed;
+    car.stopForPassenger = true;
+    path.update(1 / 60, car);
+    expect(car.currentSpeed).toBeGreaterThan(0);
+    expect(car.currentSpeed).toBeLessThan(speed);
+    for (let i = 0; i < 500; i++) path.update(1 / 60, car);
+    expect(car.currentSpeed).toBe(0);
+    const stoppedAt = car.travel;
+    path.update(0.1, car);
+    expect(car.travel).toBe(stoppedAt);
+    car.stopForPassenger = false;
+    path.update(0.1, car);
+    expect(car.travel).toBeGreaterThan(stoppedAt);
+  });
+
   test('town speeds: 20–35 km/h in side streets, 40–60 on main ones, the same for every client', () => {
     const of = (kind: string) =>
       createTrafficPath(

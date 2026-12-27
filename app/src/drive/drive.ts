@@ -3,6 +3,7 @@
 // or vehicle colliders, so the car samples the DEM height grid and pushes out of building and
 // parked-car OBBs through the shared city collision index (city-collision.ts).
 import { iceAt } from '../season/ice';
+import { readBridges } from '../traffic/bridge-height';
 import type { TargetCamera } from '@babylonjs/core/Cameras/targetCamera';
 import type { Scene } from '@babylonjs/core/scene';
 import { createDriveHud, type DriveHudOptions } from './drive-hud';
@@ -13,10 +14,11 @@ import {
   type NearProbe,
 } from './city-collision';
 import { mountHud, unmountHud } from '../ui/hud-regions';
+import { createRoadTilt } from './road-tilt';
 import { SURFACE_CLEARANCE_M } from './car-ground';
 import type { SurfaceHeightSource } from './surface-index';
 import { createCameraShake } from '../camera/shake';
-import { createChaseCamera } from './chase-camera';
+import { createChaseCamera, type ChaseCamera } from './chase-camera';
 import { createArmCollision, type DynamicObstacles } from './drive-arms';
 import {
   createVehicleState,
@@ -38,6 +40,7 @@ import { createHop, HOP_MIN_MPS, type Hop } from './stunts/hop';
 import { FLOAT_MAX_MPS, rideHeight } from './water-rules';
 import type { Handling } from './handling';
 import type { RealCar } from './realistic';
+import { createBumpRide, type Bump } from './speed-bumps';
 import { createRoughRide } from './rough-ride';
 import { createStuckHud } from './stuck-hud';
 import { nearestRoadSpot } from './tow';
@@ -78,6 +81,12 @@ export interface DriveSurface {
 }
 
 export interface DriveMotion {
+  /** Height difference between axles divided by wheelbase. */
+  roadPitch?: number;
+  /** Cross slope under the wheels, positive when the right side is higher, rad. */
+  roadRoll?: number;
+  /** Signed longitudinal speed used for the direction indicator, m/s. */
+  forward?: number;
   /** Travel speed whatever way the nose points, m/s. */
   travel: number;
   /** Angle from the nose to the travel, rad; + = travels to the right of the nose. */
@@ -110,6 +119,7 @@ export interface DriveMode {
     handbrake?: boolean,
     nitro?: boolean,
   ): void;
+  readonly chase: ChaseCamera;
   /** Chase camera; call instead of the walking camera while active. */
   applyCamera(camera: TargetCamera, dt: number): void;
   /** Tractors and the like cope with soft ground. */
@@ -143,8 +153,13 @@ const MAX_STEP_M = 0.7;
 const MAX_STEP_S = 1 / 120;
 /** Longest frame simulated in real time, s; the frame loop clamps its frames the same way. */
 const MAX_FRAME_S = 0.1;
-/** Speed a speed bump lets through, m/s. */
+/** Above this approach speed the suspension dissipates some forward motion. */
 const BUMP_SPEED_MPS = 6;
+const BUMP_HARD_MPS = 20;
+const BUMP_LOSS_PER_AXLE = 0.065;
+const BUMP_SHAKE = 0.28;
+const BUMP_AUDIBLE_MPS = 0.5;
+const PLAIN_WHEELBASE_M = 2.6;
 /** Share of the speed left after a lowered arm stopped the car; below the limit it just stops. */
 const ARM_KEEP = 0.1;
 const ARM_STOP_MPS = 0.5;
@@ -158,10 +173,23 @@ const RAIL_KEEP = 0.7;
 const FALL_FROM_M = 0.3;
 const FALL_MPS2 = 9.8;
 /** Shift adds pull only to the arcade car. */
-const HINT = {
-  arcade: 'W/S — газ і гальма · A/D — кермо · Пробіл — дрифт · Shift — прискорення · G — вийти',
-  real: 'W/S — газ і гальма · A/D — кермо · Пробіл — дрифт · G — вийти',
-};
+function showControls(hint: HTMLElement, arcade: boolean): void {
+  hint.textContent = '';
+  const control = (key: string, action: string) => {
+    const group = document.createElement('span');
+    const cap = document.createElement('kbd');
+    cap.textContent = key;
+    group.append(cap, ' ' + action);
+    hint.append(group);
+  };
+  control('W/S', 'газ і гальма');
+  control('A/D', 'кермо');
+  control('Пробіл', 'дрифт');
+  if (arcade) control('Shift', 'прискорення');
+  control('V', 'камера');
+  control('G', 'вийти');
+}
+
 /** The body follows the road height at this rate, 1/s. */
 const HEIGHT_FOLLOW_PER_S = 14;
 /** The asphalt sits a few centimetres above the DEM; keep the wheels on the road surface. */
@@ -196,7 +224,10 @@ export function parseDriveSurface(raw: unknown): DriveSurface {
 }
 
 interface DriveOptions {
+  tables?: Bump[];
+  onBump?: (speed: number) => void;
   hud?: boolean;
+  minimap?: boolean;
   /** Rejects a resolved substep before its position and heading are committed. */
   canMove?: (x: number, z: number, yaw: number) => boolean;
   /** Terrain under the chase camera beyond the city elevation grid. */
@@ -214,7 +245,17 @@ export function createDriveMode(
   sharedCollision?: CityCollision,
   hudOptions?: DriveHudOptions,
   groundSurface: SurfaceHeightSource | null = null,
-  { hud: showHud = true, canMove, cameraGround, contacts, roomContact, onStuck }: DriveOptions = {},
+  {
+    hud: showHud = true,
+    minimap = true,
+    canMove,
+    cameraGround,
+    contacts,
+    roomContact,
+    onStuck,
+    tables = [],
+    onBump: thump,
+  }: DriveOptions = {},
 ): DriveMode {
   const collision = sharedCollision ?? createCityCollision(surface);
   const heightAt = (x: number, z: number): number => collision.heightAt(x, z);
@@ -225,50 +266,12 @@ export function createDriveMode(
       ? rendered + SURFACE_CLEARANCE_M
       : Math.max(heightAt(x, z) + ROAD_LIFT, iceAt(x, z) ?? -Infinity);
   };
+  const tilt = createRoadTilt(supportAt);
   let nearProbe: NearProbe | null = null;
   const arm = createArmCollision();
 
-  const bridges = (surface.bridges ?? []).map(row => {
-    const halfWidth = row[0] as number;
-    // Older packages nested the profile as row[1]; accept both shapes.
-    const nested = row[1] as unknown;
-    const flat = Array.isArray(nested) ? (nested as number[]) : row;
-    const start = Array.isArray(nested) ? 0 : 1;
-    const points: { x: number; z: number; h: number }[] = [];
-    for (let i = start; i + 2 < flat.length; i += 3) {
-      points.push({ x: flat[i]!, z: flat[i + 1]!, h: flat[i + 2]! });
-    }
-    return { halfWidth, points };
-  });
-  /** Height of a bridge deck/ramp under the car, or null when it is on open ground. */
-  const bridgeHeightAt = (x: number, z: number): number | null => {
-    let best: number | null = null;
-    for (const bridge of bridges) {
-      for (let i = 1; i < bridge.points.length; i++) {
-        const a = bridge.points[i - 1]!;
-        const b = bridge.points[i]!;
-        const ex = b.x - a.x;
-        const ez = b.z - a.z;
-        const lengthSq = ex * ex + ez * ez;
-        if (lengthSq < 1e-6) continue;
-        const t = Math.min(Math.max(((x - a.x) * ex + (z - a.z) * ez) / lengthSq, 0), 1);
-        const px = a.x + ex * t;
-        const pz = a.z + ez * t;
-        const distance = Math.hypot(x - px, z - pz);
-        if (distance > bridge.halfWidth + 0.6) continue;
-        const h = a.h + (b.h - a.h) * t;
-        if (best === null || h > best) best = h;
-      }
-    }
-    return best;
-  };
-
-  const bumps = (surface.bumps ?? []).map(row => {
-    const [cx, cz, halfLength, halfWidth, angle] = row as [number, number, number, number, number];
-    const ux = Math.cos(angle);
-    const uz = Math.sin(angle);
-    return { cx, cz, ux, uz, vx: -uz, vz: ux, hu: halfLength, hv: halfWidth };
-  });
+  const bridgeHeightAt = readBridges(surface.bridges).heightAt;
+  const bumps = createBumpRide(surface.bumps ?? [], tables);
 
   let x = surface.spawn.x;
   let z = surface.spawn.z;
@@ -293,12 +296,12 @@ export function createDriveMode(
   let endOffset = 0;
   let endRadius = 0;
 
-  const hud = showHud ? createDriveHud(surface, hudOptions) : null;
+  const hud = showHud && minimap ? createDriveHud(surface, hudOptions) : null;
   const hint = showHud ? document.createElement('div') : null;
   if (hint) {
     hint.id = 'bell-drive-hint';
     hint.className = 'bell-chip';
-    hint.textContent = HINT.arcade;
+    showControls(hint, true);
     hint.style.display = 'none';
     mountHud(hint, 'bottom');
   }
@@ -317,18 +320,6 @@ export function createDriveMode(
     if (!spot) return;
     onStuck?.('tow', x, z);
     mode.place(spot.x, spot.z, spot.yaw);
-  };
-
-  const crossesBump = (): boolean => {
-    for (const bump of bumps) {
-      if (nearProbe && !nearProbe(bump.cx, bump.cz)) continue;
-      const dx = x - bump.cx;
-      const dz = z - bump.cz;
-      const along = dx * bump.ux + dz * bump.uz;
-      const across = dx * bump.vx + dz * bump.vz;
-      if (Math.abs(along) <= bump.hu + 0.45 && Math.abs(across) <= bump.hv + 0.2) return true;
-    }
-    return false;
   };
 
   const overlap = (cx: number, cz: number, heading: number, offset: number): number => {
@@ -407,15 +398,29 @@ export function createDriveMode(
     x = arms.x;
     z = arms.z;
     const travel = travelSpeed(car);
-    const bumping = travel > BUMP_SPEED_MPS && crossesBump();
-    // In the arcade mode a fast car flies over the bump instead of crawling over it.
-    if (hop && bumping && !onBump && travel > HOP_MIN_MPS) {
-      hop.bump(travel);
-      scaleVelocity(car, HOP_KEEP);
-      onBump = true;
+    const rideOver = bumps.step(
+      x,
+      z,
+      car.yaw,
+      input.real?.wheelbase ?? PLAIN_WHEELBASE_M,
+      nearProbe,
+    );
+    if (!rideOver.contact && !hop?.airborne) onBump = false;
+    if (rideOver.hits && !onBump && !hop?.airborne) {
+      if (travel > BUMP_AUDIBLE_MPS) thump?.(travel);
+      if (hop && travel > HOP_MIN_MPS) {
+        hop.bump(travel);
+        scaleVelocity(car, HOP_KEEP);
+        onBump = true;
+      } else {
+        const hard = Math.min(
+          1,
+          Math.max(0, travel - BUMP_SPEED_MPS) / (BUMP_HARD_MPS - BUMP_SPEED_MPS),
+        );
+        shake.addTrauma(BUMP_SHAKE * hard);
+        scaleVelocity(car, 1 - hard * BUMP_LOSS_PER_AXLE);
+      }
     }
-    if (!bumping && !hop?.airborne) onBump = false;
-    if (bumping && !onBump) scaleVelocity(car, BUMP_SPEED_MPS / travel);
     return true;
   };
 
@@ -432,7 +437,7 @@ export function createDriveMode(
     setReal(real) {
       if (real) input.real = real;
       else delete input.real;
-      if (hint) hint.textContent = real ? HINT.real : HINT.arcade;
+      if (hint) showControls(hint, !real);
     },
     setArcade(on) {
       if (on === (hop !== null)) return;
@@ -468,6 +473,15 @@ export function createDriveMode(
       const beyond = collision.beyondBrokenRail(x, z);
       const deck = beyond ? null : bridgeHeightAt(x, z);
       let targetY = deck ?? supportAt(x, z);
+      const bump = bumps.ride;
+      if (deck === null && bump.contact && !hop?.airborne) {
+        if (bump.indexed) {
+          const half = (input.real?.wheelbase ?? PLAIN_WHEELBASE_M) / 2;
+          const dx = Math.sin(car.yaw) * half,
+            dz = Math.cos(car.yaw) * half;
+          targetY = (supportAt(x - dx, z - dz) + supportAt(x + dx, z + dz)) / 2;
+        } else targetY += bump.lift;
+      }
       if (floatOn) {
         const ride = rideHeight(targetY, floatOn(x, z));
         const travel = travelSpeed(car);
@@ -481,11 +495,14 @@ export function createDriveMode(
         y = Math.max(targetY, y - fallMps * step);
         if (y <= targetY) fallMps = 0;
       } else y = hop ? hop.step(step, targetY, y, rolling, travelSpeed(car)) : rolling;
+      if (deck !== null || bump.contact || hop?.airborne || floatOn || fallMps > 0) tilt.reset();
+      else tilt.update(x, z, car.yaw, input.real?.wheelbase ?? PLAIN_WHEELBASE_M, step);
       hud?.update(x, z, car.yaw);
       stuckHud?.show(ride.stuck);
     },
+    chase,
     applyCamera(camera, dt) {
-      chase.apply(camera, dt, x, y, z, car.yaw, slipAngle(car) * car.slide);
+      chase.apply(camera, dt, x, y, z, car.yaw, slipAngle(car) * car.slide, car.speed);
       const nudge = shake.step(dt);
       camera.rotation.x -= nudge.pitch;
       camera.rotation.y += nudge.yaw;
@@ -502,6 +519,9 @@ export function createDriveMode(
     },
     pose: () => ({ x, y, z, yaw: car.yaw, speed: car.speed }),
     motion() {
+      motion.roadPitch = hop?.airborne ? 0 : bumps.ride.pitch + tilt.pitch;
+      motion.roadRoll = tilt.roll;
+      motion.forward = car.speed;
       motion.travel = travelSpeed(car);
       motion.slipAngle = slipAngle(car);
       motion.slide = car.slide;
@@ -519,6 +539,8 @@ export function createDriveMode(
       ride.reset();
       stuckHud?.show(null);
       car.yaw = nextYaw;
+      bumps.reset();
+      tilt.reset();
       arm.reset();
       hop?.reset();
       onBump = false;

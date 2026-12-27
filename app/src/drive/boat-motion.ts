@@ -71,6 +71,13 @@ function deeper(
   return null;
 }
 
+/** Accumulated time with the blades in the water, also across the start of a reverse stroke. */
+function pullSeconds(phase: number): number {
+  const cycles = Math.floor(phase / STROKE_S);
+  const part = Math.min(PULL_TO_S, phase - cycles * STROKE_S);
+  return cycles * (PULL_TO_S - PULL_FROM_S) + Math.max(0, part - PULL_FROM_S);
+}
+
 /** One step. `row` −1…1 pulls forward or backs, `turn` −1…1 (+ = right). */
 export function stepBoat(
   boat: BoatState,
@@ -79,20 +86,21 @@ export function stepBoat(
   dt: number,
   depth: (x: number, z: number) => number,
 ): void {
-  const way = Math.sign(row);
+  const end = boat.stroke + (row < 0 ? -dt : dt);
+  const powerS = Math.abs(pullSeconds(end) - pullSeconds(boat.stroke));
   if (row !== 0 || turn !== 0) {
-    boat.stroke = (boat.stroke + (way < 0 ? -dt : dt) + STROKE_S) % STROKE_S;
-  } else if (boat.stroke > 0.05) {
-    // The oars finish the stroke and rest at the catch.
-    boat.stroke = (boat.stroke + dt) % STROKE_S;
-    if (boat.stroke < dt * 2) boat.stroke = 0;
+    boat.stroke = end - Math.floor(end / STROKE_S) * STROKE_S;
+  } else if (boat.stroke > 0) {
+    boat.stroke = end >= STROKE_S ? 0 : end;
   }
-  const pulling = boat.stroke >= PULL_FROM_S && boat.stroke < PULL_TO_S;
-  if (pulling) boat.speed += way * PULL_MPS2 * dt;
-  boat.speed *= Math.exp(-DRAG_PER_S * dt);
+  const decay = Math.exp(-DRAG_PER_S * dt * 0.5);
+  const previous = boat.speed;
+  boat.speed = (previous * decay + row * PULL_MPS2 * powerS) * decay;
+  const distance = (previous + boat.speed) * dt * 0.5;
   const yaw = boat.yaw - turn * TURN_RAD_PER_S * dt;
-  const x = boat.x - Math.sin(yaw) * boat.speed * dt;
-  const z = boat.z - Math.cos(yaw) * boat.speed * dt;
+  const heading = (boat.yaw + yaw) * 0.5;
+  const x = boat.x - Math.sin(heading) * distance;
+  const z = boat.z - Math.cos(heading) * distance;
   const now = underHull(boat.x, boat.z, boat.yaw, depth);
   const next = underHull(x, z, yaw, depth);
   // Aground already: what brings it to deeper water is allowed.

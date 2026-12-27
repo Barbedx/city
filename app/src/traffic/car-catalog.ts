@@ -2,6 +2,7 @@
 // public/assets/cars. No Babylon or DOM imports: manifest parsing, traffic/bus assignment,
 // parked-car model choice and fleet choices are unit-testable without a scene.
 import { CAR_KINDS, type CarKind } from './car-model';
+import { bodyDropM } from './car-parts';
 import type { WheelSpec } from './car-wheels';
 
 /** `hero`: the player's own car; never in traffic or at the kerb. */
@@ -141,7 +142,7 @@ export function parseCarManifest(value: unknown): CarModelSpec[] | null {
       ...(positiveNumber(r.weight) ? { weight: Math.round(r.weight) } : {}),
       length,
       width,
-      height,
+      height: height - (wheels ? bodyDropM(id) : 0),
       triangles,
       bytes,
       sha256,
@@ -184,6 +185,23 @@ export function assignTrafficModels(
   for (let slot = 0; slot < Math.min(BUS_TRAFFIC_SLOTS, mainIndices.length); slot++) {
     const bus = buses[slot % buses.length]!;
     models[mainIndices[slot]!] = bus.id;
+  }
+  return models;
+}
+
+/** One marked patrol per group of moving cars. Keep the two bus routes and the parked pool intact. */
+export function movingFleet(kinds: readonly string[], specs: readonly CarModelSpec[]): string[] {
+  const models = assignTrafficModels(kinds, specs);
+  const patrols = specs.filter(spec => spec.role === 'police');
+  if (!patrols.length) return models;
+  const groupSize = 20;
+  for (let first = 0, patrol = 0; first < models.length; first += groupSize) {
+    // Start near the front of the active set so the smallest traffic preset gets a patrol too.
+    for (let i = first + 4; i < Math.min(first + groupSize, models.length); i++) {
+      if (findCarSpec(specs, models[i]!)?.role !== 'car') continue;
+      models[i] = patrols[patrol++ % patrols.length]!.id;
+      break;
+    }
   }
   return models;
 }

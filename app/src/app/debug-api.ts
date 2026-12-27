@@ -59,7 +59,7 @@ function cityState(s: Session): ReturnType<NonNullable<BellDebug['city']>> {
     waterTriangles: s.water?.triangleCount() ?? 0,
     trafficCars: s.traffic?.count() ?? null,
     traffic: (s.traffic?.snapshot() ?? []).map(
-      ({ index, x, y, z, yaw, kind, paint, model, active }) => ({
+      ({ index, x, y, z, yaw, kind, paint, model, active, speed }) => ({
         index,
         x,
         y,
@@ -69,6 +69,7 @@ function cityState(s: Session): ReturnType<NonNullable<BellDebug['city']>> {
         paint,
         ...(model ? { model } : {}),
         active,
+        speed,
       }),
     ),
     parkedCars: s.parkedCars && {

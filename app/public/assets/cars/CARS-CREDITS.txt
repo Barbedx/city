@@ -1,6 +1,6 @@
 Okhtyrka licensed car models — public/assets/cars
 ================================================
-All models are adapted from originals licensed under Creative Commons Attribution 4.0
+The nine licensed models are adapted from originals licensed under Creative Commons Attribution 4.0
 International (CC BY 4.0), https://creativecommons.org/licenses/by/4.0/.
 The original files were downloaded on 2026-12-18 from the sources below (no files from
 unlicensed reference projects were copied); the SHA-256 of each file is listed with its source.
@@ -99,9 +99,12 @@ are the CC BY 4.0 3D-model release of the same Sketchfab uploads.
 
 Modern cars (original models of the game)
 -----------------------------------------
-Modelled in code by app/tools/cars/modern from published dimensions and the look of the real
+Volodymyr Lyshenko, CC BY-NC 4.0 (https://creativecommons.org/licenses/by-nc/4.0/).
+Sources: https://github.com/vovche/cars/tree/e413671b4783d1662894ce2120f98a1154cd2216/models
+Originally modelled by app/tools/cars/modern from published dimensions and the look of the real
 cars; no outside model, scan or picture is used.
 Volkswagen Jetta 2017 US (jetta.glb): the player's own car, plate «ВМ 6114 ЕО» (the owner's wish)
+  City adaptation: moved the front plate 8 mm forward to clear the grille on all three levels.
   Body and trim reference: Volkswagen of America 2017 Jetta order guide and retail brochure.
   https://di-uploads-pod16.s3.us-east-1.amazonaws.com/emichvw/uploads/2018/09/2017_VW_Jetta_order_guide.pdf
 Hyundai Inster (inster.glb)

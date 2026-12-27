@@ -64,11 +64,44 @@ function* geometry(meshes: readonly AbstractMesh[]): Generator<SurfaceGeometry> 
   }
 }
 
+// All the wheel, foot and light probes in a neighbourhood usually see the same
+// few tiles. Cache their identities only. Every probe still tests the exact triangles.
+const PROBE_CELL_M = 128;
+const CACHE_SLOTS = 256;
+/** Offset neighbouring columns so probes along a row or column spread across the cache. */
+const COLUMN_STRIDE = 17;
+
 export function createSurfaceIndex(): SurfaceIndex {
   const tiles = new Map<string, PreparedSurface>();
+  const cells: { x: number; z: number; tiles: PreparedSurface[] }[] = [];
+  function candidates(x: number, z: number) {
+    const ix = Math.floor(x / PROBE_CELL_M),
+      iz = Math.floor(z / PROBE_CELL_M);
+    const slot = (ix * COLUMN_STRIDE + iz) & (CACHE_SLOTS - 1);
+    const cached = cells[slot];
+    if (cached && cached.x === ix && cached.z === iz) return cached.tiles;
+    const left = ix * PROBE_CELL_M,
+      top = iz * PROBE_CELL_M;
+    const here = cached?.tiles ?? [];
+    here.length = 0;
+    for (const tile of tiles.values()) {
+      const b = tile.bounds;
+      if (
+        b.maxX < left ||
+        b.maxZ < top ||
+        b.minX > left + PROBE_CELL_M ||
+        b.minZ > top + PROBE_CELL_M
+      )
+        continue;
+      here.push(tile);
+    }
+    cells[slot] = { x: ix, z: iz, tiles: here };
+    return here;
+  }
   let overlay: ((x: number, z: number) => number | null) | null = null;
   let under: ((x: number, z: number, ground: number) => number) | null = null;
   function install(id: string, tile: PreparedSurface | null) {
+    cells.length = 0;
     if (tile) tiles.set(id, tile);
     else tiles.delete(id);
     return tile ? { ...tile.bounds } : null;
@@ -90,12 +123,12 @@ export function createSurfaceIndex(): SurfaceIndex {
     addTile: (id, meshes) => stageTile(id, meshes)(),
     removeTile(id) {
       const old = tiles.get(id);
-      tiles.delete(id);
+      if (tiles.delete(id)) cells.length = 0;
       return old ? { ...old.bounds } : null;
     },
     heightAt(x, z) {
       let best: number | null = overlay?.(x, z) ?? null;
-      for (const tile of tiles.values()) {
+      for (const tile of candidates(x, z)) {
         const y = surfaceHeightAt(tile, x, z);
         if (y !== null && (best === null || y > best)) best = y;
       }
@@ -105,7 +138,7 @@ export function createSurfaceIndex(): SurfaceIndex {
     },
     kindAt(x, z) {
       let best: { y: number; kind: SurfaceKind } | null = null;
-      for (const tile of tiles.values()) {
+      for (const tile of candidates(x, z)) {
         const top = surfaceTopAt(tile, x, z);
         if (top && (!best || top.y > best.y)) best = top;
       }
@@ -117,6 +150,9 @@ export function createSurfaceIndex(): SurfaceIndex {
     setUnder(next) {
       under = next;
     },
-    clear: () => tiles.clear(),
+    clear() {
+      cells.length = 0;
+      tiles.clear();
+    },
   };
 }

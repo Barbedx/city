@@ -94,9 +94,33 @@ describe('M3: parked-car and speed-bump colliders follow the near tiles', () => 
     expect(car.pose().z).toBeLessThan(-61);
     const open = run(() => false, 8);
     const bump = run(() => true, 8);
-    // the bump caps the speed to 6 m/s only where it is drawn
+    // The parked car still blocks the route to the bump on a near tile.
     expect(open.car.pose().z).toBeLessThan(-61);
     expect(bump.car.pose().z).toBeGreaterThan(-61);
+  });
+
+  test('axle hits slow a fast car progressively and only on a loaded road', () => {
+    function cross(near: boolean) {
+      const hits: number[] = [];
+      const car = createDriveMode(
+        sceneFor(),
+        { ...surface(), cars: [] },
+        undefined,
+        undefined,
+        null,
+        { hud: false, onBump: speed => hits.push(speed) },
+      );
+      car.setNearProbe(() => near);
+      car.setActive(true);
+      for (let i = 0; i < 300 && car.pose().z > -65; i++) car.update(1 / 60, 1, 0, true);
+      return { hits, speed: car.pose().speed };
+    }
+    const near = cross(true);
+    const far = cross(false);
+    expect(near.hits).toHaveLength(2);
+    expect(far.hits).toHaveLength(0);
+    expect(near.speed).toBeLessThan(far.speed);
+    expect(near.speed).toBeGreaterThan(near.hits[0]! * 0.8);
   });
 
   test('the probe is live: unloading the tile removes the collider', () => {

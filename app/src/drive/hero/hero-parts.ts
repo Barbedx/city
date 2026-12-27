@@ -190,6 +190,21 @@ export function addHeroParts(builder: HeroBuilder, surface: HeroSurface): void {
     [c[0] - 0.05, belt[1] + 0.05, zM + 0.04],
   );
 
+  // Rocker moulding follows the sill between the arch cutouts.
+  const start = surface.aOfZ(spec.archZ[0] + spec.archRadius + 0.035);
+  const end = surface.aOfZ(spec.archZ[1] - spec.archRadius - 0.035);
+  sweep(builder, surface, Slot.gloss, start, end, KEY.sill, (p, o) => {
+    const at = (d: number, dy: number): V3 => [p[0] + o[0] * d, p[1] + dy, p[2] + o[2] * d];
+    return [at(-0.018, 0.046), at(0.023, 0.026), at(0.038, -0.012), at(-0.014, -0.027)];
+  });
+  const brake = surface.point(surface.aOfZ(spec.rearBaseZ - 0.086), KEY.roof);
+  box(
+    builder,
+    Slot.tail,
+    [0, brake[1] - 0.014, brake[2] - 0.05],
+    [0.195, brake[1] + 0.005, brake[2] + 0.012],
+  );
+
   // Twin exhaust tips each side, in the diffuser.
   const tipZ = spec.tailZ - spec.tailRake[KEY.sill]! * 0.5;
   for (const side of [1, -1]) {

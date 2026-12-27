@@ -1,5 +1,6 @@
 // The part of a detention in the town: handcuffs, the walk to the police car, the ride to the
 // station and the walk in. The player, the officer and the car are moved; the camera watches.
+import { followShare } from '../game/motion';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import type { Phase } from '../police/detention';
 import { stationDoor } from '../site/police/site';
@@ -176,7 +177,7 @@ export function createCustodyScene(
         const pose = parkCar(driven);
         // The town streams in round the player, who rides along.
         put(pose.x, pose.z, pose.yaw);
-        const share = Math.min(1, dt * CAMERA_TURN_PER_S);
+        const share = followShare(CAMERA_TURN_PER_S, dt);
         behind = behind === null ? pose.yaw : behind + turnBy(behind, pose.yaw) * share;
         watch(pose, behind, 9, 0, 4);
         if (driven < end) return false;

@@ -1,5 +1,5 @@
-// Nearest named street lookup over drive.json's street polylines, shared by the drive minimap
-// and the top-left place name. Grid buckets keep the query local without a vector road index.
+// Nearest named street lookup over drive.json's street polylines, shared by replays and the
+// place name. Grid buckets keep the query local without a vector road index.
 
 export interface StreetLocator {
   nearest(x: number, z: number): string | null;
@@ -52,30 +52,27 @@ export function createStreetLocator(surface: StreetSource): StreetLocator {
     nearest(x, z) {
       const ix = Math.floor(x / STREET_CELL);
       const iz = Math.floor(z / STREET_CELL);
-      let best: { name: string; distance: number } | null = null;
-      for (let dx = -1; dx <= 1; dx++) {
-        for (let dz = -1; dz <= 1; dz++) {
-          const bucket = buckets.get(bucketKey(ix + dx, iz + dz));
-          if (!bucket) continue;
-          for (const index of bucket) {
-            const s = segments[index]!;
-            const ex = s.bx - s.ax;
-            const ez = s.bz - s.az;
-            const lengthSq = ex * ex + ez * ez;
-            const t = Math.min(
-              Math.max(((x - s.ax) * ex + (z - s.az) * ez) / Math.max(lengthSq, 1e-6), 0),
-              1,
-            );
-            const distance = Math.hypot(x - (s.ax + ex * t), z - (s.az + ez * t));
-            if (!best || distance < best.distance) best = { name: s.name, distance };
-          }
+      // Each segment was indexed with the full keep radius on every side. Neighbouring
+      // buckets only add duplicate segments or ones too far away to affect this result.
+      const bucket = buckets.get(bucketKey(ix, iz));
+      if (!bucket) return null;
+      let best: string | null = null;
+      let bestSq = Infinity;
+      for (const index of bucket) {
+        const s = segments[index]!;
+        const ex = s.bx - s.ax;
+        const ez = s.bz - s.az;
+        const lengthSq = ex * ex + ez * ez;
+        const t = Math.min(Math.max(((x - s.ax) * ex + (z - s.az) * ez) / lengthSq, 0), 1);
+        const distanceSq = (x - (s.ax + ex * t)) ** 2 + (z - (s.az + ez * t)) ** 2;
+        // At a shared endpoint keep the current street until the player leaves it.
+        if (distanceSq < bestSq || (distanceSq === bestSq && s.name === streetName)) {
+          bestSq = distanceSq;
+          best = s.name;
         }
       }
-      if (!best) return null;
-      if (best.distance <= STREET_NEAR) return (streetName = best.name);
-      if (streetName !== null && best.name === streetName && best.distance <= STREET_KEEP) {
-        return streetName;
-      }
+      if (bestSq <= STREET_NEAR ** 2) return (streetName = best);
+      if (streetName === best && bestSq <= STREET_KEEP ** 2) return streetName;
       return null;
     },
   };

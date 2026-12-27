@@ -188,6 +188,35 @@ for (const screen of SCREENS) {
     await page.locator('#bell-map-toggle').click();
     await page.locator('#bell-map-search').waitFor();
     await expectClean(page, `${name}-map`, []);
+
+    const search = page.locator('#bell-map-search');
+    const station = 'Вокзал Охтирка';
+    const guide = page.locator('.bell-waypoint');
+    const position = () => page.evaluate(() => window.__bell!.player.get());
+    const before = await position();
+    await search.fill(station);
+    await page.locator('.bell-map__item-main').click();
+    await page.getByRole('button', { name: 'Поставити мітку' }).click();
+    await guide.waitFor();
+    expect(await guide.textContent()).toContain(station);
+    expect(await guide.locator('b').textContent()).toContain('км');
+    const after = await position();
+    expect(Math.hypot(after.x - before.x, after.z - before.z)).toBeLessThan(1);
+    await expectClean(page, `${name}-waypoint`, ['bell-waypoint']);
+
+    await page.locator('#bell-map-toggle').click();
+    await search.fill('---');
+    expect(await page.locator('.bell-map__selection').isVisible()).toBe(false);
+    expect(await page.locator('.bell-map__clear-pin').textContent()).toContain(station);
+    // The map is centred on the station. Pick a different point to replace it.
+    await page.locator('.bell-map__canvas').click({ position: { x: 80, y: 145 } });
+    await page.getByRole('button', { name: 'Замінити мітку' }).click();
+    await page.waitForFunction(() =>
+      document.querySelector('.bell-waypoint span')?.textContent?.includes(','),
+    );
+    await page.locator('#bell-map-toggle').click();
+    await page.getByRole('button', { name: 'Зняти мітку' }).click();
+    await guide.waitFor({ state: 'hidden' });
     await page.keyboard.press('Escape');
     expect(await page.locator('#bell-map-search').isVisible()).toBe(false);
     expect(await page.locator('#bell-dashboard').isVisible()).toBe(false);
@@ -251,4 +280,28 @@ test('Escape: the editor first, then the dashboard; a lost mouse lock opens it a
   await game.keyboard.press('Escape');
   await game.locator('#bell-dashboard').waitFor({ state: 'hidden' });
   await game.context().close();
+});
+
+test('car orbit, portrait: a right-thumb swipe circles the stationary car', async () => {
+  const page = await open(SCREENS[1], { mode: 'drive', query: 'quality=high&radius=60&minimal=0' });
+  const view = (name: string) => page.getByRole('button', { name: 'Вид: ' + name, exact: true });
+  await view('ззаду').tap();
+  const centre = await page.evaluate(() => window.__bell!.drive!.pose().x);
+  await page.waitForFunction(x => window.__bell!.camera.get().x < x - 5, centre);
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Input.dispatchTouchEvent', {
+    type: 'touchStart',
+    touchPoints: [{ x: 325, y: 430 }],
+  });
+  await cdp.send('Input.dispatchTouchEvent', {
+    type: 'touchMove',
+    touchPoints: [{ x: 150, y: 430 }],
+  });
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await page.waitForFunction(x => window.__bell!.camera.get().x > x + 1, centre);
+  await expectClean(page, 'portrait-orbit', ['bell-touch-pad']);
+  expect(await page.evaluate(() => window.__bell!.drive!.pose().x)).toBeCloseTo(centre);
+  await view('орб').tap();
+  await view('далі').tap();
+  expect(await view('ззаду').isVisible()).toBe(true);
 });

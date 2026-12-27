@@ -45,8 +45,8 @@ describe('packing a car', () => {
   test('puts the levels one behind the other', () => {
     const { levels, vertices, indices } = pack(model(['body', 'glass', 'trim']), model(['body']));
     expect(levels).toEqual([
-      { first: 0, count: 9, solid: 9 },
-      { first: 9, count: 3, solid: 3 },
+      { first: 0, count: 9, solid: 6, interior: false },
+      { first: 9, count: 3, solid: 3, interior: false },
     ]);
     expect(vertices.byteLength).toBe(12 * CAR_VERTEX_BYTES);
     expect([...indices.slice(9)]).toEqual([9, 10, 11]);
@@ -54,7 +54,7 @@ describe('packing a car', () => {
 
   test('draws the windows of a model with an inside last', () => {
     const { levels, indices } = pack(model(['glass', 'body', 'interior']));
-    expect(levels[0]).toEqual({ first: 0, count: 9, solid: 6 });
+    expect(levels[0]).toEqual({ first: 0, count: 9, solid: 6, interior: true });
     expect([...indices.slice(6)]).toEqual([0, 1, 2]);
   });
 

@@ -5,7 +5,7 @@ import type { Scene } from '@babylonjs/core/scene';
 import { MIN_IMPACT_SPEED_MPS, type ImpactPoint, type MovingBody } from '../drive/impact-geometry';
 import type { SurfaceHeightSource } from '../drive/surface-index';
 import { createCarBatch, type CarBatch, type CarInstance } from './car-batch';
-import { assignTrafficModels, type CarModelSpec } from './car-catalog';
+import { movingFleet, type CarModelSpec } from './car-catalog';
 import { loadCarLibrary, type CarLibrary, type CarLibraryDeps } from './car-library';
 import { CAR_DIMENSIONS, CAR_KINDS, trafficPaintIndex, type CarKind } from './car-model';
 import type { RoadBody } from './traffic-bodies';
@@ -50,6 +50,7 @@ export interface TrafficCarInfo {
 
 /** A car's footprint over the last step; `index` names it for `crash` and `take`. */
 export interface TrafficBody extends MovingBody {
+  model?: string;
   index?: number;
 }
 
@@ -80,6 +81,8 @@ export interface Traffic {
 
 /** The rendered traffic layer: lists the cars around a point, and lets them be crashed. */
 export interface CityTraffic extends Traffic {
+  /** Bring a passenger's car to a stop and hold it until they get out. */
+  setPassengerStop(index: number, stopping: boolean): void;
   /** Rendered cars near (x, z), stopped ones too; the body is reused by the next call. */
   forEachNearbyCar(x: number, z: number, radius: number, visit: (body: TrafficBody) => void): void;
   /** The car leaves its lane, slides with this velocity (m/s) and yaw rate (rad/s), stays dented. */
@@ -208,7 +211,7 @@ export function createTraffic(
   const buildBatches = (library: CarLibrary): void => {
     // The buses are among the cars that drive at every quality; their routes keep to main streets.
     const kinds = cars.map((_, index) => (index < TRAFFIC_LIMIT.low ? 'primary' : 'residential'));
-    const assigned = assignTrafficModels(kinds, library.specs);
+    const assigned = movingFleet(kinds, library.specs);
     for (const id of new Set(assigned)) {
       const spec = library.spec(id);
       if (!spec) continue;
@@ -241,6 +244,9 @@ export function createTraffic(
     },
   );
 
+  const paintFor = (index: number): number =>
+    specOf[index]?.role === 'police' ? 0 : trafficPaintIndex(cars[index]!.color, index);
+
   const infoFor = (index: number): TrafficCarInfo | null => {
     const car = cars[index];
     if (!car || car.absent) return null;
@@ -253,7 +259,7 @@ export function createTraffic(
       yaw: car.yaw,
       kind: spec?.kind ?? kindOf(car.color),
       model: spec?.id ?? '',
-      paint: trafficPaintIndex(car.color, index),
+      paint: paintFor(index),
       dist: 0,
       active: car.active,
       speed: car.currentSpeed,
@@ -276,7 +282,7 @@ export function createTraffic(
     drawn.damage = car.damage;
     drawn.dentX = car.dentX;
     drawn.dentZ = car.dentZ;
-    drawn.paint = trafficPaintIndex(car.color, index);
+    drawn.paint = paintFor(index);
     drawn.seed = index;
     batch.add(drawn);
   };
@@ -293,6 +299,10 @@ export function createTraffic(
   };
 
   return {
+    setPassengerStop(index, stopping) {
+      const car = cars[index];
+      if (car && !car.route.bus) car.stopForPassenger = stopping;
+    },
     setObstacles: path.setObstacles,
     panic: path.panic,
     setCarLimit: path.setLimit,
@@ -341,6 +351,7 @@ export function createTraffic(
         if (Math.abs(car.x - x) > radius || Math.abs(car.z - z) > radius) continue;
         copyPose(car, nearby.to);
         copyPose(sweeps[i]!.from, nearby.from);
+        nearby.model = spec.id;
         nearby.length = spec.length;
         nearby.width = spec.width;
         nearby.height = spec.height;

@@ -699,6 +699,7 @@ export function createPedestrianSim(
   return {
     update(dt, viewerX, viewerZ, viewerYaw, vehicles, stoppedCar = null): void {
       playerCar = stoppedCar;
+      const crossingTraffic = stoppedCar ? [...(vehicles ?? []), stoppedCar] : vehicles;
       if (disposed) return;
       const step = Math.min(0.1, Math.max(0, Number.isFinite(dt) ? dt : 0));
       if (step > 0) viewer.speed = Math.hypot(viewerX - viewer.x, viewerZ - viewer.z) / step;
@@ -734,7 +735,7 @@ export function createPedestrianSim(
           stepDeed(ped, step, groundDeeds);
           if (!ped.deed) leaveLane(ped);
         } else if (step > 0 && !standUp(ped, step, stoppedCar)) {
-          if (!(ped.hurryS <= 0 && crossings?.step(ped, step, vehicles))) {
+          if (!(ped.hurryS <= 0 && crossings?.step(ped, step, crossingTraffic))) {
             stepMood(ped, peds.get(ped.mood.partner), step, viewer, vehicles);
             walkAround(ped, step, stoppedCar);
           }

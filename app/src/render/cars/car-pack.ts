@@ -1,12 +1,13 @@
 // Turns the levels of a car model into the bytes the GPU reads and measures what the shaders must
 // know about it: wheels, windows, lamps. Pure, runs in the worker.
-import { PART_CLASS, WHEEL_KIND } from '../../traffic/car-parts';
+import { PART_CLASS, splitCarGlass, WHEEL_KIND } from '../../traffic/car-parts';
 import type { CarGeometryData } from '../../traffic/car-wheels';
 import {
   CAR_VERTEX_BYTES,
   classOfByte,
   MODEL_TEXEL,
   PLACE_STEPS,
+  PLAIN_TINT,
   ROW_FLOATS,
   WHEEL_CODE,
   WHEEL_SHIFT,
@@ -16,8 +17,10 @@ import {
 export interface CarLevel {
   first: number;
   count: number;
-  /** The windows lie behind this many indices; equal to `count` when they are not see-through. */
+  /** The windows lie behind this many indices. */
   solid: number;
+  /** The model has geometry behind its glass. */
+  interior?: boolean;
 }
 
 export interface PackedCar {
@@ -82,21 +85,6 @@ function wheelCode(wheels: ArrayLike<number> | null, vertex: number): number {
   const right = wheels![vertex * 4]! > 0;
   if (kind === WHEEL_KIND.front) return right ? WHEEL_CODE.frontRight : WHEEL_CODE.frontLeft;
   return right ? WHEEL_CODE.rearRight : WHEEL_CODE.rearLeft;
-}
-
-/** Windows last, so that they can be drawn on their own; returns how many indices come before. */
-function sortGlass(indices: ArrayLike<number>, isGlass: (vertex: number) => boolean) {
-  const sorted = new Uint32Array(indices.length);
-  let at = 0;
-  let solid = 0;
-  for (const glass of [false, true]) {
-    for (let i = 0; i < indices.length; i += 3) {
-      if (isGlass(indices[i]!) !== glass) continue;
-      for (let k = 0; k < 3; k++) sorted[at++] = indices[i + k]!;
-    }
-    if (!glass) solid = at;
-  }
-  return { sorted, solid };
 }
 
 interface Measures {
@@ -193,24 +181,29 @@ export function packCar(levels: readonly CarGeometryData[], options: PackOptions
   let first = 0;
   for (const level of levels) {
     const { positions, normals, uvs, colours, wheels } = level;
-    const { plates } = measure(level, options.size);
+    const { plates } = level === levels[0] ? measures : measure(level, options.size);
     const count = positions.length / 3;
-    let open = false;
+    let interior = false;
     for (let v = 0; v < count; v++) {
       const part = classOfByte(colours[v * 4 + 3]!);
-      if (part === PART_CLASS.interior) open = true;
+      if (part === PART_CLASS.interior) interior = true;
       const [x, y, z] = [positions[v * 3]!, positions[v * 3 + 1]!, positions[v * 3 + 2]!];
       const at = ((base + v) * CAR_VERTEX_BYTES) / 2;
       shorts[at] = Math.round(x * PLACE_STEPS);
       shorts[at + 1] = Math.round(y * PLACE_STEPS);
       shorts[at + 2] = Math.round(z * PLACE_STEPS);
       const wheel = wheelCode(wheels, v);
-      shorts[at + 3] = part | (wheel << WHEEL_SHIFT);
+      const plain = uvs && uvs[v * 2]! <= -1 && uvs[v * 2 + 1]! <= -1;
+      shorts[at + 3] = part | (wheel << WHEEL_SHIFT) | (plain ? PLAIN_TINT : 0);
       const normal = octahedral(normals[v * 3]!, normals[v * 3 + 1]!, normals[v * 3 + 2]!);
       shorts[at + 4] = Math.round(normal[0] * 32767);
       shorts[at + 5] = Math.round(normal[1] * 32767);
       let u = uvs ? uvs[v * 2]! : 0;
       let w = uvs ? uvs[v * 2 + 1]! : 0;
+      if (plain) {
+        u = -1 - u;
+        w = -1 - w;
+      }
       if (part === PART_CLASS.plate) {
         // Plates have a picture of their own, laid over them as the reader sees them.
         const { min, max } = plates[z > 0 ? 1 : 0];
@@ -227,11 +220,9 @@ export function packCar(levels: readonly CarGeometryData[], options: PackOptions
       vertices.set(rgb, bytes);
       vertices[bytes + 3] = Math.round(Math.min(1, shade) * 255);
     }
-    const isGlass = (v: number): boolean =>
-      open && classOfByte(colours[v * 4 + 3]!) === PART_CLASS.glass;
-    const { sorted, solid } = sortGlass(level.indices, isGlass);
+    const { sorted, solid } = splitCarGlass(level.indices, colours);
     for (let i = 0; i < sorted.length; i++) indices[first + i] = sorted[i]! + base;
-    out.push({ first, count: sorted.length, solid });
+    out.push({ first, count: sorted.length, solid, interior });
     base += count;
     first += sorted.length;
   }

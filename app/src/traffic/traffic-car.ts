@@ -76,6 +76,7 @@ export interface TrafficCar {
   blocker: number;
   /** The blocker is only let past at a junction, it does not stand in the way. */
   yielding: boolean;
+  stopForPassenger?: boolean;
   /** Body slot the driver squeezes past, and for how long, s. */
   passing: number;
   passingFor: number;
@@ -168,6 +169,7 @@ export function resetTrafficCar(car: TrafficCar): void {
   car.wait = 0;
   car.blocker = NO_BLOCKER;
   car.yielding = false;
+  car.stopForPassenger = false;
   car.passing = -1;
   car.passingFor = 0;
   car.damage = 0;

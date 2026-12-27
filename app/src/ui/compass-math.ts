@@ -5,6 +5,7 @@ export interface Screen {
   height: number;
   /** Vertical field of view, rad. */
   fov: number;
+  minimap?: Pick<DOMRect, 'left' | 'top' | 'bottom' | 'width'> | null;
 }
 
 /** A target in the camera's own axes, m: right of the view, above it, ahead of the lens. */
@@ -21,6 +22,8 @@ export interface Placed {
   edge: boolean;
   /** Where the arrow points, rad clockwise from up. */
   angle: number;
+  /** Reserve room for wider labels, px. */
+  halfWidth?: number;
 }
 
 /** The part of the screen markers may use; the HUD keeps the rest, px. */
@@ -77,12 +80,30 @@ export function spread<T extends Placed>(markers: readonly T[], screen: Screen):
     const onSide =
       marker.edge && (marker.x <= MARGIN.side + 1 || marker.x >= screen.width - MARGIN.side - 1);
     let { x, y } = marker;
+    const halfWidth = marker.halfWidth ?? GAP.x / 2;
+    const keepOnScreen = (left: number) => {
+      const map = screen.minimap;
+      const right =
+        map && map.width > 0 && y > map.top - GAP.y / 2 && y < map.bottom + GAP.y / 2
+          ? map.left - Math.max(MARGIN.side, halfWidth + 8)
+          : screen.width - halfWidth - 4;
+      return Math.max(halfWidth + 4, Math.min(right, left));
+    };
+    x = keepOnScreen(x);
     for (let step = 1; step <= markers.length * 2; step++) {
-      if (!done.some(o => Math.abs(o.x - x) < GAP.x && Math.abs(o.y - y) < GAP.y)) break;
+      if (
+        !done.some(
+          o =>
+            Math.abs(o.x - x) < halfWidth + (o.halfWidth ?? GAP.x / 2) && Math.abs(o.y - y) < GAP.y,
+        )
+      )
+        break;
       // Alternately further to one side and to the other.
       const far = Math.ceil(step / 2) * (step % 2 ? 1 : -1);
-      if (onSide) y = marker.y + far * GAP.y;
-      else if (marker.edge) x = marker.x + far * GAP.x;
+      if (onSide) {
+        y = marker.y + far * GAP.y;
+        x = keepOnScreen(marker.x);
+      } else if (marker.edge) x = keepOnScreen(marker.x + far * (halfWidth + GAP.x / 2));
       else y = marker.y - step * GAP.y;
     }
     done.push({ ...marker, x, y });

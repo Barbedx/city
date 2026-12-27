@@ -59,7 +59,12 @@ export function installControls(
     change();
     if (playerCamera.mode !== 'orbit') lookAhead();
   };
-  const toggleCamera = (): void => changeCamera(playerCamera.toggle);
+  const carCamera = () => (s.driveActive ? s.drive?.chase : undefined);
+  const toggleCamera = (): void => {
+    const chase = carCamera();
+    if (chase) chase.cycle();
+    else changeCamera(playerCamera.toggle);
+  };
   const setCamera = (mode: CameraChoice): void => {
     changeCamera(() => playerCamera.setMode(mode));
     s.touchControls.refreshCamera();
@@ -68,6 +73,10 @@ export function installControls(
   s.input = createPlayerInput(s.canvas, toggleCamera, {
     touch: touchMode,
     getCameraMode: () => playerCamera.shown,
+    carOrbit: () => {
+      const chase = carCamera();
+      return chase?.view === 'orbit' ? chase : undefined;
+    },
     // A driver or a rower in any camera keeps signed throttle and steering.
     getVehicle: () => steers(s),
     getPlayerYaw: () => s.current?.yaw ?? s.input.getLook().yaw,
@@ -96,7 +105,7 @@ export function installControls(
   const panels = createPanels(s, carRadio.closePanel);
   s.touchControls = createTouchControls({
     mode: touchMode,
-    getCameraMode: () => playerCamera.mode,
+    getCameraMode: () => carCamera()?.view ?? playerCamera.mode,
     onJump: () => s.input.pressJump(),
     onView: toggleCamera,
     onSprint: down => s.input.setSprinting(down),
@@ -109,7 +118,7 @@ export function installControls(
   });
   s.economy = createEconomy(s, storage);
   s.holiday = createHoliday(s, storage);
-  const driving = createDriving(s, { openMap: panels.openMap, onCar: carRadio.setCar });
+  const driving = createDriving(s, { onCar: carRadio.setCar });
   s.emotes = createEmotes(s);
   s.brawl = createBrawl(s);
   s.law = createLaw(s, () => driving);

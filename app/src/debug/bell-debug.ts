@@ -232,6 +232,7 @@ export interface BellDebug {
       paint: number;
       model?: string;
       active: boolean;
+      speed?: number;
     }[];
     /** Licensed parked-car layer: total placements and those inside the cull radius. */
     parkedCars?: { total: number; visible: number } | null;

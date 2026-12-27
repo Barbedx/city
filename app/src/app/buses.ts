@@ -1,8 +1,11 @@
-// Timetabled buses become physical vehicles near the player. The ridden bus stays active.
+// The buses in the running game. Their places come from the timetable, so only those near the
+// player are drawn and solid; the one the player is on is always there.
+import { busSupport, stopHeight, type BusSupport } from '../bus/ground';
 import { busLines, busTime, NETWORK } from '../bus/network';
 import { routeBusModel, SHAPES } from '../bus/seats';
 import type { BusState, Line } from '../bus/timetable';
 import type { BusStop } from '../bus/types';
+import { shelterInView } from '../drive/shelter-view';
 import { loadDriveData } from '../drive/drive-data';
 import { driveBusRoute } from '../bus/drive-route';
 import { createDriveMode, type DriveMode, type DriveSurface } from '../drive/drive';
@@ -25,15 +28,16 @@ const SHOW_M = 450;
 const KEEP_M = 520;
 /** Buses this near are solid, m. */
 const SOLID_M = 80;
+/** Only nearby shelters can block the view from the driving camera, m. */
+const SIGHT_RANGE_M = 35;
+/** Recheck fixed platforms after streaming ground, once per this many frames. */
+const STOP_INTERVAL_FRAMES = 8;
 const RUNTIME_ID = 700_000;
 
-export interface BusPose {
+export interface BusPose extends BusSupport {
   x: number;
-  y: number;
   z: number;
   yaw: number;
-  /** Nose up, rad. */
-  pitch: number;
   state: BusState;
   steer: number;
 }
@@ -111,33 +115,17 @@ export function createBuses(s: Session): Buses {
     if (moving) {
       const point = moving.motor.pose();
       const shape = SHAPES[line.route.kind];
-      const half = shape.length / 2 - 1.5;
-      const dx = Math.sin(point.yaw) * half,
-        dz = Math.cos(point.yaw) * half;
-      const rise = height(point.x - dx, point.z - dz) - height(point.x + dx, point.z + dz);
       return {
         ...point,
-        pitch: Math.atan2(rise, half * 2),
+        ...busSupport(point, shape, height),
         state: moving.route.state(),
         steer: frontWheelAngle(moving.motor.motion()),
       };
     }
     if (taken.has(keyOf(at))) return null;
     const state = line.state(bus, time);
-    const { x, z, yaw } = line.path.pose(state.s);
-    const half = SHAPES[line.route.kind].length / 2 - 1.5;
-    const front = line.path.at(state.s + half);
-    const back = line.path.at(state.s - half);
-    const rise = height(front.x, front.z) - height(back.x, back.z);
-    return {
-      x,
-      y: (height(front.x, front.z) + height(back.x, back.z)) / 2,
-      z,
-      yaw,
-      pitch: Math.atan2(rise, half * 2),
-      state,
-      steer: 0,
-    };
+    const point = line.path.pose(state.s);
+    return { ...point, ...busSupport(point, SHAPES[line.route.kind], height), state, steer: 0 };
   };
 
   /** The destination shows the way the bus goes now, so the model is remade at a terminal. */
@@ -170,10 +158,15 @@ export function createBuses(s: Session): Buses {
     if (solid.delete(id)) s.collision?.removeSolid(id);
   };
 
+  let stopFrame = 0;
   const showStops = (at: { x: number; z: number }): void => {
+    const refresh = ++stopFrame % STOP_INTERVAL_FRAMES;
+    let index = 0;
     for (const stop of NETWORK.stops) {
+      const probe = index++ % STOP_INTERVAL_FRAMES === refresh;
       const far = Math.hypot(stop.x - at.x, stop.z - at.z);
       let made = stops.get(stop.id);
+      const recheck = !made || probe;
       if (!made && far < SHOW_M) {
         const numbers = NETWORK.routes
           .filter(route => route.stops.some(entry => entry.stop === stop.id))
@@ -190,7 +183,14 @@ export function createBuses(s: Session): Buses {
         continue;
       }
       // The drawn ground arrives later than the sign.
-      if (made) made.root.position.y = height!(stop.x, stop.z) - 0.1;
+      if (made) {
+        if (recheck) made.root.position.y = stopHeight(stop, height!);
+        if (stop.shelter && !hidden) {
+          const eye = s.playerCamera.camera.position;
+          const blocked = s.driveActive && far < SIGHT_RANGE_M && shelterInView(stop, at, eye);
+          if (made.root.isEnabled() === blocked) made.root.setEnabled(!blocked);
+        }
+      }
     }
   };
 
@@ -302,8 +302,8 @@ export function createBuses(s: Session): Buses {
         const drawn = model(here);
         if (!ridden) {
           drawn.root.position.set(place.x, place.y, place.z);
-          drawn.root.rotation.set(place.pitch, place.yaw, 0);
-          drawn.set(place.state.doors, place.state.s, place.steer);
+          drawn.root.rotation.set(place.pitch, place.yaw, place.roll);
+          drawn.set(place.state.doors, place.state.s, place.twist, place.steer);
         }
         if (far < SOLID_M || ridden) {
           roadBodies.push({

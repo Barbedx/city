@@ -10,6 +10,7 @@ import { getGroundPbrTextures, type GroundPbrTextures } from '../render/city-gro
 import { refreshHeightfieldSurfaces } from '../render/heightfield-plugin';
 import type { Lighting } from '../render/lighting';
 import type { CityTime } from '../render/okh-art/city-time';
+import type { FeatureList } from '../render/pace/features';
 import type { Quality } from '../render/quality-levels';
 import { createStreetProbe, getWindowRoomAtlas, type StreetProbe } from '../render/street-probe';
 import { setWaterSsrMaskEnabled } from '../render/water-plugin';
@@ -76,7 +77,7 @@ const CITY_ENV_INTENSITY = { day: 0.52, dusk: 0.3, night: 0.14 };
 const PROBE_SETTLED_SPEED_MPS = 2;
 
 /** What the renderer of the pages does by itself. */
-const PAGES_NEED_NONE = ['post', 'probe', 'ground', 'atlas', 'shadows'];
+const PAGES_NEED_NONE = ['ssr', 'probe', 'ground', 'atlas', 'shadows'];
 
 export interface ZpLookOptions {
   scene: Scene;
@@ -86,6 +87,7 @@ export interface ZpLookOptions {
   quality: Quality;
   /** The town is drawn by render/city: nothing here has a mesh to work on. */
   pages?: boolean;
+  pageFeatures?: FeatureList;
   /** City hour (`?time=`), day when absent. */
   time?: CityTime;
   /** False where something else lights the street lamps (render/city/night). */
@@ -184,13 +186,14 @@ export function createZpLook(options: ZpLookOptions): ZpLook {
 
   const applyPostProcess = (): void => {
     if (features.postProcess) {
-      if (!postProcess) postProcess = createZpPostProcess(scene, scene.activeCamera, quality);
+      if (!postProcess)
+        postProcess = createZpPostProcess(scene, scene.activeCamera, quality, options.pageFeatures);
       else postProcess.setQuality(quality);
       postProcess.setWaterSsrEnabled(features.waterSsr);
       postProcess.attachCamera(scene.activeCamera);
       lastCamera = scene.activeCamera;
       // A pass created by a live quality change must start at the current hour.
-      lastNight = isWindowNight(scene);
+      lastNight = options.pages ? time !== 'day' : isWindowNight(scene);
       postProcess.setNight(lastNight);
     } else if (postProcess) {
       postProcess.setQuality('low');
@@ -295,7 +298,7 @@ export function createZpLook(options: ZpLookOptions): ZpLook {
     const camera = scene.activeCamera;
     const pos = camera?.globalPosition ?? camera?.position;
     if (!pos) return;
-    const night = isWindowNight(scene);
+    const night = options.pages ? time !== 'day' : isWindowNight(scene);
     if (postProcess) {
       if (camera !== lastCamera) {
         postProcess.attachCamera(camera);

@@ -21,6 +21,10 @@ const FARTHEST = 1 - 2 ** -20;
 
 const kind = (value: number): string => value.toFixed(3);
 
+/** Capacity of the local survey window passed to the far-land shader. */
+/** One cutout per tile in the 5 × 5 aerial survey window. */
+export const LAND_CUTOUT_LIMIT = 25;
+
 export const ATTRIBUTE = { corner: 0, normal: 1, covered: 2 } as const;
 
 export const LAND_VERTEX = `#version 300 es
@@ -76,6 +80,10 @@ in float vCrowns;
 in float vCovered;
 #endif
 out vec4 colour;
+#ifdef SURVEY_CUTOUTS
+uniform highp vec4 uLandCutouts[${LAND_CUTOUT_LIMIT}];
+uniform int uLandCutoutCount;
+#endif
 ${FRAME_GLSL}
 ${LIGHT_SAMPLERS_GLSL}
 ${SKY_GLSL}
@@ -103,6 +111,12 @@ vec3 villageLamps(vec2 p, vec2 dx, vec2 dy, float distance) {
 void main() {
   vec3 P = vPlace + uEye.xyz;
   vec2 dx = dFdx(P.xz), dy = dFdy(P.xz);
+#ifdef SURVEY_CUTOUTS
+  for (int i = 0; i < uLandCutoutCount; i++) {
+    vec4 bounds = uLandCutouts[i];
+    if (all(greaterThanEqual(P.xz, bounds.xy)) && all(lessThanEqual(P.xz, bounds.zw))) discard;
+  }
+#endif
   float distance = length(vPlace);
   float pixel = max(length(dx), length(dy));
   vec3 V = -vPlace / distance;

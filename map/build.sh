@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
 export CITY_ROOT=$(cd "$(dirname "$0")/.." && pwd)
+case ${1:-} in
+  poltava|sumy|survey|survey:*) exec "$CITY_ROOT/map/survey/build.sh" "$@" ;;
+esac
 BUILDER=${WORLD_BUILDER_ROOT:-$CITY_ROOT/../world-builder}
 if [[ -z ${WORLD_BUILDER_ROOT:-} && ! -x "$BUILDER/map/build.sh" ]]; then
   BUILDER="$CITY_ROOT/../../world-builder"

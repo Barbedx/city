@@ -47,7 +47,9 @@ void asphalt(inout Ground g, vec2 road, float halfWidth, float pixel, Edges e,
     float slow, vec4 wide, vec4 close, bool main) {
   // Blotches of 5 to 30 m, warmer where dust stays, bluer where rain washes.
   float fade = (wide.r - 0.5) * 0.42 + (slow - 0.5) * 0.26 + (close.r - 0.5) * 0.24;
-  g.tint *= (1.0 + fade) * mix(vec3(0.97, 1.0, 1.045), vec3(1.035, 1.0, 0.945), wide.b);
+  // Dense, recently laid tarmac on through streets, paler oxidised binder in alleys.
+  vec3 binder = main ? vec3(0.61, 0.68, 0.76) : vec3(0.74, 0.78, 0.84);
+  g.tint *= binder * (1.0 + fade) * mix(vec3(0.97, 1.0, 1.045), vec3(1.035, 1.0, 0.945), wide.b);
 
   if (halfWidth > 0.0) {
     float off = abs(road.y);
