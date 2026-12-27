@@ -44,7 +44,8 @@ import { createRides } from './rides';
 import { createBuses, type BusTarget } from './buses';
 import { createCarPassenger } from './car-passenger';
 import type { FleetCar } from '../drive/car-fleet';
-import { routeBusKind, routeBusModel } from '../bus/seats';
+import { busAxles, halfTrack, BUS_TYRE_WIDTH_M } from '../bus/ground';
+import { routeBusKind, routeBusModel, SHAPES } from '../bus/seats';
 import { attemptPatrol } from './patrol-entry';
 import { roadBoardingTarget } from './road-boarding-target';
 import { createSchoolTest } from './school-test';
@@ -95,15 +96,21 @@ export function drivenPose(car: DriveMode): ImpactPose {
 
 /** Real model dimensions of the driven car, the generic kind box without a licensed model. */
 export function drivenSize(s: Session): { length: number; width: number; height: number } {
-  const spec = s.carLibrary?.specs.find(known => known.id === s.drivenCar?.model);
-  const { length, width, height } = spec ?? carDimensions(s.drivenCar?.kind ?? 'sedan');
-  if (s.drivenCar?.model === CYBERTRUCK_MODEL) return { ...CYBERTRUCK_SIZE };
+  const model = s.drivenCar?.model;
+  if (model === CYBERTRUCK_MODEL) return { ...CYBERTRUCK_SIZE };
+  const spec = model ? s.carLibrary?.spec(model) : null;
+  const { length, width, height } = spec ?? carDimensions(s.drivenCar?.kind ?? 'sedan', model);
   return { length, width, height };
 }
 
 /** Shared with replays so skids follow the same physical wheels there. */
 export function rearTyre(s: Session, kind: DrivenCar['kind'], model?: string) {
   if (model === CYBERTRUCK_MODEL) return CYBERTRUCK_REAR_TYRE;
+  const bus = routeBusKind(model);
+  if (bus) {
+    const { length, width } = SHAPES[bus];
+    return { x: halfTrack(width), z: busAxles(length)[1], width: BUS_TYRE_WIDTH_M };
+  }
   const rear = model && s.carLibrary?.spec(model)?.wheels?.rear;
   const fallback = HERO_SPECS[kind];
   return rear || { x: fallback.trackHalf, z: fallback.archZ[1], width: fallback.tyreWidth };

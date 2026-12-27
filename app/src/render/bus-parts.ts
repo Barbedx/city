@@ -1,5 +1,6 @@
 // Boxes and discs of one colour, joined into a single mesh: what the buses and their stops are
 // made of. One shared material per scene; the colour is in the vertices.
+import { BUS_TYRE_WIDTH_M } from '../bus/ground';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { Matrix } from '@babylonjs/core/Maths/math.vector';
@@ -112,7 +113,7 @@ export function wheelMesh(scene: Scene, name: string, radius: number): Mesh {
   };
   const metal: Colour = [0.66, 0.69, 0.74];
   const parts = [
-    disc([0.06, 0.06, 0.07], radius * 2, 0.32),
+    disc([0.06, 0.06, 0.07], radius * 2, BUS_TYRE_WIDTH_M),
     disc(metal, radius * 1.22, 0.346),
     disc([0.29, 0.31, 0.34], radius * 1.03, 0.358),
     disc(metal, radius * 0.57, 0.373),

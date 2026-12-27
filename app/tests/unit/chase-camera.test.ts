@@ -156,3 +156,33 @@ test('the car stays inside the view when a wall forces the camera over its roof'
   const car = new Vector3(0, 0.8, 0).subtract(c).normalize();
   expect(Math.acos(Vector3.Dot(facing, car))).toBeLessThan(0.2);
 });
+
+test('the rear tyres of a full-size bus clear the bottom controls at rest and at speed', () => {
+  const position = new Vector3(),
+    target = new Vector3();
+  const fov = (70 * Math.PI) / 180;
+  const camera = {
+    position,
+    fov,
+    setTarget: (p: Vector3) => target.copyFrom(p),
+  } as unknown as TargetCamera;
+  for (const { length, height } of [
+    { length: 7.515, height: 2.52 },
+    { length: 10.5, height: 3.05 },
+    { length: 11.2, height: 3.25 },
+  ]) {
+    const chase = createChaseCamera(() => 0);
+    chase.fit({ length, height });
+    for (const view of ['close', 'wide'] as const) {
+      chase.restore({ view, orbit: 0, height: 1.55 });
+      for (const speed of [0, 23]) {
+        chase.reset();
+        chase.apply(camera, 1 / 60, 0, 0, 0, 0, 0, speed);
+        const down = Math.atan2(position.y - target.y, position.z - target.z);
+        const rear = Math.atan2(position.y, position.z - length / 2);
+        const bottom = 0.5 + (0.5 * Math.tan(rear - down)) / Math.tan(fov / 2);
+        expect(bottom).toBeLessThan(0.87);
+      }
+    }
+  }
+});

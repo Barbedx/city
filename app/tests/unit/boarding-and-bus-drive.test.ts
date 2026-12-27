@@ -1,6 +1,8 @@
 import { expect, test } from 'bun:test';
 import { NullEngine } from '@babylonjs/core/Engines/nullEngine';
 import { Scene } from '@babylonjs/core/scene';
+import { drivenSize, rearTyre } from '../../src/app/driving';
+import { busAxles, halfTrack } from '../../src/bus/ground';
 import type { Buses, BusTarget } from '../../src/app/buses';
 import { createCarPassenger } from '../../src/app/car-passenger';
 import { roadBoardingTarget } from '../../src/app/road-boarding-target';
@@ -175,3 +177,16 @@ test('a route bus stops for a physical obstacle and only opens its doors at the 
     engine.dispose();
   }
 });
+
+for (const kind of ['city', 'intercity'] as const) {
+  test(`taking over the ${kind} bus preserves the body and rear axle for the camera, collisions and tyre marks`, () => {
+    const model = 'route-bus-' + kind;
+    const session = { drivenCar: { model, kind: 'van' } } as Session;
+    const { length, width, height } = SHAPES[kind];
+    expect(drivenSize(session)).toEqual({ length, width, height });
+    const rear = rearTyre(session, 'van', model);
+    expect(rear.x).toBeCloseTo(halfTrack(width));
+    expect(rear.z).toBeCloseTo(busAxles(length)[1]);
+    expect(rear.width).toBeCloseTo(0.32);
+  });
+}

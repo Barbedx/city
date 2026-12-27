@@ -19,6 +19,8 @@ const INSPECT_RAD_PER_PX = 0.009;
 const INSPECT_M_PER_PX = 0.009;
 const SEDAN_LENGTH_M = 4.67;
 const SEDAN_HEIGHT_M = 1.46;
+/** Keep the rear bumper clear of the HUD as the eye rises on taller vehicles. */
+const PULLBACK_PER_HEIGHT_M = 1.5;
 const SPEED_PULLBACK_M = 1.65;
 export type CarView = 'close' | 'orbit' | 'wide';
 /** Lift the view at road speed so the roof leaves more of the next junction visible. */
@@ -138,7 +140,10 @@ export function createChaseCamera(
       const wide = view === 'wide';
       // Fit the whole broadside even in portrait. The same vertical field of view is
       // used on foot and in the car, so a change of seat never changes the lens.
-      let distance = (wide ? WIDE_M : CLOSE_M + speed * SPEED_PULLBACK_M) + extraLength * 0.5;
+      let distance =
+        (wide ? WIDE_M : CLOSE_M + speed * SPEED_PULLBACK_M) +
+        extraLength * 0.5 +
+        extraHeight * PULLBACK_PER_HEIGHT_M;
       if (looking) {
         const aspect = camera.getEngine().getAspectRatio(camera);
         const halfWidth = 0.5 * (SEDAN_LENGTH_M + extraLength);
