@@ -3,6 +3,7 @@
 import { createGroundGrid } from '../ground-grid';
 import type { SourcePart } from '../page-source';
 import { growLakes } from './lake-shores';
+import { clipTownWater } from './town-limit';
 import { markWater, waterKinds } from './water-kinds';
 
 const MARGIN_M = 30;
@@ -42,6 +43,8 @@ export function prepareWater(water: readonly SourcePart[], ground: readonly Sour
       markWater(part, waterKinds(part));
       continue;
     }
+    clipTownWater(part);
+    if (!part.indices.length) continue;
     let kinds = waterKinds(part);
     const box = [Infinity, Infinity, -Infinity, -Infinity] as [number, number, number, number];
     for (let i = 0; i < part.positions.length; i += 3) {
@@ -55,7 +58,7 @@ export function prepareWater(water: readonly SourcePart[], ground: readonly Sour
       part.positions = grown.positions;
       part.indices = grown.indices;
       part.uv = null;
-      kinds = grown.kinds;
+      kinds = clipTownWater(part) ? waterKinds(part) : grown.kinds;
     }
     markWater(part, kinds);
   }
