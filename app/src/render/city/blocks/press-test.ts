@@ -1,6 +1,6 @@
 // Asks the driver once whether pressed layers really come out right: a known picture goes the whole
 // way with the real programs and sizes and is read back. A driver that fails gets plain pixels.
-import { FULLSCREEN_VERTEX, createProgram } from '../gl-program';
+import { FULLSCREEN_VERTEX, createProgram, type GlProgram } from '../gl-program';
 import type { LayerArray, LayerPress } from './layer-press';
 import { CHECK_FRAGMENT } from './press-glsl';
 
@@ -35,48 +35,44 @@ export function meanError(a: ArrayLike<number>, b: ArrayLike<number>, channels: 
 }
 
 /** A square level of a layer, up to `side` texels, as the game samples it; stalls the GPU. */
-export function readLayer(
+function readLayer(
   gl: WebGL2RenderingContext,
+  program: GlProgram,
   { texture, kind }: LayerArray,
   layer: number,
   level: number,
   side: number,
 ): Uint8Array {
-  const program = createProgram(gl, {
-    name: 'press check',
-    vertex: FULLSCREEN_VERTEX,
-    fragment: CHECK_FRAGMENT,
-    units: { uLayers: 0 },
-  });
-  while (!program.ready());
   const target = gl.createRenderbuffer();
   const frame = gl.createFramebuffer();
   const vertices = gl.createVertexArray();
-  gl.bindRenderbuffer(gl.RENDERBUFFER, target);
-  gl.renderbufferStorage(gl.RENDERBUFFER, gl.RGBA8, side, side);
-  gl.bindRenderbuffer(gl.RENDERBUFFER, null);
-  gl.bindFramebuffer(gl.FRAMEBUFFER, frame);
-  gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.RENDERBUFFER, target);
-  gl.viewport(0, 0, side, side);
-  for (const state of [gl.DEPTH_TEST, gl.BLEND, gl.CULL_FACE, gl.SCISSOR_TEST, gl.STENCIL_TEST])
-    gl.disable(state);
-  gl.colorMask(true, true, true, true);
-  gl.useProgram(program.program);
-  gl.uniform3f(program.uniform('uRead'), layer, level, kind === 'colour' ? 1 : 0);
-  gl.activeTexture(gl.TEXTURE0);
-  gl.bindTexture(gl.TEXTURE_2D_ARRAY, texture);
-  gl.bindVertexArray(vertices);
-  gl.drawArrays(gl.TRIANGLES, 0, 3);
-  const pixels = new Uint8Array(side * side * 4);
-  gl.pixelStorei(gl.PACK_ALIGNMENT, 4);
-  gl.readPixels(0, 0, side, side, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
-  gl.bindVertexArray(null);
-  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-  gl.deleteVertexArray(vertices);
-  gl.deleteFramebuffer(frame);
-  gl.deleteRenderbuffer(target);
-  gl.deleteProgram(program.program);
-  return pixels;
+  try {
+    gl.bindRenderbuffer(gl.RENDERBUFFER, target);
+    gl.renderbufferStorage(gl.RENDERBUFFER, gl.RGBA8, side, side);
+    gl.bindRenderbuffer(gl.RENDERBUFFER, null);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, frame);
+    gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.RENDERBUFFER, target);
+    gl.viewport(0, 0, side, side);
+    for (const state of [gl.DEPTH_TEST, gl.BLEND, gl.CULL_FACE, gl.SCISSOR_TEST, gl.STENCIL_TEST])
+      gl.disable(state);
+    gl.colorMask(true, true, true, true);
+    gl.useProgram(program.program);
+    gl.uniform3f(program.uniform('uRead'), layer, level, kind === 'colour' ? 1 : 0);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D_ARRAY, texture);
+    gl.bindVertexArray(vertices);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    const pixels = new Uint8Array(side * side * 4);
+    gl.pixelStorei(gl.PACK_ALIGNMENT, 4);
+    gl.readPixels(0, 0, side, side, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
+    return pixels;
+  } finally {
+    gl.bindVertexArray(null);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.deleteVertexArray(vertices);
+    gl.deleteFramebuffer(frame);
+    gl.deleteRenderbuffer(target);
+  }
 }
 
 /** Presses the test picture into arrays of the real sizes and compares. */
@@ -86,14 +82,31 @@ export function* pressWorks(
   sides: { colour: number; pair: number },
 ): Generator<void, boolean, void> {
   const picture = testPicture();
-  for (const kind of ['colour', 'pair'] as const) {
-    const array = press.createArray(kind, sides[kind], 1);
-    while (!press.ready()) yield;
-    for (const step of press.press(array, 0, picture)) void (yield void step);
-    const level = Math.log2(sides[kind] / SIDE);
-    const seen = readLayer(gl, array, 0, level, SIDE);
-    gl.deleteTexture(array.texture);
-    if (meanError(seen, picture.data, kind === 'colour' ? 4 : 2) > ALLOWED_ERROR) return false;
+  // Start one reader beside the encoder. Give control back to the loading screen if the
+  // driver is still linking when the first texture is ready to read.
+  const program = createProgram(gl, {
+    name: 'press check',
+    vertex: FULLSCREEN_VERTEX,
+    fragment: CHECK_FRAGMENT,
+    units: { uLayers: 0 },
+  });
+  try {
+    for (const kind of ['colour', 'pair'] as const) {
+      const array = press.createArray(kind, sides[kind], 1);
+      try {
+        while (!press.ready()) yield;
+        for (const step of press.press(array, 0, picture)) void (yield void step);
+        while (!program.ready()) yield;
+        const level = Math.log2(sides[kind] / SIDE);
+        const seen = readLayer(gl, program, array, 0, level, SIDE);
+        if (meanError(seen, picture.data, kind === 'colour' ? 4 : 2) > ALLOWED_ERROR) return false;
+      } finally {
+        gl.deleteTexture(array.texture);
+      }
+    }
+    return true;
+  } finally {
+    gl.useProgram(null);
+    gl.deleteProgram(program.program);
   }
-  return true;
 }
