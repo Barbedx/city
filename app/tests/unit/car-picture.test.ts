@@ -54,6 +54,8 @@ test('both cropped offsets apply to the first upload and are cleared even if tha
   const state = new Map<number, number>();
   const ignore = () => {};
   let offsets: number[] = [];
+  let released = 0,
+    deleted = 0;
   const gl = {
     UNPACK_SKIP_PIXELS: 1,
     UNPACK_SKIP_ROWS: 2,
@@ -62,14 +64,18 @@ test('both cropped offsets apply to the first upload and are cleared even if tha
     bindTexture: ignore,
     texStorage3D: ignore,
     texParameteri: ignore,
-    deleteTexture: ignore,
+    deleteTexture: () => deleted++,
     pixelStorei: (k: number, v: number) => state.set(k, v),
     texSubImage3D() {
       offsets = [state.get(1)!, state.get(2)!];
       throw Error('interrupted');
     },
   } as unknown as WebGL2RenderingContext;
-  const picture = { close() {} } as ImageBitmap;
+  const picture = {
+    close() {
+      released++;
+    },
+  } as ImageBitmap;
   await expect(
     uploadSheet(
       gl,
@@ -80,6 +86,7 @@ test('both cropped offsets apply to the first upload and are cleared even if tha
     ),
   ).rejects.toThrow('interrupted');
   expect(offsets).toEqual([160, 352]);
+  expect([released, deleted]).toEqual([1, 1]);
   expect([state.get(1), state.get(2)]).toEqual([0, 0]);
 });
 

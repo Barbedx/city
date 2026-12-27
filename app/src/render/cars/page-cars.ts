@@ -20,18 +20,16 @@ import { createCarLayer, type CarLayer } from './car-layer';
 import { createCarLists } from './car-lists';
 import { packCar, type PackedCar } from './car-pack';
 import { picturePlace } from './car-picture';
-import { layoutSheet, sheetBytes, uploadSheet, type PictureArea } from './car-sheet';
+import { layoutSheet, sheetBytes, uploadSheet } from './car-sheet';
 import { createCarStock } from './car-stock';
-import type { CarOrder, CarsReply, CarsRequest } from './car-worker';
+import { receiveCars, PLATES, PANELS, type NamedPicture } from './car-delivery';
+import type { CarOrder, CarsRequest } from './car-worker';
 
 export type CarQuality = 'low' | 'medium' | 'high';
 
 const TRIANGLE_BUDGET: Record<CarQuality, number> = { low: 40_000, medium: 160_000, high: 320_000 };
 /** On High, fit two 1024 px pictures across with a 16 px rim each. */
 const PICTURE_SIDE: Record<CarQuality, number> = { low: 512, medium: 1024, high: 2080 };
-/** Name of the picture with the number plates among those of the models. */
-const PLATES = 'plates';
-const PANELS = 'panels';
 const FAR_WHEEL_M = 0.33;
 
 export interface PageCars {
@@ -48,16 +46,10 @@ export interface PageCarsOptions {
   onProblem(message: string): void;
 }
 
-interface NamedPicture {
-  id: string;
-  picture: ImageBitmap;
-  area?: PictureArea;
-}
-
 const farId = (kind: CarKind): string => `far/${kind}`;
 
-async function loadSpecs(): Promise<CarModelSpec[]> {
-  const response = await fetch(publicUrl(CAR_MANIFEST_URL), { cache: 'no-cache' });
+async function loadSpecs(signal: AbortSignal): Promise<CarModelSpec[]> {
+  const response = await fetch(publicUrl(CAR_MANIFEST_URL), { cache: 'no-cache', signal });
   if (!response.ok) throw new Error(`car manifest: HTTP ${response.status}`);
   const specs = parseCarManifest(await response.json());
   if (!specs) throw new Error('car manifest is malformed');
@@ -124,66 +116,55 @@ export function createPageCars(options: PageCarsOptions): PageCars {
   setCarRenderer(scene, lists);
   raw(() => stock.addMany(CAR_KINDS.map(silhouette)));
 
-  const worker = new Worker(new URL('./car-worker.ts', import.meta.url), { type: 'module' });
+  const controller = new AbortController();
+  const { signal } = controller;
   const textureLimit: number = gl.getParameter(gl.MAX_TEXTURE_SIZE);
   const highDetail = quality === 'high' && !context.lean && textureLimit >= PICTURE_SIDE.high;
   const side = PICTURE_SIDE[quality === 'high' && !highDetail ? 'medium' : quality];
-  let disposed = false;
   let pictureBytes = 0;
 
   /** Keep the starting cars available immediately. Traffic waits for the full library. */
   function receiveModels(specs: readonly CarModelSpec[]): Promise<NamedPicture[]> {
-    const pictures: NamedPicture[] = [];
     const traffic: PackedCar[] = [];
     const kindOf = (id: string): CarKind => findCarSpec(specs, id)?.kind ?? 'sedan';
     const upload = (batch: PackedCar[]) =>
       raw(() => stock.addMany(batch, id => stock.find(farId(kindOf(id)))));
-    return new Promise((resolve, reject) => {
-      worker.onerror = event => reject(new Error(event.message || 'the car worker stopped'));
-      worker.onmessage = ({ data }: MessageEvent<CarsReply>) => {
-        if (disposed) return;
-        try {
-          if ('done' in data) {
-            upload(traffic);
-            traffic.length = 0;
-            resolve(pictures);
-          } else if ('plates' in data) {
-            pictures.push(
-              { id: PLATES, picture: data.plates },
-              { id: PANELS, picture: data.panels },
-            );
-          } else if ('error' in data) onProblem(`car ${data.id}: ${data.error}`);
-          else {
-            const { id, packed, picture } = data;
-            const spec = findCarSpec(specs, id);
-            if (!spec || spec.role === 'hero') upload([packed]);
-            else traffic.push(packed);
-            if (picture) pictures.push({ id, picture, area: data.area });
-          }
-        } catch (error) {
-          reject(error);
-        }
-      };
-      const finest = context.lean ? 1 : 0;
-      const request: CarsRequest = {
-        orders: ordersOf(specs),
-        finest,
-        highDetail,
-        pictureSide: side,
-      };
-      worker.postMessage(request);
+    const request: CarsRequest = {
+      orders: ordersOf(specs),
+      finest: context.lean ? 1 : 0,
+      highDetail,
+      pictureSide: side,
+    };
+    const worker = new Worker(new URL('./car-worker.ts', import.meta.url), { type: 'module' });
+    return receiveCars(worker, request, signal, {
+      car(packed) {
+        const spec = findCarSpec(specs, packed.id);
+        if (!spec || spec.role === 'hero') upload([packed]);
+        else traffic.push(packed);
+      },
+      finish: () => upload(traffic),
+      onProblem,
     });
   }
 
   async function showPictures(pictures: readonly NamedPicture[]): Promise<void> {
     const bitmaps = pictures.map(({ picture }) => picture);
-    const layout = layoutSheet(
-      pictures.map(p => p.area ?? p.picture),
-      side,
-      textureLimit,
-    );
-    const texture = await uploadSheet(gl, raw, bitmaps, layout, nextTask);
-    if (disposed) return gl.deleteTexture(texture);
+    let layout;
+    try {
+      layout = layoutSheet(
+        pictures.map(p => p.area ?? p.picture),
+        side,
+        textureLimit,
+      );
+    } catch (error) {
+      for (const image of bitmaps) image.close();
+      throw error;
+    }
+    const texture = await uploadSheet(gl, raw, bitmaps, layout, nextTask, signal);
+    if (signal.aborted) {
+      gl.deleteTexture(texture);
+      signal.throwIfAborted();
+    }
     layer.setPictures(texture);
     pictureBytes = sheetBytes(layout);
     pictures.forEach(({ id }, i) => {
@@ -195,8 +176,9 @@ export function createPageCars(options: PageCarsOptions): PageCars {
   }
 
   async function load(): Promise<CarLibrary> {
-    const specs = await loadSpecs();
-    const pictures = await receiveModels(specs).finally(() => worker.terminate());
+    const specs = await loadSpecs(signal);
+    signal.throwIfAborted();
+    const pictures = await receiveModels(specs);
     await showPictures(pictures);
     const loaded = specs.filter(({ id }) => stock.find(id));
     if (!loaded.length) throw new Error('no car models loaded');
@@ -212,8 +194,7 @@ export function createPageCars(options: PageCarsOptions): PageCars {
     layer: {
       ...layer,
       dispose() {
-        disposed = true;
-        worker.terminate();
+        controller.abort();
         setCarRenderer(scene, null);
         layer.dispose();
       },
