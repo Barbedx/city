@@ -2,12 +2,14 @@
 // useful places round about. Drawn by ui/compass.ts.
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import boatRows from '../drive/boats.json';
+import { extractCityPlaces, type CityPlace } from '../drive/city-places';
 import MACHINES from '../drive/vending-spots.json';
 import { HUNGER } from '../game/economy';
 import { stationDoor } from '../site/police/site';
 import { createCompass, LARGE_SCREEN, type Mark, type MarkKind } from '../ui/compass';
 import { nearest } from '../ui/compass-math';
 import { hungerLevel } from '../ui/hunger-text';
+import { corridorPlaces, corridorSettlement } from './corridor-navigation';
 import type { Session } from './session';
 
 /** The list of places is made anew this often, s; the markers move every frame. */
@@ -17,11 +19,14 @@ const WITHIN_M = { food: 1500, bike: 1000, boat: 1000, station: 2000, bus: 600 }
 const CHASERS = 3;
 /** The marker stands this far above the ground of its place, m. */
 const ABOVE_M = 2.5;
+const NEARBY_SETTLEMENTS = 3;
+const OKHTYRKA_CITY_RADIUS_M = 3000;
 
 interface Place {
   id: string;
   kind: MarkKind;
   icon: string;
+  name?: string;
   x: number;
   z: number;
 }
@@ -32,6 +37,7 @@ export function createCompassFeed(s: Session): void {
   const view = new Vector3();
   let places: Place[] = [];
   let next = 0;
+  let localSettlements: CityPlace[] | undefined;
 
   const player = (): { x: number; z: number } | null => {
     if (s.heliActive && s.helicopter) return s.helicopter.pose();
@@ -64,13 +70,39 @@ export function createCompassFeed(s: Session): void {
       add('bus', '🚌', s.buses?.nearestStop(at.x, at.z, WITHIN_M.bus) ?? null);
     }
     add('station', '🚔', nearest([stationDoor()], at, WITHIN_M.station));
-    return list;
+    const current = corridorSettlement(at.x, at.z);
+    const outskirts =
+      Math.hypot(at.x, at.z) > OKHTYRKA_CITY_RADIUS_M &&
+      current !== 'Полтава' &&
+      current !== 'Суми';
+    if (outskirts) {
+      if (!localSettlements && s.worldSource) {
+        const source = s.worldSource;
+        localSettlements = extractCityPlaces(source.json, source.heroes).filter(
+          place =>
+            place.category === 'settlement' &&
+            !corridorPlaces.some(
+              other =>
+                place.name === other.name && Math.hypot(place.x - other.x, place.z - other.z) < 500,
+            ),
+        );
+      }
+      const nearby = [...corridorPlaces, ...(localSettlements ?? [])]
+        .filter(place => place.name !== current)
+        .map(place => ({ ...place, far: Math.hypot(place.x - at.x, place.z - at.z) }))
+        .filter(place => place.far > 100)
+        .sort((a, b) => a.far - b.far)
+        .slice(0, NEARBY_SETTLEMENTS);
+      for (const { id, name, x, z } of nearby)
+        list.push({ id, kind: 'settlement', icon: '', name, x, z });
+    }
+    return s.walk ? list : list.filter(place => place.kind === 'settlement');
   };
 
   const frame = (): void => {
     const camera = s.scene.activeCamera;
     const at = player();
-    const playing = s.walk && !s.editor && !s.site && !s.replays?.playing && !s.keyboardOwned();
+    const playing = !s.editor && !s.site && !s.replays?.playing && !s.keyboardOwned();
     if (!large.matches || !camera || !at || !playing || document.getElementById('bell-loading')) {
       compass.hide();
       return;
@@ -83,11 +115,14 @@ export function createCompassFeed(s: Session): void {
     const matrix = camera.getViewMatrix(true);
     const forward = s.scene.useRightHandedSystem ? -1 : 1;
     const eye = camera.globalPosition;
-    const marks: Mark[] = places.map(({ id, kind, icon, x, z }) => {
-      const ground = s.surfaceIndex.heightAt(x, z) ?? eye.y - ABOVE_M;
+    const marks: Mark[] = places.map(({ id, kind, icon, name, x, z }) => {
+      const ground =
+        kind === 'settlement'
+          ? eye.y - ABOVE_M
+          : (s.surfaceIndex.heightAt(x, z) ?? eye.y - ABOVE_M);
       Vector3.TransformCoordinatesFromFloatsToRef(x, ground + ABOVE_M, z, matrix, view);
       const seen = { side: view.x, up: view.y, ahead: view.z * forward };
-      return { id, kind, icon, seen, far: Math.hypot(x - at.x, z - at.z) };
+      return { id, kind, icon, name, seen, far: Math.hypot(x - at.x, z - at.z) };
     });
     compass.show(marks, { width: innerWidth, height: innerHeight, fov: camera.fov });
   };

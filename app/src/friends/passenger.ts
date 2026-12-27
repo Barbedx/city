@@ -11,12 +11,13 @@ import type { Motion } from '../net/motion';
 import { TAKE_CAR_SPEED_MPS, type Denial, type GameEvent } from '../net/protocol';
 import type { RoomLink } from '../net/room-link';
 import { CAR_KINDS, carDimensions, type CarKind } from '../traffic/car-model';
+import { carRenderer } from '../traffic/car-renderer';
 import {
   compactCar,
   decodeCarModel,
   freeSeat,
+  passengerFigurePose,
   seatWorldPose,
-  type CarDims,
   type CarPose3,
 } from './car-key';
 
@@ -63,7 +64,7 @@ interface ActiveRide {
   driver: number;
   place: number;
   nick: string;
-  dims: CarDims;
+  dims: ReturnType<typeof carDimensions>;
   pose: CarPose3;
   shownYaw: number;
   outside: boolean;
@@ -122,6 +123,8 @@ export function createFriendsPassenger(
     active = null;
     if (!ride) return;
     outsideView(false);
+    carRenderer(s.scene).setPassengerCar?.(null);
+    s.playerCamera.setPassengerSeat(null);
     s.playerCamera.setHidden(false);
     s.playerCamera.setBodyVisible(true);
     if (sendStand && link.players.get(link.you)?.seat != null) link.event({ k: 'stand' });
@@ -251,8 +254,8 @@ export function createFriendsPassenger(
       s.emotes?.stop();
       s.walker.place(seat.x, seat.z, seat.yaw);
       s.walker.mount(rideTick, true);
-      s.playerCamera.setHidden(true);
-      s.playerCamera.setBodyVisible(false);
+      s.playerCamera.setPassengerSeat(passengerFigurePose(startPose, e.place, dims));
+      carRenderer(s.scene).setPassengerCar?.(startPose);
       active = {
         driver: e.driver,
         place: e.place,
@@ -302,6 +305,8 @@ export function createFriendsPassenger(
         return finishRide(seated, true);
       const p = getDriverPose(ride.driver);
       if (p) ride.pose = { x: p.x, y: p.y, z: p.z, yaw: p.yaw };
+      s.playerCamera.setPassengerSeat(passengerFigurePose(ride.pose, ride.place, ride.dims));
+      carRenderer(s.scene).setPassengerCar?.(ride.pose);
       const look = s.input.getLook();
       const round = ride.pose.yaw - ride.shownYaw;
       ride.shownYaw = ride.pose.yaw;

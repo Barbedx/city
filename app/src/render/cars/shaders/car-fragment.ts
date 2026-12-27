@@ -96,6 +96,12 @@ void main() {
   bool lamp = ${isPart('frontLamp')} || ${isPart('rearLamp')};
   float sheet = ${isPart('body')} || lamp ? smoothstep(${between(plain, paint, 0.3)}, ${between(plain, paint, 0.7)}, texel.a) : 0.0;
   bool pane = ${isPart('glass')} || ${isPart('body')} && texel.a < ${between(glass, plain, 0.5)};
+  bool clearsAtlas = vLocal.w >= 2.0;
+#ifdef SEE_THROUGH
+  if (clearsAtlas && !pane) discard;
+#else
+  if (clearsAtlas && pane) discard;
+#endif
   bool painted = sheet > 0.5;
 #ifdef FADE
   if (vDoorway.w > 0.0 && pane && vDoor.w > -2.0) discard;
@@ -260,7 +266,7 @@ void main() {
       vec3 cabin = (vAmbient * 0.5 + ambientLight(vec3(0.0, 1.0, 0.0)) * 0.35) * s.open + uSunLight.rgb * share * 0.05;
       // Seats, roof lining and people take the blue out of the light of the sky.
       cabin = mix(cabin, vec3(dot(cabin, vec3(0.3, 0.59, 0.11))) * vec3(1.05, 1.0, 0.93), 0.75) * 1.25;
-      inside = carInside(vLocal.xyz, d, vBoxMin.xyz, vBoxMax.xyz, floor(vBoxMin.w + 0.5), vLocal.w, seed, cabin,
+      inside = carInside(vLocal.xyz, d, vBoxMin.xyz, vBoxMax.xyz, floor(vBoxMin.w + 0.5), mod(vLocal.w, 2.0), seed, cabin,
         carMirror(-V, P, s, 0.2));
     }
 #endif

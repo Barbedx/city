@@ -3,6 +3,7 @@ import MACHINES from '../drive/vending-spots.json';
 import { drawFoodPin, FOOD_ICON } from './food-pin';
 import { drawQuestPins, type QuestMapPin } from './quest-pin';
 import { localToLatLon } from '../app/geo';
+import { inOkhtyrkaMap, paintCorridorRoads } from '../app/corridor-navigation';
 import {
   DEFAULT_CITY_MAP_BOUNDS,
   filterCityPlaces,
@@ -30,6 +31,7 @@ export interface CityMapTeleportRequest {
 export interface CityMapOptions {
   places: readonly CityPlace[];
   bounds?: CityMapBounds;
+  corridor?: { bounds: CityMapBounds; places: readonly CityPlace[] };
   mapUrl?: string;
   toggleParent?: HTMLElement;
   getPose(): CityMapPose | null;
@@ -64,7 +66,7 @@ const PIN_HIT_RADIUS_PX = 16;
 const DRAW_INTERVAL_MS = 85;
 /** Zoomed out further than this the machines would cover the town. */
 const FOOD_ZOOM = 4;
-const SCALE_CANDIDATES_M = [10000, 5000, 2000, 1000, 500, 250, 100, 50];
+const SCALE_CANDIDATES_M = [50000, 20000, 10000, 5000, 2000, 1000, 500, 250, 100, 50];
 
 interface LabelRect {
   x0: number;
@@ -115,7 +117,10 @@ function badgeForPlace(place: CityPlace): string {
 }
 
 export function createCityMapUi(options: CityMapOptions): CityMapUi {
-  const bounds = options.bounds ?? DEFAULT_CITY_MAP_BOUNDS;
+  const imageBounds = options.bounds ?? DEFAULT_CITY_MAP_BOUNDS;
+  const bounds = options.corridor?.bounds ?? imageBounds;
+  const remotePlaces = options.corridor?.places ?? [];
+  const minZoom = options.corridor ? (0.85 * imageBounds.size) / bounds.size : MIN_ZOOM;
   const mapUrl = options.mapUrl ?? DEFAULT_MAP_URL;
   const allPlaces = [...options.places];
   const landmarkCount = allPlaces.filter(p => p.category === 'landmark').length;
@@ -142,7 +147,10 @@ export function createCityMapUi(options: CityMapOptions): CityMapUi {
   modal.className = 'bell-map__modal';
   modal.setAttribute('role', 'dialog');
   modal.setAttribute('aria-modal', 'true');
-  modal.setAttribute('aria-label', 'Карта Охтирки та району');
+  modal.setAttribute(
+    'aria-label',
+    options.corridor ? 'Карта міжміського маршруту' : 'Карта Охтирки та району',
+  );
 
   // --- header ---------------------------------------------------------------
   const header = document.createElement('div');
@@ -150,7 +158,7 @@ export function createCityMapUi(options: CityMapOptions): CityMapUi {
   const titleWrap = document.createElement('div');
   titleWrap.className = 'bell-map__title-wrap';
   const heading = document.createElement('h2');
-  heading.textContent = 'Карта Охтирки та району';
+  heading.textContent = options.corridor ? 'Карта міжміського маршруту' : 'Карта Охтирки та району';
   const hintTop = document.createElement('span');
   hintTop.className = 'bell-map__shortcut';
   hintTop.textContent = 'M';
@@ -165,7 +173,7 @@ export function createCityMapUi(options: CityMapOptions): CityMapUi {
   const btnRegion = document.createElement('button');
   btnRegion.type = 'button';
   btnRegion.className = 'bell-map__chip';
-  btnRegion.textContent = 'Весь район';
+  btnRegion.textContent = options.corridor ? 'Весь маршрут' : 'Весь район';
   const btnMe = document.createElement('button');
   btnMe.type = 'button';
   btnMe.className = 'bell-map__chip';
@@ -309,13 +317,13 @@ export function createCityMapUi(options: CityMapOptions): CityMapUi {
   };
 
   const clampView = (): void => {
-    view.zoom = clamp(view.zoom, MIN_ZOOM, MAX_ZOOM);
+    view.zoom = clamp(view.zoom, minZoom, MAX_ZOOM);
     view.x = clamp(view.x, bounds.x0, bounds.x0 + bounds.size);
     view.z = clamp(view.z, bounds.z0, bounds.z0 + bounds.size);
   };
 
   const pxPerMeter = (): number => {
-    const base = Math.max(Math.min(viewW, viewH), 120) / bounds.size;
+    const base = Math.max(Math.min(viewW, viewH), 120) / imageBounds.size;
     return base * view.zoom;
   };
 
@@ -428,7 +436,11 @@ export function createCityMapUi(options: CityMapOptions): CityMapUi {
   };
 
   const renderList = (): void => {
-    filteredPlaces = filterCityPlaces(allPlaces, query, category);
+    filteredPlaces = filterCityPlaces(
+      query.trim() ? [...allPlaces, ...remotePlaces] : allPlaces,
+      query,
+      category,
+    );
     itemButtons.clear();
     listEl.replaceChildren();
 
@@ -508,6 +520,11 @@ export function createCityMapUi(options: CityMapOptions): CityMapUi {
     }
   };
 
+  const mapPlaces = (): readonly CityPlace[] =>
+    !query.trim() && category !== 'landmark'
+      ? [...filteredPlaces, ...remotePlaces]
+      : filteredPlaces;
+
   const drawCanvas = (force = false): void => {
     if (!ctx || backdrop.hidden) return;
     const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
@@ -523,9 +540,9 @@ export function createCityMapUi(options: CityMapOptions): CityMapUi {
     ctx.fillRect(0, 0, viewW, viewH);
 
     // Subtle metric coordinate grid
-    const topLeft = worldToScreen(bounds.x0, bounds.z0);
+    const topLeft = worldToScreen(imageBounds.x0, imageBounds.z0);
     const scale = pxPerMeter();
-    const mapPx = bounds.size * scale;
+    const mapPx = imageBounds.size * scale;
 
     if (imageReady && mapImage) {
       ctx.imageSmoothingEnabled = true;
@@ -559,7 +576,17 @@ export function createCityMapUi(options: CityMapOptions): CityMapUi {
 
     // Pins & collision-culled labels
     const visiblePins: { place: CityPlace; sx: number; sy: number }[] = [];
-    for (const place of filteredPlaces) {
+    if (options.corridor) {
+      const a = screenToWorld(0, 0),
+        b = screenToWorld(viewW, viewH);
+      paintCorridorRoads(
+        ctx,
+        worldToScreen,
+        { minX: a.wx, maxX: b.wx, minZ: a.wz, maxZ: b.wz },
+        view.zoom >= 1,
+      );
+    }
+    for (const place of mapPlaces()) {
       const { sx, sy } = worldToScreen(place.x, place.z);
       if (sx < -24 || sx > viewW + 24 || sy < -24 || sy > viewH + 24) continue;
       visiblePins.push({ place, sx, sy });
@@ -598,26 +625,33 @@ export function createCityMapUi(options: CityMapOptions): CityMapUi {
 
     // Labels: prioritized so selected & hovered always appear first without text clutter
     const placedLabels: LabelRect[] = [];
-    const sortedForLabels = [...visiblePins].sort((a, b) => {
-      const aPri =
-        (selectedPlace?.id === a.place.id ? 4 : 0) +
-        (hoveredPlaceId === a.place.id ? 3 : 0) +
-        (a.place.id === 'okhtyrka-center' ? 2 : 0) +
-        (a.place.kind === 'school' ? 1 : 0);
-      const bPri =
-        (selectedPlace?.id === b.place.id ? 4 : 0) +
-        (hoveredPlaceId === b.place.id ? 3 : 0) +
-        (b.place.id === 'okhtyrka-center' ? 2 : 0) +
-        (b.place.kind === 'school' ? 1 : 0);
-      return bPri - aPri;
-    });
+    const labelPriority = (place: CityPlace) =>
+      (selectedPlace?.id === place.id ? 6 : 0) +
+      (hoveredPlaceId === place.id ? 5 : 0) +
+      (place.id === 'okhtyrka-center' || place.name === 'Полтава' || place.name === 'Суми'
+        ? 3
+        : 0) +
+      (place.category === 'settlement' ? 1 : 0);
+    const sortedForLabels = [...visiblePins].sort(
+      (a, b) => labelPriority(b.place) - labelPriority(a.place),
+    );
 
     ctx.font = '600 11px system-ui, sans-serif';
     ctx.textBaseline = 'middle';
     for (const { place, sx, sy } of sortedForLabels) {
       const forced = selectedPlace?.id === place.id || hoveredPlaceId === place.id;
-      if (place.category === 'settlement' && view.zoom < 1.0 && !forced && !query) continue;
-      const text = place.name;
+      if (
+        !options.corridor &&
+        place.category === 'settlement' &&
+        view.zoom < 1.0 &&
+        !forced &&
+        !query
+      )
+        continue;
+      const text =
+        options.corridor && view.zoom < 1 && place.id === 'okhtyrka-center'
+          ? 'Охтирка'
+          : place.name;
       const tw = ctx.measureText(text).width;
       const boxW = tw + 10;
       const boxH = 18;
@@ -648,7 +682,8 @@ export function createCityMapUi(options: CityMapOptions): CityMapUi {
       drawFoodPin(ctx, sx, sy, 9);
     }
 
-    drawQuestPins(ctx, options.questPins?.() ?? [], worldToScreen, viewW, viewH);
+    if (!options.corridor || view.zoom >= 1)
+      drawQuestPins(ctx, options.questPins?.() ?? [], worldToScreen, viewW, viewH);
 
     // Custom clicked point pin
     if (customPin) {
@@ -702,7 +737,7 @@ export function createCityMapUi(options: CityMapOptions): CityMapUi {
 
   const hitTestPin = (sx: number, sy: number): CityPlace | null => {
     let best: { place: CityPlace; d: number } | null = null;
-    for (const place of filteredPlaces) {
+    for (const place of mapPlaces()) {
       const pos = worldToScreen(place.x, place.z);
       const d = Math.hypot(pos.sx - sx, pos.sy - sy);
       if (d <= PIN_HIT_RADIUS_PX && (!best || d < best.d)) {
@@ -729,7 +764,7 @@ export function createCityMapUi(options: CityMapOptions): CityMapUi {
 
   const zoomAt = (factor: number, sx = viewW * 0.5, sy = viewH * 0.5): void => {
     const before = screenToWorld(sx, sy);
-    view.zoom = clamp(view.zoom * factor, MIN_ZOOM, MAX_ZOOM);
+    view.zoom = clamp(view.zoom * factor, minZoom, MAX_ZOOM);
     const nextScale = pxPerMeter();
     view.x = before.wx - (sx - viewW * 0.5) / nextScale;
     view.z = before.wz - (sy - viewH * 0.5) / nextScale;
@@ -838,6 +873,11 @@ export function createCityMapUi(options: CityMapOptions): CityMapUi {
     releasePointer();
     releaseEscape = pushEscapeLayer(close, true);
     ensureImageLoaded();
+    const pose = options.getPose();
+    if (options.corridor && pose && !inOkhtyrkaMap(pose.x, pose.z)) {
+      view = { x: pose.x, z: pose.z, zoom: 4 };
+      clampView();
+    }
     options.onOpenChange?.(true);
     requestAnimationFrame(() => drawCanvas(true));
   };
@@ -870,7 +910,9 @@ export function createCityMapUi(options: CityMapOptions): CityMapUi {
     drawCanvas(true);
   });
   btnRegion.addEventListener('click', () => {
-    view = { ...REGION_VIEW };
+    view = options.corridor
+      ? { x: -12000, z: bounds.z0 + bounds.size / 2, zoom: minZoom }
+      : { ...REGION_VIEW };
     clampView();
     drawCanvas(true);
   });

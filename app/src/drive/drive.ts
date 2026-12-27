@@ -197,6 +197,7 @@ export function parseDriveSurface(raw: unknown): DriveSurface {
 
 interface DriveOptions {
   hud?: boolean;
+  minimap?: boolean;
   /** Rejects a resolved substep before its position and heading are committed. */
   canMove?: (x: number, z: number, yaw: number) => boolean;
   /** Terrain under the chase camera beyond the city elevation grid. */
@@ -214,7 +215,15 @@ export function createDriveMode(
   sharedCollision?: CityCollision,
   hudOptions?: DriveHudOptions,
   groundSurface: SurfaceHeightSource | null = null,
-  { hud: showHud = true, canMove, cameraGround, contacts, roomContact, onStuck }: DriveOptions = {},
+  {
+    hud: showHud = true,
+    minimap = true,
+    canMove,
+    cameraGround,
+    contacts,
+    roomContact,
+    onStuck,
+  }: DriveOptions = {},
 ): DriveMode {
   const collision = sharedCollision ?? createCityCollision(surface);
   const heightAt = (x: number, z: number): number => collision.heightAt(x, z);
@@ -293,7 +302,7 @@ export function createDriveMode(
   let endOffset = 0;
   let endRadius = 0;
 
-  const hud = showHud ? createDriveHud(surface, hudOptions) : null;
+  const hud = showHud && minimap ? createDriveHud(surface, hudOptions) : null;
   const hint = showHud ? document.createElement('div') : null;
   if (hint) {
     hint.id = 'bell-drive-hint';

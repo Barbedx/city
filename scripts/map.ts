@@ -3,6 +3,7 @@
 //   bun scripts/map.ts publish [poltava sumy]   upload changed parts of Okhtyrka or named packages
 //   bun scripts/map.ts status    say whether the local map matches map.lock.json
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { join, relative } from 'node:path';
 import { download, files, REPO, ROOT, run, sha } from './releases';
 
@@ -17,6 +18,29 @@ const PARTS: Record<string, string> = {
 };
 
 type Lock = Record<string, { release: string; archive: string; sha256: string; content: string }>;
+const SURVEY_RULES = ['land', 'roads', 'buildings', 'vegetation', 'fields', 'street'];
+
+function requireSurveyArtwork(name: string, directory: string): void {
+  try {
+    const raw = readFileSync(join(directory, 'index.json'));
+    const { tiles } = JSON.parse(raw.toString()) as { tiles: string[] };
+    const art = JSON.parse(readFileSync(join(directory, 'art', 'index.json'), 'utf8'));
+    const base = createHash('sha256').update(raw);
+    for (const key of tiles) {
+      if (!/^-?\d+_-?\d+$/.test(key)) throw new Error('invalid survey tile');
+      base.update(Buffer.from(sha(readFileSync(join(directory, `${key}.bin`))), 'hex'));
+    }
+    if (
+      art.version === 1 &&
+      art.base === base.digest('hex') &&
+      SURVEY_RULES.every(rule => art.rules?.[rule] && typeof art.rules[rule] === 'object')
+    )
+      return;
+  } catch {
+    // A partial or legacy package needs the same visual pass as a new survey.
+  }
+  throw new Error(`Survey artwork is missing or stale. Run bun run map:build ${name} before publishing.`);
+}
 
 /** Windows writes `\` where the rest of the world writes `/`, and the pinned hashes hold `/`. */
 const portable = (path: string): string => path.replaceAll('\\', '/');
@@ -88,6 +112,7 @@ function publish(names: string[]): void {
     const content = contentHash(dir);
     if (content === null) throw new Error(`${path} is missing`);
     if (lock[name]?.content === content) continue;
+    if (name === 'poltava' || name === 'sumy') requireSurveyArtwork(name, dir);
     const prefix = name === 'poltava' || name === 'sumy' ? name : `okhtyrka-${name}`;
     const archive = `${prefix}-${content.slice(0, 12)}.tar`;
     run(['tar', '--sort=name', '--mtime=@0', '--owner=0', '--group=0', '--numeric-owner', '-cf', portable(relative(ROOT, join(CACHE, archive))), '-C', portable(relative(ROOT, dir)), '.']);

@@ -119,10 +119,8 @@ export async function startApp(canvas: HTMLCanvasElement): Promise<void> {
   s.engine = engine;
   s.scene = scene;
   if (poltavaExit) {
-    const exit = poltavaExit.createPoltavaExit(scene, s.surfaceIndex);
-    s.poltavaExit = exit;
+    const exit = poltavaExit.enablePoltavaExit(s);
     if (params.at) exit.update(params.at.x, params.at.z);
-    s.onDispose(exit.dispose);
   }
   s.lighting = createLighting(scene);
   s.audio = getAudioEngine();

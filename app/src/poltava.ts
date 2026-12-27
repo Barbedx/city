@@ -2,8 +2,10 @@ import { Engine } from '@babylonjs/core/Engines/engine';
 import { Scene } from '@babylonjs/core/scene';
 import { FreeCamera } from '@babylonjs/core/Cameras/freeCamera';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
-import { Color3, Color4 } from '@babylonjs/core/Maths/math.color';
-import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
+import { Color4 } from '@babylonjs/core/Maths/math.color';
+import { addSurveyArt, fetchSurveyTile, readSurveyArt } from './survey-art';
+import { createSurveyPalette } from './survey-materials';
+import { createLighting } from './render/lighting';
 import { mountHud } from './ui/hud-regions';
 import './ui/hud-regions.css';
 
@@ -54,6 +56,9 @@ export async function survey(canvas: HTMLCanvasElement, config: SurveyConfig = P
     return;
   }
   const { tiles, route }: Index = await response.json();
+  const artIndex = await readSurveyArt(config.base).catch(
+    () => ({}) as Awaited<ReturnType<typeof readSurveyArt>>,
+  );
   const available = new Set(tiles),
     loaded = new Map<string, Tile>(),
     pending = new Map<string, AbortController>();
@@ -64,10 +69,13 @@ export async function survey(canvas: HTMLCanvasElement, config: SurveyConfig = P
   const camera = new FreeCamera('survey', Vector3.Zero(), scene);
   camera.minZ = 0.5;
   camera.maxZ = 1050;
-  const material = new StandardMaterial('terrain', scene);
-  material.backFaceCulling = false;
-  material.disableLighting = true;
-  material.emissiveColor = Color3.White();
+  const palette = createSurveyPalette(scene);
+  createLighting(scene);
+  scene.fogColor.copyFromFloats(0.73, 0.84, 0.9);
+  scene.fogMode = Scene.FOGMODE_LINEAR;
+  scene.fogStart = 500;
+  scene.fogEnd = 2600;
+  camera.maxZ = 2600;
   const status = document.createElement('div');
   hud.innerHTML = `${config.routeLabel} · W/S уздовж траси · A/D поворот · стрілки вільний рух · Q/E висота<br><a style="color:white" href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors (ODbL)</a> · <details><summary>Джерела</summary>Microsoft GlobalMLBuildingFootprints · <a style="color:white" href="${config.base}/CDLA.txt">CDLA Permissive 2.0</a><br>produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved.</details>`;
   hud.prepend(status);
@@ -77,21 +85,20 @@ export async function survey(canvas: HTMLCanvasElement, config: SurveyConfig = P
     if (last === key) return;
     last = key;
     const wanted = new Set<string>();
-    for (const i of [0, -1, 1])
-      for (const j of [0, -1, 1]) {
+    for (const i of [0, -1, 1, -2, 2])
+      for (const j of [0, -1, 1, -2, 2]) {
         const name = keyAt(x + i * tileM, z + j * tileM);
-        if (!available.has(name)) continue;
+        if (!available.has(name) && !artIndex.land?.[name]) continue;
         wanted.add(name);
         if (loaded.has(name) || pending.has(name)) continue;
         const abort = new AbortController();
         pending.set(name, abort);
-        void fetch(`${config.base}/${name}.bin`, { signal: abort.signal })
-          .then(r => {
-            if (!r.ok) throw Error(name);
-            return r.arrayBuffer();
-          })
-          .then(data => {
-            if (!abort.signal.aborted) loaded.set(name, decode(data, name, scene, material));
+        void fetchSurveyTile(config.base, available.has(name), artIndex, name, abort.signal)
+          .then(([data, art]) => {
+            if (abort.signal.aborted) return;
+            const tile = decode(data, name, palette);
+            addSurveyArt(tile.mesh, palette, art);
+            loaded.set(name, tile);
           })
           .catch(() => {
             if (!abort.signal.aborted) status.textContent = 'Помилка тайла ' + name;

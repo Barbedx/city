@@ -1,6 +1,10 @@
-// Drive HUD for the Okhtyrka experiment: a rotating minimap and the street under the car.
-// The map is a pre-rendered picture of the same triangles (minimap-image.ts); the canvas only
-// crops and rotates it, so no vector road network is needed for drawing.
+// The rotating drive map uses the city raster in Okhtyrka and the survey atlas on the corridor.
+import {
+  corridorPlaces,
+  corridorSettlement,
+  inOkhtyrkaMap,
+  paintCorridorRoads,
+} from '../app/corridor-navigation';
 import type { DriveSurface } from './drive';
 import { mountHud, unmountHud } from '../ui/hud-regions';
 import { createMinimapImage } from './minimap-image';
@@ -38,9 +42,9 @@ export function createDriveHud(surface: DriveSurface, options?: DriveHudOptions)
   canvas.height = CANVAS;
   if (options?.onOpenMap) {
     canvas.className = 'bell-drive-map__clickable';
-    canvas.title = 'Відкрити карту міста (M)';
+    canvas.title = 'Відкрити карту (M)';
     canvas.setAttribute('role', 'button');
-    canvas.setAttribute('aria-label', 'Відкрити карту міста');
+    canvas.setAttribute('aria-label', 'Відкрити карту');
     canvas.addEventListener('click', () => options.onOpenMap?.());
   }
   const label = document.createElement('div');
@@ -85,7 +89,7 @@ export function createDriveHud(surface: DriveSurface, options?: DriveHudOptions)
     context.fillRect(0, 0, CANVAS, CANVAS);
 
     const image = minimap.picture();
-    if (image) {
+    if (image && inOkhtyrkaMap(x, z)) {
       const srcW = image.naturalWidth;
       const srcH = image.naturalHeight;
       const px = ((x - mapX0) / worldSize) * srcW;
@@ -108,6 +112,49 @@ export function createDriveHud(surface: DriveSurface, options?: DriveHudOptions)
     // Food machines, upright however the map is turned.
     const cos = Math.cos(yaw);
     const sin = Math.sin(yaw);
+    if (!inOkhtyrkaMap(x, z)) {
+      const project = (px: number, pz: number) => {
+        const dx = (px - x) * zoom,
+          dz = (pz - z) * zoom;
+        return { sx: HALF + dx * cos - dz * sin, sy: HALF + dx * sin + dz * cos };
+      };
+      const reach = SPAN_M * 0.72;
+      paintCorridorRoads(
+        context,
+        project,
+        { minX: x - reach, maxX: x + reach, minZ: z - reach, maxZ: z + reach },
+        true,
+      );
+      context.font = '600 18px system-ui';
+      context.fillStyle = '#f4f1df';
+      const current = corridorSettlement(x, z);
+      let currentVisible = false;
+      for (const place of corridorPlaces) {
+        if (Math.hypot(x - place.x, z - place.z) > reach) continue;
+        const { sx, sy } = project(place.x, place.z);
+        const labelWidth = context.measureText(place.name).width;
+        if (
+          Math.hypot(sx + 8 - HALF, sy - 8 - HALF) > HALF - 18 ||
+          Math.hypot(sx + 8 + labelWidth - HALF, sy - 8 - HALF) > HALF - 18
+        )
+          continue;
+        if (current === place.name) currentVisible = true;
+        context.beginPath();
+        context.arc(sx, sy, 3, 0, Math.PI * 2);
+        context.fill();
+        context.strokeStyle = '#28322a';
+        context.lineWidth = 4;
+        context.strokeText(place.name, sx + 8, sy - 8);
+        context.fillText(place.name, sx + 8, sy - 8);
+      }
+      if (current && !currentVisible) {
+        const left = HALF - context.measureText(current).width / 2;
+        context.strokeStyle = '#28322a';
+        context.lineWidth = 4;
+        context.strokeText(current, left, 75);
+        context.fillText(current, left, 75);
+      }
+    }
     for (const machine of MACHINES) {
       const dx = (machine.x - x) * zoom;
       const dz = (machine.z - z) * zoom;
@@ -144,7 +191,7 @@ export function createDriveHud(surface: DriveSurface, options?: DriveHudOptions)
       const now = performance.now();
       if (now - lastStreetCheck > 220) {
         lastStreetCheck = now;
-        const found = streetLocator.nearest(x, z);
+        const found = inOkhtyrkaMap(x, z) ? streetLocator.nearest(x, z) : corridorSettlement(x, z);
         if (found !== streetName) {
           streetName = found;
           label.textContent = found ?? '—';

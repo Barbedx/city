@@ -1,22 +1,7 @@
-import type { Scene } from '@babylonjs/core/scene';
-import { Vector3 } from '@babylonjs/core/Maths/math.vector';
-import { Color3 } from '@babylonjs/core/Maths/math.color';
-import { Mesh } from '@babylonjs/core/Meshes/mesh';
-import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
-import type { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
+import type { Mesh } from '@babylonjs/core/Meshes/mesh';
+import { surveyMesh, type SurveyGeometry, type SurveyPalette } from './survey-materials';
 
 export const tileM = 1000;
-const palette = [
-  '#a4b779',
-  '#487949',
-  '#518999',
-  '#497f96',
-  '#d5bd94',
-  '#717477',
-  '#918c82',
-  '#d6c5ab',
-  '#846f55',
-];
 export type Point = [number, number];
 export type Index = { tiles: string[]; route: Point[] };
 export type Tile = { mesh: Mesh; ground: Uint16Array; bed: Uint16Array; surface: Uint16Array[] };
@@ -54,60 +39,44 @@ export function surfaceAt(tile: Tile, x: number, z: number) {
 }
 
 export function decode(
-  buffer: ArrayBuffer,
+  buffer: ArrayBuffer | null,
   key: string,
-  scene: Scene,
-  material: StandardMaterial,
+  palette: SurveyPalette,
   adapt?: (layer: number, positions: number[]) => number[],
 ): Tile {
-  const view = new DataView(buffer),
-    positions: number[] = [],
-    colors: number[] = [],
-    indices: number[] = [];
-  let offset = 0,
-    ground = new Uint16Array(0),
-    bed = new Uint16Array(0);
-  // Drivable layers: fields (0), paths and shoulders (4), road decks (5) and their slopes (0).
+  const groups: SurveyGeometry = new Map();
   const surface: Uint16Array[] = [];
-  for (const [layer, hex] of palette.entries()) {
-    const count = view.getUint32(offset, true);
-    offset += 4;
-    const data = new Uint16Array(buffer, offset, count * 3);
-    offset += count * 6;
-    if (layer === 0) ground = data;
-    if (layer === 0 || layer === 4 || layer === 5) surface.push(data);
-    if (layer === 8) {
-      bed = data;
-      continue;
-    } // bed is for depth queries, below the opaque water
-    const color = Color3.FromHexString(hex);
-    const decoded = Array.from(data, (value, i) => value / (i % 3 === 1 ? 100 : 50));
-    const points = adapt ? adapt(layer, decoded) : decoded;
-    for (let i = 0; i < points.length; i += 9) {
-      const a = Vector3.FromArray(points, i),
-        b = Vector3.FromArray(points, i + 3),
-        c = Vector3.FromArray(points, i + 6);
-      const ab = b.subtract(a),
-        ac = c.subtract(a);
-      // Keep the survey's lighting scale for its unmodified geometry.
-      ab.y *= 2;
-      ac.y *= 2;
-      const normal = Vector3.Cross(ab, ac).normalize();
-      const light = 0.58 + 0.42 * Math.abs(normal.y + 0.5 * normal.x + 0.25 * normal.z);
-      for (const p of [a, b, c]) {
-        positions.push(p.x, p.y, p.z);
-        colors.push(color.r * light, color.g * light, color.b * light, 1);
-        indices.push(indices.length);
+  let ground = new Uint16Array(0),
+    bed = new Uint16Array(0);
+  if (buffer) {
+    const view = new DataView(buffer);
+    let offset = 0;
+    for (let layer = 0; layer < 9; layer++) {
+      const count = view.getUint32(offset, true);
+      offset += 4;
+      const data = new Uint16Array(buffer, offset, count * 3);
+      offset += count * 6;
+      if (layer === 0) ground = data;
+      if (layer === 0 || layer === 4 || layer === 5 || layer === 6) surface.push(data);
+      if (layer === 8) {
+        bed = data;
+        continue;
+      }
+      const decoded = Array.from(data, (value, i) => value / (i % 3 === 1 ? 100 : 50));
+      const points = adapt ? adapt(layer, decoded) : decoded;
+      if (layer !== 7) groups.set(layer, points);
+      else {
+        const walls: number[] = [],
+          roofs: number[] = [];
+        for (let i = 0; i < points.length; i += 9) {
+          const triangle = points.slice(i, i + 9);
+          const flat = triangle[1] === triangle[4] && triangle[1] === triangle[7];
+          (flat ? roofs : walls).push(...triangle);
+        }
+        groups.set(7, walls);
+        groups.set(23, roofs);
       }
     }
   }
-  const mesh = new Mesh(key, scene),
-    vertices = new VertexData();
-  vertices.positions = positions;
-  vertices.colors = colors;
-  vertices.indices = indices;
-  vertices.applyToMesh(mesh);
-  mesh.material = material;
-
-  return { mesh, ground, bed, surface };
+  return { mesh: surveyMesh(key, palette, groups), ground, bed, surface };
 }

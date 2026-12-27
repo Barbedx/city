@@ -80,6 +80,8 @@ export interface Traffic {
 
 /** The rendered traffic layer: lists the cars around a point, and lets them be crashed. */
 export interface CityTraffic extends Traffic {
+  /** Bring a passenger's car to a stop and hold it until they get out. */
+  setPassengerStop(index: number, stopping: boolean): void;
   /** Rendered cars near (x, z), stopped ones too; the body is reused by the next call. */
   forEachNearbyCar(x: number, z: number, radius: number, visit: (body: TrafficBody) => void): void;
   /** The car leaves its lane, slides with this velocity (m/s) and yaw rate (rad/s), stays dented. */
@@ -293,6 +295,10 @@ export function createTraffic(
   };
 
   return {
+    setPassengerStop(index, stopping) {
+      const car = cars[index];
+      if (car && !car.route.bus) car.stopForPassenger = stopping;
+    },
     setObstacles: path.setObstacles,
     panic: path.panic,
     setCarLimit: path.setLimit,

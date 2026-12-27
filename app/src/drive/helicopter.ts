@@ -105,7 +105,7 @@ export function createHelicopter(scene: Scene, options: HelicopterOptions): Heli
   const hint = hud(
     'bell-heli-hint',
     'bell-chip',
-    'W/S — вперед і назад · A/D — поворот · Пробіл — вгору · Shift — вниз · G — вийти',
+    'W/S — вперед і назад · A/D — поворот · Пробіл — вгору · Shift — вниз · W + Shift — до 500 км/год · G — вийти',
   );
   const message = hud('bell-heli-notice', 'bell-heli-notice', '');
 

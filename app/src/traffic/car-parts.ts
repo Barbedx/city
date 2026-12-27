@@ -24,6 +24,22 @@ export const PART_CLASS_STEP = 16;
 export const partClassByte = (part: PartClass): number =>
   PART_CLASS[part] * PART_CLASS_STEP + PART_CLASS_STEP / 2;
 
+/** The glass indices come last so they can be drawn after the cabin. */
+export function splitCarGlass(indices: ArrayLike<number>, colours: ArrayLike<number>) {
+  const sorted = new Uint32Array(indices.length);
+  let at = 0;
+  let solid = 0;
+  for (const glass of [false, true]) {
+    for (let i = 0; i < indices.length; i += 3) {
+      const part = Math.floor(colours[indices[i]! * 4 + 3]! / PART_CLASS_STEP);
+      if ((part === PART_CLASS.glass) !== glass) continue;
+      for (let k = 0; k < 3; k++) sorted[at++] = indices[i + k]!;
+    }
+    if (!glass) solid = at;
+  }
+  return { sorted, solid };
+}
+
 /** Atlas alpha of a `body` texel, 0…1; the values stay clear of 0, where WebP drops the colour. */
 export const ATLAS_SURFACE = { glass: 0.25, plain: 0.62, paint: 1 } as const;
 export type AtlasSurface = keyof typeof ATLAS_SURFACE;

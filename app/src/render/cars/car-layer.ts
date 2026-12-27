@@ -123,14 +123,16 @@ export function createCarLayer(context: CityContext, options: CarLayerOptions): 
     const index = pushRow(rows, section, data, at, lean, view.eye, extra);
     if (index < 0) return;
     const { offset, count, solid: opaque } = level;
-    section.counts[index] = section === open ? opaque : count;
+    const atlas = section === open && extra.clearsAtlas;
+    section.counts[index] = section === open && !atlas ? opaque : count;
     section.offsets[index] = offset;
-    section.glassCounts[index] = count - opaque;
-    section.glassOffsets[index] = offset + opaque * 4;
+    section.glassCounts[index] = atlas ? count : count - opaque;
+    section.glassOffsets[index] = atlas ? offset : offset + opaque * 4;
     stats.triangles += count / 3;
   }
 
   const see: Visit = (model, size, data, at, lean) => {
+    extra.clearsAtlas = false;
     const { eye } = view;
     const x = data[at + 12]!;
     const y = data[at + 13]!;
@@ -166,16 +168,36 @@ export function createCarLayer(context: CityContext, options: CarLayerOptions): 
       extra.door = null;
       return;
     }
+    const passenger = lists.passengerCar;
+    const occupied =
+      passenger && Math.hypot(x - passenger.x, y - passenger.y, z - passenger.z) < 0.35;
+    if (occupied) {
+      const nearest = model.levels[0]!;
+      extra.clearsAtlas = nearest.solid === nearest.count;
+      push(open, model, nearest, 1, size, data, at, lean);
+      return;
+    }
     chooseLevel(model.starts, looks / stats.detail, choice);
     const { level, next } = choice;
     const now = model.levels[level]!;
     if (next > 0) {
       push(fading, model, now, 1 - next, size, data, at, lean);
       push(fading, model, model.levels[level + 1]!, -next, size, data, at, lean);
-    } else push(now.solid < now.count ? open : solid, model, now, 1, size, data, at, lean);
+    } else
+      push(
+        now.interior && now.solid < now.count ? open : solid,
+        model,
+        now,
+        1,
+        size,
+        data,
+        at,
+        lean,
+      );
   };
 
   const cast: Visit = (model, size, data, at, lean) => {
+    extra.clearsAtlas = false;
     if (isDriven(data, at)) return;
     const x = data[at + 12]!;
     const z = data[at + 14]!;

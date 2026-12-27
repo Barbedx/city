@@ -151,7 +151,6 @@ export interface Driving {
 }
 
 export interface DrivingOptions {
-  openMap(): void;
   /** The key of the car the player sat down in; null after getting out. */
   onCar(key: string | null): void;
 }
@@ -215,19 +214,16 @@ export function createDriving(s: Session, options: DrivingOptions): Driving {
       s.scene,
       surface,
       s.collision ?? undefined,
-      { onOpenMap: options.openMap },
-      s.poltavaExit
-        ? {
-            heightAt: (x, z) =>
-              s.surfaceIndex.heightAt(x, z) ?? s.poltavaExit?.heightAt(x, z) ?? null,
-            kindAt: s.surfaceIndex.kindAt,
-          }
-        : s.surfaceIndex,
+      undefined,
       {
+        heightAt: (x, z) => s.surfaceIndex.heightAt(x, z) ?? s.poltavaExit?.heightAt(x, z) ?? null,
+        kindAt: s.surfaceIndex.kindAt,
+      },
+      {
+        minimap: false,
         ...(crashes ? { contacts: crashes.contacts } : {}),
-        ...(s.poltavaExit
-          ? { canMove: s.poltavaExit.canMove, cameraGround: s.poltavaExit.heightAt }
-          : {}),
+        canMove: (x, z, yaw) => s.poltavaExit?.canMove(x, z, yaw) ?? true,
+        cameraGround: (x, z) => s.poltavaExit?.heightAt(x, z) ?? null,
         ...(roomContact && {
           roomContact(at, state, dt) {
             const others = s.friends?.roadCars();

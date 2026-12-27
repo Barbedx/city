@@ -7,6 +7,7 @@ import type { HelicopterWorld, SurfaceKind } from './helicopter-obstacles';
 /** Speeds and response of the small sightseeing helicopter. */
 export const HELICOPTER_FLIGHT = {
   maxForwardMps: 42,
+  maxBoostMps: 500 / 3.6,
   maxReverseMps: 10,
   accelMps2: 14,
   coastMps2: 6,
@@ -121,12 +122,15 @@ export function stepHelicopterFlight(
   const forward = clamp(input.forward, -1, 1);
   const turn = clamp(input.strafe, -1, 1);
   const climb = (input.buttons & BUTTON.HANDBRAKE) !== 0 ? 1 : 0;
-  const descend = (input.buttons & BUTTON.SPRINT) !== 0 ? 1 : 0;
+  const shift = (input.buttons & BUTTON.SPRINT) !== 0;
+  const boost = shift && forward > 0;
+  const descend = shift && !boost ? 1 : 0;
 
   // Positive yaw turns left in the game's convention (yaw 0 looks to -z); D turns right.
   state.yaw -= turn * cfg.yawRateRadS * step;
 
-  const targetSpeed = forward >= 0 ? forward * cfg.maxForwardMps : forward * cfg.maxReverseMps;
+  const maxForwardMps = boost ? cfg.maxBoostMps : cfg.maxForwardMps;
+  const targetSpeed = forward >= 0 ? forward * maxForwardMps : forward * cfg.maxReverseMps;
   const speedRate = forward !== 0 ? cfg.accelMps2 : cfg.coastMps2;
   state.speed = approach(state.speed, targetSpeed, speedRate * step);
 

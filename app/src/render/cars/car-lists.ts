@@ -7,15 +7,21 @@ import type { CarBody, CarList, CarRenderer } from '../../traffic/car-renderer';
 export interface CarLists extends CarRenderer {
   readonly lists: ReadonlySet<CarList>;
   readonly bodies: ReadonlySet<CarBody>;
+  readonly passengerCar: { x: number; y: number; z: number } | null;
 }
 
 export function createCarLists(): CarLists {
   const lists = new Set<CarList>();
   const bodies = new Set<CarBody>();
+  let passengerCar: CarLists['passengerCar'] = null;
   return {
     lists,
     bodies,
     hollowBodies: true,
+    get passengerCar() {
+      return passengerCar;
+    },
+    setPassengerCar: pose => void (passengerCar = pose),
     open(library: CarLibrary, id, _name, capacity) {
       const spec = library.spec(id);
       if (!spec) return null;

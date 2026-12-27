@@ -1,11 +1,18 @@
 // The city's own panels, which need the loaded map: place name, map (M) and coordinates.
 import { extractCityPlaces, readCityMapBounds } from '../drive/city-places';
+import { createDriveHud, type DriveHud } from '../drive/drive-hud';
 import { createStreetLocator } from '../drive/street-locator';
 import { createCityMapUi, type CityMapUi } from '../ui/city-map';
 import { createCoordinates } from '../ui/coordinates';
 import { isTextField } from '../ui/escape';
 import { mountHud, unmountHud } from '../ui/hud-regions';
 import type { Session } from './session';
+import {
+  CORRIDOR_BOUNDS,
+  corridorPlaces,
+  corridorSettlement,
+  inOkhtyrkaMap,
+} from './corridor-navigation';
 import { cityPose, travelTo } from './travel';
 
 const CITY_NAME = 'Охтирка';
@@ -15,7 +22,6 @@ export interface Panels {
   /** Builds the panels once the map is in memory. */
   open(): void;
   update(): void;
-  openMap(): void;
   openCoordinates(): void;
   hasCoordinates(): boolean;
   closeCoordinates(): void;
@@ -36,7 +42,9 @@ function createPlaceName(s: Session): () => void {
     const pose = cityPose(s);
     if (!s.surface || !pose) return;
     s.streetLocator ??= createStreetLocator(s.surface);
-    const name = s.streetLocator.nearest(pose.x, pose.z) ?? CITY_NAME;
+    const name = inOkhtyrkaMap(pose.x, pose.z)
+      ? (s.streetLocator.nearest(pose.x, pose.z) ?? CITY_NAME)
+      : (corridorSettlement(pose.x, pose.z) ?? 'Поза населеним пунктом');
     if (element.textContent !== name) element.textContent = name;
   };
 }
@@ -45,6 +53,9 @@ export function createPanels(s: Session, closeRadio: () => void): Panels {
   let map: CityMapUi | null = null;
   let coordinates: ReturnType<typeof createCoordinates> | null = null;
   let updatePlace: (() => void) | null = null;
+  let minimap: DriveHud | null = null;
+  let minimapActive = false;
+  const openMap = () => void (s.law?.detained() || map?.open());
 
   const onKeyDown = (event: KeyboardEvent): void => {
     if (event.code !== 'KeyM' || event.repeat) return;
@@ -61,8 +72,12 @@ export function createPanels(s: Session, closeRadio: () => void): Panels {
     open() {
       const source = s.worldSource!;
       updatePlace = createPlaceName(s);
+      const places = extractCityPlaces(source.json, source.heroes);
+      const existing = new Set(places.map(p => p.name));
+      const remote = corridorPlaces.filter(p => !inOkhtyrkaMap(p.x, p.z) || !existing.has(p.name));
       const cityMap = createCityMapUi({
-        places: extractCityPlaces(source.json, source.heroes),
+        places,
+        ...(!s.editor && { corridor: { bounds: CORRIDOR_BOUNDS, places: remote } }),
         bounds: readCityMapBounds(source.json, s.surface?.map),
         questPins: () => s.holiday?.pins() ?? [],
         toggleParent: s.hudTop,
@@ -70,9 +85,9 @@ export function createPanels(s: Session, closeRadio: () => void): Panels {
           const pose = s.editor ? { ...s.editor.position(), yaw: 0 } : cityPose(s);
           return pose ? { x: pose.x, z: pose.z, yaw: pose.yaw } : null;
         },
-        onTeleport({ x, z, yaw }) {
+        onTeleport({ x, z, yaw, place }) {
           s.stats?.deed('map');
-          void travelTo(s, { x, z, yaw });
+          void travelTo(s, { x, z, yaw, place });
         },
         onOpenChange: open => {
           if (open) {
@@ -102,8 +117,19 @@ export function createPanels(s: Session, closeRadio: () => void): Panels {
       coordinates?.update();
       map?.update();
       updatePlace?.();
+      const drivingOrFlying = s.driveActive || s.heliActive || !s.walk;
+      const pose = map && !s.editor && !s.replays?.playing && drivingOrFlying ? cityPose(s) : null;
+      if (pose && s.surface && !minimap) {
+        minimap = createDriveHud(s.surface, { onOpenMap: openMap });
+        s.onDispose(minimap.dispose);
+      }
+      if (!minimap) return;
+      if (minimapActive !== Boolean(pose)) {
+        minimapActive = Boolean(pose);
+        minimap.setActive(minimapActive);
+      }
+      if (pose) minimap.update(pose.x, pose.z, pose.yaw);
     },
-    openMap: () => void (s.law?.detained() || map?.open()),
     openCoordinates: () => coordinates?.open(),
     hasCoordinates: () => coordinates !== null,
     closeCoordinates: () => coordinates?.close(),

@@ -109,7 +109,7 @@ export function installControls(
   });
   s.economy = createEconomy(s, storage);
   s.holiday = createHoliday(s, storage);
-  const driving = createDriving(s, { openMap: panels.openMap, onCar: carRadio.setCar });
+  const driving = createDriving(s, { onCar: carRadio.setCar });
   s.emotes = createEmotes(s);
   s.brawl = createBrawl(s);
   s.law = createLaw(s, () => driving);

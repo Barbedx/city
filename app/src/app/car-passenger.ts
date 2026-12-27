@@ -3,7 +3,8 @@ import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { forwardFromYawPitch } from '../camera/pose';
 import type { EnterCandidate } from '../drive/city-enter';
 import { findExitPlacement } from '../drive/onfoot';
-import { seatWorldPose } from '../friends/car-key';
+import { passengerFigurePose, seatWorldPose } from '../friends/car-key';
+import { carRenderer } from '../traffic/car-renderer';
 import { carDimensions } from '../traffic/car-model';
 import type { Session } from './session';
 
@@ -15,15 +16,26 @@ interface Pose {
   speed?: number;
 }
 
+const STOPPED_MPS = 0.1;
+
+interface Ride {
+  pose: Pose;
+  dims: ReturnType<typeof carDimensions>;
+  read(): Pose | null;
+  stop?: (stopping: boolean) => void;
+  stopping: boolean;
+}
+
 export function createCarPassenger(s: Session) {
-  let ride: { pose: Pose; dims: ReturnType<typeof carDimensions>; read: () => Pose | null } | null =
-    null;
+  let ride: Ride | null = null;
   let shownYaw = 0;
   const leave = (forced = false): void => {
     if (!ride) return;
+    ride.pose = ride.read() ?? ride.pose;
     const { pose, dims } = ride;
-    if (!forced && Math.abs(pose.speed ?? 0) > 1.2) {
-      s.economy?.say('Дочекайтеся зупинки');
+    if (!forced && Math.abs(pose.speed ?? 0) > STOPPED_MPS) {
+      ride.stopping = true;
+      ride.stop?.(true);
       return;
     }
     if (s.walker?.riding() && s.collision) {
@@ -33,13 +45,21 @@ export function createCarPassenger(s: Session) {
         halfWidth: dims.width / 2,
         preferredExit: { x: dims.width / 2 + 0.85, z: 0 },
       });
-      if (!exit && !forced) return;
+      if (!exit && !forced) {
+        ride.stop?.(false);
+        ride.stopping = false;
+        s.economy?.say('Тут немає місця для виходу');
+        return;
+      }
       const at = exit ?? pose;
       s.walker.place(at.x, at.z, at.yaw);
       s.snapToWalker();
       s.input.setLook(at.yaw, 0);
     }
+    ride.stop?.(false);
     ride = null;
+    carRenderer(s.scene).setPassengerCar?.(null);
+    s.playerCamera.setPassengerSeat(null);
     s.playerCamera.setScene(null);
     s.playerCamera.setHidden(false);
     s.playerCamera.setBodyVisible(true);
@@ -75,7 +95,17 @@ export function createCarPassenger(s: Session) {
       };
       const pose = read();
       if (!pose) return;
-      ride = { pose, dims, read };
+      const traffic = s.traffic;
+      ride = {
+        pose,
+        dims,
+        read,
+        stopping: false,
+        ...(candidate.source === 'traffic' &&
+          traffic && {
+            stop: (stopping: boolean) => traffic.setPassengerStop(candidate.index, stopping),
+          }),
+      };
       shownYaw = pose.yaw;
       const seat = seatWorldPose(pose, 1, dims);
       s.emotes?.stop();
@@ -87,7 +117,8 @@ export function createCarPassenger(s: Session) {
       s.snapToWalker();
       s.previous = s.current = { ...s.current!, x: seat.x, y: seat.y - 0.8, z: seat.z };
       s.input.setLook(pose.yaw, 0);
-      s.playerCamera.setBodyVisible(false);
+      s.playerCamera.setPassengerSeat(passengerFigurePose(pose, 1, dims));
+      carRenderer(s.scene).setPassengerCar?.(pose);
     },
     frame() {
       if (!ride) return;
@@ -96,13 +127,15 @@ export function createCarPassenger(s: Session) {
       const pose = ride.read();
       if (!pose) return leave(true);
       ride.pose = pose;
+      if (ride.stopping && Math.abs(pose.speed ?? 0) <= STOPPED_MPS) return leave();
       const look = s.input.getLook();
       const turn = pose.yaw - shownYaw;
       shownYaw = pose.yaw;
       const yaw = look.yaw + Math.atan2(Math.sin(turn), Math.cos(turn));
       s.input.setLook(yaw, look.pitch);
       const outside = s.playerCamera.shown !== 'first';
-      s.playerCamera.setHidden(outside);
+      s.playerCamera.setPassengerSeat(passengerFigurePose(pose, 1, ride.dims));
+      carRenderer(s.scene).setPassengerCar?.(pose);
       if (!outside) return s.playerCamera.setScene(null);
       const way = forwardFromYawPitch(yaw, Math.min(0.15, look.pitch - 0.18));
       const aim = new Vector3(pose.x, pose.y + 1.3, pose.z);
@@ -112,8 +145,11 @@ export function createCarPassenger(s: Session) {
       s.playerCamera.setScene({ aim, eye });
     },
     prompt(hint: HTMLElement) {
-      hint.textContent =
-        Math.abs(ride?.pose.speed ?? 0) > 1.2 ? 'Дочекайтеся зупинки' : 'G — вийти з машини';
+      hint.textContent = ride?.stopping
+        ? 'Водій зупиняється…'
+        : Math.abs(ride?.pose.speed ?? 0) > STOPPED_MPS
+          ? 'G — попросити зупинитися'
+          : 'G — вийти з машини';
       hint.style.display = '';
       s.touchControls.setCanEnter(true);
     },

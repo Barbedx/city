@@ -14,6 +14,7 @@ import { createYieldLook, type Yield, type YieldView } from './traffic-yield';
 const ACCEL_MPS2 = 2.6;
 const BUS_ACCEL_MPS2 = 1.5;
 const BRAKE_MPS2 = 5;
+const PASSENGER_BRAKE_MPS2 = 3;
 /** Hardest braking when someone cuts in, m/s². */
 const PANIC_BRAKE_MPS2 = 9;
 /** Braking the following distance is planned with, and the reaction time in it. */
@@ -213,6 +214,8 @@ export function createDriver() {
     }
 
     const before = car.currentSpeed;
+    if (car.stopForPassenger)
+      limit = Math.min(limit, Math.max(0, before - PASSENGER_BRAKE_MPS2 * dt));
     const accel = car.route.bus ? BUS_ACCEL_MPS2 : ACCEL_MPS2;
     const brake = blocker >= 0 && !yielding ? PANIC_BRAKE_MPS2 : BRAKE_MPS2 * 2;
     car.currentSpeed =

@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 import { NullEngine } from '@babylonjs/core/Engines/nullEngine';
 import { Scene } from '@babylonjs/core/scene';
 import type { Buses, BusTarget } from '../../src/app/buses';
+import { createCarPassenger } from '../../src/app/car-passenger';
 import { roadBoardingTarget } from '../../src/app/road-boarding-target';
 import type { Session } from '../../src/app/session';
 import type { FleetCar } from '../../src/drive/car-fleet';
@@ -12,6 +13,9 @@ import { boardsAsPassenger, closestVehicle } from '../../src/drive/boarding-choi
 import { boxFromPose, createCityCollision } from '../../src/drive/city-collision';
 import { createDriveMode } from '../../src/drive/drive';
 import { handlingOf } from '../../src/drive/handling';
+import { createCityWalker } from '../../src/drive/onfoot';
+import { createWaterField } from '../../src/drive/water-field';
+import { setCarRenderer } from '../../src/traffic/car-renderer';
 
 test('boarding side is relative to the direction of the vehicle', () => {
   expect(boardsAsPassenger({ x: 0, z: 0, yaw: 0 }, { x: 2, z: 0 })).toBe(true);
@@ -58,6 +62,64 @@ const surface = {
   },
   buildings: [],
 };
+
+test('the passenger exits automatically next to the car once the requested stop completes', () => {
+  const scene = {} as Scene;
+  setCarRenderer(scene, { open: () => null, close() {}, addBody() {}, removeBody() {} });
+  const collision = createCityCollision(surface);
+  const water = createWaterField();
+  const walker = createCityWalker(collision, water);
+  const car = {
+    index: 7,
+    kind: 'hatchback',
+    model: 'jimny',
+    speed: 8,
+    paint: 3,
+    dist: 0,
+    active: true,
+    x: 0,
+    y: 0,
+    z: 0,
+    yaw: 0,
+  } as const;
+  let current = { ...car, x: 0, speed: 8 };
+  const stopRequests: [number, boolean][] = [];
+  const session = {
+    scene,
+    collision,
+    water,
+    walker,
+    traffic: {
+      snapshot: () => [current],
+      setPassengerStop: (index: number, stopping: boolean) => stopRequests.push([index, stopping]),
+    },
+    onFoot: () => true,
+    impacts: { kind: () => null },
+    snapToWalker() {},
+    input: { setLook() {}, getLook: () => ({ yaw: 0, pitch: 0 }) },
+    playerCamera: {
+      shown: 'first',
+      setScene() {},
+      setPassengerSeat() {},
+      setHidden() {},
+      setBodyVisible() {},
+    },
+  } as unknown as Session;
+  const passenger = createCarPassenger(session);
+  passenger.board({ ...car, source: 'traffic', info: car });
+  passenger.leave();
+  expect(stopRequests).toEqual([[7, true]]);
+  expect(walker.riding()).toBe(true);
+  current = { ...current, x: 20, speed: 0 };
+  passenger.frame();
+  expect(walker.riding()).toBe(false);
+  expect(passenger.riding()).toBe(false);
+  expect(walker.get().x).toBeGreaterThan(21);
+  expect(stopRequests).toEqual([
+    [7, true],
+    [7, false],
+  ]);
+});
 
 test('a route bus stops for a physical obstacle and only opens its doors at the stop', () => {
   const dt = 1 / 60;
