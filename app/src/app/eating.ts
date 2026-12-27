@@ -3,6 +3,7 @@
 import { foodById, FOODS, type Food } from '../game/economy';
 import { createFoodProps, type FoodProps } from '../render/food-props';
 import type { Session } from './session';
+import { PATROL_MODELS } from '../police/police-car-mesh';
 
 /** The body may still be loading the clips; after this long the meal is over either way, s. */
 const LONGEST_S = 7;
@@ -15,6 +16,23 @@ export interface Meal {
   /** What is eaten and for how long already, for the replay. */
   view(): { index: number; timeS: number } | null;
   dispose(): void;
+}
+
+export function mealMode(s: Session): 'standing' | 'passenger' | 'police' | null {
+  const custody = s.law?.custodyPhase();
+  if (custody === 'board' || custody === 'drive' || custody === 'unload') return 'police';
+  if (!s.walk || s.impacts.kind() || s.stage) return null;
+  const friendsPassenger = s.friends?.passenger;
+  if (s.localCarPassenger?.() || friendsPassenger?.riding()) {
+    if (s.law?.detained()) return null;
+    const model = s.localPassengerModel?.() ?? friendsPassenger?.model();
+    return model &&
+      (s.carLibrary?.spec(model)?.role === 'police' || PATROL_MODELS.some(id => id === model))
+      ? 'police'
+      : 'passenger';
+  }
+  if (s.buses?.aboard()) return s.law?.detained() ? null : 'passenger';
+  return (s.onFoot() || s.site) && !s.rides?.riding() ? 'standing' : null;
 }
 
 export function createEating(s: Session): Meal {

@@ -77,6 +77,18 @@ test('letting go half way up is a fall', () => {
   expect(fall()!.drop).toBeGreaterThan(5);
 });
 
+test('holding still at the foot stays on the ladder until moving down', () => {
+  const { walker, run, fall } = hero();
+  walker.climb(ladder, 'foot', heights);
+  run(0.1, 0);
+  expect(walker.climbing()).toBe(true);
+  run(1 / 30, -1);
+  expect(walker.climbing()).toBe(false);
+  expect(walker.get().x).toBeCloseTo(10.45);
+  expect(walker.get().grounded).toBe(true);
+  expect(fall()).toBeNull();
+});
+
 test('every ladder of the town stands on a wall three storeys high and can be drawn', () => {
   expect(LADDERS.length).toBeGreaterThan(50);
   for (const row of LADDERS) {

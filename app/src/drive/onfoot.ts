@@ -244,8 +244,10 @@ export function createCityWalker(
     const bottom = groundAt(foot.x, foot.z);
     state.y = Math.min(climbLimit(held), state.y + way * CLIMB_SPEED_MPS * dt);
     state.yaw = climbYaw(held);
-    if (way < 0 && state.y <= bottom) placeWalker(foot.x, foot.z, state.yaw);
-    else if (way > 0 && held.flat && state.y >= climbLimit(held)) {
+    if (way < 0 && state.y <= bottom) {
+      const ground = dropOf(held);
+      placeWalker(ground.x, ground.z, state.yaw);
+    } else if (way > 0 && held.flat && state.y >= climbLimit(held)) {
       const deck = deckOf(held);
       standOn(deck.x, held.top, deck.z, state.yaw, above!);
     }
@@ -258,13 +260,12 @@ export function createCityWalker(
     placeAloft: standOn,
     climb(held, from, heights) {
       const foot = footOf(held);
-      const y = from === 'foot' ? groundAt(foot.x, foot.z) + 0.05 : held.top;
       placeWalker(foot.x, foot.z, climbYaw(held));
       above = heights;
       ladder = held;
       state.swimming = false;
-      state.y = y;
-      leftAt = y;
+      if (from === 'top') state.y = held.top;
+      leftAt = state.y;
     },
     mount(next, onGround = false) {
       ride = next;
