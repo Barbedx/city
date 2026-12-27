@@ -626,7 +626,6 @@ export function createDriving(s: Session, options: DrivingOptions): Driving {
     boating.frame();
     ladderClimb.animate();
     rides.frame();
-    buses.frame(dt);
     passenger.frame();
     vending.frame();
     s.holiday?.frame();

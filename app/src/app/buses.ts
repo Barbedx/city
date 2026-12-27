@@ -10,6 +10,7 @@ import { shelterInView } from '../drive/shelter-view';
 import { loadDriveData } from '../drive/drive-data';
 import type { DriveSurface } from '../drive/drive';
 import { carFootprintDistance } from '../drive/car-fleet';
+import type { BusDrivers } from '../render/bus-drivers';
 import { createBusModel, keepBusVisual, type BusModel } from '../render/bus-mesh';
 import { createStopModel, type StopModel } from '../render/bus-stop-mesh';
 import { createRoadHeight, type RoadHeight } from '../traffic/traffic-height';
@@ -33,6 +34,7 @@ export interface Buses
   extends
     BusRide,
     Pick<Traffic, 'roadBodies' | 'forEachMovingCar' | 'forEachNearbyBus' | 'transit'> {
+  forEachDriver: BusDrivers;
   /** The nearest stop sign, for the direction markers. */
   nearestStop(x: number, z: number, within: number): BusStop | null;
   nearest(x: number, z: number, reach: number): BusTarget | null;
@@ -179,6 +181,15 @@ export function createBuses(s: Session): Buses {
 
   return {
     ...ride,
+    forEachDriver(visit) {
+      if (hidden || s.editor || s.replays?.playing) return;
+      for (const here of near) {
+        const drawn = models.get(here.key)?.model;
+        const bus = pose(here);
+        if (drawn && bus)
+          visit(here.id, drawn.root, here.line.route.kind, bus.steer, bus.state.doors);
+      }
+    },
     frame() {
       frame();
       ride.frame();

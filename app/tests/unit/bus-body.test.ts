@@ -1,11 +1,12 @@
 import { expect, test } from 'bun:test';
+import { FreeCamera } from '@babylonjs/core/Cameras/freeCamera';
 import { NullEngine } from '@babylonjs/core/Engines/nullEngine';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { Scene } from '@babylonjs/core/scene';
 import { busSupport, floorHeight, stopHeight } from '../../src/bus/ground';
 import { createStopModel } from '../../src/render/bus-stop-mesh';
 import { createBusModel } from '../../src/render/bus-mesh';
-import { SHAPES, DOOR_WIDTH_M } from '../../src/bus/seats';
+import { SHAPES, DOOR_WIDTH_M, placesOf } from '../../src/bus/seats';
 
 function fixture() {
   const labels: string[] = [];
@@ -143,7 +144,8 @@ test('the route changes on the bus without replacing its meshes or allocating a 
   try {
     const model = createBusModel(scene, 'city', '1', 'Вокзал');
     const before = model.root.getChildMeshes();
-    const textures = scene.textures.slice();
+    const signMaps = () => scene.textures.filter(texture => texture.name === 'bus/signs');
+    const textures = signMaps();
     expect(textures).toHaveLength(1);
     const signs = before.find(m => m.name === 'bus/signs')!;
     expect(signs.getTotalIndices()).toBe(5 * 6);
@@ -153,14 +155,72 @@ test('the route changes on the bus without replacing its meshes or allocating a 
       model.setDestination(stop);
       expect(labels).toEqual(['1 ' + stop, '1 ' + stop, '1', 'РЕЙС 1']);
       expect(model.root.getChildMeshes().every((m, i) => m === before[i])).toBe(true);
-      expect(scene.textures).toHaveLength(1);
-      expect(scene.textures[0]).toBe(textures[0]);
+      expect(signMaps()).toHaveLength(1);
+      expect(signMaps()[0]).toBe(textures[0]);
     }
     model.dispose();
-    expect(scene.textures).toHaveLength(0);
+    expect(signMaps()).toHaveLength(0);
     expect(scene.meshes).toHaveLength(0);
   } finally {
     scene.dispose();
     engine.dispose();
   }
 });
+
+for (const kind of ['city', 'intercity'] as const)
+  test(kind + ' shares passenger fittings and keeps every seat and the aisle clear', () => {
+    const { engine, scene } = fixture();
+    const spawn = () => createBusModel(scene, kind, '1', 'Центр');
+    const cabin = (model: ReturnType<typeof spawn>) =>
+      model.root.getChildMeshes().find(m => m.name === 'bus/interior')!;
+    try {
+      const first = spawn(),
+        second = spawn();
+      const shell = cabin(first),
+        next = cabin(second);
+      const camera = new FreeCamera('cabin-test', new Vector3(0, 2, 70), scene);
+      camera.getViewMatrix(true);
+      expect(shell.getLOD(camera) === shell).toBe(true);
+      camera.position.z = 90;
+      camera.getViewMatrix(true);
+      expect(shell.getLOD(camera)).toBeNull();
+      expect(shell.geometry).toBe(next.geometry);
+      expect(shell.material).toBe(next.material);
+      expect(scene.textures.filter(m => m.name === 'bus/cloth')).toHaveLength(1);
+      const p = shell.getVerticesData('position')!;
+      const uv = shell.getVerticesData('uv')!;
+      const normals = shell.getVerticesData('normal')!;
+      expect(uv.length * 3).toBe(2 * p.length);
+      expect(p.every(Number.isFinite)).toBe(true);
+      expect(normals.every(Number.isFinite)).toBe(true);
+      expect(uv.every(n => n >= 0 && n <= 1)).toBe(true);
+      expect(shell.getTotalIndices() / 3).toBeLessThan(14000);
+      const { floor, length } = SHAPES[kind];
+      const blocked = placesOf(kind).filter(({ x, z, seated, floor: seatFloor }) => {
+        for (let i = 0; i < p.length; i += 3) {
+          const y = p[i + 1]! - seatFloor;
+          if (y < (seated ? 0.59 : 0) || y > (seated ? 1.46 : 1.829)) continue;
+          if (Math.abs(p[i]! - x) < 0.158 && Math.abs(p[i + 2]! - z) < 0.133) return true;
+        }
+        return false;
+      });
+      expect(blocked).toEqual([]);
+      // No posts down the middle of the aisle.
+      for (let i = 0; i < p.length; i += 3) {
+        if (p[i + 2]! < -length / 2 + 1.85 || p[i + 1]! > floor + 1.818 || p[i + 1]! < floor + 0.03)
+          continue;
+        if (Math.abs(p[i]!) < 0.133) throw Error('Part across the aisle at ' + p.slice(i, i + 3));
+      }
+      first.dispose();
+      expect(next.geometry?.isDisposed()).toBe(false);
+      const shared = next.geometry!;
+      second.dispose();
+      expect(shared.isDisposed()).toBe(true);
+      const third = spawn();
+      expect(cabin(third).getTotalVertices()).toBe(p.length / 3);
+      third.dispose();
+    } finally {
+      scene.dispose();
+      engine.dispose();
+    }
+  });

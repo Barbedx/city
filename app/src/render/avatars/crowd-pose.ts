@@ -40,6 +40,7 @@ export const restingArm = (): ArmPose => ({ weight: 0, upper: [0, -1, 0], lower:
 
 export interface CrowdPose {
   target?: HandTarget | undefined;
+  secondTarget?: HandTarget | undefined;
   /** Steps taken, in cycles of two; see `advanceGait`. */
   phase: number;
   timeS: number;
@@ -280,6 +281,7 @@ export function writeCrowdPose(
   poseBody(rig, pose);
   mealContact(pose, rig.hipM, place, turn, rig.body);
   if (pose.target) handleContact(pose.target, pose.scale, place, turn);
+  if (pose.secondTarget) handleContact(pose.secondTarget, pose.scale, place, turn);
   const { root, scale } = pose;
   for (let i = 0; i < BONES; i++) {
     const o = at + i * BONE_FLOATS;

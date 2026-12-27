@@ -83,15 +83,40 @@ export interface Figure {
   sincePoseS: number;
 }
 
+type DressedPerson = Pick<
+  SimPed,
+  | 'id'
+  | 'variantId'
+  | 'look'
+  | 'guest'
+  | 'busDriver'
+  | 'officer'
+  | 'medic'
+  | 'running'
+  | 'walking'
+  | 'x'
+  | 'y'
+  | 'z'
+  | 'yaw'
+  | 'distanceWalked'
+>;
 function outfitOf(
-  ped: SimPed,
+  ped: DressedPerson,
   shape: ShapePieces,
   evening: boolean,
   raining: boolean,
 ): { habit: Habit; outfit: CrowdOutfit } {
   const variant = PEOPLE_VARIANTS[ped.variantId]!;
   const habit = ped.guest ? 'plain' : habitOf(ped.id, variant.category, ped.running, raining);
-  const person = { id: ped.id, variant, look: ped.look, habit, running: ped.running, evening };
+  const person = {
+    id: ped.busDriver ?? ped.id,
+    transit: ped.busDriver !== undefined,
+    variant,
+    look: ped.look,
+    habit,
+    running: ped.running,
+    evening,
+  };
   const outfit = ped.officer ? uniform(person, shape, ped.medic) : dress(person, shape);
   return { habit, outfit };
 }
@@ -116,7 +141,7 @@ export function followRain(
 }
 
 export function createFigure(
-  ped: SimPed,
+  ped: DressedPerson,
   data: CrowdData,
   clips: PeopleClips,
   renderer: CrowdRenderer,
@@ -286,7 +311,7 @@ export function placeInClip(
   if (!hasClip(rig.clips, clip)) return null;
   const { x, y, z, yaw } = clipPlace(rig.clips, clip, timeS);
   const hipM = rig.hipM * pose.scale;
-  return { x: x * hipM, y: y * hipM, z: z * hipM, yaw };
+  return { x: x * hipM, y: y * hipM, z: z * hipM, yaw, hipM };
 }
 
 /** Adds the pieces of the wanted level to the index list. */

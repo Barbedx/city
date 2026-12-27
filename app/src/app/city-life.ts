@@ -133,6 +133,7 @@ export function startPedestrians(s: Session): void {
     quality: () => s.quality.get(),
     time: s.params.time,
     sun: s.lighting.sun,
+    drivers: visit => s.buses?.forEachDriver(visit),
     onBlow: from => s.brawl?.onBlow(from),
     onKnock: (at, officer) => s.law?.knocked(at, officer),
     wet: wetAt(s),

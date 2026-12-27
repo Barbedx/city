@@ -75,6 +75,8 @@ export const hasClip = ({ clips }: PeopleClips, name: ClipName): boolean =>
 
 /** Where a clip has the pelvis: from its place in rest, hip heights, and the way it faces, rad. */
 export interface ClipPlace {
+  /** Height of the standing pelvis when converted to a specific body, m. */
+  hipM?: number;
   x: number;
   y: number;
   z: number;

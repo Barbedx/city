@@ -84,9 +84,9 @@ export function createBusRide(s: Session, world: BusWorld): BusRide {
   });
 
   const feetOf = (bus: Pose, at: BusAt, place: number): Tick['feet'] & { y: number } => {
-    const { x, z, seated } = placesOf(at.line.route.kind)[place]!;
+    const { x, z, seated, floor } = placesOf(at.line.route.kind)[place]!;
     const eye = seated ? SEATED_EYE_M : STANDING_EYE_M;
-    const y = floorHeight(bus, SHAPES[at.line.route.kind].floor, x, z) + eye - EYE_M;
+    const y = floorHeight(bus, floor, x, z) + eye - EYE_M;
     return { ...inBus(bus, x, z), y };
   };
 
@@ -302,11 +302,11 @@ export function createBusRide(s: Session, world: BusWorld): BusRide {
       )
         return null;
       const { kind } = riding.line.route;
-      const { x, z, seated } = placesOf(kind)[riding.place]!;
+      const { x, z, seated, floor } = placesOf(kind)[riding.place]!;
       const { bus } = riding.current;
       return {
         seated,
-        floorY: floorHeight(bus, SHAPES[kind].floor, x, z),
+        floorY: floorHeight(bus, floor, x, z),
         yaw: bus.yaw,
       };
     },

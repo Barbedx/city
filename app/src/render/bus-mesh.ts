@@ -3,9 +3,11 @@
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import type { Scene } from '@babylonjs/core/scene';
 import { busAxles, halfTrack } from '../bus/ground';
-import { DOOR_WIDTH_M, placesOf, routeBusModel, SHAPES, type BusShape } from '../bus/seats';
+import { DOOR_WIDTH_M, routeBusModel, SHAPES, type BusShape } from '../bus/seats';
 import type { BusKind } from '../bus/types';
 import { groundShades } from './light/page-light-state';
+import { steeringSpokes } from './bus-dashboard';
+import { busInterior } from './bus-interior';
 import { busSigns } from './bus-signs';
 import { doorOf, type CarDoor } from '../traffic/car-doors';
 import { boxMesh, wheelMesh, type Box, type Colour } from './bus-parts';
@@ -20,7 +22,6 @@ interface Livery {
   body: Colour;
   band: Colour;
   roof: Colour;
-  seat: Colour;
   grille: boolean;
 }
 /** Yellow and blue of the town's buses; white with a red band between towns. */
@@ -29,20 +30,17 @@ const LIVERY: Record<BusKind, Livery> = {
     body: [0.895, 0.706, 0.086],
     band: [0.067, 0.34, 0.656],
     roof: [0.92, 0.93, 0.94],
-    seat: [0.06, 0.16, 0.269],
     grille: false,
   },
   intercity: {
     body: [0.93, 0.94, 0.95],
     band: [0.72, 0.08, 0.1],
     roof: [0.82, 0.84, 0.86],
-    seat: [0.45, 0.1, 0.14],
     grille: true,
   },
 };
 const DARK: Colour = [0.09, 0.1, 0.12];
 const FLOOR: Colour = [0.28, 0.27, 0.26];
-const RAIL: Colour = [0.95, 0.78, 0.1];
 
 export interface BusModel {
   readonly root: Mesh;
@@ -192,35 +190,6 @@ function shell(shape: BusShape, paint: Livery, driver: CarDoor): { solid: Box[];
   return { solid, glass };
 }
 
-/** Seats, handrails, the driver with the wheel. */
-function inside(kind: BusKind, shape: BusShape, paint: Livery): Box[] {
-  const { length, floor: f, height: h } = shape;
-  const boxes: Box[] = [];
-  for (const { x, z, seated } of placesOf(kind)) {
-    if (!seated) continue;
-    boxes.push(
-      [paint.seat, 0.42, 0.1, 0.42, x, f + 0.45, z],
-      [paint.seat, 0.42, 0.42, 0.08, x, f + 0.7, z + 0.24],
-      [DARK, 0.08, 0.4, 0.08, x, f + 0.2, z],
-    );
-  }
-  for (const z of [-2, 0, 2]) boxes.push([RAIL, 0.045, h - f, 0.045, 0.02, (h + f) / 2, z]);
-  for (const x of [-0.42, 0.42])
-    boxes.push([RAIL, 0.04, 0.04, length - 2.4, x, f + HEAD_M - 0.05, 0.4]);
-  const front = -length / 2;
-  boxes.push(
-    [DARK, 2.3, 0.4, 0.3, 0, f + 0.6, front + 0.3],
-    [DARK, 0.4, 0.05, 0.4, -0.7, f + 0.9, front + 0.62],
-    [paint.seat, 0.5, 0.12, 0.45, -0.7, f + 0.5, front + 1.15],
-    [paint.seat, 0.5, 0.65, 0.1, -0.7, f + 0.85, front + 1.4],
-    // The driver: coat, head and cap.
-    [[0.2, 0.25, 0.3], 0.46, 0.55, 0.28, -0.7, f + 0.85, front + 1.18],
-    [[0.8, 0.6, 0.47], 0.22, 0.25, 0.22, -0.7, f + 1.27, front + 1.16],
-    [DARK, 0.25, 0.08, 0.27, -0.7, f + 1.43, front + 1.14],
-  );
-  return boxes;
-}
-
 export function createBusModel(
   scene: Scene,
   kind: BusKind,
@@ -242,10 +211,10 @@ export function createBusModel(
     [-length / 2, driver.hinge],
     [driver.end, length / 2],
   ]);
-  const body = add(
-    boxMesh(scene, 'bus/body', [...solid, ...inside(kind, shape, paint)], false, panels),
-  );
+  const body = add(boxMesh(scene, 'bus/body', solid, false, panels));
   groundShades(scene)?.follow(body, shape);
+  add(busInterior(scene, kind));
+  const turnWheel = steeringSpokes(root, shape);
   add(boxMesh(scene, 'bus/glass', glass, true));
 
   const driverPivot = add(new Mesh('bus/driver-door', scene));
@@ -305,6 +274,7 @@ export function createBusModel(
     root,
     setDestination,
     set(doors, metres, twist = 0, steer = 0) {
+      turnWheel(steer);
       // A leaf steps out of the wall, then slides along it.
       for (const { mesh, z, way } of leaves) {
         mesh.position.x = x + Math.min(1, doors * 3) * 0.1;

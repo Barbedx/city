@@ -81,6 +81,10 @@ function joined(scene: Scene, name: string, parts: VertexData[], glass: boolean)
   return mesh;
 }
 
+export function detailedMesh(scene: Scene, name: string, data: VertexData) {
+  return joined(scene, name, [data], false);
+}
+
 export function boxMesh(
   scene: Scene,
   name: string,

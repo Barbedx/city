@@ -120,6 +120,7 @@ function shade(color: number, by: number): number {
 }
 
 export interface DressedAs {
+  transit?: boolean;
   id: number;
   variant: PeopleVariant;
   look: NpcLook;
@@ -128,6 +129,7 @@ export interface DressedAs {
   evening: boolean;
 }
 
+const driverShirt = (id: number) => (id % 2 ? 0x4c748f : 0x7d9bac);
 const SKIN_LIPS = [0xc8706a, 0xcf7f78, 0xba6158, 0x9c4c42, 0x7d3b35, 0x5f2c2a];
 
 /** What somebody has on, as names of parts. */
@@ -148,24 +150,30 @@ function choose(person: DressedAs, has: (part: string) => boolean, names: string
       ? HAT_SHARE[category] * 0.4
       : HAT_SHARE[category];
   const hat =
-    habit !== 'headphones' && hats.length > 0 && roll(SALT.hat) < share
+    !person.transit && habit !== 'headphones' && hats.length > 0 && roll(SALT.hat) < share
       ? pick(hats, roll(SALT.whichHat))
       : null;
   const covers = hat !== null && !LIGHT_HATS.has(hat);
   const hair = names.filter(name => !NOT_HAIR.has(name) && name.endsWith('-hat') === covers);
   // Skirts take turns with everything else: half of those who can wear one do.
-  const skirt = !winter && !running && has('skirt') && roll(SALT.skirt) < 0.5;
+  const skirt = !person.transit && !winter && !running && has('skirt') && roll(SALT.skirt) < 0.5;
   return {
     hat,
     // A kerchief hides the hair.
     hair: hat === 'scarf' || hair.length === 0 ? null : pick(hair, roll(SALT.hair)),
-    top: pick(winter ? WINTER_TOPS.filter(has) : own(TOPS), roll(SALT.top)),
-    bottom: skirt
-      ? 'skirt'
-      : pick(
-          winter ? WINTER_BOTTOMS.filter(has) : own(BOTTOMS.filter(b => b !== 'skirt')),
-          roll(SALT.bottom),
-        ),
+    top:
+      person.transit && has('shirt') && !winter
+        ? 'shirt'
+        : pick(winter ? WINTER_TOPS.filter(has) : own(TOPS), roll(SALT.top)),
+    bottom:
+      person.transit && has('jeans')
+        ? 'jeans'
+        : skirt
+          ? 'skirt'
+          : pick(
+              winter ? WINTER_BOTTOMS.filter(has) : own(BOTTOMS.filter(b => b !== 'skirt')),
+              roll(SALT.bottom),
+            ),
     shoes: running ? 'sneakers' : pick(own(SHOE_KINDS), roll(SALT.whichShoes)),
   };
 }
@@ -191,8 +199,15 @@ export function dress(person: DressedAs, shape: ShapePieces): CrowdOutfit {
 
   const colors = look === 'a' ? variant.npc : variant.alt;
   const embroidered =
-    !running && ['shirt', 'longsleeve'].includes(top) && roll(SALT.pattern) > 0.78;
-  const shirt = embroidered ? 0xf4f1ea : pick(old ? OLD_SHIRTS : SHIRTS, roll(SALT.shirt));
+    !person.transit &&
+    !running &&
+    ['shirt', 'longsleeve'].includes(top) &&
+    roll(SALT.pattern) > 0.78;
+  const shirt = person.transit
+    ? driverShirt(id)
+    : embroidered
+      ? 0xf4f1ea
+      : pick(old ? OLD_SHIRTS : SHIRTS, roll(SALT.shirt));
   // A top and a skirt of one colour are a dress.
   const isDress = bottom === 'skirt' && top !== 'jacket' && roll(SALT.skirt) < 0.5 * DRESS_SHARE;
   const hatColors = hat === 'scarf' ? SCARVES : hat === 'flatcap' ? FLAT_CAPS : HAT_CLOTH;

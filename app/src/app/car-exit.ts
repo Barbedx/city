@@ -1,4 +1,5 @@
 // The same hand contacts in reverse. Keep the tested landing free for the walker.
+import { busEntry } from './bus-entry';
 import { easeProgress } from '../game/motion';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import {
@@ -87,8 +88,9 @@ export function exitScene(s: Session, door: CarDoor, car: CarPose) {
           }
           fleet.setDoor(parked.mesh, doorAngle('car_enter', t));
           if (grown) {
-            body.hold({ clip, timeS: t, target: handleTarget(door, scale, 'car_enter', t) });
-            walker.place(origin.x, origin.z, yaw);
+            const seat = busEntry(parked, body, origin, 'car_enter', t);
+            body.hold({ clip, timeS: t, seat, target: handleTarget(door, scale, 'car_enter', t) });
+            walker.place(seat?.x ?? origin.x, seat?.z ?? origin.z, yaw);
           } else {
             const u = easeProgress((t - 1.1) / 1.7);
             const seat = toWorld(car, doorway(door, { x: -0.42, z: 0 }));
