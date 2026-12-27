@@ -16,6 +16,7 @@ import { dryLine, nearestBank } from '../police/shore';
 import { clearLine } from '../police/sight';
 import { addHeat, clearWanted, createWanted, starsOf, stepWanted } from '../police/wanted';
 import { createWantedHud } from '../ui/wanted-hud';
+import { createArmy } from './army';
 import { createCustody } from './custody';
 import { createGunplay } from './gunplay';
 import { createTownPanic } from './panic';
@@ -27,6 +28,7 @@ import type { Session } from './session';
 import { playerOnWater, wetAt } from './wet';
 
 export interface Law {
+  army: ReturnType<typeof createArmy>['state'];
   offence(kind: Offence): void;
   /** A vehicle has knocked somebody down there. */
   knocked(at: Point, officer: boolean): void;
@@ -40,14 +42,17 @@ export interface Law {
   inCell(): boolean;
   custodyPhase: ReturnType<typeof createCustody>['phase'];
   stars(): number;
+  surrendered(): boolean;
   /** The chasing cars, for the replays. */
   forEachMovingCar: PoliceCars['forEachMovingCar'];
+  armour: ReturnType<typeof createArmy>['armour'];
   policeCars(): ReturnType<PoliceCars['positions']>;
   /** For tests and scripted runs. */
   state(): LawState;
 }
 
 export interface LawState {
+  army: ReturnType<Law['army']>;
   heat: number;
   stars: number;
   seen: boolean;
@@ -96,6 +101,7 @@ export function createLaw(s: Session, driving: () => Driving): Law {
   const custody = createCustody(s, driving);
   const panic = createTownPanic(s);
   const gunplay = createGunplay(s, driving, panic.shot);
+  const army = createArmy(s, gunplay, panic.shot);
   let force: Force | null = null;
   let forceOf: object | null = null;
 
@@ -180,6 +186,7 @@ export function createLaw(s: Session, driving: () => Driving): Law {
     lastKnown = null;
     shore = null;
     seen = false;
+    army.clear();
     cars.clear();
     force?.clearAll();
     gunplay.stop();
@@ -251,7 +258,9 @@ export function createLaw(s: Session, driving: () => Driving): Law {
         seen =
           at !== null &&
           stars > 0 &&
-          (squad.sees(at, stars) || cars.positions().some(car => clear(car, at)));
+          (squad.sees(at, stars) ||
+            cars.positions().some(car => clear(car, at)) ||
+            army.sees(at, stars));
       }
       if (seen && at) lastKnown = { x: at.x, z: at.z };
       stepWanted(wanted, dt, seen, s.site !== null);
@@ -278,13 +287,18 @@ export function createLaw(s: Session, driving: () => Driving): Law {
       });
       gunplay.update({ dt, stars: now, officers: squad.officers(), player: at, clear });
       if (!s.patrolAttempt) cars.update(dt, at, s.driveActive, PATROL_CARS[now]!, now, shore);
-      hud.show(now, seen);
+      army.update(dt, now, at, lastKnown, seen);
+      hud.show(now, seen, army.threat());
       if (stepHold(hold, dt, held(now))) arrest();
     },
+    surrendered: gunplay.surrendered,
     stars: () => starsOf(wanted.heat),
+    army: army.state,
+    armour: army.armour,
     policeCars: () => cars.positions(),
     forEachMovingCar: cars.forEachMovingCar,
     state: () => ({
+      army: army.state(),
       heat: wanted.heat,
       stars: starsOf(wanted.heat),
       seen,

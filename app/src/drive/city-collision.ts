@@ -238,6 +238,7 @@ export interface CityCollision {
   /**
    * Pushes a circle out of every nearby building and solid car; hit reports a push. With
    * `buildingsOnly` cars do not count: the caller lets them be shoved instead.
+   * A moving solid can pass its own runtime id when probing the next step.
    */
   collideCircle(
     x: number,
@@ -608,7 +609,9 @@ export function createCityCollision(
         z = pushed.z;
         hit = true;
       }
+      const skip = skipRuntimeId === undefined ? undefined : solidBoxes.get(skipRuntimeId);
       for (const box of solidBoxes.values()) {
+        if (box === skip) continue;
         if (!resolveBox(x, z, radius, box)) continue;
         x = pushed.x;
         z = pushed.z;

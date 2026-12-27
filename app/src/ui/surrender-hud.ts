@@ -3,7 +3,7 @@ import './surrender-hud.css';
 import { mountHud, unmountHud } from './hud-regions';
 
 export interface SurrenderHud {
-  show(on: boolean, surrendered: boolean): void;
+  show(on: boolean, surrendered: boolean, driving?: boolean): void;
   /** A shout that stays for a moment. */
   shout(text: string): void;
   update(dt: number): void;
@@ -29,9 +29,15 @@ export function createSurrenderHud(toggle: () => void): SurrenderHud {
   mountHud(root, 'bottom');
   let shoutS = 0;
   return {
-    show(on, surrendered) {
+    show(on, surrendered, driving) {
       root.hidden = !on;
-      const text = surrendered ? 'Опустити руки (Y)' : '🙌 Здатися (Y)';
+      const text = surrendered
+        ? driving
+          ? 'Продовжити рух (Y)'
+          : 'Опустити руки (Y)'
+        : driving
+          ? 'Зупинитися й здатися (Y)'
+          : '🙌 Здатися (Y)';
       if (button.textContent !== text) button.textContent = text;
     },
     shout(text) {

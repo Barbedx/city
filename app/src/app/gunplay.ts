@@ -44,6 +44,9 @@ export interface GunFrame {
 }
 
 export interface Gunplay {
+  surrendered(): boolean;
+  compliant(): boolean;
+  struck(damage: number, from: { x: number; z: number }, at: { x: number; z: number }): void;
   update(frame: GunFrame): void;
   /** How near the officers come before they stop to aim, m; 0 = all the way. */
   standOff(): number;
@@ -113,11 +116,17 @@ export function createGunplay(
     if (surrendered) give(false);
     standOff = 0;
     shownFor = false;
+    compliant = false;
+    stillS = 0;
     last = null;
     hud.show(false, false);
   };
 
-  const struck = (damage: number, from: Officer, at: { x: number; z: number }): void => {
+  const struck = (
+    damage: number,
+    from: { x: number; z: number },
+    at: { x: number; z: number },
+  ): void => {
     const car = s.driveActive;
     s.playerCamera.jolt(0.35, 0.03);
     if (car) s.destruction?.shot((at.x + from.x) / 2, (at.z + from.z) / 2, CAR_DENT);
@@ -130,6 +139,9 @@ export function createGunplay(
   };
 
   return {
+    surrendered: () => surrendered,
+    compliant: () => compliant || surrendered,
+    struck,
     standOff: () => standOff,
     offended() {
       waryS = WARY_S;
@@ -149,7 +161,7 @@ export function createGunplay(
       last = { x: player.x, z: player.z };
       const speed = dt > 0 ? moved / dt : 0;
       stillS = speed < STILL_MPS && waryS <= 0 ? stillS + dt : 0;
-      if (surrendered && speed >= STILL_MPS * 2) give(false);
+      if (surrendered && !s.driveActive && speed >= STILL_MPS * 2) give(false);
       compliant = surrendered || stillS >= STILL_S;
 
       const exposure = (from: Officer): number => {
@@ -178,7 +190,7 @@ export function createGunplay(
       const next = weaponFor(stars);
       standOff = compliant || !next ? 0 : WEAPONS[next].standOffM;
       shownFor = true;
-      hud.show(true, surrendered);
+      hud.show(true, surrendered, s.driveActive);
 
       const armed = officers.filter(o => drawn.includes(o.id));
       for (const event of events) {

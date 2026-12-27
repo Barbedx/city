@@ -142,7 +142,11 @@ export function createPanels(s: Session, closeRadio: () => void): Panels {
       const drivingOrFlying = s.driveActive || s.heliActive || !s.walk;
       const pose = map && !s.editor && !s.replays?.playing && drivingOrFlying ? cityPose(s) : null;
       if (pose && s.surface && !minimap) {
-        minimap = createDriveHud(s.surface, { onOpenMap: openMap, waypoint });
+        minimap = createDriveHud(s.surface, {
+          onOpenMap: openMap,
+          waypoint,
+          pursuit: () => s.law?.army() ?? null,
+        });
         s.onDispose(minimap.dispose);
       }
       if (!minimap) return;

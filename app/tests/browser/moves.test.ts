@@ -94,3 +94,50 @@ test('a car from the traffic is taken in a scene and driven afterwards', async (
   }
   expect(await page.evaluate(() => window.__bell!.errors)).toEqual([]);
 });
+
+test('three stars deploy the army and a rolling surrender brakes and cancels fire', async () => {
+  const drive = await openClient(browser, {
+    query: 'quality=low&radius=90&audio=0&weather=clear&time=day',
+    width: 960,
+    height: 600,
+  });
+  try {
+    await drive.waitForFunction(() => window.__bell?.city?.().mode === 'driving');
+    await drive.evaluate(() => window.__bell!.worldComplete);
+    await drive.evaluate(() => {
+      const bell = window.__bell!;
+      // A long straight in town, away from junctions.
+      bell.drive!.place(305.96, 253.62, -1.6004);
+      bell.offend('hitOfficer');
+    });
+    await drive.waitForFunction(() => window.__bell!.law()?.stars === 2);
+    expect(await drive.evaluate(() => window.__bell!.law()!.army)).toBeNull();
+    await drive.evaluate(() => window.__bell!.offend('hitOfficer'));
+    await drive.keyboard.down('KeyW');
+    await drive.waitForFunction(() => window.__bell!.drive!.pose().speed > 4);
+    await drive.keyboard.up('KeyW');
+    await drive.waitForFunction(() => !!window.__bell!.law()?.army?.shot);
+    const before = await drive.evaluate(() => {
+      const bell = window.__bell!;
+      const army = bell.law()!.army!;
+      return [!!army.tank, army.helicopter.searching, bell.drive!.pose().speed > 1];
+    });
+    expect(before).toEqual([true, true, true]);
+    await drive.keyboard.press('KeyY');
+    await drive.waitForFunction(() => {
+      const bell = window.__bell!;
+      return Math.abs(bell.drive!.pose().speed) < 0.1 && bell.law()?.army?.shot === null;
+    });
+    expect(await drive.locator('#bell-surrender button').textContent()).toContain('Продовжити рух');
+    await drive.evaluate(() => window.__bell!.arrest());
+    await drive.waitForFunction(() => window.__bell!.law()?.army === null);
+    expect(
+      await drive.evaluate(() =>
+        window.__bell!.zpScene.meshes.some(m => m.name.startsWith('army/')),
+      ),
+    ).toBe(false);
+    expect(await drive.evaluate(() => window.__bell!.errors)).toEqual([]);
+  } finally {
+    await drive.close();
+  }
+});
