@@ -5,6 +5,7 @@ import { Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import type { Scene } from '@babylonjs/core/scene';
 import { MeshoptDecoder } from 'meshoptimizer/decoder';
+import type { Sole } from '../../drive/footprints';
 import { swimLiftM } from '../../drive/swim';
 import { parseCrowd, rigOf } from './crowd-data';
 import { BONE } from './people-bones';
@@ -75,6 +76,8 @@ export interface PlayerFigure {
   hipM(): number | null;
   /** Last drawn wrist position and rotation, right (0) or left (1); null while unseen. */
   handAt(hand: 0 | 1, out: Vector3, rotation: Quaternion): Vector3 | null;
+  /** Where a sole is, right (0) or left (1): how tall the body is, m, or null while unseen. */
+  soleAt(foot: 0 | 1, out: Sole): number | null;
   /** Whether the body is loaded and drawn. */
   ready(): boolean;
   dispose(): void;
@@ -311,6 +314,21 @@ export function createPlayerFigure(scene: Scene, name: string, height: number): 
       jointAt(loaded.rig, loaded.renderer.rows, bone, out);
       rotation.copyFrom(turn);
       return out;
+    },
+    soleAt(foot, out) {
+      if (!loaded || !visible) return null;
+      const { rig, renderer, shape } = loaded;
+      const [heel, toes] = foot === 0 ? [BONE.foot_r, BONE.ball_r] : [BONE.foot_l, BONE.ball_l];
+      const { x, y, z } = jointAt(rig, renderer.rows, heel, joint);
+      const heelM = rig.restPlace[heel * 3 + 1]! * pose.scale;
+      const toesM = rig.restPlace[toes * 3 + 1]! * pose.scale;
+      jointAt(rig, renderer.rows, toes, joint);
+      out.x = (x + joint.x) / 2;
+      out.y = pose.y;
+      out.z = (z + joint.z) / 2;
+      out.yaw = Math.atan2(x - joint.x, z - joint.z);
+      out.lift = Math.min(y - heelM, joint.y - toesM) - pose.y;
+      return shape.heightM * pose.scale;
     },
     ready: () => loaded !== null && visible,
     dispose() {

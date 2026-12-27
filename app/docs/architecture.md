@@ -214,7 +214,8 @@ Looking around leaves steering unchanged.
 
 In first person the player looks out of the same body that others see: `render/avatars/player-figure.ts`
 draws it without the head and keeps its collar behind the eyes. Moves, scenes and swimming hide it, its
-shadow stays.
+shadow stays. `app/footprints.ts` reads the soles of the drawn body and leaves prints on snow, soil and wet
+grass; `drive/footprints.ts` holds the rules.
 
 On touch screens the left zone moves and the right one looks. The «Дрифт» button in a car is the handbrake
 (Space on a keyboard). On buses with standing room, Space lets a passenger stand up or sit down.
