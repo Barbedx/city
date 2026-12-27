@@ -22,6 +22,7 @@ import { loadDiagSettings, saveDiagSettings } from '../ui/diag-settings';
 import { LOAD_FAILED_TEXT } from '../ui/load-progress';
 import { createOverlay } from '../ui/overlay';
 import { loadPreferences } from '../ui/preferences';
+import { cameraTraffic } from './camera-path';
 import { installControls } from './controls';
 import { installDebugApi } from './debug-api';
 import { createFrame, type Frame } from './frame';
@@ -143,8 +144,9 @@ export async function startApp(canvas: HTMLCanvasElement): Promise<void> {
   s.free.setTouchSpeeds(CITY_TOUCH_FLY_SPEED_MPS, CITY_TOUCH_FLY_BOOST_FACTOR);
   s.playerCamera = createPlayerCamera(scene);
   if (params.camera) s.playerCamera.setMode(params.camera);
+  const near = cameraTraffic(s);
   s.playerCamera.setNearbyCars((x, z, radius, visit) => {
-    if (s.walkerOnRoad()) s.traffic?.forEachNearbyCar(x, z, radius, visit);
+    if (s.walkerOnRoad() && !s.buses?.aboard()) near(x, z, radius, visit);
   });
   if (!s.walk) scene.activeCamera = s.free.camera;
 

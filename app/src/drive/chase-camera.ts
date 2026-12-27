@@ -169,6 +169,7 @@ export function createChaseCamera(
             dz,
             Math.min(wall, length),
             y + elevation,
+            dt,
           )
         : wall;
       reach = ready ? Math.min(free, Math.min(reach, length) + EASE_BACK_MPS * dt) : free;

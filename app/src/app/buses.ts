@@ -5,6 +5,8 @@ import { busLines, busTime, NETWORK } from '../bus/network';
 import { SHAPES } from '../bus/seats';
 import type { BusState, Line } from '../bus/timetable';
 import type { BusStop } from '../bus/types';
+import type { NearbyCars } from '../camera/traffic-view';
+import type { MovingBody } from '../drive/impact-geometry';
 import { shelterInView } from '../drive/shelter-view';
 import { loadDriveData } from '../drive/drive-data';
 import { boxFromPose } from '../drive/city-collision';
@@ -43,6 +45,8 @@ export interface BusAt {
 export interface Buses extends BusRide {
   /** The nearest stop sign, for the direction markers. */
   nearestStop(x: number, z: number, within: number): BusStop | null;
+  /** All solid buses, including stopped ones, for the two outdoor cameras. */
+  forEachNearbyBus: NearbyCars;
   /** The bus the other drivers have to keep off, or null. */
   roadBody(): RoadBody | null;
 }
@@ -65,7 +69,7 @@ export function createBuses(s: Session): Buses {
   const models = new Map<string, { model: BusModel; towards: string; metres: number }>();
   const stops = new Map<string, StopModel>();
   let near: BusAt[] = [];
-  const solid = new Set<number>();
+  const solid = new Map<number, MovingBody>();
   let body: RoadBody | null = null;
   let hidden = false;
   let disposed = false;
@@ -218,8 +222,16 @@ export function createBuses(s: Session): Buses {
         drawn.set(place.state.doors, entry.metres, place.twist);
         if (s.collision && far < SOLID_M) {
           const box = boxFromPose(place.x, place.z, place.yaw, shape.length / 2, shape.width / 2);
-          s.collision.addRuntime(RUNTIME_ID + index, box);
-          solid.add(RUNTIME_ID + index);
+          const id = RUNTIME_ID + index;
+          s.collision.addRuntime(id, box);
+          const moving = solid.get(id);
+          if (moving) {
+            moving.from = moving.to;
+            moving.to = place;
+          } else {
+            const { length, width, height } = shape;
+            solid.set(id, { from: place, to: place, length, width, height });
+          }
         } else unsolid(RUNTIME_ID + index);
       }
     }
@@ -243,7 +255,7 @@ export function createBuses(s: Session): Buses {
   s.onDispose(() => {
     disposed = true;
     s.scene.onBeforeRenderObservable.remove(observer);
-    for (const id of [...solid]) unsolid(id);
+    for (const id of solid.keys()) unsolid(id);
     for (const { model: drawn } of models.values()) drawn.dispose();
     models.clear();
     for (const stop of stops.values()) stop.dispose();
@@ -266,6 +278,12 @@ export function createBuses(s: Session): Buses {
         if (d < far) [best, far] = [stop, d];
       }
       return best;
+    },
+    forEachNearbyBus(x, z, radius, visit) {
+      if (hidden) return;
+      for (const bus of solid.values()) {
+        if (Math.abs(bus.to.x - x) <= radius && Math.abs(bus.to.z - z) <= radius) visit(bus);
+      }
     },
     roadBody: () => body,
   };

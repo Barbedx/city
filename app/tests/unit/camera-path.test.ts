@@ -1,13 +1,14 @@
 import { expect, test } from 'bun:test';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import type { TargetCamera } from '@babylonjs/core/Cameras/targetCamera';
+import type { NearbyCars } from '../../src/camera/traffic-view';
 import { createChaseCamera } from '../../src/drive/chase-camera';
 import { createCameraPath } from '../../src/drive/camera-path';
 import type { TreeRow } from '../../src/destruction/tree-trunks';
 
 const boomM = 4.65;
 const frameS = 1 / 60;
-function example(trees: TreeRow[]) {
+function example(trees: TreeRow[], vehicles?: NearbyCars) {
   let lookups = 0;
   let fence = false;
   const path = createCameraPath(
@@ -24,6 +25,7 @@ function example(trees: TreeRow[]) {
           box: { cx: 3.7, cz: 0, ux: 0, uz: 1, vx: -1, vz: 0, hu: 3, hv: 0.1 },
         });
     },
+    vehicles,
   );
   const position = new Vector3();
   const camera = {
@@ -89,4 +91,46 @@ test('look over the roof if there is less room than the length of the car', () =
   rig.step();
   expect(rig.position.x).toBeLessThan(1.2);
   expect(rig.position.y).toBeGreaterThan(3);
+});
+
+test('the side of a bus blocks an orbit, but a vehicle under the bridge never does', () => {
+  const centre = { x: 3.2, y: 1, z: 3, yaw: 0 };
+  const path = createCameraPath(
+    () => [],
+    () => {},
+    (_x, _z, _r, visit) =>
+      visit({
+        from: centre,
+        to: centre,
+        length: 10.5,
+        width: 2.5,
+        height: 3.05,
+      }),
+  );
+  expect(path(0, 2, 0, 1, 0, boomM, 2)).toBeCloseTo(1.59);
+  expect(path(0, 6, 0, 1, 0, boomM, 6)).toBe(boomM);
+  centre.yaw = Math.PI / 2;
+  expect(path(0, 2, 0, 1, 0, boomM, 2)).toBe(boomM);
+  centre.z = -4;
+  expect(path(0, 2, 0, 0, -1, boomM, 2)).toBeCloseTo(2.39);
+});
+
+test('the orbit moves in before the side of a passing bus would cut across the camera', () => {
+  const centre = { x: 3, y: 0, z: 15, yaw: 0 };
+  const bus = { from: { ...centre }, to: centre, length: 10.5, width: 2.5, height: 3.05 };
+  const { position, step } = example([], (_x, _z, _radius, visit) => visit(bus));
+  step();
+  const previous = position.clone();
+  let largest = 0;
+  for (let frame = 0; frame < 180; frame++) {
+    bus.from.z = centre.z;
+    centre.z -= 11 * frameS;
+    step();
+    largest = Math.max(largest, Vector3.Distance(position, previous));
+    if (Math.abs(centre.z) < bus.length / 2)
+      expect(position.x).toBeLessThan(centre.x - bus.width / 2);
+    previous.copyFrom(position);
+  }
+  expect(position.x).toBeCloseTo(boomM);
+  expect(largest).toBeLessThan(0.6);
 });
