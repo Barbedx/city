@@ -12,6 +12,7 @@ import {
   CORRIDOR_BOUNDS,
   corridorPlaces,
   corridorSettlement,
+  corridorStreet,
   inOkhtyrkaMap,
 } from './corridor-navigation';
 import { cityPose, travelTo } from './travel';
@@ -43,9 +44,14 @@ function createPlaceName(s: Session): () => void {
     const pose = cityPose(s);
     if (!s.surface || !pose) return;
     s.streetLocator ??= createStreetLocator(s.surface);
-    const name = inOkhtyrkaMap(pose.x, pose.z)
-      ? (s.streetLocator.nearest(pose.x, pose.z) ?? CITY_NAME)
-      : (corridorSettlement(pose.x, pose.z) ?? 'Поза населеним пунктом');
+    const { x, z } = pose;
+    const cityStreet = s.streetLocator.nearest(x, z);
+    let name = cityStreet ?? CITY_NAME;
+    if (!inOkhtyrkaMap(x, z)) {
+      const settlement = corridorSettlement(x, z);
+      const street = cityStreet ?? corridorStreet(x, z);
+      name = [settlement, street].filter(Boolean).join(' · ') || 'Поза населеним пунктом';
+    }
     if (element.textContent !== name) element.textContent = name;
   };
 }

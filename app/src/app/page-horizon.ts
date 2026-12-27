@@ -34,7 +34,7 @@ async function layFarLand(s: Session, { renderer, onTile }: PageCity): Promise<v
     // Until the package plants the woods of the region, nothing stands there to hand over from.
     woodsFrom: [WOODS_FROM_M[s.quality.get()], BARE_WOODS_FROM_M],
     pink: wish === 'pink',
-    cutouts: () => s.poltavaExit?.landCutouts() ?? empty,
+    cutouts: () => s.survey?.landCutouts() ?? empty,
     show: texture => renderer.setMap('uLandMap', texture),
     onReady: renderer.openEnd,
     onProblem: message => console.warn(message),

@@ -1,3 +1,4 @@
+import { streamSurvey } from './survey-stream';
 // The drivable car: getting in and out, one driving step, and the hint that a car can be entered.
 import type { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { boxFromPose, carHalfExtents } from '../drive/city-collision';
@@ -150,7 +151,7 @@ export function stepDrivenCar(
   if (s.impacts.kind()) return;
   applyPhysics(s, car);
   const before = drivenPose(car);
-  s.poltavaExit?.update(before.x, before.z);
+  streamSurvey(s, before.x, before.z);
   car.update(dt, throttle, steer, boost, handbrake, nitro);
   if (s.driveActive && s.drivenCar && dt > 0) {
     const { model, kind } = s.drivenCar;
@@ -245,14 +246,14 @@ export function createDriving(s: Session, options: DrivingOptions): Driving {
       s.collision ?? undefined,
       undefined,
       {
-        heightAt: (x, z) => s.surfaceIndex.heightAt(x, z) ?? s.poltavaExit?.heightAt(x, z) ?? null,
+        heightAt: (x, z) => s.surfaceIndex.heightAt(x, z) ?? s.survey?.heightAt(x, z) ?? null,
         kindAt: s.surfaceIndex.kindAt,
       },
       {
         minimap: false,
         ...(crashes ? { contacts: crashes.contacts } : {}),
-        canMove: (x, z, yaw) => s.poltavaExit?.canMove(x, z, yaw) ?? true,
-        cameraGround: (x, z) => s.poltavaExit?.heightAt(x, z) ?? null,
+        canMove: (x, z, yaw) => s.survey?.canMove(x, z, yaw) ?? true,
+        cameraGround: (x, z) => s.survey?.heightAt(x, z) ?? null,
         ...(roomContact && {
           roomContact(at, state, dt) {
             const others = s.friends?.roadCars();

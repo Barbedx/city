@@ -7,6 +7,7 @@ import { keyAt } from '../survey-tile';
 import {
   corridorAtlas,
   corridorPlaces,
+  insideCorridorPlace,
   CorridorRoute,
   corridorRoutes,
   type RoutePoint,
@@ -35,20 +36,28 @@ function place(road: RoutePoint, text: string, kind: Sign['kind'], reverse = fal
   };
 }
 
-function planSigns(): Sign[] {
-  const route = corridorRoutes.poltava;
+export function planSigns(id: string, destination: string): Sign[] {
+  const route = corridorRoutes[id];
+  const atlas = corridorAtlas[id];
+  if (!route || !atlas) return [];
   const signs: Sign[] = [];
+  const directionSign = (p: RoutePoint, name: string, text: string, reverse = false) => {
+    const sign = place(p, text, 'direction', reverse);
+    if (
+      !corridorPlaces.some(town => town.name === name && insideCorridorPlace(town, sign.x, sign.z))
+    )
+      signs.push(sign);
+  };
   for (const town of corridorPlaces) {
-    if (town.corridor !== 'poltava') continue;
-    const branch = corridorAtlas.poltava.access?.[town.name];
+    if (town.corridor !== id) continue;
+    const branch = atlas.access?.[town.name];
     const townRoad = branch && branch.length >= 2 ? new CorridorRoute(branch) : route;
     const peak = townRoad.nearest(town.x, town.z);
-    if (peak.distance >= town.radius) continue;
-    // Where the mapped road enters the approximate built-up zone around the OSM place.
     const inside = (m: number) => {
       const p = townRoad.at(m);
-      return Math.hypot(p.x - town.x, p.z - town.z) < town.radius;
+      return insideCorridorPlace(town, p.x, p.z);
     };
+    if (!inside(peak.metres)) continue;
     for (const direction of [-1, 1] as const) {
       let edge = peak.metres;
       while (edge > 0 && edge < townRoad.length && inside(edge)) edge += direction * 5;
@@ -59,10 +68,12 @@ function planSigns(): Sign[] {
   }
   for (let km = 25; km * 1000 < route.length; km += 5) {
     const m = km * 1000;
-    signs.push(
-      place(route.at(m), `↑  Полтава ${Math.round((route.length - m) / 1000)} км`, 'direction'),
+    directionSign(
+      route.at(m),
+      destination,
+      `↑  ${destination} ${Math.round((route.length - m) / 1000)} км`,
     );
-    signs.push(place(route.at(m + 25), `↑  Охтирка ${km} км`, 'direction', true));
+    directionSign(route.at(m + 25), 'Охтирка', `↑  Охтирка ${km} км`, true);
   }
   for (let i = 1; i < route.segments.length; i++) {
     const m = route.segments[i]!.start;
@@ -78,15 +89,13 @@ function planSigns(): Sign[] {
       s => s.kind === 'direction' && Math.abs(m - 100 - s.road.metres) < 160,
     );
     if (!previous)
-      signs.push(
-        place(
-          route.at(m - 100),
-          `${bend > 0 ? '←' : '→'}  Полтава ${Math.round((route.length - m) / 1000)} км`,
-          'direction',
-        ),
+      directionSign(
+        route.at(m - 100),
+        destination,
+        `${bend > 0 ? '←' : '→'}  ${destination} ${Math.round((route.length - m) / 1000)} км`,
       );
   }
-  for (const [name, branch] of Object.entries(corridorAtlas.poltava.access ?? {})) {
+  for (const [name, branch] of Object.entries(atlas.access ?? {})) {
     if (branch.length < 2) continue;
     const start = branch[0]!,
       next = branch[1]!;
@@ -110,14 +119,14 @@ function planSigns(): Sign[] {
     );
     const before = route.at(junction.metres - 85),
       after = route.at(junction.metres + 85);
-    signs.push(place(before, `${arrow(before.yaw)} ${name} ${km} км`, 'direction'));
-    signs.push(place(after, `${arrow(after.yaw + Math.PI)} ${name} ${km} км`, 'direction', true));
+    directionSign(before, name, `${arrow(before.yaw)} ${name} ${km} км`);
+    directionSign(after, name, `${arrow(after.yaw + Math.PI)} ${name} ${km} км`, true);
   }
   return signs;
 }
 
-export function createCorridorSigns(scene: Scene) {
-  const plans = planSigns();
+export function createCorridorSigns(scene: Scene, id: string, destination: string) {
+  const plans = planSigns(id, destination);
   const shown = new Map<string, (() => void)[]>();
   const remove = (key: string) => {
     shown.get(key)?.forEach(dispose => dispose());

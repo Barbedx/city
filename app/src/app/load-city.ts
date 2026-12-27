@@ -74,7 +74,7 @@ function lightCity(s: Session, horizonData: unknown): void {
   // Beyond the map the border heights continue into the fog instead of ending in the sky.
   const horizon = readHorizon(horizonData);
   // The classic skirt has no survey cutouts. Keep it off in the corridor.
-  if (horizon && !s.poltavaExit) createHorizon(scene, horizon);
+  if (horizon && !s.survey) createHorizon(scene, horizon);
 }
 
 export async function loadCity(s: Session, options: LoadCityOptions): Promise<void> {

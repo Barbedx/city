@@ -8,11 +8,10 @@ import { installStaticTiles } from '../render/static-tiles';
 import { flyKeyboardHintVisible, hasFinePointer } from '../ui/hud';
 import type { PedestrianTraffic } from './city-impacts';
 import { updateTraffic, updateWalkingVehicles } from './city-life';
-import { corridorRoutes } from './corridor-navigation';
 import { stepDrivenCar, syncDrivenVisual, updateDriftEffects, type Driving } from './driving';
 import { updateImpacts } from './player-impacts';
 import type { Panels } from './panels';
-import { enablePoltavaExit, POLTAVA_EXIT_SEAM_Z, SURVEY_FLIGHT_RADIUS_TILES } from './poltava-exit';
+import { streamSurvey, SURVEY_FLIGHT_RADIUS_TILES } from './survey-stream';
 import type { Session } from './session';
 import { createStuntMode } from './stunt-mode';
 import { createWeatherDirector } from '../weather/director';
@@ -101,15 +100,8 @@ export function createFrame(s: Session, driving: Driving, panels: Panels): Frame
     s.free.setTouchMove({ forward, right, up, boost: s.flyTouch.boost });
   };
 
-  const streamFlightGround = ({ x, z }: { x: number; z: number }): void => {
-    if (
-      !s.poltavaExit &&
-      z >= POLTAVA_EXIT_SEAM_Z - 1000 &&
-      corridorRoutes.poltava.nearest(x, z).distance <= 3000
-    )
-      enablePoltavaExit(s);
-    s.poltavaExit?.update(x, z, SURVEY_FLIGHT_RADIUS_TILES);
-  };
+  const streamFlightGround = ({ x, z }: { x: number; z: number }): void =>
+    streamSurvey(s, x, z, SURVEY_FLIGHT_RADIUS_TILES);
 
   const movePlayer = (dt: number, alpha: number): void => {
     if (s.heliActive && s.helicopter) {
@@ -190,6 +182,7 @@ export function createFrame(s: Session, driving: Driving, panels: Panels): Frame
       return;
     }
     const walkerFrom = s.walkerOnRoad();
+    if (walkerFrom) streamSurvey(s, walkerFrom.x, walkerFrom.z);
     // Tick before the frame readers: the avatar and the camera blend the same pair of states.
     const blending =
       ticking && !s.stage && !s.driveActive && !s.heliActive && s.walk && s.previous && s.current;

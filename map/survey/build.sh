@@ -39,14 +39,18 @@ for target in "${targets[@]}"; do
   cp -a "$SURVEY_DATA/$target/$target" "$stage/$target"
 done
 
-poltava="$ROOT/app/public/poltava"
-sumy="$ROOT/app/public/sumy"
-if [[ -f "$stage/poltava/index.json" ]]; then poltava="$stage/poltava"; fi
-if [[ -f "$stage/sumy/index.json" ]]; then sumy="$stage/sumy"; fi
-if [[ -f "$poltava/index.json" && -f "$sumy/index.json" ]]; then
+catalog="$ROOT/app/src/app/survey-packages.json"
+atlas_args=()
+while IFS= read -r target; do
+  installed="$ROOT/app/public/$target"
+  if [[ -f "$stage/$target/index.json" ]]; then installed="$stage/$target"; fi
+  [[ -f "$installed/index.json" ]] || continue
+  atlas_args+=(--package "$target=$installed")
+done < <(python3 -c 'import json, sys; print(*json.load(open(sys.argv[1])), sep="\n")' "$catalog")
+if (( ${#atlas_args[@]} )); then
   uv run -q --no-project --python 3.12 --with-requirements "$BUILDER/map/poltava/requirements.txt" \
     python -B "$BUILDER/map/survey/navigation.py" --world "$WORLD_ROOT" \
-    --poltava "$poltava" --sumy "$sumy" --out "$stage/corridor-atlas.json"
+    --previous "$ROOT/app/src/app/corridor-atlas.json" --out "$stage/corridor-atlas.json" "${atlas_args[@]}"
 fi
 (cd "$WORLD_ROOT" && sha256sum map/survey/outputs/*.json) > "$stage/packages.sha256"
 

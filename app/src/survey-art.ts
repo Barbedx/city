@@ -1,7 +1,7 @@
 import type { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { surveyMesh, type SurveyGeometry, type SurveyPalette } from './survey-materials';
 
-const RULES = ['land', 'roads', 'buildings', 'vegetation', 'fields', 'street'] as const;
+const RULES = ['land', 'roads', 'buildings', 'vegetation', 'fields', 'street', 'railways'] as const;
 type Rule = (typeof RULES)[number];
 export type SurveyArtIndex = Partial<Record<Rule, Record<string, string>>>;
 export type SurveyArt = Awaited<ReturnType<typeof fetchSurveyArt>>;

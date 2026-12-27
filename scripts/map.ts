@@ -6,6 +6,7 @@ import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync 
 import { createHash } from 'node:crypto';
 import { join, relative } from 'node:path';
 import { download, files, REPO, ROOT, run, sha } from './releases';
+import { surveyPackages } from '../app/src/app/survey-catalog';
 
 const LOCK = join(ROOT, 'map.lock.json');
 const CACHE = join(ROOT, '.cache/map');
@@ -13,12 +14,11 @@ const CACHE = join(ROOT, '.cache/map');
 const PARTS: Record<string, string> = {
   tiles: 'app/public/okhtyrka',
   art: 'app/public/assets/okh-nb3',
-  poltava: 'app/public/poltava',
-  sumy: 'app/public/sumy',
+  ...Object.fromEntries(Object.keys(surveyPackages).map(name => [name, `app/public/${name}`])),
 };
 
 type Lock = Record<string, { release: string; archive: string; sha256: string; content: string }>;
-const SURVEY_RULES = ['land', 'roads', 'buildings', 'vegetation', 'fields', 'street'];
+const SURVEY_RULES = ['land', 'roads', 'buildings', 'vegetation', 'fields', 'street', 'railways'];
 
 function requireSurveyArtwork(name: string, directory: string): void {
   try {
@@ -112,16 +112,16 @@ function publish(names: string[]): void {
     const content = contentHash(dir);
     if (content === null) throw new Error(`${path} is missing`);
     if (lock[name]?.content === content) continue;
-    if (name === 'poltava' || name === 'sumy') requireSurveyArtwork(name, dir);
-    const prefix = name === 'poltava' || name === 'sumy' ? name : `okhtyrka-${name}`;
+    if (Object.hasOwn(surveyPackages, name)) requireSurveyArtwork(name, dir);
+    const prefix = Object.hasOwn(surveyPackages, name) ? name : `okhtyrka-${name}`;
     const archive = `${prefix}-${content.slice(0, 12)}.tar`;
     run(['tar', '--sort=name', '--mtime=@0', '--owner=0', '--group=0', '--numeric-owner', '-cf', portable(relative(ROOT, join(CACHE, archive))), '-C', portable(relative(ROOT, dir)), '.']);
     lock[name] = { release, archive, sha256: sha(readFileSync(join(CACHE, archive))), content };
     changed.push(join(CACHE, archive));
   }
   if (!changed.length) return console.log('map: nothing changed');
-  const surveyOnly = selected.every(name => name === 'poltava' || name === 'sumy');
-  const notes = surveyOnly ? 'Poltava and Sumy survey map packages.' : 'City map packages.';
+  const surveyOnly = selected.every(name => Object.hasOwn(surveyPackages, name));
+  const notes = surveyOnly ? 'Survey map packages.' : 'City map packages.';
   const releaseOptions = surveyOnly ? ['--latest=false'] : [];
   run([
     'gh', 'release', 'create', release, '-R', REPO, '--title', release, '--notes', notes,
