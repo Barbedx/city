@@ -9,6 +9,11 @@ export const CYBERTRUCK_SIZE = { length: 4.9, width: 2.0, height: 1.82 } as cons
 export const CYBERTRUCK_WHEEL = { radius: 0.44, width: 0.3 } as const;
 export const CYBERTRUCK_AXLES = [-1.62, 1.58] as const;
 const TRACK_HALF = 0.86;
+export const CYBERTRUCK_REAR_TYRE = {
+  x: TRACK_HALF,
+  z: CYBERTRUCK_AXLES[1],
+  width: CYBERTRUCK_WHEEL.width,
+} as const;
 
 type Paint = readonly [part: PartClass, r: number, g: number, b: number];
 const STEEL: Paint = ['chrome', 0.69, 0.7, 0.72];

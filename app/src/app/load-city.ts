@@ -13,6 +13,7 @@ import { mergeOutdoorBatches } from '../render/outdoor-batches';
 import { warmupMaterials } from '../render/warmup';
 import { loadWorld } from '../render/world';
 import type { Overlay } from '../ui/overlay';
+import { startsDriving } from './resume';
 import { disposeBakedCar, takeBakedCars } from './baked-cars';
 import { startCityDownloads } from './city-downloads';
 import { ensureCityGround } from './city-ground';
@@ -149,7 +150,9 @@ export async function loadCity(s: Session, options: LoadCityOptions): Promise<vo
   s.input.setLook(at.yaw, 0);
   optional('traffic', () => startTraffic(s));
   optional('pedestrians', () => startPedestrians(s));
-  if (params.startInCar && s.resume?.kind !== 'foot') void options.driving.start();
+  const seated = startsDriving(s.resume, params.startInCar)
+    ? options.driving.start()
+    : Promise.resolve();
   options.panels.open();
   console.info(`world: okhtyrka ${source.hash ?? ''}`);
 
@@ -159,6 +162,8 @@ export async function loadCity(s: Session, options: LoadCityOptions): Promise<vo
   await warmupMaterials(scene, world.staticMeshes);
   await options.renderOnce();
   overlay.hideLoading();
+  // Never record the temporary walker under the overlay or while the starting car streams in.
+  void seated.then(() => s.replays?.begin());
   options.onReady();
 
   if (params.debug.has('colliders')) {

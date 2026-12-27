@@ -27,7 +27,7 @@ const NOT_OURS: LightClass = { kind: 'none', rough: 100, f0: 0 };
 const RULES: readonly (readonly [RegExp, LightClass])[] = [
   // The forest and the water have layers of their own; sky and horizon are light already.
   [/^(tree_|city-sky|horizon|water$|blueprint)/, NOT_OURS],
-  [/^dynamic\/crossing-lamp|marker|beacon/, { kind: 'glow', rough: 100, f0: 0 }],
+  [/^dynamic\/crossing-lamp|marker|beacon|^bus\/signs$/, { kind: 'glow', rough: 100, f0: 0 }],
   [/^(drift|crash)\//, { kind: 'dust', rough: 100, f0: 0 }],
   [/^bus\/glass$/, solid(17, 89)],
   [/^bus\/solid$/, solid(35, 55)],

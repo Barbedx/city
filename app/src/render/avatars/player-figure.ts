@@ -59,6 +59,7 @@ export interface PlayerFigure {
     moment: {
       clip: ClipName;
       timeS: number;
+      seat?: { y: number; share: number } | undefined;
       target?: import('./reach').HandTarget | undefined;
     } | null,
   ): void;
@@ -88,6 +89,7 @@ export function createPlayerFigure(scene: Scene, name: string, height: number): 
   let serviceUniform: 'police' | null = null;
   let artwork: ReturnType<typeof createPlayerArtTexture> | null = null;
   let visible = true;
+  let seat: { y: number; share: number } | undefined;
   let disposed = false;
   let loaded: Loaded | null = null;
   let loading: PlayerBody | null = null;
@@ -127,6 +129,7 @@ export function createPlayerFigure(scene: Scene, name: string, height: number): 
     const lift = pose.y;
     pose.x = root.position.x + down.x;
     pose.y = root.position.y + down.y + lift;
+    if (seat) pose.y += (seat.y - pose.y) * seat.share;
     pose.z = root.position.z + down.z;
     const feetY = root.position.y + down.y;
     turn.multiplyInPlace(TURNED);
@@ -232,6 +235,7 @@ export function createPlayerFigure(scene: Scene, name: string, height: number): 
     stopAct: motion.stop,
     acting: motion.playing,
     hold(moment) {
+      seat = moment?.seat;
       pose.target = moment?.target;
       motion.hold(moment);
     },
@@ -239,7 +243,7 @@ export function createPlayerFigure(scene: Scene, name: string, height: number): 
       if (!loaded || !hasClip(loaded.rig.clips, clip)) return null;
       const { x, y, z, yaw } = clipPlace(loaded.rig.clips, clip, timeS);
       const hipM = loaded.rig.hipM * (tall / TALLEST);
-      return { x: x * hipM, y: y * hipM, z: z * hipM, yaw };
+      return { x: x * hipM, y: y * hipM, z: z * hipM, yaw, hipM };
     },
     hipM: () => (loaded ? loaded.rig.hipM * (tall / TALLEST) : null),
     handAt(hand, out, rotation) {

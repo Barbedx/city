@@ -1,5 +1,5 @@
 // The rules of a ride: who may get on and off, and which place is taken. Pure.
-import { placesOf, type Place } from './seats';
+import { placesOf } from './seats';
 import type { BusState } from './timetable';
 import type { BusKind } from './types';
 
@@ -56,7 +56,7 @@ export function otherPlace(
 
 /** The nearest place to `place` that stands (or sits): for the key that gets up and sits down. */
 export function turnPlace(kind: BusKind, place: number): number {
-  const places: Place[] = placesOf(kind);
+  const places = placesOf(kind);
   const here = places[place]!;
   let best = place;
   let far = Infinity;

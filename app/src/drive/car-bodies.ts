@@ -35,7 +35,15 @@ export interface CarBodies {
   /** `model`: of the car library, or `hero/<kind>`. */
   adopt(mesh: Mesh, size: CarBodySize, paint: number, model: string): void;
   /** Places a car (y = ground contact); wheels, lamps and springs follow from the way it moved. */
-  setPose(mesh: Mesh, x: number, y: number, z: number, yaw: number, wheels?: number): void;
+  setPose(
+    mesh: Mesh,
+    x: number,
+    y: number,
+    z: number,
+    yaw: number,
+    wheels?: number,
+    elapsedS?: number,
+  ): void;
   /** `amount` 0…1 is the whole damage, (localX, localZ) the last blow in car axes. */
   setDamage(mesh: Mesh, amount: number, localX: number, localZ: number): void;
   /** What `setDamage` was told last; null for a mesh that is no car of its own. */
@@ -105,14 +113,14 @@ export function createCarBodies(scene: Scene): CarBodies {
         renderer.removeBody(body);
       });
     },
-    setPose(mesh, x, y, z, yaw, wheels) {
+    setPose(mesh, x, y, z, yaw, wheels, elapsedS) {
       mesh.position.set(x, y, z);
       mesh.rotation.x = 0;
       mesh.rotation.z = 0;
       mesh.rotation.y = yaw;
       const rig = rigs.get(mesh);
       if (!rig) return;
-      rig.motion.step(x, z, yaw, scene.getEngine().getDeltaTime() / 1000, wheels);
+      rig.motion.step(x, z, yaw, elapsedS ?? scene.getEngine().getDeltaTime() / 1000, wheels);
       showLook(mesh, rig);
     },
     setDamage(mesh, amount, localX, localZ) {

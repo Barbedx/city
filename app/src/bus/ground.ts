@@ -9,6 +9,7 @@ type Point = Pick<BusStop, 'x' | 'z' | 'yaw'>;
 /** From each end to its axle, m. The passenger door is ahead of the front wheel. */
 const FRONT_OVERHANG_M = 3.12;
 const REAR_OVERHANG_M = 2.4;
+export const BUS_TYRE_WIDTH_M = 0.32;
 const WHEEL_INSET_M = 0.164;
 /** Half the suspension travel, inside a 75 mm gap in the arch. */
 const TRAVEL_M = 0.055;

@@ -1,5 +1,7 @@
 // The scene between the G key and the wheel: a moving car is stopped, the player runs round it to
 // the driver's door, opens it, pulls the driver out if there is one, and sits down.
+import { busEntry } from './bus-entry';
+import { routeBusKind } from '../bus/seats';
 import { followShare } from '../game/motion';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import {
@@ -103,6 +105,7 @@ export function playCarEntry(
   const collision = s.collision!;
   const walker = s.walker!;
   const fleet = s.fleet!;
+  const bus = routeBusKind(car.model);
   const box = carHalfExtents(car.kind, car.model);
   const grown = playsRough(s.look.body);
   body.stop();
@@ -169,7 +172,9 @@ export function playCarEntry(
       const seat = from.placeIn('car_enter', 0);
       if (seat) guestScale = bodyScale(seat.x);
       const place = world(clipOrigin(door, guestScale));
-      from.hold({ ...place, y: car.y, yaw: facing() }, boardingClip(door, clipName), at);
+      const sitting = busEntry(car, from, place, clipName, at);
+      const y = sitting ? car.y + (sitting.y - car.y) * sitting.share : car.y;
+      from.hold({ ...(sitting ?? place), y, yaw: facing() }, boardingClip(door, clipName), at);
     };
     const finishGuest = (from: Guest, seated: boolean): void => {
       let at = Math.max(clock, OUT_OF_CAR_S);
@@ -265,7 +270,14 @@ export function playCarEntry(
         return;
       }
       watch();
-      if (driver !== null) guest = s.pedestrians?.addDriver(driver, car.x, car.z, !!patrol) ?? null;
+      if (driver !== null)
+        guest =
+          s.pedestrians?.addDriver(
+            driver,
+            car.x,
+            car.z,
+            patrol ? 'patrol' : bus ? 'bus' : undefined,
+          ) ?? null;
       if (guest) showGuest(guest, grown ? 'carjack_npc' : 'car_enter', grown ? 0 : 4);
       else if (driver !== null && !patrol) clip = 'car_enter';
       phase = 'run';
@@ -298,6 +310,7 @@ export function playCarEntry(
         setOff();
       },
       run(dt) {
+        if (bus && guest) showGuest(guest, grown ? 'carjack_npc' : 'car_enter', grown ? 0 : 4);
         const there = walkOn(dt, RUN_MPS);
         if (!there || !faceCar(dt)) return;
         clock = 0;
@@ -317,12 +330,14 @@ export function playCarEntry(
       play(dt) {
         clock += dt * PLAY_SPEED[clip];
         const place = world(clipOrigin(door, heroScale() ?? 1));
+        const seat = busEntry(car, body, place, clip, clock);
         body.hold({
+          seat,
           clip: boardingClip(door, clip),
           timeS: clock,
           target: handleTarget(door, heroScale() ?? 1, clip, clock),
         });
-        put(place.x, place.z, facing());
+        put(seat?.x ?? place.x, seat?.z ?? place.z, facing());
         swing(doorAngle(clip, clock));
         if (guest) showGuest(guest, 'carjack_npc', clock);
         if (patrol && clock >= PATROL_PULL_S) {

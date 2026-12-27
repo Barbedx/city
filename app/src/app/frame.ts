@@ -214,7 +214,10 @@ export function createFrame(s: Session, driving: Driving, panels: Panels): Frame
     }
     s.law?.update(dt);
     if (eye) updateWalkingVehicles(s, eye);
-    updatePedestrians(dt, updateImpacts(s, dt, walkerFrom));
+    const impacts = updateImpacts(s, dt, walkerFrom);
+    // Place the drivers against this frame's bus transforms.
+    s.buses?.frame(dt);
+    updatePedestrians(dt, impacts);
     s.rescue?.update(dt);
     driving.update(dt);
     updateSpeed();

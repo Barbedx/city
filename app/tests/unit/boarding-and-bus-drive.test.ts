@@ -1,11 +1,14 @@
 import { expect, test } from 'bun:test';
 import { NullEngine } from '@babylonjs/core/Engines/nullEngine';
 import { Scene } from '@babylonjs/core/scene';
+import { drivenSize, rearTyre } from '../../src/app/driving';
+import { busAxles, halfTrack } from '../../src/bus/ground';
 import type { Buses, BusTarget } from '../../src/app/buses';
 import { createCarPassenger } from '../../src/app/car-passenger';
 import { roadBoardingTarget } from '../../src/app/road-boarding-target';
 import type { Session } from '../../src/app/session';
 import type { FleetCar } from '../../src/drive/car-fleet';
+import { createDispatch } from '../../src/bus/dispatch';
 import { driveBusRoute } from '../../src/bus/drive-route';
 import { SHAPES } from '../../src/bus/seats';
 import { createLine } from '../../src/bus/timetable';
@@ -151,15 +154,21 @@ test('a route bus stops for a physical obstacle and only opens its doors at the 
         { stop: 'end', s: 58, towards: 'first', terminal: false },
       ],
     });
-    const route = driveBusRoute(line, line.state(0, 15.9), motor);
+    const route = createDispatch([{ ...line, buses: 1 }], {
+      riding: () => false,
+      move: (_, pose, state) => driveBusRoute(motor, line.path, length, pose, state),
+    });
+    let time = 15.9;
+    const step = () => route.update((time += dt), motor.pose(), [], null, null);
+    const bus = step()[0]!;
     collision.setSolid(-1, boxFromPose(0, -20, 0, 1.1, 3));
-    for (let i = 0; i < 600; i++) route.step(dt, false);
+    for (let i = 0; i < 600; i++) step();
     expect(motor.pose().z).toBeLessThan(-6);
     expect(motor.pose().z).toBeGreaterThan(-15);
-    expect(route.state().doors).toBe(0);
+    expect(bus.state.doors).toBe(0);
     collision.removeSolid(-1);
-    for (let i = 0; i < 900 && route.state().doors < 0.95; i++) route.step(dt, false);
-    expect(route.state().doors).toBeGreaterThan(0.9);
+    for (let i = 0; i < 900 && bus.state.doors < 0.95; i++) step();
+    expect(bus.state.doors).toBeGreaterThan(0.9);
     expect(Math.abs(motor.pose().z + 58)).toBeLessThan(1.4);
     expect(Math.abs(motor.pose().speed)).toBeLessThan(0.6);
     motor.dispose();
@@ -168,3 +177,16 @@ test('a route bus stops for a physical obstacle and only opens its doors at the 
     engine.dispose();
   }
 });
+
+for (const kind of ['city', 'intercity'] as const) {
+  test(`taking over the ${kind} bus preserves the body and rear axle for the camera, collisions and tyre marks`, () => {
+    const model = 'route-bus-' + kind;
+    const session = { drivenCar: { model, kind: 'van' } } as Session;
+    const { length, width, height } = SHAPES[kind];
+    expect(drivenSize(session)).toEqual({ length, width, height });
+    const rear = rearTyre(session, 'van', model);
+    expect(rear.x).toBeCloseTo(halfTrack(width));
+    expect(rear.z).toBeCloseTo(busAxles(length)[1]);
+    expect(rear.width).toBeCloseTo(0.32);
+  });
+}

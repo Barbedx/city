@@ -110,6 +110,7 @@ const silent: CrashEffects = {
   dust: () => {},
   sound: () => {},
   zap: () => {},
+  clear: () => {},
   update: () => {},
   dispose: () => {},
 };

@@ -11,7 +11,8 @@ const CLEAR_M = 3.2;
 
 /** Parks it once the ground round the spot is loaded; call every frame. */
 export function createCybertruck(s: Session): () => void {
-  let parked = false;
+  // There is only one pickup, even after a graphics restart at the wheel.
+  let parked = s.resume?.car?.model === CYBERTRUCK_MODEL;
   return () => {
     const { fleet, collision, surface, surfaceIndex } = s;
     if (parked || !fleet || !collision || !surface) return;

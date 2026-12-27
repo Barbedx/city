@@ -111,6 +111,7 @@ export interface CrashEffects {
   sound(sound: CrashSound, strength: number): void;
   /** Sparks from a torn wire. */
   zap(x: number, y: number, z: number, ground: number): void;
+  clear(): void;
   update(dt: number): void;
   dispose(): void;
 }
@@ -186,6 +187,11 @@ export function createCrashEffects(scene: Scene, options: CrashEffectsOptions): 
       sounds.update(dt);
       chips.update(dt);
       puffs.update(dt);
+    },
+    clear() {
+      chips.clear();
+      puffs.clear();
+      pause = 0;
     },
     dispose() {
       for (const { mesh, material } of [chips, puffs]) {

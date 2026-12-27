@@ -50,6 +50,7 @@ export function startTraffic(s: Session): void {
     capacity: TRAFFIC_LIMIT.high,
     limit: TRAFFIC_LIMIT[s.quality.get()],
     collide: (x, z, radius) => s.collision!.collideCircle(x, z, radius),
+    transit: (eye, cars, player, walker) => s.buses?.transit(eye, cars, player, walker),
     parked: add =>
       addStandingCars(
         s.scene.activeCamera?.globalPosition ?? null,
@@ -92,7 +93,10 @@ function playerOnRoad(s: Session): RoadBody | null {
 
 /** One step of the traffic round the camera at `eye`. */
 export function updateTraffic(s: Session, dt: number, eye: Vector3): void {
-  s.traffic?.update(dt, eye, s.walkerOnRoad(), playerOnRoad(s), s.buses?.roadBodies());
+  const walker = s.buses?.aboard() ? null : s.walkerOnRoad();
+  const driver = playerOnRoad(s);
+  if (s.traffic) s.traffic.update(dt, eye, walker, driver);
+  else s.buses?.transit(eye, [], driver, walker);
 }
 
 /** Snapshot rendered vehicle poses, including traffic waiting at a light. */
@@ -129,6 +133,7 @@ export function startPedestrians(s: Session): void {
     quality: () => s.quality.get(),
     time: s.params.time,
     sun: s.lighting.sun,
+    drivers: visit => s.buses?.forEachDriver(visit),
     onBlow: from => s.brawl?.onBlow(from),
     onKnock: (at, officer) => s.law?.knocked(at, officer),
     wet: wetAt(s),

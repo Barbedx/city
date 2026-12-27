@@ -170,7 +170,7 @@ export function createGliderPlay(s: Session): GliderPlay {
           : 'W — розбіг до краю даху · A / D — поворот · G — покласти';
       else if (near()) text = 'G — взяти дельтаплан';
       if (!text) return;
-      hint.textContent = text;
+      if (hint.textContent !== text) hint.textContent = text;
       hint.style.display = '';
       s.touchControls.setCanEnter(true);
     },

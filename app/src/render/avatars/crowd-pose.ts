@@ -13,6 +13,7 @@ import {
   beginMix,
   createClipMix,
   endMix,
+  hasClip,
   type ClipName,
   type PeopleClips,
 } from './people-clips';
@@ -39,6 +40,7 @@ export const restingArm = (): ArmPose => ({ weight: 0, upper: [0, -1, 0], lower:
 
 export interface CrowdPose {
   target?: HandTarget | undefined;
+  secondTarget?: HandTarget | undefined;
   /** Steps taken, in cycles of two; see `advanceGait`. */
   phase: number;
   timeS: number;
@@ -208,10 +210,14 @@ function bend(i: number, x: number, y: number, angle: number): void {
 function mixClips({ clips }: CrowdRig, pose: CrowdPose): void {
   // Ease the whole action layer so hands and hips arrive together. Keep the gait
   // weights linear: they are already filtered by the locomotion controller.
-  const act = easeProgress(pose.actWeight);
+  // If the optional moves file failed, let the base gait carry its weight.
+  const act = pose.actWeight > 0 && hasClip(clips, pose.act) ? easeProgress(pose.actWeight) : 0;
   const walk = Math.min(1, Math.max(0, pose.walk));
   const run = Math.min(1 - walk, Math.max(0, pose.run));
-  const past = easeProgress(pose.pastWeight) * (1 - act);
+  const past =
+    pose.pastWeight > 0 && hasClip(clips, pose.past)
+      ? easeProgress(pose.pastWeight) * (1 - act)
+      : 0;
   const rest = 1 - act - past;
   const { clips: info } = clips;
   beginMix(mix);
@@ -275,6 +281,7 @@ export function writeCrowdPose(
   poseBody(rig, pose);
   mealContact(pose, rig.hipM, place, turn, rig.body);
   if (pose.target) handleContact(pose.target, pose.scale, place, turn);
+  if (pose.secondTarget) handleContact(pose.secondTarget, pose.scale, place, turn);
   const { root, scale } = pose;
   for (let i = 0; i < BONES; i++) {
     const o = at + i * BONE_FLOATS;

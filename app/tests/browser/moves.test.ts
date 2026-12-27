@@ -58,5 +58,39 @@ test('a car from the traffic is taken in a scene and driven afterwards', async (
   expect(driven?.source).toBe('traffic');
   // Only the town's Cybertruck waits by the spawn (app/cybertruck.ts).
   expect(parked.map(car => car.kind)).toEqual(['van']);
+  // The pages renderer restarts for a new quality level. Despite drive=0
+  // in the address, this driver should keep the car and the wanted level.
+  if (await page.evaluate(() => '__city' in window)) {
+    const heat = await page.evaluate(() => window.__bell!.law()!.heat);
+    expect(heat).toBeGreaterThan(0);
+    await page.keyboard.press('Escape');
+    await page.locator('#bell-tab-game').click();
+    await page.locator('#bell-settings-camera [data-value=first]').click();
+    await page.locator('#bell-tab-graphics').click();
+    await Promise.all([
+      page.waitForNavigation({ waitUntil: 'domcontentloaded' }),
+      page.locator('#bell-settings-quality [data-value=medium]').click(),
+    ]);
+    await page.waitForFunction(() => window.__bell?.city?.().mode === 'driving');
+    const resumed = await page.evaluate(() => {
+      const bell = window.__bell!;
+      return { driven: bell.city!().driven, quality: bell.quality.get(), heat: bell.law()!.heat };
+    });
+    expect(resumed.quality).toBe('medium');
+    expect(resumed.driven).toEqual(driven);
+    expect(resumed.heat).toBeGreaterThan(0);
+    const query = new URL(page.url()).searchParams;
+    expect(query.get('radius')).toBe('60');
+    expect(query.has('quality')).toBe(false);
+    expect(query.has('camera')).toBe(false);
+    await page.keyboard.press('Escape');
+    for (const [setting, value] of [
+      ['quality', 'medium'],
+      ['camera', 'first'],
+    ] as const) {
+      const current = page.locator(`#bell-settings-${setting} [aria-pressed=true]`);
+      expect(await current.getAttribute('data-value')).toBe(value);
+    }
+  }
   expect(await page.evaluate(() => window.__bell!.errors)).toEqual([]);
 });

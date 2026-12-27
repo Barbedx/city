@@ -12,6 +12,7 @@ import { parseCrowd, type CrowdData } from './avatars/crowd-data';
 import { CROWD_ROWS } from './avatars/crowd-material';
 import { createNearSteps } from './avatars/crowd-near';
 import { createCrowdRenderer, ROW_FLOATS, type CrowdRenderer } from './avatars/crowd-renderer';
+import { createBusDrivers, type BusDrivers } from './bus-drivers';
 import { createCrowdRowPool } from './avatars/crowd-rows';
 import { readPeopleFile } from './avatars/people-assets';
 import type { PeopleClips } from './avatars/people-clips';
@@ -83,13 +84,14 @@ export interface CityPedestrians {
   /** The player says boo: they jump and run off. */
   scare(id: number, from: Spot): void;
   /** The driver of a car, for the scene that takes it; null where nobody can appear. */
-  addDriver(seed: number, x: number, z: number, police?: boolean): Guest | null;
+  addDriver(seed: number, x: number, z: number, role?: 'patrol' | 'bus'): Guest | null;
   /** Another time of day: shadows at once; fewer people and other clothes for those who come from now on. */
   setTime(time: PedestrianOptions['time']): void;
   dispose(): void;
 }
 
 export interface PedestrianOptions {
+  drivers?: BusDrivers;
   quality(): Quality;
   /** The hour of the city: evenings have pale shadows. */
   time: 'day' | 'dusk' | 'night';
@@ -142,6 +144,7 @@ export function createCityPedestrians(
   sim.setHour(options.time);
   const figures = new Map<number, Figure>();
   const rowPool = createCrowdRowPool(CROWD_ROWS);
+  const drivers = createBusDrivers(rowPool);
   const ranked: Ranked[] = [];
   const used = { near: 0, mid: 0 };
   let hour = options.time;
@@ -253,6 +256,12 @@ export function createCityPedestrians(
       }
       lastRow = Math.max(lastRow, figure.row, figure.pet?.row ?? 0);
     }
+    if (options.drivers && eye) {
+      drivers.draw(options.drivers, crowd, eye, used, budget, timeS, hour !== 'day');
+      lastRow = Math.max(lastRow, drivers.lastRow);
+      listStale ||= drivers.stale;
+      appeared ||= drivers.stale;
+    }
     renderer.uploadRows(0, lastRow + 1);
     renderer.shadows.setRows(lastRow + 1);
     if (eye) renderer.shadows.setEye(eye);
@@ -263,6 +272,7 @@ export function createCityPedestrians(
     listStale = false;
     renderer.beginList();
     for (const { figure } of ranked) listFigure(figure, data, renderer);
+    drivers.list(crowd);
     renderer.endList();
     rowPool.release();
   };

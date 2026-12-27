@@ -18,6 +18,7 @@ import { createRoadTilt } from './road-tilt';
 import { SURFACE_CLEARANCE_M } from './car-ground';
 import type { SurfaceHeightSource } from './surface-index';
 import { createCameraShake } from '../camera/shake';
+import type { CameraPath } from './camera-path';
 import { createChaseCamera, type ChaseCamera } from './chase-camera';
 import { createArmCollision, type DynamicObstacles } from './drive-arms';
 import {
@@ -35,6 +36,7 @@ import {
   type VehicleState,
 } from './vehicle-dynamics';
 import type { VehicleContacts } from './vehicle-contacts';
+import { bodyContact } from './long-body';
 import type { StuckIn } from './bog';
 import { createHop, HOP_MIN_MPS, type Hop } from './stunts/hop';
 import { FLOAT_MAX_MPS, rideHeight } from './water-rules';
@@ -81,6 +83,8 @@ export interface DriveSurface {
 }
 
 export interface DriveMotion {
+  /** False in flight or supported by water. */
+  grounded?: boolean;
   /** Height difference between axles divided by wheelbase. */
   roadPitch?: number;
   /** Cross slope under the wheels, positive when the right side is higher, rad. */
@@ -119,6 +123,8 @@ export interface DriveMode {
     handbrake?: boolean,
     nitro?: boolean,
   ): void;
+  /** A route supplies acceleration and steering. Commit one swept move or remain stopped. */
+  followLane(target: { x: number; z: number; yaw: number }, speed: number, steer: number): boolean;
   readonly chase: ChaseCamera;
   /** Chase camera; call instead of the walking camera while active. */
   applyCamera(camera: TargetCamera, dt: number): void;
@@ -224,6 +230,7 @@ export function parseDriveSurface(raw: unknown): DriveSurface {
 }
 
 interface DriveOptions {
+  cameraPath?: CameraPath;
   tables?: Bump[];
   onBump?: (speed: number) => void;
   hud?: boolean;
@@ -247,6 +254,7 @@ export function createDriveMode(
   groundSurface: SurfaceHeightSource | null = null,
   {
     hud: showHud = true,
+    cameraPath,
     minimap = true,
     canMove,
     cameraGround,
@@ -271,6 +279,10 @@ export function createDriveMode(
   const arm = createArmCollision();
 
   const bridgeHeightAt = readBridges(surface.bridges).heightAt;
+  // A fresh pose is visible before the suspension has taken its first step.
+  const deckAt = (x: number, z: number, beyond = collision.beyondBrokenRail(x, z)) =>
+    beyond ? null : bridgeHeightAt(x, z);
+  const restAt = (x: number, z: number, deck = deckAt(x, z)) => deck ?? supportAt(x, z);
   const bumps = createBumpRide(surface.bumps ?? [], tables);
 
   let x = surface.spawn.x;
@@ -281,10 +293,14 @@ export function createDriveMode(
   const motion: DriveMotion = { travel: 0, slipAngle: 0, slide: 0, steer: 0 };
   const inHouse = (x: number, z: number, radius: number): boolean =>
     collision.collideCircle(x, z, radius, undefined, true).hit;
-  const chase = createChaseCamera((x, z) => cameraGround?.(x, z) ?? heightAt(x, z), inHouse);
+  const chase = createChaseCamera(
+    (x, z) => cameraGround?.(x, z) ?? heightAt(x, z),
+    inHouse,
+    cameraPath,
+  );
   const shake = createCameraShake();
   const at = { x: 0, z: 0 };
-  let y = supportAt(x, z);
+  let y = restAt(x, z);
   let active = false;
   let hop: Hop | null = null;
   let onBump = false;
@@ -292,6 +308,7 @@ export function createDriveMode(
   let floatOn: ((x: number, z: number) => number | null) | null = null;
   /** Downward speed after leaving a bridge through its railing, m/s. */
   let fallMps = 0;
+  let floating = false;
   let radius = CAR_RADIUS;
   let endOffset = 0;
   let endRadius = 0;
@@ -454,6 +471,39 @@ export function createDriveMode(
       crashed = false;
       return report;
     },
+    followLane(target, speed, steer) {
+      if (!active || !endRadius) return false;
+      const dx = target.x - x,
+        dz = target.z - z;
+      const angle = target.yaw - car.yaw;
+      const turn = Math.atan2(Math.sin(angle), Math.cos(angle));
+      // The outside corner travels farther than the centre, particularly in reverse.
+      const distance = Math.hypot(dx, dz) + Math.abs(turn) * endOffset;
+      const steps = Math.max(1, Math.ceil(distance / MAX_STEP_M));
+      let px = x,
+        pz = z;
+      for (let i = 1; i <= steps; i++) {
+        const t = i / steps;
+        const nx = x + dx * t,
+          nz = z + dz * t;
+        if (
+          bodyContact(collision, nx, nz, car.yaw + turn * t, endOffset, endRadius) ||
+          arm.collide(px, pz, nx, nz).stopped
+        ) {
+          stopVehicle(car);
+          return false;
+        }
+        px = nx;
+        pz = nz;
+      }
+      x = target.x;
+      z = target.z;
+      y = restAt(x, z);
+      car.yaw = target.yaw;
+      car.speed = speed;
+      car.steer = steer;
+      return true;
+    },
     update(dt, throttle, steer, boost, handbrake = false, nitro) {
       if (!active) return;
       const step = Math.min(dt, MAX_FRAME_S);
@@ -471,8 +521,8 @@ export function createDriveMode(
       for (let i = 0; i < substeps; i++) if (!move(step / substeps)) break;
       contacts?.end();
       const beyond = collision.beyondBrokenRail(x, z);
-      const deck = beyond ? null : bridgeHeightAt(x, z);
-      let targetY = deck ?? supportAt(x, z);
+      const deck = deckAt(x, z, beyond);
+      let targetY = restAt(x, z, deck);
       const bump = bumps.ride;
       if (deck === null && bump.contact && !hop?.airborne) {
         if (bump.indexed) {
@@ -485,7 +535,8 @@ export function createDriveMode(
       if (floatOn) {
         const ride = rideHeight(targetY, floatOn(x, z));
         const travel = travelSpeed(car);
-        if (ride > targetY && Math.abs(travel) > FLOAT_MAX_MPS)
+        floating = ride > targetY;
+        if (floating && Math.abs(travel) > FLOAT_MAX_MPS)
           scaleVelocity(car, FLOAT_MAX_MPS / Math.abs(travel));
         targetY = ride;
       }
@@ -519,6 +570,7 @@ export function createDriveMode(
     },
     pose: () => ({ x, y, z, yaw: car.yaw, speed: car.speed }),
     motion() {
+      motion.grounded = !hop?.airborne && !floating && fallMps === 0;
       motion.roadPitch = hop?.airborne ? 0 : bumps.ride.pitch + tilt.pitch;
       motion.roadRoll = tilt.roll;
       motion.forward = car.speed;
@@ -530,6 +582,7 @@ export function createDriveMode(
     },
     setFloat(water) {
       floatOn = water;
+      floating = false;
     },
     place(nextX, nextZ, nextYaw) {
       x = nextX;
@@ -546,7 +599,9 @@ export function createDriveMode(
       onBump = false;
       // A move by hand ends whatever trick was running.
       crashed = true;
-      y = floatOn ? rideHeight(supportAt(x, z), floatOn(x, z)) : supportAt(x, z);
+      const groundY = restAt(x, z);
+      y = rideHeight(groundY, floatOn?.(x, z) ?? null);
+      floating = y > groundY;
       chase.reset();
     },
     setActive(next) {

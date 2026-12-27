@@ -2,7 +2,14 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, test } from 'bun:test';
 import { busLines } from '../../src/bus/network';
-import { createCityCollision, type CollisionSurface } from '../../src/drive/city-collision';
+import { SHAPES } from '../../src/bus/seats';
+import { WALKER_RADIUS_M } from '../../src/drive/onfoot';
+import {
+  boxFromPose,
+  boxDistance,
+  createCityCollision,
+  type CollisionSurface,
+} from '../../src/drive/city-collision';
 import {
   DEFAULT_CITY_MAP_BOUNDS,
   cityStart,
@@ -192,18 +199,24 @@ describe('city places & projection', () => {
   });
 });
 
-test('the initial parking space clears the bus lane and leaves custom starts alone', () => {
+test('the walking and driving starts clear the bus lane without changing custom starts', () => {
   const centre = { x: 573.9, z: 356.9, yaw: -0.312 };
   const car = cityStart(centre, true);
-  expect(cityStart(centre, false)).toBe(centre);
+  const foot = cityStart(centre, false);
   const elsewhere = { x: 220, z: 310, yaw: 0 };
   expect(cityStart(elsewhere, true)).toBe(elsewhere);
+  expect(cityStart(elsewhere, false)).toBe(elsewhere);
   let nearest = Infinity;
-  for (const { path } of busLines()) {
+  let walkClearance = Infinity;
+  for (const { path, route } of busLines()) {
+    const { length, width } = SHAPES[route.kind];
     for (let d = 0; d < path.length; d += 0.5) {
-      const p = path.at(d);
+      const p = path.pose(d);
+      const bus = boxFromPose(p.x, p.z, p.yaw, length / 2, width / 2);
+      walkClearance = Math.min(walkClearance, boxDistance(bus, foot.x, foot.z) - WALKER_RADIUS_M);
       nearest = Math.min(nearest, Math.hypot(car.x - p.x, car.z - p.z));
     }
   }
   expect(nearest).toBeGreaterThan(4);
+  expect(walkClearance).toBeGreaterThan(1);
 });
