@@ -1,4 +1,4 @@
-// Long outdoor loops share the game's gesture, mute, ducking and sample cache.
+// Long loops share the game's gesture, mute, ducking and sample cache.
 import type { AudioEngine } from './engine';
 import type { Voice } from './synth';
 
@@ -10,6 +10,7 @@ const TRACKS = {
   snow: { file: 'snow', periodS: 18, gain: 0.055 },
   'nature-stream': { file: 'river', periodS: 16, gain: 0.055 },
   'nature-frogs': { file: 'frogs', periodS: 31, gain: 0.15 },
+  'cathedral-interior': { file: 'cathedral', periodS: 27, gain: 0.11 },
 } as const;
 const FADE_S = 0.16;
 const TAIL_S = FADE_S * 6;

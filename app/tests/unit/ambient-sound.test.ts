@@ -1,88 +1,10 @@
 import { expect, test } from 'bun:test';
 import type { Session } from '../../src/app/session';
-import type { AudioEngine } from '../../src/audio/engine';
 import { streetLayers } from '../../src/audio/street';
 import { createNatureSound } from '../../src/nature/sound';
 import { seasonNow } from '../../src/season/state';
 import { createPrecipitationSound } from '../../src/weather/precipitation-sound';
-
-function output() {
-  const loads: string[] = [];
-  const sounds: string[] = [];
-  const param = () => ({
-    value: 0,
-    cancelScheduledValues() {},
-    setTargetAtTime(value: number, at: number) {
-      if (at <= ctx.currentTime) this.value = value;
-    },
-  });
-  const gains: ReturnType<typeof param>[] = [];
-  const cuts: ReturnType<typeof param>[] = [];
-  const connect = (to: unknown) => to;
-  const sources: { loop: boolean; loopStart: number; loopEnd: number; stopAt: number }[] = [];
-  const ctx = {
-    currentTime: 0,
-    state: 'running',
-    createStereoPanner: () => ({ connect, pan: param() }),
-    createBufferSource() {
-      const source = {
-        connect,
-        playbackRate: param(),
-        loop: false,
-        loopStart: 0,
-        loopEnd: 0,
-        stopAt: 0,
-        start() {
-          sources.push(this);
-        },
-        stop(time: number) {
-          this.stopAt = time;
-        },
-      };
-      return source;
-    },
-    createBiquadFilter() {
-      const frequency = param();
-      cuts.push(frequency);
-      return { connect, frequency, Q: param() };
-    },
-    createGain() {
-      const gain = param();
-      gains.push(gain);
-      return { connect, gain };
-    },
-  };
-  let ready = true;
-  const audio: Pick<AudioEngine, 'play' | 'sample'> & { muted: boolean; volume: number } = {
-    muted: false,
-    volume: 1,
-    sample(url: string) {
-      loads.push(url);
-      return ready ? ({ duration: 32 } as AudioBuffer) : undefined;
-    },
-    play({ sound }, render) {
-      sounds.push(sound);
-      if (sound === 'nature-nightingales') return true;
-      render?.({
-        ctx: ctx as unknown as AudioContext,
-        out: {} as AudioNode,
-        noise: {} as AudioBuffer,
-        t: ctx.currentTime,
-      });
-      return true;
-    },
-  };
-  return {
-    audio,
-    ctx,
-    sources,
-    sounds,
-    gains,
-    cuts,
-    loads,
-    ready: (value: boolean) => (ready = value),
-  };
-}
+import { output } from './audio-output';
 
 test('the background city wash survives a slow frame without restarting', () => {
   const { audio, sources, ctx, sounds } = output();

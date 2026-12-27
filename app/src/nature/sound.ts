@@ -1,10 +1,11 @@
 // Follow the listener along the bank. Birds, leaves and insects play in short pieces.
 import { createAmbience } from '../audio/ambience';
+import { listener, shelter } from '../audio/listener';
 import { seasonMonth, seasonNow } from '../season/state';
 import { wetAt } from '../app/wet';
 import type { Session } from '../app/session';
 import { weatherNow } from '../weather/state';
-import { NATURE_LAYERS, natureMix, type NatureMix, type Shelter } from './mix';
+import { NATURE_LAYERS, natureMix, type NatureMix } from './mix';
 import { waterDistance, WOOD_HALF_M } from './sense';
 import { NATURE_VOICES } from './voices';
 
@@ -14,19 +15,6 @@ const LOOK_S = 0.3;
 const MORNING_S = 4 * 60;
 /** A layer quieter than this is not drawn. */
 const AUDIBLE = 0.02;
-
-function shelter(s: Session): Shelter {
-  if (s.heliActive) return 'helicopter';
-  if (s.driveActive) return 'car';
-  return s.site ? 'indoor' : 'open';
-}
-
-function listener(s: Session): { x: number; y: number; z: number } | null {
-  if (s.heliActive && s.helicopter) return s.helicopter.pose();
-  if (s.driveActive && s.drive) return s.drive.pose();
-  if (s.walk && s.current && !s.gliding) return s.current;
-  return s.scene.activeCamera?.globalPosition ?? null;
-}
 
 export function createNatureSound(s: Session) {
   const wet = wetAt(s);

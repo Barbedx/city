@@ -15,3 +15,9 @@ a 31 s loop and encoded as MP3. The source and this adaptation are CC BY-SA 4.0.
 https://creativecommons.org/licenses/by-sa/4.0/
 
 All four ambience files include 250 ms of wraparound audio at each end.
+
+belfry.mp3, cathedral.mp3, cathedral-steps.mp3
+Original sound effects generated with OpenAI Sound, edited, filtered and level
+matched for the cathedral. One bronze bell with an 11 s decay, a crossfaded
+27 s church interior loop with 250 ms of wraparound at each end, and four
+reverberant footsteps on stone in consecutive 1.5 s slots.

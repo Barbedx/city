@@ -19,6 +19,7 @@ import { createWeatherDirector } from '../weather/director';
 import { createStreetSound } from './street-sound';
 import { createInspection } from './inspection';
 import { createNatureSound } from '../nature/sound';
+import { createCathedralSound } from '../site/cathedral/sound';
 import { handOver } from './sites';
 import { flightAltitude } from './travel';
 
@@ -51,6 +52,7 @@ export function createFrame(s: Session, driving: Driving, panels: Panels): Frame
   const spikes = createPoliceSpikes(s);
   const weather = createWeatherDirector(s);
   const nature = createNatureSound(s);
+  const cathedralSound = createCathedralSound(s);
   const inspection = createInspection(s);
   const streetSound = createStreetSound(s);
   const ticks = createTickLoop(() => {
@@ -189,6 +191,7 @@ export function createFrame(s: Session, driving: Driving, panels: Panels): Frame
     const dt = Math.min(MAX_FRAME_DT_S, elapsed);
     if (ticking) s.stats?.frame(elapsed, asks);
     if (s.replays?.playing) {
+      cathedralSound.silence();
       s.friends?.frame(dt);
       showReplay(dt);
       return;
@@ -240,6 +243,7 @@ export function createFrame(s: Session, driving: Driving, panels: Panels): Frame
     s.hud.setAltitude(s.gliding ? s.gliding.metres : flightAltitude(s));
     weather.update(dt);
     nature.update(dt);
+    cathedralSound.update();
     streetSound(dt);
     panels.update();
     s.economy?.update(dt);
@@ -290,6 +294,9 @@ export function createFrame(s: Session, driving: Driving, panels: Panels): Frame
       }
       return times;
     },
-    reset: () => ticks.reset(),
+    reset() {
+      ticks.reset();
+      cathedralSound.silence();
+    },
   };
 }
