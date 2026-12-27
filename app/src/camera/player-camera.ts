@@ -301,6 +301,7 @@ export function createPlayerCamera(scene: Scene) {
       placeIn: body.placeIn,
       hipM: body.hipM,
       handAt: body.handAt,
+      soleAt: body.soleAt,
       /** Feet and heading of the body as drawn this frame. */
       at: () => ({ ...feet, yaw: bodyYaw }),
       preload: body.preload,
