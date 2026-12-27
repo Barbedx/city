@@ -2,6 +2,7 @@
 import type { BusShape } from '../bus/seats';
 import { busAxles } from '../bus/ground';
 import type { CarDoor } from '../traffic/car-doors';
+import { BUS_PANES, busBracket } from './bus-mirrors';
 import { BusDetails } from './bus-details';
 import type { Colour } from './bus-parts';
 import { between, driverWall, HEAD_M, SILL_M } from './bus-windows';
@@ -15,12 +16,11 @@ const GLASS: Colour = [0.592, 0.714, 0.8];
 const JOINT: Colour = [0.234, 0.242, 0.268];
 export const PLATE_OUT_M = 0.123;
 
-function mirrors(m: BusDetails, { width, length, floor: f }: BusShape) {
+function mirrors(m: BusDetails, shape: BusShape) {
+  const { width, length } = shape;
   const front = -length / 2;
   for (const s of [-1, 1]) {
-    const x = s * (width / 2 + 0.211);
-    const y = f + 1.975;
-    const z = front - 0.211;
+    const { x, y, z } = busBracket(shape, s);
     m.boxes.push([BLACK, 0.114, 0.171, 0.141, s * (width / 2 - 0.008), y, front + 0.035]);
     for (const dy of [-0.109, 0.018]) {
       m.tube(BLACK, 0.021, [s * (width / 2 - 0.022), y + dy, front + 0.066], [x, y + dy, z]);
@@ -28,8 +28,16 @@ function mirrors(m: BusDetails, { width, length, floor: f }: BusShape) {
     }
     m.pad(PLASTIC, BLACK, [x, y - 0.339, z], 0.234, 0.538, 0.146);
     // Two pieces of silvered glass face the driver, a wider-angle one below.
-    m.pad(GLASS, RUBBER, [x, y - 0.271, z + 0.085], 0.211, 0.368, 0.032, Math.PI);
-    m.pad(STEEL, RUBBER, [x, y - 0.512, z + 0.082], 0.211, 0.127, 0.033, Math.PI + 0.079);
+    for (const { drop, back, height, depth, pitch } of BUS_PANES)
+      m.pad(
+        pitch ? STEEL : GLASS,
+        RUBBER,
+        [x, y - drop, z + back],
+        0.211,
+        height,
+        depth,
+        Math.PI + pitch,
+      );
   }
 }
 

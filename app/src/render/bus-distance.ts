@@ -6,6 +6,7 @@ import { BUS_TYRE_WIDTH_M, busAxles, halfTrack } from '../bus/ground';
 import { placesOf, SHAPES } from '../bus/seats';
 import type { BusKind } from '../bus/types';
 import type { CarDoor } from '../traffic/car-doors';
+import { busBracket } from './bus-mirrors';
 import { BusDetails } from './bus-details';
 import { WHEEL_M } from './bus-panels';
 import { detailedMesh, sharedPart, type Colour } from './bus-parts';
@@ -17,7 +18,7 @@ const RETURN_M = 42;
 const TYRE: Colour = [0.09, 0.091, 0.102];
 const STEEL: Colour = [0.617, 0.641, 0.65];
 
-function roadBody(kind: BusKind, driver: CarDoor) {
+export function roadBody(kind: BusKind, driver: CarDoor, seats = true) {
   const shape = SHAPES[kind];
   const { length, width, floor: f } = shape;
   const { grille: coach, body, band } = LIVERY[kind];
@@ -27,6 +28,8 @@ function roadBody(kind: BusKind, driver: CarDoor) {
     end = length / 2;
   for (const s of [-1, 1]) {
     const side = (s * width) / 2;
+    const mount = busBracket(shape, s);
+    const reach = -end - mount.z;
     for (const z of busAxles(length))
       m.turn(
         [s * halfTrack(width), WHEEL_M, z],
@@ -44,8 +47,8 @@ function roadBody(kind: BusKind, driver: CarDoor) {
       );
     if (coach) m.boxes.push([band, 0.015, 0.061, length, side, f + 0.656, 0]);
     m.boxes.push(
-      [DARK, 0.23, 0.538, 0.146, side + s * 0.211, f + 1.636, -end - 0.211],
-      [DARK, 0.27, 0.051, 0.26, side + s * 0.108, f + 1.939, -end - 0.086],
+      [DARK, 0.23, 0.538, 0.146, mount.x, mount.y - 0.339, mount.z],
+      [DARK, 0.27, 0.051, reach + 0.049, side + s * 0.108, f + 1.939, -end - reach / 2 + 0.02],
       [DARK, 0.019, 0.286, 1.096, side, f + 0.214, end - 0.987],
       [coach ? body : DARK, width, 0.211, 0.131, 0, f - 0.112, s * (end + 0.026)],
     );
@@ -59,11 +62,12 @@ function roadBody(kind: BusKind, driver: CarDoor) {
   }
   m.boxes.push([DARK, 2.01, 0.359, 0.054, 0, f + 0.794, end + 0.042]);
   const cloth: Colour = coach ? [0.767, 0.386, 0.193] : [0.139, 0.279, 0.396];
-  for (const seat of placesOf(kind)) {
-    if (!seat.seated) continue;
-    const h = coach ? 0.754 : 0.566;
-    m.boxes.push([cloth, 0.421, h, 0.121, seat.x, seat.floor + 0.452 + h / 2, seat.z + 0.239]);
-  }
+  if (seats)
+    for (const seat of placesOf(kind)) {
+      if (!seat.seated) continue;
+      const h = coach ? 0.754 : 0.566;
+      m.boxes.push([cloth, 0.421, h, 0.121, seat.x, seat.floor + 0.452 + h / 2, seat.z + 0.239]);
+    }
   data.merge(m.data(), true);
   return rake(data, shape);
 }

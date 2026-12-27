@@ -95,7 +95,9 @@ export interface CityLayer {
   /** Depth into the near sun map, which is drawn only now and then. */
   drawDepth?(view: SunView): void;
   /** A small cached texture between frames. True if it changed GL state. */
-  updateMap?(): boolean;
+  updateMap?(main: PageView, drawRear: (view: PageView) => void): boolean;
+  /** Dynamic objects in a driving mirror. Never sample the mirror itself. */
+  drawRear?(view: PageView): void;
   /** Static scenery only. Uses its own culling, independent of the main camera. */
   drawReflection?(view: PageView): void;
   /** After walls and before the ground. */
@@ -103,4 +105,25 @@ export interface CityLayer {
   /** After the ground and before the sky: what has holes or lets light through. */
   drawLate?(view: PageView): void;
   dispose(): void;
+}
+
+/** A turning car can ask for its contact shadow every frame. Resume after
+ * the last successful layer so that a visible mirror still gets a turn. */
+export function layerMapUpdates(
+  layers: readonly CityLayer[],
+  main: PageView,
+  drawRear: (view: PageView) => void,
+) {
+  let next = 0;
+  return () => {
+    for (let i = 0; i < layers.length; i++) {
+      const index = (next + i) % layers.length;
+      const layer = layers[index]!;
+      if (layer.updateMap?.(main, drawRear)) {
+        next = index + 1;
+        return true;
+      }
+    }
+    return false;
+  };
 }

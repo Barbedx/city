@@ -2,6 +2,7 @@ import { cluster } from './cabin-cluster';
 import { wheel } from './cabin-wheel';
 import type { CarCabin } from '../../traffic/car-cabin';
 import type { Fittings } from './car-fittings';
+import { cabinMirror } from './cabin-mirror';
 import { WINDSCREENS } from './car-windscreens';
 
 const TOP = 0x32393e;
@@ -27,9 +28,27 @@ export function dashboard(mesh: Fittings, c: CarCabin, model: string, lean: bool
 
   const vent = (atX: number, y: number, w: number) => {
     box(BLACK, atX, y, edge + 0.024, w, 0.064, 0.03);
-    if (!lean)
-      for (let k = -1; k <= 1; k++)
-        box(FASCIA, atX, y + k * 0.016, edge + 0.041, w * 0.945, 0.006, 0.008);
+    // Blades run into the housing. Only their upper, leading and lower faces show.
+    if (!lean) {
+      const x0 = atX - w * 0.4725,
+        x1 = atX + w * 0.4725,
+        z0 = edge + 0.037,
+        z1 = edge + 0.045;
+      for (let k = -1; k <= 1; k++) {
+        const low = y + k * 0.016 - 0.003,
+          high = low + 0.006;
+        mesh.face('interior', FASCIA, [x0, low, z1], [x1, low, z1], [x1, high, z1], [x0, high, z1]);
+        mesh.face(
+          'interior',
+          FASCIA,
+          [x0, high, z1],
+          [x1, high, z1],
+          [x1, high, z0],
+          [x0, high, z0],
+        );
+        mesh.face('interior', FASCIA, [x0, low, z0], [x1, low, z0], [x1, low, z1], [x0, low, z1]);
+      }
+    }
     box(0x8c9395, atX, y, edge + 0.046, 0.021, 0.01, 0.011);
   };
   vent(half - 0.086, top - 0.044, 0.118);
@@ -45,5 +64,6 @@ export function dashboard(mesh: Fittings, c: CarCabin, model: string, lean: bool
     box(BLACK, i * 0.076, top - 0.258, edge + 0.108, 0.034, 0.034, 0.012);
     box(SATIN, i * 0.076, top - 0.248, edge + 0.115, 0.004, 0.01, 0.004);
   }
+  if (!lean) cabinMirror(mesh, model);
   wheel(mesh, c, lean);
 }

@@ -4,6 +4,7 @@ import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import type { Browser, Page } from 'playwright-core';
+import { checkDrivingMirrors } from './driving-mirrors';
 import { checkPhoneCanvas } from './phone-canvas';
 import type { CityMode } from '../../src/app/params';
 import {
@@ -325,3 +326,14 @@ test('a failed load says so in plain words and «Повторити» really ret
   expect(await page.locator('#bell-loading').count()).toBe(0);
   await page.close();
 });
+
+test(
+  'Medium draws the rear view only after entering the cockpit',
+  async () => {
+    await inMode(
+      { query: 'drive=1&quality=medium&gov=0&radius=60&touch=0', width: 960, height: 540 },
+      page => checkDrivingMirrors(page, shot),
+    );
+  },
+  MOVE_LIMIT_MS,
+);

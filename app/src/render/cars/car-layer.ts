@@ -3,7 +3,7 @@
 // (car-lists.ts); a frame copies the visible ones into the rows of one texture.
 import { CAR_FLOATS, DENT_OFFSET, LOOK_OFFSET } from '../../traffic/car-instances';
 import { doorOf } from '../../traffic/car-doors';
-import { CAR_DIMENSIONS } from '../../traffic/car-model';
+import { aim, visible, type Visit } from './car-view';
 import { setDials } from './cabin-dials';
 import type { CarBody } from '../../traffic/car-renderer';
 import type { CityContext, CityLayer, SunView } from '../city/city-layer';
@@ -21,6 +21,7 @@ import type { CarStock, StockLevel, StockModel } from './car-stock';
 export interface CarLayerOptions {
   lists: CarLists;
   stock: CarStock;
+  rearBuses?(visit: Visit): void;
   /** Most triangles of cars in a picture; beyond it all cars get coarser together. */
   triangleBudget: number;
   /** Height of the picture, pixels, and the field of view of the camera, rad. */
@@ -45,19 +46,11 @@ export interface CarLayer extends CityLayer {
   readonly stats: CarStats;
 }
 
-type Size = CarBody['size'];
-type Visit = (
-  model: StockModel,
-  size: Size,
-  data: ArrayLike<number>,
-  at: number,
-  lean: ArrayLike<number> | null,
-  detailLevel?: number,
-) => void;
-
 /** The marks on the ground end here, m. */
 const MARKS_END_M = 130;
 const REFLECTION_REACH_M = 22;
+const REAR_REACH_M = 90;
+const REAR_CLOSE_M = 7;
 /** A car out of sight still throws its shadow into the picture, m. */
 const SHADOW_REACH_M = 3;
 const REFERENCE_HEIGHT_PX = 900;
@@ -75,17 +68,6 @@ const DOOR_AT = 3;
 /** Somebody drives it: its lamps are on after dusk, and it has no place in the sun map. */
 const isDriven = (data: ArrayLike<number>, at: number): boolean =>
   data[at + LOOK_OFFSET + 3]! % 2 === 1;
-
-function visible({ planes }: CullView, x: number, y: number, z: number, r: number): boolean {
-  for (let o = 0; o < 16; o += 4) {
-    const a = planes[o]!;
-    const b = planes[o + 1]!;
-    const c = planes[o + 2]!;
-    if (a * x + b * y + c * z + planes[o + 3]! < -r * Math.sqrt(a * a + b * b + c * c))
-      return false;
-  }
-  return true;
-}
 
 export function createCarLayer(context: CityContext, options: CarLayerOptions): CarLayer {
   const { lists, stock } = options;
@@ -106,16 +88,6 @@ export function createCarLayer(context: CityContext, options: CarLayerOptions): 
   let zoom = 1;
   let nearest = Infinity;
 
-  /** Rows of silhouettes are stretched from their standard size to the model's. */
-  function aim(model: StockModel, level: StockLevel, size: Size): void {
-    const own = level.row === model.row;
-    const standard = CAR_DIMENSIONS[size.kind];
-    extra.model = level.row;
-    extra.sx = own ? 1 : size.width / standard.width;
-    extra.sy = own ? 1 : size.height / standard.height;
-    extra.sz = own ? 1 : size.length / standard.length;
-  }
-
   function push(
     section: Section,
     model: StockModel,
@@ -125,7 +97,7 @@ export function createCarLayer(context: CityContext, options: CarLayerOptions): 
       ? Rest
       : never
   ): void {
-    aim(model, level, size);
+    aim(extra, model, level, size);
     extra.note = note;
     const index = pushRow(rows, section, data, at, lean, view.eye, extra);
     if (index < 0 || section === marks) return;
@@ -213,6 +185,23 @@ export function createCarLayer(context: CityContext, options: CarLayerOptions): 
     }
   };
 
+  // The sun and mirror passes never run together. Reuse the sun rows, skipping
+  // the car around the driver and its detailed cabin, even at bumper distance.
+  const behind: Visit = (model, size, data, at, lean) => {
+    if (cockpit && data === bodyData) return;
+    const x = data[at + 12]!,
+      y = data[at + 13]!,
+      z = data[at + 14]!;
+    if (!visible(view, x, y + size.height / 2, z, size.length * 0.6)) return;
+    const d = Math.hypot(x - view.eye[0]!, z - view.eye[2]!);
+    if (d > REAR_REACH_M) return;
+    const level = Math.max(0, model.levels.length - (d < REAR_CLOSE_M ? 3 : 2));
+    extra.driver = isDriven(data, at);
+    extra.clearsAtlas = false;
+    push(shadows, model, model.levels[level]!, 1, size, data, at, lean);
+    push(marks, model, model.levels[0]!, 1, size, data, at, null);
+  };
+
   const cast: Visit = (model, size, data, at, lean) => {
     extra.clearsAtlas = false;
     if (isDriven(data, at)) return;
@@ -284,6 +273,19 @@ export function createCarLayer(context: CityContext, options: CarLayerOptions): 
       stats.draws += programs.drawMarks(marks);
       stats.draws += programs.drawGlass(open);
       stats.draws += programs.drawGlass(riding);
+    },
+    drawRear(rear) {
+      const { triangles } = stats;
+      view = rear;
+      shadows.used = marks.used = 0;
+      forEach(behind);
+      extra.seatTravel = 0;
+      options.rearBuses?.(behind);
+      stats.triangles = triangles;
+      programs.upload(rows, shadows);
+      programs.upload(rows, marks);
+      programs.drawCars(shadows, false);
+      programs.drawMarks(marks);
     },
     drawDepth(sun: SunView) {
       const { triangles } = stats;
