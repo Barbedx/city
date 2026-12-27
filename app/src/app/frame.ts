@@ -7,10 +7,12 @@ import { createOutdoorCulling } from '../render/outdoor-culling';
 import { installStaticTiles } from '../render/static-tiles';
 import { flyKeyboardHintVisible, hasFinePointer } from '../ui/hud';
 import type { PedestrianTraffic } from './city-impacts';
-import { updateTraffic } from './city-life';
+import { updateTraffic, updateWalkingVehicles } from './city-life';
+import { corridorRoutes } from './corridor-navigation';
 import { stepDrivenCar, syncDrivenVisual, updateDriftEffects, type Driving } from './driving';
 import { updateImpacts } from './player-impacts';
 import type { Panels } from './panels';
+import { enablePoltavaExit, POLTAVA_EXIT_SEAM_Z, SURVEY_FLIGHT_RADIUS_TILES } from './poltava-exit';
 import type { Session } from './session';
 import { createStuntMode } from './stunt-mode';
 import { createWeatherDirector } from '../weather/director';
@@ -99,8 +101,19 @@ export function createFrame(s: Session, driving: Driving, panels: Panels): Frame
     s.free.setTouchMove({ forward, right, up, boost: s.flyTouch.boost });
   };
 
+  const streamFlightGround = ({ x, z }: { x: number; z: number }): void => {
+    if (
+      !s.poltavaExit &&
+      z >= POLTAVA_EXIT_SEAM_Z - 1000 &&
+      corridorRoutes.poltava.nearest(x, z).distance <= 3000
+    )
+      enablePoltavaExit(s);
+    s.poltavaExit?.update(x, z, SURVEY_FLIGHT_RADIUS_TILES);
+  };
+
   const movePlayer = (dt: number, alpha: number): void => {
     if (s.heliActive && s.helicopter) {
+      streamFlightGround(s.helicopter.pose());
       const sample = s.input.sampleInput(++s.sequence);
       asks = false;
       s.helicopter.update(dt, sample);
@@ -121,7 +134,10 @@ export function createFrame(s: Session, driving: Driving, panels: Panels): Frame
       s.pitch = look.pitch;
       s.playerCamera.update(s.previous, s.current, alpha, look.pitch, look.yaw);
     } else if (!s.walk && s.editor) s.editor.update(dt);
-    else if (!s.walk && !s.keyboardOwned()) s.free.update(dt);
+    else if (!s.walk) {
+      if (!s.keyboardOwned()) s.free.update(dt);
+      streamFlightGround(s.free.get());
+    }
   };
 
   const updatePedestrians = (dt: number, { moving, stoppedCar }: PedestrianTraffic): void => {
@@ -203,8 +219,9 @@ export function createFrame(s: Session, driving: Driving, panels: Panels): Frame
       updateTraffic(s, dt, eye);
       s.parkedCars?.update(eye);
     }
-    updatePedestrians(dt, updateImpacts(s, dt, walkerFrom));
     s.law?.update(dt);
+    if (eye) updateWalkingVehicles(s, eye);
+    updatePedestrians(dt, updateImpacts(s, dt, walkerFrom));
     s.rescue?.update(dt);
     driving.update(dt);
     updateSpeed();

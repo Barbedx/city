@@ -60,9 +60,11 @@ export function detectKnockdown(
   to: ImpactPoint,
   height: number,
   vehicles: readonly MovingBody[],
-): void {
+  protectedFromPolice = false,
+): MovingBody | undefined {
   if (person.knock || person.immuneS > 0) return;
   for (const body of vehicles) {
+    if (protectedFromPolice && body.police) continue;
     const travelX = body.to.x - body.from.x;
     const travelZ = body.to.z - body.from.z;
     const travel = Math.hypot(travelX, travelZ);
@@ -82,7 +84,7 @@ export function detectKnockdown(
       dirX: length > 0 ? x / length : 0,
       dirZ: length > 0 ? z / length : 1,
     };
-    return;
+    return body;
   }
 }
 

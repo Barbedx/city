@@ -33,12 +33,31 @@ export const REGION = {
   leaf: 15,
   paper: 16,
   straw: 17,
+  gloves: 18,
+  mask: 19,
+  bag: 20,
+  glasses: 21,
+  policeVest: 24,
+  shirtTrim: 25,
+  pantsTrim: 26,
+  shoeTrim: 27,
+  shoeSole: 28,
+  shoeLaces: 29,
+  outerTrim: 30,
+  hatTrim: 31,
+  glovesTrim: 32,
+  maskTrim: 33,
+  bagTrim: 34,
+  neckTrim: 35,
+  glassesLens: 36,
+  glassesOpacity: 37,
 } as const;
 export const PALETTE_SLOTS = 12;
+export const WARDROBE_PALETTE_SLOTS = 40;
 
 /**
  * One vertex is four 32-bit words: place and normal, bones, region and weights, then light (8 bits),
- * a second region (5) and how much of it is mixed in (6): lips, brows and beards are painted so.
+ * a second region and its mix (6 bits). The high bits of both palette regions sit after that mix.
  */
 export const VERTEX_WORDS = 4;
 export const VERTEX_BYTES = VERTEX_WORDS * 4;

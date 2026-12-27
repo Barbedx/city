@@ -57,7 +57,12 @@ function setup() {
     for (const body of list) {
       Object.assign(scratch.from, body.from);
       Object.assign(scratch.to, body.to);
-      Object.assign(scratch, { length: body.length, width: body.width, height: body.height });
+      Object.assign(scratch, {
+        length: body.length,
+        width: body.width,
+        height: body.height,
+        police: body.police,
+      });
       visit(scratch);
     }
   };
@@ -88,6 +93,18 @@ describe('city impacts', () => {
     wait(CAR_DOWN_S);
     expect(impacts.kind()).toBeNull();
     expect(events).toEqual(['down:car', 'hide', 'up:false']);
+  });
+
+  test('a patrol sweep can knock down an adult walker and leaves a protected walker standing', () => {
+    const { impacts, step } = setup();
+    const patrol = { ...car(8, -1), police: true };
+    step({
+      cars: [patrol],
+      walker: { from: person, to: person, protectedFromPolice: true },
+    });
+    expect(impacts.kind()).toBeNull();
+    step({ cars: [patrol] });
+    expect(impacts.kind()).toBe('car');
   });
 
   test('a car hit reports the horizontal direction the hitting car moves in', () => {

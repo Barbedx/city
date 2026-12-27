@@ -7,6 +7,7 @@ import { join, relative, sep } from 'node:path';
 const PUBLIC = join(import.meta.dirname, '../public');
 const FOLDERS = [
   'people',
+  'assets/cars',
   'assets/things',
   'assets/engines',
   'assets/horizon',
@@ -29,4 +30,19 @@ export function publicHashes(): Record<string, string> {
       hashes[url] = hash.slice(0, HASH_CHARS);
     }
   return hashes;
+}
+
+/** Stable fingerprints of the bundled model libraries, independent of the game revision. */
+export function modelVersions(hashes: Readonly<Record<string, string>>) {
+  const group = (prefix: string): string | null => {
+    const entries = Object.keys(hashes)
+      .filter(url => url.startsWith(prefix))
+      .sort();
+    if (!entries.length) return null;
+    return createHash('sha256')
+      .update(JSON.stringify(entries.map(url => [url, hashes[url]])))
+      .digest('hex')
+      .slice(0, HASH_CHARS);
+  };
+  return { cars: group('/assets/cars/'), people: group('/people/') };
 }

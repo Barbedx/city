@@ -3,6 +3,7 @@
 import { Matrix, Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { noiseBurst, tone, type Voice } from '../audio/synth';
 import { BUTTON, TICK_DT, type PlayerInput } from '../game/state';
+import { FIGHT_CLIPS } from '../net/protocol';
 import { playsRough } from '../render/avatars/player-wardrobe';
 import type { Sight } from '../render/pedestrian-pick';
 import type { Spot } from '../render/pedestrian-deeds';
@@ -65,7 +66,10 @@ export function createBrawl(s: Session): Brawl {
   const grit = createGrit(() => s.vitals?.blow() ?? false);
   let timeS = 0;
   const { playerCamera } = s;
-  let target: number | null = null;
+  type Target = { id: number; friend: boolean };
+  let target: Target | null = null;
+  const personAt = (who: Target) =>
+    who.friend ? s.friends?.combat?.personAt(who.id) : s.pedestrians?.personAt(who.id);
   /** Fists for grown people when the player is no small child; a loud «boo» for the others. */
   let rough = true;
   let runUpS = 0;
@@ -87,6 +91,8 @@ export function createBrawl(s: Session): Brawl {
     !s.law?.detained() &&
     s.onFoot() &&
     !s.walker?.aloft() &&
+    !s.walker?.riding() &&
+    !s.walker?.climbing() &&
     !s.current?.swimming &&
     !s.stage &&
     !s.impacts.kind() &&
@@ -130,32 +136,43 @@ export function createBrawl(s: Session): Brawl {
     burst.show(text, (seen.x / width) * clientWidth, (seen.y / height) * clientHeight, tone);
   };
 
-  const strike = (id: number | null): void => {
+  const strike = (who: Target | null): void => {
     const next = rough ? combo.next(sinceBlowS) : { ...SCARE, heavy: null };
-    target = id;
+    target = who;
     blow = next;
     blowS = 0;
     dealt = false;
     queued = false;
     playerCamera.body.act(next.clip, { firm: true, speed: BLOW_SPEED });
+    const roomClip = FIGHT_CLIPS.find(clip => clip === next.clip);
+    if (roomClip) s.friends?.combat?.swing(roomClip);
     s.audio.play({ sound: 'whoosh', gain: 0.35 }, whoosh);
   };
 
   const land = (): void => {
     dealt = true;
     const hero = s.current;
-    const person = target === null ? null : s.pedestrians?.personAt(target);
+    const person = target ? personAt(target) : null;
     if (!hero || !person || target === null || !blow) return;
     if (Math.hypot(person.x - hero.x, person.z - hero.z) > blow.reachM + MISS_M) return;
     const at = new Vector3(person.x, person.y + HEAD_M, person.z);
+    if (target.friend) {
+      if (s.friends?.combat?.hit(target.id, hero, blow.reachM + MISS_M)) {
+        s.stats?.deed('fight');
+        s.law?.offence('hit');
+        label(BANGS[bangs++ % BANGS.length]!, at, 'hit');
+        s.audio.play({ sound: 'bonk', gain: 0.5 }, voice => bonk(voice, false));
+      }
+      return;
+    }
     if (blow.heavy === null) {
-      s.pedestrians!.scare(target, hero);
+      s.pedestrians!.scare(target.id, hero);
       label('БУ!', at, 'hit');
       return;
     }
     s.stats?.deed('fight');
-    const { officer } = person;
-    const result = s.pedestrians!.strike(target, hero, blow.heavy);
+    const officer = 'officer' in person && person.officer;
+    const result = s.pedestrians!.strike(target.id, hero, blow.heavy);
     if (result === 'missed' || result === 'dodged') return;
     s.law?.offence(officer ? 'hitOfficer' : 'hit');
     const knocked = result === 'knocked';
@@ -193,14 +210,22 @@ export function createBrawl(s: Session): Brawl {
     const person =
       (sight && s.pedestrians.pick(sight, hero, REACH_M)) ??
       (aimed ? null : s.pedestrians.inFront(hero, s.input.getLook().yaw, FRONT_M));
-    if (!person) {
+    const friend = s.friends?.combat?.pick(
+      hero,
+      sight,
+      s.input.getLook().yaw,
+      REACH_M,
+      aimed ? 0 : FRONT_M,
+    );
+    const useFriend = friend && (!person || friend.distance <= person.distance);
+    if (!person && !friend) {
       rough = playsRough(s.look.body);
       if (rough && !aimed && playerCamera.shown !== 'first') strike(null);
       return;
     }
     s.emotes?.stop();
-    target = person.id;
-    rough = person.rough && playsRough(s.look.body);
+    target = useFriend ? { id: friend.id, friend: true } : { id: person!.id, friend: false };
+    rough = !!useFriend || (!!person?.rough && playsRough(s.look.body));
     runUpS = RUN_UP_S;
     lastWay = Infinity;
     stuck = 0;
@@ -252,7 +277,12 @@ export function createBrawl(s: Session): Brawl {
   return {
     update(dt) {
       const free =
-        s.onFoot() && !s.walker?.aloft() && !s.current?.swimming && !s.stage && !s.impacts.kind();
+        s.onFoot() &&
+        !s.walker?.aloft() &&
+        !s.walker?.riding() &&
+        !s.current?.swimming &&
+        !s.stage &&
+        !s.impacts.kind();
       s.pedestrians?.setHero(free ? s.current : null);
       if (!free) {
         forget();
@@ -282,7 +312,7 @@ export function createBrawl(s: Session): Brawl {
         else if (sample.forward !== 0 || sample.strafe !== 0) unwatch();
         return;
       }
-      const person = s.pedestrians?.personAt(target);
+      const person = personAt(target);
       if (!person) {
         target = null;
         return;

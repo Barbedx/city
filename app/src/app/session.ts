@@ -1,5 +1,6 @@
 // The one mutable state of a running game, shared by the small modules in this folder.
 // Nothing here has behaviour beyond trivial queries: look for that in the module named after it.
+import type { PoltavaExit } from './poltava-exit';
 import type { Engine } from '@babylonjs/core/Engines/engine';
 import type { Mesh } from '@babylonjs/core/Meshes/mesh';
 import type { Scene } from '@babylonjs/core/scene';
@@ -177,6 +178,16 @@ export class Session {
   holiday: Holiday | null = null;
   rescue: Rescue | null = null;
   policeOn = true;
+  patrolAttempt = false;
+  localCarPassenger: (() => boolean) | null = null;
+  /** Guarded cars outside the station, also selectable while on foot. */
+  stationPatrols: {
+    car: import('../police/police-car-mesh').PoliceCar;
+    x: number;
+    y: number;
+    z: number;
+    yaw: number;
+  }[] = [];
   hungerOn = true;
   /** The saved option «Фізика водіння». */
   physics: PhysicsChoice = 'real';
@@ -207,6 +218,7 @@ export class Session {
   streetLocator: StreetLocator | null = null;
   /** Rendered ground/road/track surfaces of the loaded tiles, shared by parked and traffic cars. */
   readonly surfaceIndex = createSurfaceIndex();
+  poltavaExit: PoltavaExit | null = null;
   streamer: TileStreamer | null = null;
   /** Lazy full hero models swapped against tile LODs; null when the package has no heroes. */
   heroes: HeroLodManager | null = null;
@@ -290,7 +302,15 @@ export class Session {
 
   /** The live walker for traffic and impacts; null in a car, in the air, on a roof. */
   walkerOnRoad(): PlayerState | null {
-    return this.onFoot() && !this.walker!.aloft() ? this.walker!.get() : null;
+    if (
+      !this.onFoot() ||
+      this.walker!.aloft() ||
+      this.localCarPassenger?.() ||
+      this.buses?.aboard() ||
+      this.friends?.passenger?.riding()
+    )
+      return null;
+    return this.walker!.get();
   }
 
   /** Places the walker's state without gliding there from the old position. */

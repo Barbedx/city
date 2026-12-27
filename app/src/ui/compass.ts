@@ -9,13 +9,16 @@ import { placeMarker, spread, type Screen, type Seen } from './compass-math';
 export const LARGE_SCREEN = '(min-width: 1200px) and (min-height: 700px) and (pointer: fine)';
 /** A thing this near needs no marker, m. */
 const HERE_M = 6;
+const MAX_MARK_DISTANCE_M = 10_000;
 
-export type MarkKind = 'quest' | 'police' | 'heli' | 'food' | 'bike' | 'boat' | 'bus' | 'station';
+export type MarkKind =
+  'quest' | 'police' | 'heli' | 'food' | 'bike' | 'boat' | 'bus' | 'station' | 'settlement';
 
 export interface Mark {
   id: string;
   kind: MarkKind;
   icon: string;
+  name?: string;
   seen: Seen;
   /** From the player, m. */
   far: number;
@@ -46,7 +49,9 @@ export function createCompass(): Compass {
     const icon = document.createElement('span');
     icon.textContent = mark.icon;
     const text = document.createElement('b');
-    el.append(arrow, icon, text);
+    el.append(arrow);
+    if (mark.icon) el.append(icon);
+    el.append(text);
     root.append(el);
     made = { el, arrow, text };
     nodes.set(mark.id, made);
@@ -56,10 +61,13 @@ export function createCompass(): Compass {
   return {
     show(marks, screen) {
       if (root.hidden) root.hidden = false;
+      const nearby = marks.filter(mark => mark.far >= HERE_M && mark.far <= MAX_MARK_DISTANCE_M);
       const placed = spread(
-        marks
-          .filter(mark => mark.far >= HERE_M)
-          .map(mark => ({ ...placeMarker(mark.seen, screen), mark })),
+        nearby.map(mark => ({
+          ...placeMarker(mark.seen, screen),
+          halfWidth: mark.name ? 114 : undefined,
+          mark,
+        })),
         screen,
       );
       const shown = new Set<string>();
@@ -70,10 +78,12 @@ export function createCompass(): Compass {
         el.classList.toggle('bell-compass__mark--edge', edge);
         const position = `translate(${Math.round(x)}px, ${Math.round(y)}px) translate(-50%, -50%)`;
         if (el.style.transform !== position) el.style.transform = position;
-        const rotation = `rotate(${angle.toFixed(2)}rad)`;
+        const bearing = mark.name ? Math.atan2(mark.seen.side, mark.seen.ahead) : angle;
+        const rotation = `rotate(${bearing.toFixed(2)}rad)`;
         if (arrow.style.transform !== rotation) arrow.style.transform = rotation;
         const far = formatDistanceKm(Math.round(mark.far / 5) * 5);
-        if (text.textContent !== far) text.textContent = far;
+        const label = mark.name ? `${mark.name} · ${far}` : far;
+        if (text.textContent !== label) text.textContent = label;
       }
       for (const [id, { el }] of nodes) if (!shown.has(id) && !el.hidden) el.hidden = true;
     },

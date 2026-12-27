@@ -18,6 +18,7 @@ export function busPanels(
   right: Span[],
   sill: number,
   colour: Colour,
+  left: Span[] = [[-shape.length / 2, shape.length / 2]],
 ): VertexData {
   const { width, length } = shape;
   const floor = shape.floor;
@@ -72,27 +73,38 @@ export function busPanels(
     }
     for (const [from, to] of spans) {
       let start = from;
+      const withinSpan = (a: number, h0: number, b: number, h1: number) => {
+        if (a === b) {
+          if (a >= from && a <= to) panel(a, h0, a, h1);
+          return;
+        }
+        const z0 = Math.max(a, from);
+        const z1 = Math.min(b, to);
+        if (z1 <= z0) return;
+        const rise = (h1 - h0) / (b - a);
+        panel(z0, h0 + (z0 - a) * rise, z1, h0 + (z1 - a) * rise);
+      };
       for (const axle of axles) {
-        if (axle < from || axle > to) continue;
+        if (axle + ARCH_M < from || axle - ARCH_M > to) continue;
         let z = axle - ARCH_M,
           y = WHEEL_M;
-        panel(start, bottom, z, bottom);
-        panel(z, bottom, z, y);
+        withinSpan(start, bottom, z, bottom);
+        withinSpan(z, bottom, z, y);
         for (let i = 1; i <= ARCH_STEPS; i++) {
           const angle = (Math.PI * i) / ARCH_STEPS;
           const nextZ = axle - ARCH_M * Math.cos(angle),
             nextY = WHEEL_M + ARCH_M * Math.sin(angle);
-          panel(z, y, nextZ, nextY);
+          withinSpan(z, y, nextZ, nextY);
           z = nextZ;
           y = nextY;
         }
-        panel(z, y, z, bottom);
+        withinSpan(z, y, z, bottom);
         start = z;
       }
-      panel(start, bottom, to, bottom);
+      withinSpan(start, bottom, to, bottom);
     }
   }
-  side(-1, [[-length / 2, length / 2]]);
+  side(-1, left);
   side(1, right);
   const result = new VertexData();
   result.positions = new Float32Array(positions);

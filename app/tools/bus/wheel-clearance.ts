@@ -1,5 +1,7 @@
 // The centreline of a long vehicle can be inside the carriageway while an axle
 // cuts a corner. Fit the small set of offending bends once, when writing routes.
+import type { CityCollision } from '../../src/drive/city-collision';
+import { bodyContact } from '../../src/drive/long-body';
 import { busAxles, halfTrack } from '../../src/bus/ground';
 import { createPath } from '../../src/bus/path';
 import { SHAPES } from '../../src/bus/seats';
@@ -11,6 +13,7 @@ const GRID_WIDTH = 100_000;
 const SEARCH_M = 15;
 const STEP_M = 0.4;
 const MARGIN_M = 0.25;
+const BODY_MARGIN_M = 0.08;
 const PASSES = 30;
 const MAX_MOVE_M = 0.36;
 const EPSILON_M = 0.01;
@@ -29,7 +32,7 @@ interface Segment {
 }
 const cell = (x: number) => Math.floor(x / CELL_M);
 
-export function createWheelFit(edges: readonly RoadEdge[]) {
+export function createWheelFit(edges: readonly RoadEdge[], map: CityCollision) {
   const grid = new Map<number, Segment[]>();
   for (const edge of edges) {
     for (let i = 1; i < edge.points.length; i++) {
@@ -132,19 +135,32 @@ export function createWheelFit(edges: readonly RoadEdge[]) {
           const p = path.pose(starts[i]! + span * t);
           const sin = Math.sin(p.yaw),
             cos = Math.cos(p.yaw);
+          const shift = (move: { dx: number; dz: number } | null) => {
+            if (!move) return;
+            count++;
+            for (let j = 0; j <= 1; j++) {
+              const a = corrections[(i + j) % points.length]!;
+              const w = j ? t : 1 - t;
+              a.x += move.dx * w;
+              a.z += move.dz * w;
+              a.weight += w;
+            }
+          };
           for (const z of axles)
             for (let x = -track; x <= track; x += 2 * track) {
-              const move = offset(p.x + x * cos + z * sin, p.z + z * cos - x * sin);
-              if (!move) continue;
-              count++;
-              for (let j = 0; j <= 1; j++) {
-                const a = corrections[(i + j) % points.length]!;
-                const w = j ? t : 1 - t;
-                a.x += move.dx * w;
-                a.z += move.dz * w;
-                a.weight += w;
-              }
+              shift(offset(p.x + x * cos + z * sin, p.z + z * cos - x * sin));
             }
+          // Clear walls and parked cars even where the road strip continues under them.
+          shift(
+            bodyContact(
+              map,
+              p.x,
+              p.z,
+              p.yaw,
+              (shape.length - shape.width) / 2,
+              shape.width / 2 + BODY_MARGIN_M,
+            ),
+          );
         }
       }
       if (!count) break;

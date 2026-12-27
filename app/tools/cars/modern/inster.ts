@@ -12,7 +12,7 @@ export const INSTER: Design = {
   kind: 'hatchback',
   role: 'car',
   weight: 1,
-  paint: [86, 118, 76],
+  paint: [170, 178, 143],
   plates: { front: 0.56, rear: 0.66 },
   shape: {
     length: 3.825,
@@ -115,8 +115,8 @@ export const INSTER: Design = {
     );
     front.line(
       [
-        [-0.46, 0.33],
-        [0.46, 0.33],
+        [-0.51, 0.33],
+        [0.51, 0.33],
       ],
       0.035,
       SILVER,
@@ -148,7 +148,7 @@ export const INSTER: Design = {
         0.012,
       );
     rear.ellipse(0, 1.02, 0.07, 0.042, SILVER);
-    rear.ellipse(0, 1.02, 0.055, 0.03, [86, 118, 76]);
+    rear.ellipse(0, 1.02, 0.055, 0.03, [170, 178, 143]);
     rear.rect(-0.85, 0.85, 0.2, 0.52, GREY);
     rear.rect(-0.45, 0.45, 0.28, 0.33, SILVER);
     side.rect(0.95, 2.9, 0.18, 0.41, GREY);

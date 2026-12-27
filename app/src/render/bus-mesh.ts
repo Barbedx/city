@@ -1,13 +1,13 @@
 // The city bus and the intercity one, seen from outside and from inside: walls with real window
 // openings, seats, handrails, doors that open and wheels that turn. Forward is -z, y = 0 the road.
-import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
-import type { Mesh } from '@babylonjs/core/Meshes/mesh';
+import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import type { Scene } from '@babylonjs/core/scene';
 import { busAxles, halfTrack } from '../bus/ground';
-import { DOOR_WIDTH_M, placesOf, SHAPES, type BusShape } from '../bus/seats';
+import { DOOR_WIDTH_M, placesOf, routeBusModel, SHAPES, type BusShape } from '../bus/seats';
 import type { BusKind } from '../bus/types';
 import { groundShades } from './light/page-light-state';
 import { boardMesh } from './bus-board';
+import { doorOf, type CarDoor } from '../traffic/car-doors';
 import { boxMesh, wheelMesh, type Box, type Colour } from './bus-parts';
 import { busPanels, WHEEL_M } from './bus-panels';
 
@@ -45,10 +45,11 @@ const FLOOR: Colour = [0.28, 0.27, 0.26];
 const RAIL: Colour = [0.95, 0.78, 0.1];
 
 export interface BusModel {
-  readonly root: TransformNode;
+  readonly root: Mesh;
   /** `doors` 0 shut … 1 open; `metres` rolled so far. */
-  set(doors: number, metres: number, twist?: number): void;
+  set(doors: number, metres: number, twist?: number, steer?: number): void;
   setShown(on: boolean): void;
+  setDriverDoor(angle: number): void;
   dispose(): void;
 }
 
@@ -82,7 +83,7 @@ function wall(x: number, from: number, to: number, f: number, h: number, paint: 
   return boxes;
 }
 
-function shell(shape: BusShape, paint: Livery): { solid: Box[]; glass: Box[] } {
+function shell(shape: BusShape, paint: Livery, driver: CarDoor): { solid: Box[]; glass: Box[] } {
   const { length, width, height: h, floor: f } = shape;
   const side = width / 2 - WALL_M / 2;
   const end = length / 2 - WALL_M / 2;
@@ -91,9 +92,24 @@ function shell(shape: BusShape, paint: Livery): { solid: Box[]; glass: Box[] } {
     [DARK, width - 0.48, 0.175, length - 0.4, 0, f - 0.164, 0],
     [paint.roof, width, 0.1, length, 0, h, 0],
     [paint.roof, width * 0.6, 0.16, length * 0.5, 0, h + 0.12, 0.6],
-    ...wall(-side, -length / 2, length / 2, f, h, paint),
+    ...wall(-side, -length / 2, driver.hinge, f, h, paint),
+    ...wall(-side, driver.end, length / 2, f, h, paint),
+    [
+      paint.body,
+      WALL_M,
+      h - f - HEAD_M,
+      driver.end - driver.hinge,
+      -side,
+      (h + f + HEAD_M) / 2,
+      (driver.hinge + driver.end) / 2,
+    ],
   ];
-  const glass: Box[] = [[WINDOW, 0.02, HEAD_M - SILL_M, length - 0.2, -side, f + 1.45, 0]];
+  const glass: Box[] = (
+    [
+      [-length / 2, driver.hinge],
+      [driver.end, length / 2],
+    ] as const
+  ).map(([a, b]) => [WINDOW, 0.02, HEAD_M - SILL_M, b - a, -side, f + 1.45, (a + b) / 2]);
   for (const [from, to] of between(shape)) {
     solid.push(...wall(side, from, to, f, h, paint));
     const z = (from + to) / 2;
@@ -213,20 +229,42 @@ export function createBusModel(
   const shape = SHAPES[kind];
   const { length, width, floor: f, height: h } = shape;
   const paint = LIVERY[kind];
-  const root = new TransformNode(`bus/${kind}-${number}`, scene);
-  const own: Mesh[] = [];
+  const root = new Mesh(`bus/${kind}-${number}`, scene);
+  root.isPickable = false;
   const add = (mesh: Mesh): Mesh => {
     mesh.parent = root;
-    own.push(mesh);
     return mesh;
   };
-  const { solid, glass } = shell(shape, paint);
-  const panels = busPanels(shape, between(shape), SILL_M, paint.grille ? paint.body : paint.band);
+  const driver = doorOf(routeBusModel(kind))!;
+  const { solid, glass } = shell(shape, paint, driver);
+  const panels = busPanels(shape, between(shape), SILL_M, paint.grille ? paint.body : paint.band, [
+    [-length / 2, driver.hinge],
+    [driver.end, length / 2],
+  ]);
   const body = add(
     boxMesh(scene, 'bus/body', [...solid, ...inside(kind, shape, paint)], false, panels),
   );
   groundShades(scene)?.follow(body, shape);
   add(boxMesh(scene, 'bus/glass', glass, true));
+
+  const driverPivot = add(new Mesh('bus/driver-door', scene));
+  driverPivot.position.set(-width / 2 + 0.04, 0, driver.hinge);
+  const doorLength = driver.end - driver.hinge;
+  const middle = doorLength / 2;
+  const doorPanel = boxMesh(scene, 'bus/driver-panel', [
+    [paint.body, WALL_M, SILL_M + 0.15, doorLength, 0, f + SILL_M / 2 - 0.12, middle],
+    [paint.band, WALL_M + 0.01, 0.24, doorLength, 0, f + 0.3, middle],
+    [DARK, WALL_M, HEAD_M, 0.07, 0, f + HEAD_M / 2, 0.04],
+    [DARK, WALL_M, HEAD_M, 0.07, 0, f + HEAD_M / 2, doorLength - 0.04],
+  ]);
+  doorPanel.parent = driverPivot;
+  const doorGlass = boxMesh(
+    scene,
+    'bus/driver-glass',
+    [[[0.55, 0.7, 0.8], 0.02, HEAD_M - SILL_M, doorLength, 0, f + 1.45, middle]],
+    true,
+  );
+  doorGlass.parent = driverPivot;
 
   const leaves: { mesh: Mesh; z: number; way: 1 | -1 }[] = [];
   const x = width / 2 - 0.04;
@@ -270,24 +308,60 @@ export function createBusModel(
   const back = add(boardMesh(scene, 'bus/back', 0.6, 0.3, { ...sign, lines: [number] }));
   back.position.set(0.6, h - 0.24, length / 2 + 0.01);
   back.rotation.y = Math.PI;
+  for (const board of [front, flank, back]) {
+    const material = board.material;
+    board.onDisposeObservable.addOnce(() => material?.dispose(false, true));
+  }
 
   return {
     root,
-    set(doors, metres, twist = 0) {
+    set(doors, metres, twist = 0, steer = 0) {
       // A leaf steps out of the wall, then slides along it.
       for (const { mesh, z, way } of leaves) {
         mesh.position.x = x + Math.min(1, doors * 3) * 0.1;
         mesh.position.z = z + way * doors * (DOOR_WIDTH_M / 2 - 0.04);
       }
-      for (const wheel of wheels) {
+      for (const [index, wheel] of wheels.entries()) {
         wheel.rotation.x = -metres / WHEEL_M;
+        wheel.rotation.y = index < 2 ? steer : 0;
         wheel.position.y = WHEEL_M + (wheel.position.x * wheel.position.z > 0 ? twist : -twist);
       }
     },
     setShown: on => root.setEnabled(on),
-    dispose() {
-      for (const mesh of own) mesh.dispose();
-      root.dispose();
+    setDriverDoor: angle => {
+      driverPivot.rotation.y = -angle;
     },
+    dispose: () => root.dispose(),
   };
+}
+
+// After the player takes a route bus its original model goes through the car fleet.
+const boarded = new WeakMap<Mesh, { model: BusModel; metres: number; x: number; z: number }>();
+
+export function keepBusVisual(model: BusModel, metres: number, at: { x: number; z: number }): void {
+  boarded.set(model.root, { model, metres, ...at });
+}
+
+export function placeBoardedBus(
+  mesh: Mesh,
+  x: number,
+  y: number,
+  z: number,
+  yaw: number,
+  steer?: number,
+): void {
+  const bus = boarded.get(mesh);
+  if (!bus) return;
+  const moved = Math.hypot(x - bus.x, z - bus.z);
+  if (moved < 3)
+    bus.metres += moved * Math.sign((bus.x - x) * Math.sin(yaw) + (bus.z - z) * Math.cos(yaw));
+  bus.x = x;
+  bus.z = z;
+  mesh.position.set(x, y, z);
+  mesh.rotation.set(0, yaw, 0);
+  bus.model.set(0, bus.metres, 0, steer);
+}
+
+export function swingBoardedBus(mesh: Mesh, angle: number): void {
+  boarded.get(mesh)?.model.setDriverDoor(angle);
 }

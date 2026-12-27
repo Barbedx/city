@@ -18,7 +18,17 @@ import {
   type ToRoom,
 } from './protocol';
 
-const server = import.meta.env.VITE_ROOM_SERVER || 'https://city-server.vov-che.workers.dev';
+// `VITE_ROOM_SERVER`: the room server (`server/`; `bun run dev:server` for http://localhost:41063).
+// Empty: no rooms — nothing is called and the lobby says there is no connection.
+// `VITE_STUN_SERVER`: the STUN server that lets players find each other directly. Empty: none, so a
+// local room stays on this machine or the LAN and motion goes through the room server.
+// Read at use, not at load: Vite inlines the values, Bun (the tests) reads the environment live.
+const roomServer = (): string =>
+  import.meta.env.VITE_ROOM_SERVER ?? 'https://city-server.vov-che.workers.dev';
+const iceServers = (): RTCIceServer[] | undefined => {
+  const stun = import.meta.env.VITE_STUN_SERVER;
+  return stun === undefined ? undefined : stun ? [{ urls: stun }] : [];
+};
 const map = tiles.content.slice(0, 32);
 const WAIT_MS = 5000;
 const RETRY_MS = 2000;
@@ -37,6 +47,8 @@ const errors: Record<Refusal, string> = {
   hello: 'Перевір прізвисько.',
 };
 export async function createRoom(choice: Omit<RoomChoice, 'mode' | 'map'>): Promise<RoomInfo> {
+  const server = roomServer();
+  if (!server) throw Error(unavailable);
   const response = await fetch(server + '/api/rooms', {
     method: 'POST',
     body: JSON.stringify({ ...choice, mode: 'peace', map }),
@@ -58,6 +70,8 @@ export class RoomLink {
   players = new Map<number, Player>();
   cars = new Map<string, MovedCar>();
   race: RoomRace | null = null;
+  wardrobeArt = false;
+  connectionGeneration = 0;
   room!: RoomInfo;
   you = -1;
   status = '';
@@ -173,8 +187,8 @@ export class RoomLink {
   private pingTime() {
     this.send({ t: 'time', c: performance.now() });
   }
-  seen(x: number, z: number, mode: string): void {
-    this.send({ t: 'seen', x, z, mode });
+  seen(x: number, z: number, mode: string, y?: number, speed?: number): void {
+    this.send({ t: 'seen', x, z, mode, y, speed });
   }
   motionInterval(): number {
     const mask = this.remoteMask();
@@ -219,6 +233,8 @@ export class RoomLink {
   }
   connect(): Promise<void> {
     this.stopTimers();
+    const server = roomServer();
+    if (!server) return Promise.reject(Error(unavailable));
     return new Promise((resolve, reject) => {
       const { slug, look, ...credentials } = this.ticket;
       const socket = (this.socket = new WebSocket(server.replace(/^http/, 'ws') + '/ws/' + slug));
@@ -248,6 +264,8 @@ export class RoomLink {
           case 'welcome':
             clearTimeout(timeout);
             this.you = msg.you;
+            this.wardrobeArt = msg.wardrobeArt === true;
+            this.connectionGeneration++;
             this.room = msg.room;
             this.ticket = {
               slug,
@@ -273,6 +291,7 @@ export class RoomLink {
             this.p2p?.close();
             this.p2p = createP2pMesh({
               you: this.you,
+              iceServers: iceServers(),
               sendSignal: (to, signal) => this.send({ t: 'signal', to, data: signal }),
               onMotion: (from, bytes) => {
                 const m = decodeMotion(bytes);
@@ -356,7 +375,17 @@ export class RoomLink {
             else if (e.k === 'away') p.away = e.on;
             else if (e.k === 'sit') p.seat = { driver: e.driver, place: e.place };
             else if (e.k === 'stand') p.seat = null;
-            else if (e.k === 'drive') {
+            else if (e.k === 'custodyCar') p.custodyCar = e.spot;
+            else if (e.k === 'takeCar') {
+              const victim = this.players.get(e.driver);
+              const car = victim?.car ?? this.cars.get(e.key)?.car;
+              if (!victim || !car) return;
+              victim.car = null;
+              this.clearSeats(e.driver);
+              p.car = car;
+              this.rememberCar({ key: e.key, car, spot: null, by: msg.by });
+              carsChanged = true;
+            } else if (e.k === 'drive') {
               this.dropCarBy(msg.by);
               this.clearSeats(msg.by);
               p.car = e.car;

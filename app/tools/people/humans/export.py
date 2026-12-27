@@ -92,23 +92,43 @@ def flat_spine(mesh, size):
     return {**mesh, "v": v}
 
 
+def tuck_uniform(mesh, hem, size):
+    """Keep the dress shirt under the service vest and under the waist of the trousers."""
+    v = mesh["v"].copy()
+    comfortable = np.abs(v[:, 0]) < 0.23 * size
+    below = (v[:, 1] < hem + 0.016 * size) & comfortable
+    # The chest of the tucked shirt sits farther inside the vest than the sleeves and collar.
+    inside = np.clip((hem + 0.32 * size - v[:, 1]) / (0.09 * size), 0, 1)
+    middle = np.clip((0.23 * size - np.abs(v[:, 0])) / (0.11 * size), 0, 1)
+    v[:, 2] *= 1 - 0.24 * middle * inside
+    return {**mesh, "v": v, "f": mesh["f"][~below[mesh["f"]].any(1)]}
+
+
 def top(person, wear, fit):
     """A top with the arms that show; `outer` goes over it."""
-    morphs = {"underOuter": 1.0} if wear.get("outer") else {}
+    morphs = {"underOuter": 1.0} if wear.get("outer") or wear.get("underOuter") else {}
     cloth = [flat_spine(m, fit[0]) for m in person.meshes("top", wear["top"], morphs)]
     hides = set(hidden_by(person, "top", wear["top"]))
     if wear.get("outer"):
         outer = person.meshes("outer", wear["outer"])
+        if wear.get("police"):
+            hem = min(m["v"][:, 1].min() for m in outer)
+            cloth = [tuck_uniform(m, hem, fit[0]) for m in cloth]
         hides |= set(hidden_by(person, "outer", wear["outer"]))
         cover = source.surface(outer)
-        cloth = [source.under(m, cover, *fit) for m in cloth] + outer
+        cloth = [source.under(m, cover, *fit) for m in cloth if len(m["f"])] + outer
     skin = [n for n in ("arms", "forearms", *TORSO) if n not in hides]
+    if wear.get("neck"):
+        tie = person.meshes("neck", wear["neck"])
+        cloth += [source.under(m, cover, *fit) for m in tie]
+    cloth = [m for m in cloth if len(m["f"])]
     return cloth + body(person, skin, source.surface(cloth), fit)
 
 
 def bottom(person, wear, fit, size):
     """Trousers or a skirt with the legs that show, less what every top hides."""
-    cloth = person.meshes("bottom", wear["bottom"], {"underTop": 1.0})
+    morphs = {} if wear.get("bareWaist") else {"underTop": 1.0}
+    cloth = person.meshes("bottom", wear["bottom"], morphs)
     for mesh in cloth:
         # Trouser legs stand off the shoes a little, or the heels come through when walking.
         low = np.clip((0.2 - mesh["v"][:, 1] / size) / 0.12, 0, 1)
@@ -116,10 +136,11 @@ def bottom(person, wear, fit, size):
     base = {"skirt": "slip", "shorts": "bottom"}.get(wear["bottom"])
     if base:
         cover = source.surface(cloth)
-        morphs = {"underTop": 1.0}
         cloth += [source.under(m, cover, *fit) for m in person.meshes("base", base, morphs)]
     skin = [n for n in ("hips", "thighs", "shins") if n not in hidden_by(person, "bottom", wear["bottom"])]
     parts = cloth + body(person, skin, source.surface(cloth), fit)
+    if wear.get("bareWaist"):
+        return parts
     tee = source.surface(person.meshes("top", "tee"))
     return [source.under(m, tee, *fit[:2], rings=3) for m in parts]
 
@@ -148,6 +169,11 @@ def hair(person, wear, size, shell):
             continue
         v, f = shell(mesh["v"], mesh["f"], size)
         near = cKDTree(mesh["v"]).query(v)[1]
+        if wear.get("police"):
+            head = person.rest_bones()[source.JOINT_OF.index("Head")]
+            v[:, 0] = head[0] + (v[:, 0] - head[0]) * 0.86
+            v[:, 2] = head[2] + (v[:, 2] - head[2]) * 0.86
+            v[:, 1] = np.minimum(v[:, 1], head[1] + 0.081 * size)
         out.append(dict(v=v, f=f[:, ::-1], uv=np.zeros((len(v), 2)), w=mesh["w"][near], material="hair"))
     return out
 
@@ -157,7 +183,27 @@ def build(person, wear, size, shell, detail):
     if "head" in wear:
         collar = source.surface(person.meshes("top", "tee"))
         neck = [source.under(m, collar, *fit) for m in person.meshes("head")]
-        return neck + person.meshes("eyes") + person.meshes("hands")
+        hands = [] if wear.get("separateHands") else person.meshes("hands")
+        return neck + person.meshes("eyes") + hands
+    if "hands" in wear:
+        return person.meshes("hands")
+    if "bareFeet" in wear:
+        return person.meshes("feet") + person.meshes("ankles")
+    if "baseTop" in wear:
+        known = {n["extras"]["slot"] for n in person.src.g["nodes"] if n.get("extras")}
+        base = person.info["items"]["base"].get("top")
+        hidden = set(base.get("hides", [])) if base else set()
+        pieces = [
+            m for n in ("arms", "forearms", *TORSO) if n in known and n not in hidden
+            for m in person.meshes(n)
+        ]
+        return pieces + (person.meshes("base", "top") if base else [])
+    if "baseBottom" in wear or "swimsuitLegs" in wear:
+        if "swimsuitLegs" in wear:
+            cloth = person.meshes("top", "swimsuit")
+            return body(person, ("hips", "thighs", "shins"), source.surface(cloth), fit)
+        cloth = person.meshes("base", "bottom")
+        return cloth + body(person, ("thighs", "shins"), source.surface(cloth), fit)
     if "top" in wear:
         return top(person, wear, fit)
     if "bottom" in wear:
@@ -166,8 +212,9 @@ def build(person, wear, size, shell, detail):
         return shoes(person, wear, fit)
     if "hair" in wear:
         return hair(person, wear, size, shell)
-    ((slot, item),) = wear.items()
-    return person.meshes(slot, item, {"overOuter": 0.6})
+    ((slot, item),) = [(key, value) for key, value in wear.items() if isinstance(value, str)]
+    fit_outer = 1.0 if wear.get("overOuter") else 0.6
+    return person.meshes(slot, item, {"overOuter": fit_outer})
 
 
 def export_shape(job):
@@ -189,9 +236,9 @@ def export_shape(job):
     for part in shape["parts"]:
         meshes = []
         for mesh in build(person, part["wear"], height / 1.75, simplify.shell, shape["detail"]):
-            if len(mesh["f"]) == 0 or mesh["material"] == "glasses_lens":
+            if len(mesh["f"]) == 0 or shape["detail"] == "crowd" and mesh["material"] == "glasses_lens":
                 continue
-            colour = paint(mesh, repo, part["wear"], shape.get("face", {}))
+            colour = paint(mesh, repo, part["wear"], shape.get("face", {}), shape["detail"] == "player")
             order = np.argsort(-mesh["w"], 1)[:, :3]
             weight = np.take_along_axis(mesh["w"], order, 1)
             weight /= weight.sum(1, keepdims=True)
@@ -263,7 +310,8 @@ def write_clips(motions, wanted, path):
 def main():
     repo, request, out = sys.argv[1:4]
     os.makedirs(out, exist_ok=True)
-    export_clips(repo, out)
+    if "--wardrobe-only" not in sys.argv:
+        export_clips(repo, out)
     with open(request) as file:
         shapes = json.load(file)
     with ProcessPoolExecutor(WORKERS) as pool:

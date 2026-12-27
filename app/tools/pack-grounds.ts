@@ -1,6 +1,7 @@
 // Writes public/assets/ground/grounds.json: areas with a use of their own (schools, markets, yards of
 // garages) for map packages that bring no grounds.json. From the OpenStreetMap extracts of the map
 // (ODbL, named in the credits of the game). Run: bun app/tools/pack-grounds.ts
+import { worldRoot } from '../../scripts/world-paths';
 import { mkdirSync, writeFileSync } from 'node:fs';
 
 const LAT0 = 50.3115386;
@@ -35,7 +36,7 @@ const root = new URL('../../', import.meta.url).pathname.replace(/^\/([A-Z]:)/, 
 const seen = new Set<number>();
 const grounds: { kind: string; points: number[] }[] = [];
 for (const file of ['map/inputs/osm.json', 'map/region-inputs/osm-region.json']) {
-  const { elements } = (await Bun.file(root + file).json()) as { elements: Way[] };
+  const { elements } = (await Bun.file(`${worldRoot}/${file}`).json()) as { elements: Way[] };
   for (const { type, id, tags, geometry } of elements) {
     const kind = type === 'way' && tags && geometry ? kindOf(tags) : null;
     if (!kind || seen.has(id)) continue;

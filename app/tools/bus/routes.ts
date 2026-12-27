@@ -7,6 +7,7 @@ import { format, resolveConfig } from 'prettier';
 import { stopLimitProblems } from '../../src/bus/limits';
 import type { BusNetwork, BusRoute, BusStop, RouteStop } from '../../src/bus/types';
 import { createRoadRules } from '../../src/traffic/road-rules';
+import { createCityCollision } from '../../src/drive/city-collision';
 import { createWheelFit } from './wheel-clearance';
 import { buimerTurn } from './turnaround';
 import { railStops } from './rail';
@@ -23,7 +24,7 @@ const { crossings } = JSON.parse(
 const { gates } = createRoadRules(data.roads);
 const { edges } = buildTrafficGraph(data);
 const graph = createLaneGraph(edges);
-const fit = createWheelFit(edges);
+const fit = createWheelFit(edges, createCityCollision(data));
 /** Cruising speed of each kind of route, m/s. */
 const CRUISE = { city: 11, intercity: 18 } as const;
 /** From the lane to the sign: past the kerb of a street, m. */

@@ -6,8 +6,9 @@ import { seasonNow } from '../season/state';
 import { DOOR_U, toWorld } from '../site/cinema/plan';
 import type { Session } from './session';
 
-/** Before the cinema, clear of its billboards: plan u, v (the street lies towards -v). */
-const AT = toWorld(DOOR_U, -13);
+/** Distance from the cinema facade to the bridge end of the square. */
+const PLAZA_DEPTH_M = 102;
+const AT = toWorld(DOOR_U, -PLAZA_DEPTH_M);
 const DRAW_M = 600;
 /** No other runtime collider uses numbers this high. */
 const SOLID_ID = 900_001;

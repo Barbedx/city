@@ -129,6 +129,22 @@ describe('exit placement search', () => {
 });
 
 describe('city walker', () => {
+  test('stopped traffic blocks walking but keeps its separate driving contacts', () => {
+    const collision = createCityCollision(flatSurface());
+    const walker = createCityWalker(collision, createWaterField());
+    const yaw = -Math.PI / 2;
+    const car = { to: { x: 0, y: 0, z: 0, yaw: 0 }, length: 4, width: 2, height: 1.5 };
+    collision.setWalkingVehicles([car]);
+    walker.place(-3, 0, yaw);
+    for (let i = 0; i < 100; i++) walker.step(input({ forward: 1, yaw }), 1 / 30);
+    expect(walker.get().x).toBeCloseTo(-1 - WALKER_RADIUS_M, 4);
+    expect(collision.collideCar(0, 0, 0.4).hit).toBe(false);
+    expect(collision.collideVehicles(0, 5, 0, 0.4).hit).toBe(false);
+    collision.setWalkingVehicles([]);
+    for (let i = 0; i < 100; i++) walker.step(input({ forward: 1, yaw }), 1 / 30);
+    expect(walker.get().x).toBeGreaterThan(1);
+  });
+
   test('follows the terrain height while walking and jumping', () => {
     const slope = (x: number): number => x * 0.1;
     const surface = flatSurface();

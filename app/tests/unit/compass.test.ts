@@ -44,6 +44,13 @@ test('spread keeps markers apart', () => {
       expect(Math.abs(a.x - b.x) >= GAP.x || Math.abs(a.y - b.y) >= GAP.y).toBe(true);
 });
 
+test('a named settlement marker at the side stays on screen and clears other markers', () => {
+  const edge = placeMarker({ side: 80, up: 0, ahead: 0 }, screen);
+  const [food, settlement] = spread([edge, { ...edge, halfWidth: 114 }], screen);
+  expect(settlement!.x + settlement!.halfWidth!).toBeLessThan(screen.width);
+  expect(Math.abs(food!.y - settlement!.y)).toBeGreaterThanOrEqual(GAP.y);
+});
+
 test('nearest keeps within the distance', () => {
   const places = [
     { x: 100, z: 0 },

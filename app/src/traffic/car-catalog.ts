@@ -249,6 +249,19 @@ export function parkedScale(
   return { x, y, z };
 }
 
+/** Randomizes the starter lineup per room; slots repeat only if the loaded catalogue is too small. */
+export function carModelForRoomStart(
+  specs: readonly CarModelSpec[],
+  seed: number,
+  place: number,
+): CarModelSpec | null {
+  const cars = specs.filter(spec => spec.role === 'car');
+  if (cars.length === 0) return null;
+  const lineup = cars.map((spec, index) => ({ spec, order: hashIndex(seed + index) }));
+  lineup.sort((a, b) => a.order - b.order);
+  return lineup[place % lineup.length]?.spec ?? null;
+}
+
 /** Drivable fleet model for a body kind and paint slot (hero car stays separate). */
 export function carModelForFleet(
   specs: readonly CarModelSpec[],

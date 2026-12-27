@@ -4,7 +4,7 @@ import { createCityProgram, type CityContext, type CityLayer } from '../city-lay
 import { resetUnpacking } from '../gl-program';
 import { UNIT } from '../texture-units';
 import { coverCorners, type Fineness, type HeightGrid, type LandGrid } from './land-grid';
-import { ATTRIBUTE, LAND_FRAGMENT, LAND_VERTEX } from './land-shaders';
+import { ATTRIBUTE, LAND_CUTOUT_LIMIT, LAND_FRAGMENT, LAND_VERTEX } from './land-shaders';
 import type { LandReply, LandRequest } from './land-worker';
 
 const CORNER_BYTES = 16;
@@ -24,6 +24,8 @@ export interface LandLayerOptions {
   woodsFrom: readonly [town: number, region: number];
   /** Paints it pink: whatever shows is not covered. */
   pink: boolean;
+  /** Loaded survey tile rectangles excluded from the visual fallback land. */
+  cutouts?(): Float32Array;
   /** Hands the pictures to the ground of the tiles. */
   show(texture: WebGLTexture): void;
   /** The land has its shape and its colours. */
@@ -41,7 +43,7 @@ export interface LandLayer extends CityLayer {
 const nextFrame = (): Promise<unknown> => new Promise(done => requestAnimationFrame(done));
 
 export function createLandLayer(options: LandLayerOptions): LandLayer {
-  const { context, region, city, woodsFrom, pink, show, onReady, onProblem } = options;
+  const { context, region, city, woodsFrom, pink, cutouts, show, onReady, onProblem } = options;
   const { gl, raw, lean } = context;
   const fineness: Fineness = lean ? 'coarse' : 'fine';
   const size = lean ? 1024 : 2048;
@@ -51,7 +53,11 @@ export function createLandLayer(options: LandLayerOptions): LandLayer {
       vertex: LAND_VERTEX,
       fragment: LAND_FRAGMENT,
       // The haze that hides the end of the loaded tiles must not hide what lies behind them.
-      defines: pink ? ['BEYOND_EDGE', 'SHOW_LAND'] : ['BEYOND_EDGE'],
+      defines: [
+        'BEYOND_EDGE',
+        ...(pink ? ['SHOW_LAND'] : []),
+        ...(cutouts ? ['SURVEY_CUTOUTS'] : []),
+      ],
     }),
   );
   const early: { bounds: readonly [number, number, number, number]; change: 1 | -1 }[] = [];
@@ -180,6 +186,14 @@ export function createLandLayer(options: LandLayerOptions): LandLayer {
     drawLate() {
       gl.useProgram(program.program);
       gl.bindVertexArray(vertices);
+      if (cutouts) {
+        const bounds = cutouts();
+        const count = bounds.length / 4;
+        if (count > LAND_CUTOUT_LIMIT)
+          throw new Error('Survey cutouts exceed the far-land capacity');
+        gl.uniform1i(program.uniform('uLandCutoutCount'), count);
+        if (count) gl.uniform4fv(program.uniform('uLandCutouts[0]'), bounds);
+      }
       if (isStale) {
         gl.bindBuffer(gl.ARRAY_BUFFER, buffers[2]!);
         gl.bufferSubData(gl.ARRAY_BUFFER, 0, covered!);

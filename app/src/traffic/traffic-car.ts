@@ -76,6 +76,7 @@ export interface TrafficCar {
   blocker: number;
   /** The blocker is only let past at a junction, it does not stand in the way. */
   yielding: boolean;
+  stopForPassenger?: boolean;
   /** Clock time from which this driver may honk again, s. */
   quietUntil: number;
 
@@ -163,6 +164,7 @@ export function resetTrafficCar(car: TrafficCar): void {
   car.wait = 0;
   car.blocker = NO_BLOCKER;
   car.yielding = false;
+  car.stopForPassenger = false;
   car.damage = 0;
   car.dentX = undefined;
   car.dentZ = undefined;

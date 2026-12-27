@@ -1,3 +1,4 @@
+import { pursuitDrive } from '../fixtures/pursuit-drive';
 import { describe, expect, test } from 'bun:test';
 import { driveWay, roadFrom } from '../../src/police/pursuit';
 import { dryLine, nearestBank } from '../../src/police/shore';
@@ -32,8 +33,9 @@ describe('police and water', () => {
 
   test('a car by road stops before the water', () => {
     const car = { x: 0, z: 0, yaw: -Math.PI / 2, speed: 0, s: 0 };
+    using motor = pursuitDrive(car, { wet });
     const way = roadFrom(car, [{ x: 40, z: 0 }]);
-    for (let i = 0; i < 600; i++) driveWay(car, way, 20, 1 / 60, wet);
+    for (let i = 0; i < 600; i++) driveWay(car, motor.drive, way, 20, 1 / 60);
     expect(car.x).toBeLessThanOrEqual(10);
     expect(car.x).toBeGreaterThan(5);
   });

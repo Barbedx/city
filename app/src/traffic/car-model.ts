@@ -4,6 +4,7 @@
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import { partClassByte, type PartClass } from './car-parts';
+import { routeBusKind, SHAPES } from '../bus/seats';
 
 export type CarKind = 'sedan' | 'hatchback' | 'van';
 export const CAR_KINDS: readonly CarKind[] = ['sedan', 'hatchback', 'van'];
@@ -61,8 +62,12 @@ export const CAR_DIMENSIONS: Record<CarKind, CarDimensions> = {
   van: { length: 4.52, width: 1.9, height: 2.08 },
 };
 
-/** Models much smaller than the box of their kind, m. */
-const SMALL_FOOTPRINTS: Readonly<Record<string, CarDimensions>> = {
+/** Models whose footprint differs from the box of their kind, m. */
+const MODEL_FOOTPRINTS: Readonly<Record<string, CarDimensions>> = {
+  bogdan: { length: 7.515, width: 2.332, height: 2.52 },
+  gazelle: { length: 4.816, width: 1.764, height: 2.009 },
+  'police-duster': { length: 4.367, width: 2.06, height: 1.706 },
+  'police-corolla': { length: 4.633, width: 2.04, height: 1.483 },
   microlino: { length: 2.52, width: 1.47, height: 1.5 },
   smart: { length: 2.7, width: 1.66, height: 1.56 },
   jimny: { length: 3.66, width: 1.72, height: 1.72 },
@@ -70,8 +75,12 @@ const SMALL_FOOTPRINTS: Readonly<Record<string, CarDimensions>> = {
 };
 
 /** The box of a car for collisions and boarding. */
-export const carDimensions = (kind: CarKind, model?: string): CarDimensions =>
-  (model ? SMALL_FOOTPRINTS[model] : undefined) ?? CAR_DIMENSIONS[kind];
+export const carDimensions = (kind: CarKind, model?: string): CarDimensions => {
+  const bus = routeBusKind(model);
+  return bus
+    ? SHAPES[bus]
+    : ((model ? MODEL_FOOTPRINTS[model] : undefined) ?? CAR_DIMENSIONS[kind]);
+};
 
 /** Triangle budget per car (brief: ≤ 350). */
 export const CAR_TRIANGLE_BUDGET = 350;

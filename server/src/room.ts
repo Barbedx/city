@@ -105,6 +105,8 @@ export function createRoom(saved: Saved, deps: RoomDeps): Room {
   const signals = createLimiter<Connection>(200, 10_000);
   const frames = createLimiter<Connection>(RELAY_HZ * 3, 2_000);
   const messages = createLimiter<Connection>(400, 10_000);
+  const swings = createLimiter<Connection>(1, 300);
+  const blows = createLimiter<Connection>(1, 350);
   let over = false;
 
   const save = (): void => {
@@ -230,6 +232,7 @@ export function createRoom(saved: Saved, deps: RoomDeps): Room {
         players: everybody(),
         cars: [...cars.values()],
         relayHz: RELAY_HZ,
+        wardrobeArt: true,
         race: saved.race ?? null,
       },
     });
@@ -244,6 +247,21 @@ export function createRoom(saved: Saved, deps: RoomDeps): Room {
         return;
       case 'away':
         player.away = event.on;
+        return;
+      case 'takeCar': {
+        const previous = connectionOf(event.driver)!;
+        const victim = previous.link.player!;
+        const car = victim.car!;
+        victim.car = null;
+        previous.keep();
+        player.car = car;
+        emptySeats(victim.id);
+        remember({ key: event.key, car, spot: null, by: player.id });
+        save();
+        return event.key;
+      }
+      case 'custodyCar':
+        player.custodyCar = event.spot;
         return;
       case 'drive': {
         // Straight from one car into another: the first one is where the map had it.
@@ -334,7 +352,10 @@ export function createRoom(saved: Saved, deps: RoomDeps): Room {
     const player = connection.link.player!;
     const now = deps.now();
     const often =
-      !events.allow(connection, now) || (event.k === 'chat' && !chats.allow(connection, now));
+      !events.allow(connection, now) ||
+      (event.k === 'chat' && !chats.allow(connection, now)) ||
+      (event.k === 'swing' && !swings.allow(connection, now)) ||
+      (event.k === 'blow' && !blows.allow(connection, now));
     const seen = new Map(
       present().flatMap(({ link }) => (link.seen ? [[link.player!.id, link.seen] as const] : [])),
     );
@@ -383,8 +404,8 @@ export function createRoom(saved: Saved, deps: RoomDeps): Room {
           }
           return;
         case 'seen': {
-          const { x, z, mode } = message;
-          link.seen = { x, z, mode, at: now };
+          const { t: _, ...pose } = message;
+          link.seen = { ...pose, at: now };
           return connection.keep();
         }
         case 'event':

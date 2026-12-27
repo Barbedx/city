@@ -33,8 +33,10 @@ import {
   MAX_ACCEL_MPS2,
   NITRO_ACCEL_MPS2,
   type VehicleInput,
+  type VehicleState,
 } from './vehicle-dynamics';
 import type { VehicleContacts } from './vehicle-contacts';
+import { bodyContact } from './long-body';
 import type { StuckIn } from './bog';
 import { createHop, HOP_MIN_MPS, type Hop } from './stunts/hop';
 import { FLOAT_MAX_MPS, rideHeight } from './water-rules';
@@ -121,6 +123,8 @@ export interface DriveMode {
     handbrake?: boolean,
     nitro?: boolean,
   ): void;
+  /** A route supplies acceleration and steering. Commit one swept move or remain stopped. */
+  followLane(target: { x: number; z: number; yaw: number }, speed: number, steer: number): boolean;
   readonly chase: ChaseCamera;
   /** Chase camera; call instead of the walking camera while active. */
   applyCamera(camera: TargetCamera, dt: number): void;
@@ -128,6 +132,8 @@ export interface DriveMode {
   setOffroad(offroad: boolean): void;
   /** Pull, top speed, turning and size of the boarded model. */
   setHandling(handling: Handling): void;
+  /** Additional collision probes on the nose and tail of a long vehicle. */
+  setLongBody(length: number, width?: number): void;
   /** Realistic figures of the boarded car; null = the arcade physics. */
   setReal(real: RealCar | null): void;
   /** Current pose for parking the car on exit. */
@@ -228,10 +234,14 @@ interface DriveOptions {
   tables?: Bump[];
   onBump?: (speed: number) => void;
   hud?: boolean;
+  minimap?: boolean;
   /** Rejects a resolved substep before its position and heading are committed. */
   canMove?: (x: number, z: number, yaw: number) => boolean;
+  /** Terrain under the chase camera beyond the city elevation grid. */
+  cameraGround?: (x: number, z: number) => number | null;
   /** Cars and street furniture that give way when they are hit; without it cars are walls. */
   contacts?: VehicleContacts;
+  roomContact?: (at: { x: number; y: number; z: number }, car: VehicleState, dt: number) => void;
   /** The car has got stuck there, or is towed away from there. */
   onStuck?: (what: StuckIn | 'tow', x: number, z: number) => void;
 }
@@ -245,8 +255,11 @@ export function createDriveMode(
   {
     hud: showHud = true,
     cameraPath,
+    minimap = true,
     canMove,
+    cameraGround,
     contacts,
+    roomContact,
     onStuck,
     tables = [],
     onBump: thump,
@@ -280,7 +293,11 @@ export function createDriveMode(
   const motion: DriveMotion = { travel: 0, slipAngle: 0, slide: 0, steer: 0 };
   const inHouse = (x: number, z: number, radius: number): boolean =>
     collision.collideCircle(x, z, radius, undefined, true).hit;
-  const chase = createChaseCamera(heightAt, inHouse, cameraPath);
+  const chase = createChaseCamera(
+    (x, z) => cameraGround?.(x, z) ?? heightAt(x, z),
+    inHouse,
+    cameraPath,
+  );
   const shake = createCameraShake();
   const at = { x: 0, z: 0 };
   let y = restAt(x, z);
@@ -293,8 +310,10 @@ export function createDriveMode(
   let fallMps = 0;
   let floating = false;
   let radius = CAR_RADIUS;
+  let endOffset = 0;
+  let endRadius = 0;
 
-  const hud = showHud ? createDriveHud(surface, hudOptions) : null;
+  const hud = showHud && minimap ? createDriveHud(surface, hudOptions) : null;
   const hint = showHud ? document.createElement('div') : null;
   if (hint) {
     hint.id = 'bell-drive-hint';
@@ -318,6 +337,13 @@ export function createDriveMode(
     if (!spot) return;
     onStuck?.('tow', x, z);
     mode.place(spot.x, spot.z, spot.yaw);
+  };
+
+  const overlap = (cx: number, cz: number, heading: number, offset: number): number => {
+    const px = cx + Math.sin(heading) * offset;
+    const pz = cz + Math.cos(heading) * offset;
+    const touch = collision.collideCar(px, pz, endRadius, false);
+    return Math.hypot(touch.x - px, touch.z - pz);
   };
 
   /** One substep with every collision; false when `canMove` refused it. */
@@ -359,11 +385,28 @@ export function createDriveMode(
     const speedBefore = car.speed;
     const slipBefore = car.slip;
     contacts?.resolve(at, car, dt);
+    if (roomContact) {
+      const pose = { ...at, y };
+      roomContact(pose, car, dt);
+      at.x = pose.x;
+      at.z = pose.z;
+    }
     if (Math.hypot(car.speed - speedBefore, car.slip - slipBefore) > CRASH_MPS) crashed = true;
     const arms = arm.collide(x, z, at.x, at.z);
     // Only the part of the speed that pushes into the arm is lost; reversing stays free.
     if (arms.stopped) crashed = true;
     if (arms.stopped) scaleVelocity(car, travelSpeed(car) < ARM_STOP_MPS ? 0 : ARM_KEEP);
+    if (
+      endOffset > 0 &&
+      [-endOffset, endOffset].some(
+        offset => overlap(arms.x, arms.z, car.yaw, offset) > overlap(x, z, yaw, offset) + 0.001,
+      )
+    ) {
+      stopVehicle(car);
+      car.yaw = yaw;
+      crashed = true;
+      return false;
+    }
     if (canMove && !canMove(arms.x, arms.z, car.yaw)) {
       stopVehicle(car);
       car.yaw = yaw;
@@ -404,6 +447,10 @@ export function createDriveMode(
       input.handling = handling;
       radius = handling.radius;
     },
+    setLongBody(length, width = 0) {
+      endRadius = width / 2;
+      endOffset = Math.max(0, length / 2 - endRadius);
+    },
     setReal(real) {
       if (real) input.real = real;
       else delete input.real;
@@ -423,6 +470,39 @@ export function createDriveMode(
       };
       crashed = false;
       return report;
+    },
+    followLane(target, speed, steer) {
+      if (!active || !endRadius) return false;
+      const dx = target.x - x,
+        dz = target.z - z;
+      const angle = target.yaw - car.yaw;
+      const turn = Math.atan2(Math.sin(angle), Math.cos(angle));
+      // The outside corner travels farther than the centre, particularly in reverse.
+      const distance = Math.hypot(dx, dz) + Math.abs(turn) * endOffset;
+      const steps = Math.max(1, Math.ceil(distance / MAX_STEP_M));
+      let px = x,
+        pz = z;
+      for (let i = 1; i <= steps; i++) {
+        const t = i / steps;
+        const nx = x + dx * t,
+          nz = z + dz * t;
+        if (
+          bodyContact(collision, nx, nz, car.yaw + turn * t, endOffset, endRadius) ||
+          arm.collide(px, pz, nx, nz).stopped
+        ) {
+          stopVehicle(car);
+          return false;
+        }
+        px = nx;
+        pz = nz;
+      }
+      x = target.x;
+      z = target.z;
+      y = restAt(x, z);
+      car.yaw = target.yaw;
+      car.speed = speed;
+      car.steer = steer;
+      return true;
     },
     update(dt, throttle, steer, boost, handbrake = false, nitro) {
       if (!active) return;

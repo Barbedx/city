@@ -1,8 +1,9 @@
-// Okhtyrka map data lives outside git, in GitHub Releases. map.lock.json pins the version.
+// City map packages live outside git, in GitHub Releases. map.lock.json pins the version.
 //   bun scripts/map.ts pull      download and unpack whatever differs from map.lock.json
-//   bun scripts/map.ts publish   pack the local map, upload changed parts, rewrite map.lock.json
+//   bun scripts/map.ts publish [poltava sumy]   upload changed parts of Okhtyrka or named packages
 //   bun scripts/map.ts status    say whether the local map matches map.lock.json
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { join, relative } from 'node:path';
 import { download, files, REPO, ROOT, run, sha } from './releases';
 
@@ -12,9 +13,34 @@ const CACHE = join(ROOT, '.cache/map');
 const PARTS: Record<string, string> = {
   tiles: 'app/public/okhtyrka',
   art: 'app/public/assets/okh-nb3',
+  poltava: 'app/public/poltava',
+  sumy: 'app/public/sumy',
 };
 
 type Lock = Record<string, { release: string; archive: string; sha256: string; content: string }>;
+const SURVEY_RULES = ['land', 'roads', 'buildings', 'vegetation', 'fields', 'street'];
+
+function requireSurveyArtwork(name: string, directory: string): void {
+  try {
+    const raw = readFileSync(join(directory, 'index.json'));
+    const { tiles } = JSON.parse(raw.toString()) as { tiles: string[] };
+    const art = JSON.parse(readFileSync(join(directory, 'art', 'index.json'), 'utf8'));
+    const base = createHash('sha256').update(raw);
+    for (const key of tiles) {
+      if (!/^-?\d+_-?\d+$/.test(key)) throw new Error('invalid survey tile');
+      base.update(Buffer.from(sha(readFileSync(join(directory, `${key}.bin`))), 'hex'));
+    }
+    if (
+      art.version === 1 &&
+      art.base === base.digest('hex') &&
+      SURVEY_RULES.every(rule => art.rules?.[rule] && typeof art.rules[rule] === 'object')
+    )
+      return;
+  } catch {
+    // A partial or legacy package needs the same visual pass as a new survey.
+  }
+  throw new Error(`Survey artwork is missing or stale. Run bun run map:build ${name} before publishing.`);
+}
 
 /** Windows writes `\` where the rest of the world writes `/`, and the pinned hashes hold `/`. */
 const portable = (path: string): string => path.replaceAll('\\', '/');
@@ -70,24 +96,37 @@ async function pull(): Promise<void> {
   }
 }
 
-function publish(): void {
+function publish(names: string[]): void {
+  const selected = names.length ? [...new Set(names)] : ['tiles', 'art'];
+  for (const name of selected) {
+    if (!Object.hasOwn(PARTS, name)) throw new Error(`unknown map package: ${name}`);
+  }
   const lock = readLock();
   mkdirSync(CACHE, { recursive: true });
   const stamp = new Date().toISOString().replace(/\D/g, '').slice(0, 14);
   const release = `map-${stamp}`;
   const changed: string[] = [];
-  for (const [name, path] of Object.entries(PARTS)) {
+  for (const name of selected) {
+    const path = PARTS[name]!;
     const dir = join(ROOT, path);
     const content = contentHash(dir);
     if (content === null) throw new Error(`${path} is missing`);
     if (lock[name]?.content === content) continue;
-    const archive = `okhtyrka-${name}-${content.slice(0, 12)}.tar`;
+    if (name === 'poltava' || name === 'sumy') requireSurveyArtwork(name, dir);
+    const prefix = name === 'poltava' || name === 'sumy' ? name : `okhtyrka-${name}`;
+    const archive = `${prefix}-${content.slice(0, 12)}.tar`;
     run(['tar', '--sort=name', '--mtime=@0', '--owner=0', '--group=0', '--numeric-owner', '-cf', portable(relative(ROOT, join(CACHE, archive))), '-C', portable(relative(ROOT, dir)), '.']);
     lock[name] = { release, archive, sha256: sha(readFileSync(join(CACHE, archive))), content };
     changed.push(join(CACHE, archive));
   }
   if (!changed.length) return console.log('map: nothing changed');
-  run(['gh', 'release', 'create', release, '-R', REPO, '--title', release, '--notes', 'Okhtyrka map data', ...changed]);
+  const surveyOnly = selected.every(name => name === 'poltava' || name === 'sumy');
+  const notes = surveyOnly ? 'Poltava and Sumy survey map packages.' : 'City map packages.';
+  const releaseOptions = surveyOnly ? ['--latest=false'] : [];
+  run([
+    'gh', 'release', 'create', release, '-R', REPO, '--title', release, '--notes', notes,
+    ...releaseOptions, ...changed,
+  ]);
   writeFileSync(LOCK, `${JSON.stringify(lock, null, 2)}\n`);
   console.log(`map: published ${release}; commit map.lock.json`);
 }
@@ -103,7 +142,7 @@ function status(): void {
 
 const command = process.argv[2];
 if (command === 'pull') await pull();
-else if (command === 'publish') publish();
+else if (command === 'publish') publish(process.argv.slice(3));
 else if (command === 'status') status();
 else {
   console.error('usage: bun scripts/map.ts pull|publish|status');

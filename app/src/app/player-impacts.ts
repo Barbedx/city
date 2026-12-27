@@ -2,6 +2,7 @@
 import type { Place } from '../camera/thrown-body';
 import { createTrainImpactView } from '../camera/train-impact-view';
 import { findSafeLandingSpot } from '../drive/city-places';
+import { playsRough } from '../render/avatars/player-wardrobe';
 import { WALKER_RADIUS_M } from '../drive/onfoot';
 import { pickRespawnSpot, type Spot } from '../police/respawn-spot';
 import { buildCarriagewayIndex } from '../render/carriageway-index';
@@ -143,11 +144,15 @@ export function updateImpacts(
   return s.impacts.update({
     dt,
     active: s.walker !== null && s.walk && s.editor === null,
-    walker: walker ? { from: walkerFrom ?? walker, to: walker } : null,
+    walker: walker
+      ? { from: walkerFrom ?? walker, to: walker, protectedFromPolice: !playsRough(s.look.body) }
+      : null,
     car,
     traffic: {
       forEachMovingCar(visit) {
         s.traffic?.forEachMovingCar(visit);
+        s.buses?.forEachMovingCar(visit);
+        s.law?.forEachMovingCar(visit);
         s.destruction?.forEachMovingCar(visit);
       },
     },

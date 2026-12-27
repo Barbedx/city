@@ -1,7 +1,9 @@
 // Data archives in GitHub Releases: hashing, packing, downloading. Used by map.ts and sources.ts.
+// `--offline` (scripts/offline.ts) turns a missing archive into an error before anything is fetched.
 import { createHash } from 'node:crypto';
 import { createReadStream, existsSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { join, relative, resolve } from 'node:path';
+import { offline } from './offline';
 
 export const ROOT = resolve(import.meta.dir, '..');
 export const REPO = 'vovche/city';
@@ -42,6 +44,10 @@ export async function download(
   const archive = join(cache, entry.archive);
   if (existsSync(archive) && (await fileSha(archive)) === entry.sha256) return archive;
   const url = `https://github.com/${REPO}/releases/download/${entry.release}/${entry.archive}`;
+  if (offline())
+    throw new Error(
+      `${entry.archive} is not in ${relative(ROOT, cache)} and --offline forbids downloads: run the same command once without --offline (and without CITY_OFFLINE)`,
+    );
   const response = await fetch(url);
   if (!response.ok) throw new Error(`${entry.archive}: HTTP ${response.status} from ${url}`);
   await Bun.write(`${archive}.part`, response);

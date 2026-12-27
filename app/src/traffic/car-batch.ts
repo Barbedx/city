@@ -24,7 +24,7 @@ export interface CarInstance extends CarTransform {
   /** Middle of the last blow in car axes, m; without it a front corner is hit. */
   dentX?: number;
   dentZ?: number;
-  /** Index in CAR_LACQUERS (buses have their own); without it the colour of the original model. */
+  /** Palette slot. Omit for the factory colour. Non-bus models also reserve zero for it. */
   paint?: number;
   /** Tells this car from others with the same paint: its dust, its plate, its creases. */
   seed?: number;
@@ -52,7 +52,11 @@ const FULL_TURN = Math.PI * 2;
 export function lacquerOf(
   paint: number,
   role: CarModelSpec['role'] = 'car',
+  original?: CarModelSpec['paint'],
 ): readonly [number, number, number] {
+  // The personal car and service liveries keep their specified base colour.
+  // Slot zero also keeps the factory colour for a share of civilian instances.
+  if (original && (role === 'police' || (role !== 'bus' && paint === 0))) return original;
   const palette = role === 'bus' ? BUS_LACQUERS : CAR_LACQUERS;
   const count = palette.length;
   return palette[((paint % count) + count) % count]!;
@@ -87,7 +91,7 @@ export function createCarBatch(
       writeCarMatrix(next, used, car, true, CAR_FLOATS);
       const { wheelSpin, paint, damage = 0 } = car;
       next[at + LOOK_OFFSET] =
-        paint === undefined ? ownPaint : packPaint(lacquerOf(paint, spec.role));
+        paint === undefined ? ownPaint : packPaint(lacquerOf(paint, spec.role, spec.paint));
       next[at + LOOK_OFFSET + 1] = (wheelSpin ?? 0) % FULL_TURN;
       next[at + LOOK_OFFSET + 2] = car.wheelSteer ?? 0;
       const lights = car.lights ?? wheelSpin !== undefined;

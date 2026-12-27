@@ -12,7 +12,7 @@ export const SMART: Design = {
   kind: 'hatchback',
   role: 'car',
   weight: 1,
-  paint: [240, 182, 24],
+  paint: [38, 47, 59],
   plates: { front: 0.4, rear: 0.66 },
   shape: {
     length: 2.695,
@@ -133,36 +133,22 @@ export const SMART: Design = {
     );
     rear.ellipse(0, 0.9, 0.045, 0.045, SILVER);
     rear.rect(-0.85, 0.85, 0.2, 0.52, DARK);
-    // The cell: the black post ahead of the door, the sill, and the whole rear quarter.
+    // The electric-drive launch car's green Tridion cell around a dark door.
+    const cell = [105, 172, 70] as const;
     side.poly(
       [
-        [0.66, 0.95],
-        [0.84, 0.97],
-        [0.95, 0.5],
-        [1.1, 0.4],
-        [1.78, 0.4],
-        [2.3, 0.82],
-        [2.4, 1.1],
-        [2.08, 1.12],
-        [1.98, 1.04],
-        [2.695, 1.1],
-        [2.695, 0.95],
-        [2.5, 0.9],
-        [2.02, 0.46],
-        [1.86, 0.22],
-        [0.98, 0.22],
-        [0.78, 0.45],
+        [1.75, 0.28],
+        [2.12, 0.81],
+        [2.22, 1.15],
+        [2.44, 1.36],
+        [2.55, 1.12],
+        [2.695, 1.04],
+        [2.51, 0.84],
+        [2.28, 0.77],
+        [2.05, 0.33],
+        [1.89, 0.24],
       ],
-      DARK,
-    );
-    side.poly(
-      [
-        [1.98, 0.98],
-        [2.695, 1.0],
-        [2.695, 1.12],
-        [1.98, 1.1],
-      ],
-      DARK,
+      cell,
     );
     side.line(
       [

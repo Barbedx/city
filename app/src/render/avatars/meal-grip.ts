@@ -3,6 +3,8 @@ import type { PlayerBody } from './player-wardrobe';
 import type { Food } from '../../game/economy';
 // Centres of the painted lip vertices relative to Head, normalised to the author rig.
 export const lips: Record<PlayerBody, Vector3> = {
+  man: new Vector3(0, -0.033, 0.111),
+  woman: new Vector3(0, -0.037, 0.113),
   youth: new Vector3(0, -0.033, 0.111),
   girl13: new Vector3(0, -0.037, 0.113),
   boy: new Vector3(0, -0.029, 0.134),

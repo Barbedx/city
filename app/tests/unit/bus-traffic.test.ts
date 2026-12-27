@@ -40,8 +40,8 @@ function service(lights = false) {
 
 test('a bus stops before a driver, the display follows its delay, and it pulls away again', () => {
   const plan = service();
-  const solo = createDispatch([plan], false);
-  const partner = createDispatch([plan], true);
+  const solo = createDispatch([plan]);
+  const partner = createDispatch([plan]);
   const now = 61;
   for (let i = TERMINAL_DWELL_S * RATE_HZ; i <= now * RATE_HZ; i++) {
     const t = i / RATE_HZ;
@@ -49,7 +49,7 @@ test('a bus stops before a driver, the display follows its delay, and it pulls a
     expect(rectangleGap(car.x - bus.x, car.z - bus.z, bus.yaw, bus, car.yaw, car)).toBeGreaterThan(
       1,
     );
-    partner.update(t, car, [], car, null);
+    partner.update(t, car, [], null, null);
   }
   const line = solo.lines[0]!;
   const held = line.state(0, now);
@@ -70,7 +70,7 @@ test('a bus stops before a driver, the display follows its delay, and it pulls a
 
 test('a late bus respects the light actually showing after it waits for someone on foot', () => {
   const plan = service(true);
-  const solo = createDispatch([plan], false);
+  const solo = createDispatch([plan]);
   let crossed = false,
     waited = false;
   for (let i = TERMINAL_DWELL_S * RATE_HZ; i <= 120 * RATE_HZ; i++) {
@@ -98,7 +98,7 @@ test('only the coach approaching the three-point turn holds its reversing space'
   const { from, to } = plan.route.reverse!;
   const eye = plan.path.at(from);
   const until = plan.nextAt(1, 0).seconds;
-  const dispatch = createDispatch([plan], false);
+  const dispatch = createDispatch([plan]);
   const near = dispatch.update(until, eye, [], null, null);
   const bus = near.find(c => c.state.stop === 1)!;
   expect(bus.reversingInto?.length).toBeCloseTo(bus.length + to - from);
@@ -152,7 +152,7 @@ test('both rail approaches stop at the warning and a coach on the deck keeps goi
       let at = 0;
       while (at < plan.cycle && plan.state(0, at).s < gate.s) at += STEP_S;
       expect(at).toBeLessThan(plan.cycle);
-      const solo = createDispatch([{ ...plan, buses: 1 }], false);
+      const solo = createDispatch([{ ...plan, buses: 1 }]);
       const closed = (id: string) => id === gate.id;
       for (let i = -12 * RATE_HZ; i <= 10 * RATE_HZ; i++) {
         const b = solo.update(at + i * STEP_S, eye, [], null, null, closed)[0]!;
@@ -167,7 +167,7 @@ test('both rail approaches stop at the warning and a coach on the deck keeps goi
         solo.update(at + i * STEP_S, eye, [], null, null, () => false);
       }
       expect(solo.lines[0]!.state(0, at + 22).s).toBeGreaterThan(gate.s + 20);
-      const clearing = createDispatch([{ ...plan, buses: 1 }], false);
+      const clearing = createDispatch([{ ...plan, buses: 1 }]);
       for (let i = 0; i < 6 * RATE_HZ; i++) {
         clearing.update(at + 1 + i * STEP_S, eye, [], null, null, closed);
       }

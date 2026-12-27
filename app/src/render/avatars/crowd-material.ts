@@ -4,6 +4,7 @@
 import type { Material } from '@babylonjs/core/Materials/material';
 import { MaterialPluginBase } from '@babylonjs/core/Materials/materialPluginBase';
 import type { UniformBuffer } from '@babylonjs/core/Materials/uniformBuffer';
+import type { BaseTexture } from '@babylonjs/core/Materials/Textures/baseTexture';
 import type { RawTexture } from '@babylonjs/core/Materials/Textures/rawTexture';
 import {
   ANCHOR_BASE,
@@ -11,16 +12,19 @@ import {
   BOX_SIZE,
   CROWD_BONE_COUNT,
   MIX_STEPS,
-  PALETTE_SLOTS,
+  WARDROBE_PALETTE_SLOTS,
   POSITION_STEPS,
   REGION,
   WEIGHT_STEPS,
 } from './crowd-format';
 import { BONE_TEXELS } from './crowd-pose';
+import { POLICE_COLORS } from './police-wardrobe';
 import { PRINT_GLSL } from './crowd-print';
+import { ART_ATLAS_CELL, ART_ATLAS_COLUMNS, ART_ATLAS_PAD, ART_SLOTS } from './wardrobe-art';
 
 export const CROWD_PLUGIN = 'BellCrowd';
 const CROWD_DEFINE = 'BELL_CROWD';
+const ART_DEFINE = 'BELL_WARDROBE_ART';
 /** Runs beside the built-in plugins; the order among them does not matter. */
 const PRIORITY = 230;
 
@@ -33,7 +37,7 @@ export const GEOMETRY_TEXTURE_WIDTH = 1024;
 
 /** Texels of a row after the bones: colours (4 packed in one), the print, the ground under them. */
 export const PALETTE_TEXEL = CROWD_BONE_COUNT * BONE_TEXELS;
-export const PRINT_TEXEL = PALETTE_TEXEL + PALETTE_SLOTS / 4;
+export const PRINT_TEXEL = PALETTE_TEXEL + WARDROBE_PALETTE_SLOTS / 4;
 export const GROUND_TEXEL = PRINT_TEXEL + 1;
 export const ROW_TEXELS = GROUND_TEXEL + 1;
 
@@ -52,6 +56,7 @@ const SHARED_COLORS: Record<number, number> = {
   [REGION.leaf]: 0x4c9a4a,
   [REGION.paper]: 0xf3ead6,
   [REGION.straw]: 0xe0bd77,
+  [REGION.policeVest]: POLICE_COLORS.navy,
 };
 const sharedColors = Object.entries(SHARED_COLORS)
   .map(([region, hex]) => `region == ${region} ? ${rgb(hex)} :`)
@@ -74,7 +79,8 @@ vec3 bellUnpackColor(float packed) {
   return vec3(float((c >> 16) & 255), float((c >> 8) & 255), float(c & 255)) / 255.0;
 }
 vec3 bellRegionColor(int row, int region) {
-  if (region >= ${PALETTE_SLOTS}) return ${sharedColors} vec3(1.0);
+  if ((region >= ${REGION.eyeWhite} && region <= ${REGION.straw}) || region == ${REGION.policeVest} || region >= ${WARDROBE_PALETTE_SLOTS})
+    return ${sharedColors} vec3(1.0);
   vec4 four = texelFetch(bellCrowdRows, ivec2(${PALETTE_TEXEL} + region / 4, row), 0);
   return bellUnpackColor(four[region % 4]);
 }
@@ -107,7 +113,7 @@ vec3 bellCrowdP = vec3(0.0);
   n = normalize(n);
   ivec3 bones = ivec3(int(w.z & 31u), int((w.z >> 5u) & 31u), int((w.z >> 10u) & 31u));
   if (bones.x >= ${ANCHOR_BASE}) bones.x += hand;
-  int region = int((w.z >> 15u) & 31u);
+  int region = int(((w.z >> 15u) & 31u) | (((w.w >> 19u) & 1u) << 5u));
   float w0 = float((w.z >> 20u) & 63u) / ${f(WEIGHT_STEPS)};
   float w1 = float((w.z >> 26u) & 63u) / ${f(WEIGHT_STEPS)};
   vec3 turned = vec3(0.0);
@@ -117,10 +123,11 @@ vec3 bellCrowdP = vec3(0.0);
   vBellCrowdNormal = turned;
   vec3 color = bellRegionColor(row, region);
   float share = float((w.w >> 13u) & 63u) / ${f(MIX_STEPS)};
-  if (share > 0.0) color = mix(color, bellRegionColor(row, int((w.w >> 8u) & 31u)), share);
-  vBellCrowdColor = vec4(color, float(w.w & 255u) / 255.0);
+  if (share > 0.0) color = mix(color, bellRegionColor(row, int(((w.w >> 8u) & 31u) | (((w.w >> 20u) & 1u) << 5u))), share);
+  vBellCrowdColor = vec4(color, region == ${REGION.glassesLens}
+    ? bellRegionColor(row, ${REGION.glassesOpacity}).r : float(w.w & 255u) / 255.0);
   vec4 print = texelFetch(bellCrowdRows, ivec2(${PRINT_TEXEL}, row), 0);
-  vBellCrowdRest = vec4(vec3(rest.x, rest.y - print.w, rest.z) * print.z + vec3(0.0, 0.735, 0.0), region == ${REGION.skin} ? 1.0 : 0.0);
+  vBellCrowdRest = vec4(vec3(rest.x, rest.y - print.w, rest.z) * print.z + vec3(0.0, 0.735, 0.0), float(region));
   vBellCrowdPrint = vec4(bellUnpackColor(print.y), region == ${REGION.shirt} ? print.x : 0.0);
 }
 #endif
@@ -133,22 +140,61 @@ varying vec4 vBellCrowdColor;
 varying vec4 vBellCrowdRest;
 varying vec4 vBellCrowdPrint;
 ${PRINT_GLSL}
+#ifdef ${ART_DEFINE}
+uniform sampler2D bellWardrobeArt;
+vec4 bellArtCell(int row, int column, vec2 uv) {
+  vec2 grid = vec2(${f(ART_ATLAS_COLUMNS)}, ${f(ART_SLOTS.length)});
+  vec2 texel = vec2(float(column), float(row)) + mix(vec2(${f(ART_ATLAS_PAD / ART_ATLAS_CELL)}),
+    vec2(${f(1 - ART_ATLAS_PAD / ART_ATLAS_CELL)}), clamp(uv, 0.0, 1.0));
+  return texture2D(bellWardrobeArt, texel / grid);
+}
+vec3 bellGarmentArt(int region, vec3 rest, vec3 albedo) {
+  int row = (region == ${REGION.shirt} || region == ${REGION.shirtTrim}) ? 0
+    : (region == ${REGION.outer} || region == ${REGION.outerTrim}) ? 1
+    : region == ${REGION.pants} ? 2 : region == ${REGION.prop} ? 3 : region == ${REGION.bag} ? 4 : -1;
+  if (row < 0) return albedo;
+  vec4 pattern = bellArtCell(row, 0, fract(bellCloth(rest) * 6.0));
+  albedo = mix(albedo, pattern.rgb, pattern.a);
+  if (row == 2) return albedo;
+  bool front = rest.z >= 0.0;
+  vec2 centre = vec2(row == 4 ? 0.21 : 0.0, row == 4 ? 0.46 : row == 3 ? 0.69 : 0.73);
+  float width = row == 4 ? 0.24 : 0.16;
+  vec2 uv = (rest.xy - centre) / width;
+  uv = vec2(front ? uv.x : -uv.x, -uv.y) + 0.5;
+  if (any(lessThan(uv, vec2(0.0))) || any(greaterThan(uv, vec2(1.0))) || abs(rest.z) < 0.032)
+    return albedo;
+  vec4 image = bellArtCell(row, row == 3 || front ? 1 : 2, uv);
+  return mix(albedo, image.rgb, image.a);
+}
+#endif
 #endif
 `;
 
 const FRAGMENT_COLOR = /* glsl */ `
 #ifdef ${CROWD_DEFINE}
 int bellPrintKind = int(vBellCrowdPrint.w + 0.5);
+int bellClothRegion = int(vBellCrowdRest.w + 0.5);
+if (bellClothRegion == ${REGION.glassesLens}) {
+  vec2 cell = mod(floor(gl_FragCoord.xy), 4.0);
+  float threshold = mod(cell.x * 5.0 + cell.y * 8.0 + floor(cell.y * 0.5) * 3.0, 16.0);
+  if ((threshold + 0.5) / 16.0 > vBellCrowdColor.a) discard;
+}
+float bellSkin = bellClothRegion == ${REGION.skin} ? 1.0 : 0.0;
 vec3 bellCrowdAlbedo = vBellCrowdColor.rgb;
+if (bellClothRegion == ${REGION.policeVest})
+  bellCrowdAlbedo = mix(bellCrowdAlbedo, vec3(0.96), bellPolice(vBellCrowdRest.xyz));
 if (bellPrintKind > 0)
   bellCrowdAlbedo = mix(bellCrowdAlbedo, vBellCrowdPrint.rgb, bellPrint(bellPrintKind, vBellCrowdRest.xyz));
+#ifdef ${ART_DEFINE}
+bellCrowdAlbedo = bellGarmentArt(bellClothRegion, vBellCrowdRest.xyz, bellCrowdAlbedo);
+#endif
 // Fair skin would burn out in the sun.
-bellCrowdAlbedo *= mix(vec3(1.0), vec3(0.95, 0.91, 0.88), vBellCrowdRest.w);
-baseColor.rgb = bellCrowdAlbedo * mix(0.42, 1.0, vBellCrowdColor.a);
+bellCrowdAlbedo *= mix(vec3(1.0), vec3(0.95, 0.91, 0.88), bellSkin);
+baseColor.rgb = bellCrowdAlbedo * (bellClothRegion == ${REGION.glassesLens} ? 1.0 : mix(0.42, 1.0, vBellCrowdColor.a));
 normalW = normalize(vBellCrowdNormal);
 if (!gl_FrontFacing) normalW = -normalW;
 // Light goes a little way under the skin, so it has no hard terminator.
-normalW = normalize(mix(normalW, viewDirectionW, 0.22 * vBellCrowdRest.w));
+normalW = normalize(mix(normalW, viewDirectionW, 0.22 * bellSkin));
 #endif
 `;
 
@@ -168,9 +214,10 @@ export interface CrowdTextures {
 
 export class CrowdPlugin extends MaterialPluginBase {
   private readonly _textures: CrowdTextures;
+  private art: BaseTexture | null = null;
 
   constructor(material: Material, textures: CrowdTextures) {
-    super(material, CROWD_PLUGIN, PRIORITY, { [CROWD_DEFINE]: false });
+    super(material, CROWD_PLUGIN, PRIORITY, { [CROWD_DEFINE]: false, [ART_DEFINE]: false });
     this._textures = textures;
     this._enable(true);
   }
@@ -181,19 +228,27 @@ export class CrowdPlugin extends MaterialPluginBase {
 
   override prepareDefines(defines: Record<string, unknown>): void {
     defines[CROWD_DEFINE] = true;
+    defines[ART_DEFINE] = this.art !== null;
   }
 
   override isReadyForSubMesh(): boolean {
     return this._textures.geometry.isReady() && this._textures.rows.isReady();
   }
 
+  setArt(texture: BaseTexture | null): void {
+    if (texture === this.art) return;
+    this.art = texture;
+    this.markAllDefinesAsDirty();
+  }
+
   override getSamplers(samplers: string[]): void {
-    samplers.push('bellCrowdGeometry', 'bellCrowdRows');
+    samplers.push('bellCrowdGeometry', 'bellCrowdRows', 'bellWardrobeArt');
   }
 
   override bindForSubMesh(ubo: UniformBuffer): void {
     ubo.setTexture('bellCrowdGeometry', this._textures.geometry);
     ubo.setTexture('bellCrowdRows', this._textures.rows);
+    if (this.art) ubo.setTexture('bellWardrobeArt', this.art);
   }
 
   override getCustomCode(shaderType: string): Record<string, string> | null {

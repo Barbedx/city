@@ -41,9 +41,11 @@ export interface CarEntryOptions {
   driver: number | null;
   /** Speed the car still has, m/s. */
   speed: number;
+  /** A patrol officer counters the pull and ends the scene in custody. */
+  patrol?: (officer: Guest | null) => boolean;
 }
 
-type Phase = 'brake' | 'run' | 'play' | 'wait' | 'step-in';
+type Phase = 'brake' | 'run' | 'play' | 'wait' | 'step-in' | 'counter';
 
 const BRAKE_MPS2 = 13;
 const RUN_MPS = 4.6;
@@ -55,6 +57,9 @@ const PLAY_SPEED: Record<EntryClip, number> = { carjack_player: 1.25, car_enter:
 const DRIVER_ENDS_S = 8.9;
 /** By now the driver has been pulled off the seat. */
 const OUT_OF_CAR_S = 2.2;
+/** Let the officer recover on the pavement before countering. */
+const PATROL_PULL_S = 2.85;
+const PATROL_COUNTER_S = 1.25;
 /** Longest wait for the body and its moves to load, s. */
 const PATIENCE_S = 1.5;
 /** A child waits this far behind the door until the driver is out, m. */
@@ -91,7 +96,7 @@ export function createAftermath(): Aftermath & { add(play: (dt: number) => boole
  */
 export function playCarEntry(
   s: Session,
-  { car, door, driver, speed: speedAtFirst }: CarEntryOptions,
+  { car, door, driver, speed: speedAtFirst, patrol }: CarEntryOptions,
   aftermath: ReturnType<typeof createAftermath>,
 ): Promise<boolean> {
   const { body } = s.playerCamera;
@@ -113,6 +118,7 @@ export function playCarEntry(
     let guest: Guest | null = null;
     let guestScale = 1;
     let angle = 0;
+    let counterAt = { x: car.x, z: car.z };
     let clip: EntryClip = driver === null ? 'car_enter' : 'carjack_player';
     let { x, z, yaw } = walker.get();
     const eye = new Vector3();
@@ -137,7 +143,7 @@ export function playCarEntry(
       return start && bodyScale(start.x);
     };
 
-    const end = (seated: boolean): void => {
+    const end = (seated: boolean, handingOfficer = false): void => {
       if (phase === 'over') return;
       phase = 'over';
       s.stage = null;
@@ -145,8 +151,17 @@ export function playCarEntry(
       body.hold(null);
       if (seated) s.playerCamera.cutScene();
       else s.playerCamera.setScene(null);
-      if (guest) finishGuest(guest, seated);
+      if (guest) {
+        if (patrol) {
+          if (!handingOfficer) guest.remove?.();
+        } else finishGuest(guest, seated);
+      }
       resolve(seated);
+    };
+
+    const arrest = (): void => {
+      end(false, true);
+      if (!patrol?.(guest)) guest?.remove?.();
     };
 
     /** The driver goes on with the clip where the scene has left it. */
@@ -245,16 +260,22 @@ export function playCarEntry(
       const spot = doorSpot(door, scale);
       if (!grown && driver !== null) spot.z += ASIDE_M;
       if (!findWay(doorway(door, spot))) {
-        end(true);
+        if (patrol) arrest();
+        else end(driver === null);
         return;
       }
       watch();
-      if (driver !== null) guest = s.pedestrians?.addDriver(driver, car.x, car.z) ?? null;
+      if (driver !== null) guest = s.pedestrians?.addDriver(driver, car.x, car.z, !!patrol) ?? null;
       if (guest) showGuest(guest, grown ? 'carjack_npc' : 'car_enter', grown ? 0 : 4);
-      else if (driver !== null) clip = 'car_enter';
+      else if (driver !== null && !patrol) clip = 'car_enter';
       phase = 'run';
       clock = 0;
     };
+
+    const spotOutside = (gap: number): CarPoint => ({
+      x: -door.side - gap,
+      z: (door.hinge + door.end) / 2,
+    });
 
     const steps: Record<Phase, (dt: number) => void> = {
       brake(dt) {
@@ -280,11 +301,18 @@ export function playCarEntry(
         const there = walkOn(dt, RUN_MPS);
         if (!there || !faceCar(dt)) return;
         clock = 0;
-        if (!grown) phase = 'wait';
+        if (!grown && patrol) {
+          if (guest) showGuest(guest, 'car_enter', BESIDE_DOOR_S);
+          counterAt = world(spotOutside(0.7));
+          phase = 'counter';
+        } else if (!grown) phase = 'wait';
         else if (heroScale() !== null) {
           phase = 'play';
           steps.play(0);
-        } else if ((waited += dt) > PATIENCE_S) end(true);
+        } else if ((waited += dt) > PATIENCE_S) {
+          if (patrol) arrest();
+          else end(true);
+        }
       },
       play(dt) {
         clock += dt * PLAY_SPEED[clip];
@@ -297,7 +325,38 @@ export function playCarEntry(
         put(place.x, place.z, facing());
         swing(doorAngle(clip, clock));
         if (guest) showGuest(guest, 'carjack_npc', clock);
-        if (clock >= SEATED_S[clip]) end(true);
+        if (patrol && clock >= PATROL_PULL_S) {
+          const pulled = guest?.placeIn(boardingClip(door, 'carjack_npc'), clock);
+          const origin = clipOrigin(door, guestScale);
+          counterAt = pulled
+            ? world({ x: origin.x - pulled.x, z: origin.z - pulled.z })
+            : world(spotOutside(0.65));
+          clock = 0;
+          phase = 'counter';
+        } else if (clock >= SEATED_S[clip]) end(true);
+      },
+      counter(dt) {
+        clock += dt;
+        // Both actors are now clear of the driver's seat: strike, recoil, then restrain.
+        const hero = world(spotOutside(1.45));
+        const heading = Math.atan2(hero.x - counterAt.x, hero.z - counterAt.z);
+        const officerAt = world(spotOutside(0.6));
+        const share = Math.min(1, clock / 0.32);
+        const x = counterAt.x + (officerAt.x - counterAt.x) * share;
+        const z = counterAt.z + (officerAt.z - counterAt.z) * share;
+        const y = s.surfaceIndex.heightAt(x, z) ?? car.y;
+        guest?.hold(
+          { x, y, z, yaw: heading + Math.PI },
+          grown && clock < 0.72 ? 'punch' : 'guard',
+          clock < 0.72 ? clock : 0.2,
+        );
+        put(hero.x, hero.z, heading);
+        body.hold(
+          grown && clock < 0.66
+            ? { clip: 'hit_body', timeS: Math.max(0, clock - 0.22) }
+            : { clip: 'squat', timeS: Math.max(0, Math.min(0.7, clock - 0.66)) },
+        );
+        if (clock >= PATROL_COUNTER_S) arrest();
       },
       // A child never pulls anybody: the driver gets out alone and leaves.
       wait(dt) {
@@ -331,13 +390,22 @@ export function playCarEntry(
         if (phase === 'over') return;
         const now = s.current;
         // Somebody else has moved the player: the map, the editor, a train.
-        if (!now || !s.onFoot() || s.impacts.kind() || Math.hypot(now.x - x, now.z - z) > 0.01) {
+        if (
+          !now ||
+          !s.onFoot() ||
+          (patrol && !s.policeOn) ||
+          s.impacts.kind() ||
+          Math.hypot(now.x - x, now.z - z) > 0.01
+        ) {
           end(false);
           return;
         }
         steps[phase](dt);
       },
-      skip: () => end(true),
+      skip: () => {
+        if (patrol) arrest();
+        else end(true);
+      },
     };
   });
 }

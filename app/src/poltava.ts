@@ -2,92 +2,23 @@ import { Engine } from '@babylonjs/core/Engines/engine';
 import { Scene } from '@babylonjs/core/scene';
 import { FreeCamera } from '@babylonjs/core/Cameras/freeCamera';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
-import { Color3, Color4 } from '@babylonjs/core/Maths/math.color';
-import { Mesh } from '@babylonjs/core/Meshes/mesh';
-import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
-import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
+import { Color4 } from '@babylonjs/core/Maths/math.color';
+import { addSurveyArt, fetchSurveyTile, readSurveyArt } from './survey-art';
+import { createSurveyPalette } from './survey-materials';
+import { createLighting } from './render/lighting';
 import { mountHud } from './ui/hud-regions';
 import './ui/hud-regions.css';
 
-const tileM = 1000;
-const palette = [
-  '#a4b779',
-  '#487949',
-  '#518999',
-  '#497f96',
-  '#d5bd94',
-  '#717477',
-  '#918c82',
-  '#d6c5ab',
-  '#846f55',
-];
-type Point = [number, number];
-type Index = { tiles: string[]; route: Point[] };
-type Tile = { mesh: Mesh; ground: Uint16Array; bed: Uint16Array };
-const keyAt = (x: number, z: number) => Math.floor(x / tileM) + '_' + Math.floor(z / tileM);
-
-// The clipped ground triangles also define the navigable area, including holes.
-export function groundAt(data: Uint16Array, x: number, z: number) {
-  const u = (x - Math.floor(x / tileM) * tileM) * 50,
-    v = (z - Math.floor(z / tileM) * tileM) * 50;
-  for (let i = 0; i < data.length; i += 9) {
-    const ax = data[i]!,
-      az = data[i + 2]!,
-      bx = data[i + 3]! - ax,
-      bz = data[i + 5]! - az,
-      cx = data[i + 6]! - ax,
-      cz = data[i + 8]! - az;
-    const d = bx * cz - bz * cx;
-    if (!d) continue;
-    const b = ((u - ax) * cz - (v - az) * cx) / d,
-      c = (bx * (v - az) - bz * (u - ax)) / d;
-    if (b >= 0 && c >= 0 && b + c <= 1)
-      return ((1 - b - c) * data[i + 1]! + b * data[i + 4]! + c * data[i + 7]!) / 100;
-  }
-}
-
-function decode(buffer: ArrayBuffer, key: string, scene: Scene, material: StandardMaterial): Tile {
-  const view = new DataView(buffer),
-    positions: number[] = [],
-    colors: number[] = [],
-    indices: number[] = [];
-  let offset = 0,
-    ground = new Uint16Array(0),
-    bed = new Uint16Array(0);
-  for (const [layer, hex] of palette.entries()) {
-    const count = view.getUint32(offset, true);
-    offset += 4;
-    const data = new Uint16Array(buffer, offset, count * 3);
-    offset += count * 6;
-    if (layer === 0) ground = data;
-    if (layer === 8) {
-      bed = data;
-      continue;
-    } // bed is for depth queries, below the opaque water
-    const color = Color3.FromHexString(hex);
-    for (let i = 0; i < data.length; i += 9) {
-      const a = Vector3.FromArray(data, i),
-        b = Vector3.FromArray(data, i + 3),
-        c = Vector3.FromArray(data, i + 6);
-      const normal = Vector3.Cross(b.subtract(a), c.subtract(a)).normalize();
-      const light = 0.58 + 0.42 * Math.abs(normal.y + 0.5 * normal.x + 0.25 * normal.z);
-      for (const p of [a, b, c]) {
-        positions.push(p.x / 50, p.y / 100, p.z / 50);
-        colors.push(color.r * light, color.g * light, color.b * light, 1);
-        indices.push(indices.length);
-      }
-    }
-  }
-  const mesh = new Mesh(key, scene),
-    vertices = new VertexData();
-  vertices.positions = positions;
-  vertices.colors = colors;
-  vertices.indices = indices;
-  vertices.applyToMesh(mesh);
-  mesh.material = material;
-
-  return { mesh, ground, bed };
-}
+import {
+  decode,
+  groundAt,
+  keyAt,
+  surfaceAt,
+  tileM,
+  type Index,
+  type Point,
+  type Tile,
+} from './survey-tile';
 
 export interface SurveyConfig {
   base: string;
@@ -125,6 +56,9 @@ export async function survey(canvas: HTMLCanvasElement, config: SurveyConfig = P
     return;
   }
   const { tiles, route }: Index = await response.json();
+  const artIndex = await readSurveyArt(config.base).catch(
+    () => ({}) as Awaited<ReturnType<typeof readSurveyArt>>,
+  );
   const available = new Set(tiles),
     loaded = new Map<string, Tile>(),
     pending = new Map<string, AbortController>();
@@ -135,10 +69,13 @@ export async function survey(canvas: HTMLCanvasElement, config: SurveyConfig = P
   const camera = new FreeCamera('survey', Vector3.Zero(), scene);
   camera.minZ = 0.5;
   camera.maxZ = 1050;
-  const material = new StandardMaterial('terrain', scene);
-  material.backFaceCulling = false;
-  material.disableLighting = true;
-  material.emissiveColor = Color3.White();
+  const palette = createSurveyPalette(scene);
+  createLighting(scene);
+  scene.fogColor.copyFromFloats(0.73, 0.84, 0.9);
+  scene.fogMode = Scene.FOGMODE_LINEAR;
+  scene.fogStart = 500;
+  scene.fogEnd = 2600;
+  camera.maxZ = 2600;
   const status = document.createElement('div');
   hud.innerHTML = `${config.routeLabel} · W/S уздовж траси · A/D поворот · стрілки вільний рух · Q/E висота<br><a style="color:white" href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors (ODbL)</a> · <details><summary>Джерела</summary>Microsoft GlobalMLBuildingFootprints · <a style="color:white" href="${config.base}/CDLA.txt">CDLA Permissive 2.0</a><br>produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved.</details>`;
   hud.prepend(status);
@@ -148,21 +85,20 @@ export async function survey(canvas: HTMLCanvasElement, config: SurveyConfig = P
     if (last === key) return;
     last = key;
     const wanted = new Set<string>();
-    for (const i of [0, -1, 1])
-      for (const j of [0, -1, 1]) {
+    for (const i of [0, -1, 1, -2, 2])
+      for (const j of [0, -1, 1, -2, 2]) {
         const name = keyAt(x + i * tileM, z + j * tileM);
-        if (!available.has(name)) continue;
+        if (!available.has(name) && !artIndex.land?.[name]) continue;
         wanted.add(name);
         if (loaded.has(name) || pending.has(name)) continue;
         const abort = new AbortController();
         pending.set(name, abort);
-        void fetch(`${config.base}/${name}.bin`, { signal: abort.signal })
-          .then(r => {
-            if (!r.ok) throw Error(name);
-            return r.arrayBuffer();
-          })
-          .then(data => {
-            if (!abort.signal.aborted) loaded.set(name, decode(data, name, scene, material));
+        void fetchSurveyTile(config.base, available.has(name), artIndex, name, abort.signal)
+          .then(([data, art]) => {
+            if (abort.signal.aborted) return;
+            const tile = decode(data, name, palette);
+            addSurveyArt(tile.mesh, palette, art);
+            loaded.set(name, tile);
           })
           .catch(() => {
             if (!abort.signal.aborted) status.textContent = 'Помилка тайла ' + name;
@@ -218,7 +154,7 @@ export async function survey(canvas: HTMLCanvasElement, config: SurveyConfig = P
   yaw = bearing(m);
   const terrain = (u: number, v: number) => {
     const tile = loaded.get(keyAt(u, v));
-    return tile && groundAt(tile.ground, u, v);
+    return tile && surfaceAt(tile, u, v);
   };
   engine.runRenderLoop(() => {
     const dt = Math.min(0.05, engine.getDeltaTime() / 1000);

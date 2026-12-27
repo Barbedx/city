@@ -80,3 +80,12 @@
 .bell-compass__mark--station {
   --mark: #b9c4ff;
 }
+.bell-compass__mark--settlement {
+  --mark: #b9e68f;
+  box-sizing: border-box;
+  max-width: 228px;
+  white-space: normal;
+}
+.bell-compass__mark--settlement .bell-compass__arrow {
+  flex-shrink: 0;
+}

@@ -20,8 +20,9 @@ import { readPeopleFile } from './people-assets';
 import { createHandcuffs, holdBehind, holdUp, type Handcuffs } from './handcuffs';
 import { clipPlace, hasClip, type ClipName, type ClipPlace } from './people-clips';
 import { loadClips, loadMoves } from './people-motion';
-import { DEFAULT_LOOK, type PlayerLook } from './player-look';
+import { DEFAULT_LOOK, normalizeLook, type PlayerLook } from './player-look';
 import { createPlayerMotion, type ActOptions, type PlayerStep } from './player-motion';
+import { createPlayerArtTexture } from './player-art-texture';
 import { outfitOf } from './player-outfit';
 import { PLAYER_BODIES, type PlayerBody } from './player-wardrobe';
 
@@ -38,6 +39,8 @@ export interface PlayerFigure {
   /** Height of the tallest body, m; children are smaller in proportion. */
   setHeight(height: number): void;
   setLook(look: PlayerLook): void;
+  /** Gameplay-only override, never a field of the editable or saved look. */
+  setServiceUniform(uniform: 'police' | null): boolean;
   setVisible(visible: boolean): void;
   /** Fetches the body although nobody sees it yet. */
   preload(): void;
@@ -82,6 +85,8 @@ export function createPlayerFigure(scene: Scene, name: string, height: number): 
   root.isPickable = false;
   let tall = height;
   let look = DEFAULT_LOOK;
+  let serviceUniform: 'police' | null = null;
+  let artwork: ReturnType<typeof createPlayerArtTexture> | null = null;
   let visible = true;
   let disposed = false;
   let loaded: Loaded | null = null;
@@ -95,7 +100,12 @@ export function createPlayerFigure(scene: Scene, name: string, height: number): 
   let raised = false;
 
   const dress = ({ renderer, shape }: Loaded): void => {
-    const outfit = outfitOf(look);
+    const outfit = outfitOf(look, serviceUniform);
+    if (look.art && !serviceUniform) {
+      artwork ??= createPlayerArtTexture(scene);
+      artwork.update(look.art);
+      renderer.setArt(artwork.texture);
+    } else renderer.setArt(null);
     renderer.setLook(0, outfit, shape);
     renderer.beginList();
     for (const part of outfit.parts) {
@@ -172,9 +182,16 @@ export function createPlayerFigure(scene: Scene, name: string, height: number): 
       tall = next;
     },
     setLook(next) {
-      look = next;
+      look = normalizeLook(next);
+      if (!PLAYER_BODIES[look.body].adult) serviceUniform = null;
       if (loaded?.body === look.body) dress(loaded);
       ensure();
+    },
+    setServiceUniform(uniform) {
+      if (uniform && !PLAYER_BODIES[look.body].adult) return false;
+      serviceUniform = uniform;
+      if (loaded?.body === look.body) dress(loaded);
+      return true;
     },
     setVisible(next) {
       if (visible !== next) {
@@ -239,6 +256,7 @@ export function createPlayerFigure(scene: Scene, name: string, height: number): 
     dispose() {
       if (disposed) return;
       disposed = true;
+      artwork?.texture.dispose();
       cuffs?.dispose();
       loaded?.renderer.dispose();
       loaded = null;

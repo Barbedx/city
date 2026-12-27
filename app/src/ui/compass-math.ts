@@ -67,6 +67,8 @@ export interface Placed {
   edge: boolean;
   /** Where the arrow points, rad clockwise from up. */
   angle: number;
+  /** Reserve room for wider labels, px. */
+  halfWidth?: number;
 }
 
 /** The part of the screen markers may use; the HUD keeps the rest, px. */
@@ -113,27 +115,40 @@ function clearOfPanels(x: number, y: number, { width, height }: Screen): number 
 /** Two markers closer than this cover each other, px. */
 export const GAP = { x: 136, y: 46 } as const;
 
-const touchesSubject = (x: number, y: number, subject: ScreenBounds): boolean =>
-  x > subject.left - MARGIN.side &&
-  x < subject.right + MARGIN.side &&
+const LABEL_PAD_PX = 8;
+const marginFor = (m: Placed) => Math.max(MARGIN.side, (m.halfWidth ?? 0) + LABEL_PAD_PX);
+const touchesSubject = (x: number, y: number, subject: ScreenBounds, side: number): boolean =>
+  x > subject.left - side &&
+  x < subject.right + side &&
   y > subject.top - GAP.y / 2 &&
   y < subject.bottom + GAP.y / 2;
 
-function fits(x: number, y: number, screen: Screen, placed: readonly Placed[]): boolean {
+function fits(
+  x: number,
+  y: number,
+  screen: Screen,
+  placed: readonly Placed[],
+  marker: Placed,
+): boolean {
+  const side = marginFor(marker);
   const { width, height, minimap, subject } = screen;
-  if (x < MARGIN.side || x > width - MARGIN.side || y < MARGIN.top || y > height - MARGIN.bottom)
+  if (x < side || x > width - side || y < MARGIN.top || y > height - MARGIN.bottom) return false;
+  if (clearOfPanels(x, y, screen) !== y || (subject && touchesSubject(x, y, subject, side)))
     return false;
-  if (clearOfPanels(x, y, screen) !== y || (subject && touchesSubject(x, y, subject))) return false;
   if (
     minimap &&
     minimap.width > 0 &&
-    x > minimap.left - MARGIN.side &&
+    x > minimap.left - side &&
     y > minimap.top - GAP.y / 2 &&
     y < minimap.bottom + GAP.y / 2
   )
     return false;
   for (const other of placed)
-    if (Math.abs(other.x - x) < GAP.x && Math.abs(other.y - y) < GAP.y) return false;
+    if (
+      Math.abs(other.x - x) < (marker.halfWidth ?? GAP.x / 2) + (other.halfWidth ?? GAP.x / 2) &&
+      Math.abs(other.y - y) < GAP.y
+    )
+      return false;
   return true;
 }
 
@@ -146,21 +161,19 @@ export function spread<T extends Placed>(markers: readonly T[], screen: Screen):
     const onSide =
       marker.edge && (marker.x <= MARGIN.side + 1 || marker.x >= screen.width - MARGIN.side - 1);
     let { x, y } = marker;
+    const side = marginFor(marker);
+    x = Math.max(side, Math.min(x, screen.width - side));
     if (
       map &&
       map.width > 0 &&
-      x > map.left - MARGIN.side &&
+      x > map.left - side &&
       y >= map.top - GAP.y / 2 &&
       y <= map.bottom + GAP.y / 2
     )
-      x = map.left - MARGIN.side;
-    if (subject && touchesSubject(x, y, subject)) {
+      x = map.left - side;
+    if (subject && touchesSubject(x, y, subject, side)) {
       if (!marker.edge || onSide) y = subject.top - GAP.y / 2;
-      else
-        x =
-          x < (subject.left + subject.right) / 2
-            ? subject.left - MARGIN.side
-            : subject.right + MARGIN.side;
+      else x = x < (subject.left + subject.right) / 2 ? subject.left - side : subject.right + side;
     }
     const horizontal = marker.edge && !onSide;
     const slots = Math.ceil(horizontal ? screen.width / GAP.x : screen.height / GAP.y);
@@ -168,7 +181,7 @@ export function spread<T extends Placed>(markers: readonly T[], screen: Screen):
       const delta = marker.edge ? Math.ceil(i / 2) * (i % 2 ? 1 : -1) : -i;
       const u = horizontal ? x + delta * GAP.x : x;
       const v = horizontal ? y : y + delta * GAP.y;
-      if (!fits(u, v, screen, done)) continue;
+      if (!fits(u, v, screen, done, marker)) continue;
       done.push({ ...marker, x: u, y: v });
       break;
     }

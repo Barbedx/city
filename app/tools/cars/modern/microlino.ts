@@ -3,7 +3,7 @@ import { BRIGHT, DARK, GREY, SEAM, SILVER } from './art';
 import { AMBER, BLACK, BODY, HEADLAMP, lacquer, TAILLAMP } from './soup';
 import type { Design } from './types';
 
-const CREAM = lacquer(0.94, 0.92, 0.84);
+const BLACK_ROOF = lacquer(0.035, 0.041, 0.043);
 
 /** 2.52 × 1.47 × 1.50 m electric bubble car, narrower at the back. */
 export const MICROLINO: Design = {
@@ -11,7 +11,7 @@ export const MICROLINO: Design = {
   kind: 'hatchback',
   role: 'car',
   weight: 1,
-  paint: [128, 204, 184],
+  paint: [44, 71, 58],
   plates: { front: 0.36, rear: 0.54 },
   shape: {
     length: 2.519,
@@ -70,7 +70,7 @@ export const MICROLINO: Design = {
       ],
       bulge: 0.12,
     },
-    roofPaint: CREAM,
+    roofPaint: BLACK_ROOF,
   },
   dress({ front, rear, side, soup, shape, lamp }) {
     // The whole nose is the door: its gap, the handle and the badge.
@@ -139,8 +139,8 @@ export const MICROLINO: Design = {
         [1.4, 0.66],
         [2.45, 0.74],
       ],
-      0.022,
-      SILVER,
+      0.013,
+      [20, 32, 27, 0.42],
     );
     side.line(
       [

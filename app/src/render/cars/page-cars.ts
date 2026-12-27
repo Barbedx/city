@@ -14,6 +14,7 @@ import { setCarRenderer } from '../../traffic/car-renderer';
 import { CYBERTRUCK_SIZE } from '../../drive/hero/cybertruck-geometry';
 import { CYBERTRUCK_MODEL } from '../../drive/water-rules';
 import { getHeightfieldState } from '../city-heightfield';
+import { publicUrl } from '../public-url';
 import type { CityContext } from '../city/city-layer';
 import { createCarLayer, type CarLayer } from './car-layer';
 import { createCarLists } from './car-lists';
@@ -53,7 +54,7 @@ interface NamedPicture {
 const farId = (kind: CarKind): string => `far/${kind}`;
 
 async function loadSpecs(): Promise<CarModelSpec[]> {
-  const response = await fetch(CAR_MANIFEST_URL, { cache: 'no-cache' });
+  const response = await fetch(publicUrl(CAR_MANIFEST_URL), { cache: 'no-cache' });
   if (!response.ok) throw new Error(`car manifest: HTTP ${response.status}`);
   const specs = parseCarManifest(await response.json());
   if (!specs) throw new Error('car manifest is malformed');

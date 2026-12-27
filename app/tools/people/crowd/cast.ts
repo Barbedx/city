@@ -2,7 +2,13 @@
 // each of them can wear. The names of the parts are what the game asks for: see crowd-wardrobe.ts and
 // player-wardrobe.ts.
 import { PEOPLE_SHAPES, type PeopleShape } from '../../../src/render/avatars/people-variants';
-import { PLAYER_BODIES, type PlayerBody } from '../../../src/render/avatars/player-wardrobe';
+import { POLICE_PARTS } from '../../../src/render/avatars/police-wardrobe';
+import {
+  PLAYER_BODIES,
+  WARDROBE_LANES,
+  wardrobePart,
+  type PlayerBody,
+} from '../../../src/render/avatars/player-wardrobe';
 
 /** Slot to item, as export.py reads it. */
 type Wear = Record<string, string | boolean>;
@@ -214,28 +220,52 @@ const CROWD: Record<PeopleShape, Omit<ShapeRequest, 'key' | 'heightM' | 'detail'
   },
 };
 
-const PLAYER_WARDROBE = (body: PlayerBody): ShapeRequest['parts'] => {
-  const { tops: top, bottoms: bottom, shoes: shoe, hairs: hair, hats: hat } = PLAYER_BODIES[body];
-  const real = (items: readonly string[]) => items.filter(item => item !== 'none');
-  const plain = real(top).filter(item => item !== 'jacket');
-  return [
-    HEAD,
-    ...tops(...plain),
-    ...(top.includes('jacket') ? [jacket] : []),
-    ...bottoms(...bottom),
-    ...shoe.map(item => part(item, { shoes: item === 'loafers' ? 'shoes' : item })),
-    ...hairs(...real(hair)),
-    ...underHat(...real(hair)),
-    ...hats(...real(hat)),
-    ...['round', 'square', 'aviator'].map(item => part(`glasses-${item}`, { glasses: item })),
-    ...['backpack', 'catpack', 'cape', 'wings'].map(back => part(back, { back })),
+const POLICE_WARDROBE = [
+  part(POLICE_PARTS.top, { top: 'shirt', outer: 'vest', neck: 'tie', police: true }),
+  part(POLICE_PARTS.bottom, { bottom: 'cargo' }),
+  part(POLICE_PARTS.shoes, { shoes: 'boots', police: true }),
+  part(POLICE_PARTS.hat, { hat: 'cap', police: true }),
+  part(POLICE_PARTS.hair, { hair: 'crop', hat: true, police: true }),
+];
+
+function playerWardrobe(body: PlayerBody): ShapeRequest['parts'] {
+  const { items, adult } = PLAYER_BODIES[body];
+  const parts = [
+    part('head', { head: true, separateHands: true }),
+    part('hands', { hands: true }),
+    part('bare-feet', { bareFeet: true }),
   ];
-};
+  for (const slot of WARDROBE_LANES) {
+    for (const item of items[slot]) {
+      if (item === 'none' || (slot === 'hair' && item === 'buzz')) continue;
+      const name = wardrobePart(slot, item);
+      const wear = { [slot]: slot === 'shoes' && item === 'loafers' ? 'shoes' : item };
+      parts.push(part(name, wear));
+      if (slot === 'hair') parts.push(part(`${name}-hat`, { ...wear, hat: true }));
+      if (slot === 'top') parts.push(part(`${name}-under-outer`, { ...wear, underOuter: true }));
+      if (slot === 'bag' || slot === 'back' || slot === 'neck')
+        parts.push(part(`${name}-over-outer`, { ...wear, overOuter: true }));
+      if (slot === 'bottom' && adult)
+        parts.push(part(`${name}-bare-waist`, { ...wear, bareWaist: true }));
+    }
+  }
+  if (adult) {
+    parts.push(...POLICE_WARDROBE);
+    parts.push(part('base-top', { baseTop: true }));
+    parts.push(part('base-top-under-outer', { baseTop: true, underOuter: true }));
+    parts.push(part('base-bottom', { baseBottom: true }));
+    if (body === 'woman') parts.push(part('swimsuit-legs', { swimsuitLegs: true }));
+  }
+  return parts;
+}
+
 const PLAYER: Record<PlayerBody, Pick<ShapeRequest, 'character' | 'sliders' | 'face'>> = {
   youth: CROWD.teenBoy,
   girl13: CROWD.teenGirl,
   boy: CROWD.boy,
   girl: CROWD.girl,
+  man: CROWD.manSlim,
+  woman: CROWD.womanSlim,
 };
 
 export const CROWD_SHAPES: ShapeRequest[] = (Object.keys(CROWD) as PeopleShape[]).map(key => ({
@@ -243,6 +273,7 @@ export const CROWD_SHAPES: ShapeRequest[] = (Object.keys(CROWD) as PeopleShape[]
   heightM: PEOPLE_SHAPES[key],
   detail: 'crowd',
   ...CROWD[key],
+  parts: /^(man|woman)/.test(key) ? [...CROWD[key].parts, ...POLICE_WARDROBE] : CROWD[key].parts,
 }));
 export const PLAYER_SHAPES: ShapeRequest[] = (Object.keys(PLAYER) as PlayerBody[]).map(body => ({
   key: `player-${body}`,
@@ -251,5 +282,5 @@ export const PLAYER_SHAPES: ShapeRequest[] = (Object.keys(PLAYER) as PlayerBody[
   character: PLAYER[body].character,
   sliders: PLAYER[body].sliders,
   face: PLAYER[body].face,
-  parts: PLAYER_WARDROBE(body),
+  parts: playerWardrobe(body),
 }));

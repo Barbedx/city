@@ -21,6 +21,9 @@ const row = (top: number, accel: number, turn: number, radius = 1.35): Handling 
 });
 
 const MODELS: Readonly<Record<string, Handling>> = {
+  bogdan: row(0.68, 0.52, 0.66),
+  'route-bus-city': row(0.68, 0.46, 0.58),
+  'route-bus-intercity': row(0.82, 0.5, 0.55),
   microlino: row(0.55, 0.55, 1.35, 0.9),
   smart: row(0.8, 0.8, 1.28, 1),
   inster: row(0.9, 0.92, 1.12, 1.15),

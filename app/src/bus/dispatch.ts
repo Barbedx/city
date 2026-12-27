@@ -1,10 +1,11 @@
-// The timetable sets the fastest possible trip. A solo driver who meets a queue loses
+// The timetable sets the fastest possible trip. A driver who meets a queue loses
 // time on that trip. Every passenger, door and stop display uses the same delayed clock.
+import type { PathPose } from './path';
 import type { RoadBody } from '../traffic/traffic-bodies';
 import type { TrafficPoint } from '../traffic/traffic-roads';
-import { advance, type Car, type Coach } from './driver';
+import { advance, canStart, type Car, type Coach } from './driver';
 import { SHAPES } from './seats';
-import type { Line } from './timetable';
+import type { BusState, Line } from './timetable';
 
 export const ACTIVE_M = 450;
 export const KEEP_M = 520;
@@ -13,7 +14,13 @@ const RESUME_S = 0.4;
 const TURN_NOTICE_M = 50;
 const TURN_CLEAR_M = 6;
 
-export function createDispatch(plans: readonly Line[], shared: boolean) {
+export interface BusRoad {
+  /** No previous step when a bus first enters the simulation. */
+  move(bus: Coach, pose: PathPose, next: BusState, dt: number | null): boolean;
+  riding(bus: Coach): boolean;
+}
+
+export function createDispatch(plans: readonly Line[], road?: BusRoad) {
   const fleet: Coach[] = [];
   let previous = -Infinity;
   const lines = plans.map(plan => {
@@ -42,7 +49,9 @@ export function createDispatch(plans: readonly Line[], shared: boolean) {
     return {
       ...plan,
       state: (i: number, t: number) =>
-        t === previous ? fleet[start + i]!.state : plan.state(i, t - delay[i]!),
+        t === previous || delay[i] === Infinity
+          ? fleet[start + i]!.state
+          : plan.state(i, t - delay[i]!),
       nextAt: (index: number, time: number) => plan.nextAt(index, time, delay),
     };
   });
@@ -55,12 +64,16 @@ export function createDispatch(plans: readonly Line[], shared: boolean) {
     player: RoadBody | null,
     walker: TrafficPoint | null,
     isClosed?: (id: string) => boolean,
+    others: readonly RoadBody[] = [],
   ) {
     const dt = now - previous;
     previous = now;
     near.length = 0;
     for (const bus of fleet) {
       const { plan, bus: i, delay } = bus;
+      const late = delay[i]!;
+      if (late === Infinity) continue;
+      const riding = road?.riding(bus);
       bus.giveWay = -1;
       bus.behind = null;
       bus.yielding = null;
@@ -71,7 +84,7 @@ export function createDispatch(plans: readonly Line[], shared: boolean) {
       // A bus waiting at red must not regain its cruising speed if the
       // camera strays just beyond the loading radius for a single frame.
       const radius = bus.active ? KEEP_M : ACTIVE_M;
-      if (distance2 > radius * radius) {
+      if (!riding && distance2 > radius * radius) {
         bus.active = false;
         bus.state = next;
         bus.x = p.x;
@@ -88,11 +101,34 @@ export function createDispatch(plans: readonly Line[], shared: boolean) {
         }
         continue;
       }
-      // Only solo traffic is local. Different players in a room must see the same bus.
-      if (!shared && bus.active && dt > 0 && dt < RESUME_S && next.speed > 0) {
-        next = advance(bus, next, now, dt, cars, fleet, player, walker, isClosed);
+      const continuing = bus.active && dt >= 0 && (dt < RESUME_S || riding);
+      if (continuing && dt === 0) next = bus.state;
+      if (continuing && dt > 0) {
+        // A passenger stays with this bus if the tab was inactive. Resume from its
+        // old position without sweeping a whole suspended journey through the city.
+        if (dt >= RESUME_S) {
+          delay[i] = late + dt;
+          next = bus.state;
+        } else if (next.speed > 0) {
+          next = advance(bus, next, now, dt, cars, fleet, player, walker, isClosed, others);
+        }
       }
-      const at = plan.path.pose(next.s);
+      let at = plan.path.pose(next.s);
+      if (!continuing && !canStart(bus, at, cars, fleet, player, walker, others)) {
+        bus.active = false;
+        continue;
+      }
+      if (road && !road.move(bus, at, next, continuing ? dt : null)) {
+        if (!continuing) {
+          bus.active = false;
+          continue;
+        }
+        // The hull met a physical obstacle. Do not advance to the next stop or
+        // open the doors until the motor actually covers that part of the trip.
+        delay[i] = late + dt;
+        next = { ...bus.state, speed: 0 };
+        at = bus;
+      }
       bus.state = next;
       bus.active = true;
       bus.s = next.s;
@@ -125,5 +161,11 @@ export function createDispatch(plans: readonly Line[], shared: boolean) {
     }
     return near;
   }
-  return { lines, fleet, update };
+  function take(bus: Coach) {
+    bus.active = false;
+    bus.delay[bus.bus] = Infinity;
+    const i = near.indexOf(bus);
+    if (i >= 0) near.splice(i, 1);
+  }
+  return { lines, fleet, update, take };
 }

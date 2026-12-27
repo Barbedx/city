@@ -95,6 +95,7 @@ export interface TrafficPath {
     viewer: TrafficViewer,
     walker?: ImpactPoint | null,
     player?: RoadBody | null,
+    buses?: readonly RoadBody[],
   ): void;
   /** Brings cars left behind back to the streets round the viewer. */
   populate(dt: number, viewer: TrafficViewer, buses?: readonly RoadBody[]): void;
@@ -279,7 +280,7 @@ export function createTrafficPath(
       transit = buses;
       pool.update(viewer, limit, dt, world.rules, transit);
     },
-    update(dt, viewer, walker = null, player = null) {
+    update(dt, viewer, walker = null, player = null, buses) {
       const step = Number.isFinite(dt) && dt > 0 ? dt : 0;
       world.walker = walker;
       world.now += step;
@@ -288,7 +289,7 @@ export function createTrafficPath(
         car.active = !car.absent && car.cameraDistance <= VISIBLE_RADIUS_M;
       }
       if (step === 0) return;
-      bodies.fill(cars, VISIBLE_RADIUS_M, player, transit, visitParked);
+      bodies.fill(cars, VISIBLE_RADIUS_M, player, buses ?? transit, visitParked);
       people.clear();
       visitPeople?.(people.add);
       if (walker) people.add(walker.x, walker.y, walker.z, WALKER_MARGIN_M);

@@ -116,7 +116,7 @@ export async function ensureCityGround(
     const helicopter = createHelicopter(s.scene, {
       world: createHelicopterWorld({
         surface,
-        groundAt: (x, z) => collision.heightAt(x, z),
+        groundAt: (x, z) => s.poltavaExit?.heightAt(x, z) ?? collision.heightAt(x, z),
         deckAt: (x, z) => collision.deckAt(x, z),
         treesInBox: (minX, minZ, maxX, maxZ) => s.zp.treesInBox(minX, minZ, maxX, maxZ),
         carsNear: (x, z, reach) => carQuads(collision, x, z, reach),
@@ -200,7 +200,15 @@ export async function ensureCityGround(
             'police',
             PATROL_MODELS[index % PATROL_MODELS.length],
           ),
-        placeCar: (car, x, y, z, yaw) => s.fleet!.setPose(car.mesh, x, y, z, yaw),
+        placeCar(car, x, y, z, yaw) {
+          s.fleet!.setPose(car.mesh, x, y, z, yaw);
+          const parked = { car, x, y, z, yaw };
+          s.stationPatrols.push(parked);
+          car.mesh.onDisposeObservable.addOnce(() => {
+            const index = s.stationPatrols.indexOf(parked);
+            if (index >= 0) s.stationPatrols.splice(index, 1);
+          });
+        },
       },
     });
     s.station = station;

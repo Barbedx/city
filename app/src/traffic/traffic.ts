@@ -65,6 +65,7 @@ export interface Traffic {
     cameraPosition: TrafficPoint & { y?: number },
     walker?: ImpactPoint | null,
     player?: RoadBody | null,
+    buses?: readonly RoadBody[],
   ): void;
   /** Sweeps of cars near the camera that moved in the last update; bodies are reused by the next one. */
   forEachMovingCar(visit: (body: MovingBody) => void): void;
@@ -84,6 +85,8 @@ export interface Traffic {
 
 /** The rendered traffic layer: lists the cars around a point, and lets them be crashed. */
 export interface CityTraffic extends Traffic {
+  /** Bring a passenger's car to a stop and hold it until they get out. */
+  setPassengerStop(index: number, stopping: boolean): void;
   /** Rendered cars near (x, z), stopped ones too; the body is reused by the next call. */
   forEachNearbyCar(x: number, z: number, radius: number, visit: (body: TrafficBody) => void): void;
   /** The car leaves its lane, slides with this velocity (m/s) and yaw rate (rad/s), stays dented. */
@@ -310,6 +313,10 @@ export function createTraffic(
   };
 
   return {
+    setPassengerStop(index, stopping) {
+      const car = cars[index];
+      if (car && !car.route.bus) car.stopForPassenger = stopping;
+    },
     setObstacles: path.setObstacles,
     panic: path.panic,
     setCarLimit: path.setLimit,
@@ -320,13 +327,13 @@ export function createTraffic(
       }
     },
     crash: path.crash,
-    update(dt, cameraPosition, walker = null, player = null) {
+    update(dt, cameraPosition, walker = null, player = null, buses) {
       if (disposed) return;
       moving.fill(0);
       lamps?.update();
       aimViewer(viewer, cameraPosition, scene.activeCamera?.getWorldMatrix().m);
       // Cars change places first: a jump to another street is not a movement.
-      path.populate(dt, viewer, options.transit?.(viewer, cars, player, walker));
+      path.populate(dt, viewer, options.transit?.(viewer, cars, player, walker) ?? buses);
       for (let i = 0; i < cars.length; i++) copyPose(cars[i]!, sweeps[i]!.from);
       path.update(dt, viewer, walker, player);
       if (batches.length === 0) return;

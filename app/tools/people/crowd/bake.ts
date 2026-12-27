@@ -21,7 +21,8 @@ import type { BakedShape } from './shape-pieces';
 import { bakeOcclusion, createProbe } from './shape-probe';
 
 const APP = resolve(import.meta.dirname, '../../..');
-const PEOPLE = resolve(APP, 'public/people');
+const PEOPLE = resolve(process.env.PEOPLE_OUTPUT ?? resolve(APP, 'public/people'));
+const WARDROBE_ONLY = process.argv.includes('--wardrobe-only');
 const HUMANS = resolve(process.env.HUMANS ?? resolve(APP, '../../../humans'));
 const SHAPE_PROCESSES = 4;
 const NO_SIZES = { vertices: 0, indices: 0, vertexBytes: 0, indexBytes: 0 };
@@ -35,7 +36,14 @@ async function bakeShapes(dir: string, shapes: ShapeRequest[]): Promise<void> {
   const request = `${dir}/request.json`;
   writeFileSync(request, JSON.stringify(shapes));
   const exporter = resolve(import.meta.dirname, '../humans/export.py');
-  await run(`${HUMANS}/.venv/bin/python`, exporter, HUMANS, request, dir);
+  await run(
+    `${HUMANS}/.venv/bin/python`,
+    exporter,
+    HUMANS,
+    request,
+    dir,
+    ...(WARDROBE_ONLY ? ['--wardrobe-only'] : []),
+  );
   const waiting = shapes.map(s => s.key);
   const work = async (): Promise<void> => {
     for (let key = waiting.shift(); key; key = waiting.shift())
@@ -138,11 +146,14 @@ async function main(): Promise<void> {
   const dir = kept ?? mkdtempSync(`${tmpdir()}/bell-people-`);
   mkdirSync(dir, { recursive: true });
   mkdirSync(`${PEOPLE}/player`, { recursive: true });
+  mkdirSync(`${PEOPLE}/crowd`, { recursive: true });
   await bakeShapes(dir, [...CROWD_SHAPES, ...PLAYER_SHAPES]);
   packCrowd(dir);
   for (const shape of PLAYER_SHAPES) packPlayer(dir, shape);
-  for (const file of ['clips.bin', 'moves.bin'])
-    copyFileSync(`${dir}/${file}`, `${PEOPLE}/${file}`);
+  if (!WARDROBE_ONLY) {
+    for (const file of ['clips.bin', 'moves.bin'])
+      copyFileSync(`${dir}/${file}`, `${PEOPLE}/${file}`);
+  }
   if (!kept) rmSync(dir, { recursive: true });
 }
 

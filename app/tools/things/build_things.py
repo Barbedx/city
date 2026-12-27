@@ -12,8 +12,10 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
+sys.path.insert(0, str(HERE.parent))
+from world_paths import WORLD
 parser = argparse.ArgumentParser()
-parser.add_argument('--kit', type=Path, default=ROOT / 'map/assets/kit', help='folder of the landmark kit')
+parser.add_argument('--kit', type=Path, default=WORLD / 'map/assets/kit', help='folder of the landmark kit')
 parser.add_argument('--no-shade', action='store_true')
 parser.add_argument('--only', default='', help='only these things, separated by commas')
 parser.add_argument('--single', type=Path, help='write a file per model there instead of the library')

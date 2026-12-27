@@ -40,6 +40,8 @@ export interface WorldChunk {
 export interface WorldSource {
   /** Immutable package root for the city and its sidecars (local preview or public). */
   cityRoot?: string;
+  /** Version published with the loaded map, also used for diagnostics. */
+  packageVersion?: string;
   /** the first file: building, yard, zones, doors. The world is shown and playable once it is in. */
   glbUrl: string;
   /** the rest of the visual world, in the exporter's order; empty for worlds without chunks */

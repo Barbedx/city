@@ -10,6 +10,9 @@ export interface Kit {
   front: Canvas;
   rear: Canvas;
   side: Canvas;
+  oppositeSide: Canvas;
+  /** Bonnet plan, in lateral metres and distance from the nose. */
+  hood?: Canvas;
   /** A lamp on an end face, both sides, in a dark surround `rim` m wide. */
   lamp(end: 'front' | 'rear', corners: Quad, look: Look, rim?: number): void;
   roundHeadlights(x: number, y: number, radius: number): void;
@@ -23,7 +26,7 @@ export interface Design {
   name: string;
   kind: 'sedan' | 'hatchback';
   /** `hero`: only the player's own car; never in traffic or at the kerb. */
-  role: 'car' | 'hero';
+  role: 'car' | 'hero' | 'police';
   /** Share among the cars of the town; the old ones weigh 3. */
   weight?: number;
   /** Lacquer of the body, 0…255; lamps, lines and badges are painted over it. */
@@ -33,6 +36,7 @@ export interface Design {
   plates: { front: number; rear: number; bumperDepth?: number };
   /** The number of the player's own car; others carry the plates of the game. */
   ownPlate?: string;
+  hoodArtwork?: boolean;
   dress(kit: Kit): void;
 }
 

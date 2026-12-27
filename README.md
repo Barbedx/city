@@ -20,8 +20,42 @@ bun run dev          # http://localhost:41060/ — перший запуск з�
 bun run map:build    # повністю перезібрати карту з даних, що лежать у репозиторії
 ```
 
+Клієнт (гра в `app/`) і сервер (`server/`, Cloudflare Worker: статистика, кімнати, чат) розробляються
+і тестуються окремо — жоден не потребує запущеного другого:
+
+| Що                  | Клієнт                                        | Сервер                                           |
+| ------------------- | --------------------------------------------- | ------------------------------------------------ |
+| Запустити           | `bun run dev`                                 | `bun run dev:server` → <http://localhost:41063/> |
+| Тести               | `bun run test:client`, `bun run test:browser` | `bun run test:server`                            |
+| Формат, типи, тести | `bun run check:client`                        | `bun run check:server`                           |
+
+`bun run dev` і `bun run check` без аргументів працюють як і раніше (усе разом). Щоб грати проти
+локального сервера: `VITE_ROOM_SERVER=http://localhost:41063 VITE_STATS_URL=http://localhost:41063/api/stats
+VITE_STUN_SERVER= bun run dev`. Деталі — у [server/README.md](server/README.md).
+
+### Без інтернету
+
+Усе нижче після одноразової підготовки (`bun install --frozen-lockfile` у `app/` і `map/`, `bun run
+map:pull`, системний Chrome для браузерних тестів) працює без мережі і нічого не завантажує:
+
+```bash
+bun run dev:offline      # гра без сервера: статистика й кімнати вимкнені, жодного запиту назовні
+bun run dev:server       # сервер у локальній емуляції Cloudflare; без TG_* не виходить за машину
+bun run check            # формат, типи, тести клієнта й сервера, джерела карти
+bun run test:browser     # headless Chrome
+```
+
+`--offline` (або `CITY_OFFLINE=1`) забороняє `bun install` і завантаження архівів карти: те, чого
+бракує, називається помилкою, а не тягнеться з мережі. Що потребує інтернету і чому: кінотеатр на
+YouTube і радіо (`src/site/cinema`, `src/audio/radio-stations.ts`) — це функції, які гравець вмикає
+сам, без мережі вони просто не працюють; статистика й кімнати за замовчуванням ідуть на
+продакшн-сервер, тому `dev:offline` вимикає їх (`VITE_STATS_URL`, `VITE_ROOM_SERVER` порожні), а для
+локального сервера задайте їх вручну. Оновлення карти (`map:pull`) і оригінали арту (`sources:pull`) —
+лише з мережею.
+
 Для гри потрібні лише [Bun](https://bun.sh) і Git. Для перезбірки карти — ще `uv` (Python 3.12) і
-Blender 5.3; усі вхідні дані для неї вже в `map/inputs/` і `map/region-inputs/`. Як долучитися до
+Blender 5.3 і два [репозиторії карти](map/okhtyrka.md). `bun run dev` також завантажує
+готові пакети [Полтави й Сум](map/survey/README.md) для `/fly?corridor`. Як долучитися до
 моделей будівель — у [CONTRIBUTING.md](CONTRIBUTING.md), загальні правила розробки — в
 [AGENTS.md](AGENTS.md).
 

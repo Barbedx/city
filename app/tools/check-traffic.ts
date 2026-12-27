@@ -98,7 +98,7 @@ function check(site: number, centre: TrafficPoint) {
   path.setRules(rules);
   const { cars } = path;
   if (cars.length !== fleet.length) throw new Error('Missing road graph');
-  const dispatch = transit ? createDispatch(busLines(), false) : null;
+  const dispatch = transit ? createDispatch(busLines()) : null;
   const bodies = new BodyTable(cars.length + (dispatch?.fleet.length ?? 0));
   const audit = transit ? createBusAudit(site, rules, bodies) : null;
   const old = cars.map((car, i) => {

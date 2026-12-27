@@ -8,10 +8,9 @@ agree with the painted stripes. Run: python3 app/tools/road-rule-points.py
 import json
 import math
 import re
-from pathlib import Path
+from world_paths import WORLD, WORLD_BUILDER
 
-ROOT = Path(__file__).resolve().parents[2]
-setup = (ROOT / 'map/generator/stages/01_setup.py').read_text()
+setup = (WORLD_BUILDER / 'map/generator/stages/01_setup.py').read_text()
 
 
 def constant(name):
@@ -34,7 +33,7 @@ def xy(lon, lat):
 
 
 zebras, signals = [], []
-for element in json.loads((ROOT / 'map/inputs/osm.json').read_text())['elements']:
+for element in json.loads((WORLD / 'map/inputs/osm.json').read_text())['elements']:
     tags = element.get('tags') or {}
     point = None
     if element['type'] == 'node':

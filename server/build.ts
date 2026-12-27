@@ -6,6 +6,7 @@
 // Optional Telegram bridge secrets TG_BOT_TOKEN, TG_CHAT_ID, TG_WEBHOOK_SECRET are also set there.
 import { mkdir, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { BINDINGS } from './bindings';
 
 const NAME = 'city-server';
 // Override allowed origins via comma-separated ORIGINS env var, e.g.:
@@ -36,15 +37,16 @@ const text = (value: string) => ({ type: 'text', value });
 const config = {
   name: NAME,
   compatibilityDate: COMPATIBILITY_DATE,
-  exports: {
-    Stats: { type: 'durable-object', storage: 'sqlite' },
-    Room: { type: 'durable-object', storage: 'sqlite' },
-    GlobalChat: { type: 'durable-object', storage: 'sqlite' },
-  },
+  exports: Object.fromEntries(
+    Object.values(BINDINGS).map(name => [name, { type: 'durable-object', storage: 'sqlite' }]),
+  ),
   env: {
-    STATS: { type: 'durable-object', worker: NAME, exportName: 'Stats' },
-    ROOMS: { type: 'durable-object', worker: NAME, exportName: 'Room' },
-    CHAT: { type: 'durable-object', worker: NAME, exportName: 'GlobalChat' },
+    ...Object.fromEntries(
+      Object.entries(BINDINGS).map(([binding, name]) => [
+        binding,
+        { type: 'durable-object', worker: NAME, exportName: name },
+      ]),
+    ),
     ORIGINS: text(ORIGINS.join(',')),
   },
   manifest: {

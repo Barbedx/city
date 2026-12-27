@@ -4,7 +4,7 @@ import { CAR_TOPPLE_S } from '../camera/player-knockdown';
 import {
   bodiesHit,
   hitsPerson,
-  MIN_IMPACT_SPEED_MPS,
+  movesForImpact,
   type ImpactPoint,
   type ImpactPose,
   type MovingBody,
@@ -48,7 +48,7 @@ export interface ImpactFrame {
   /** False outside solo city play (editor, free camera, online): nobody can be hit. */
   active: boolean;
   /** Feet of the player on foot before and after this frame; null in a car. */
-  walker: { from: ImpactPoint; to: ImpactPoint } | null;
+  walker: { from: ImpactPoint; to: ImpactPoint; protectedFromPolice?: boolean } | null;
   /** The driven car where it stands now; null on foot. */
   car: MovingBody | null;
   traffic: { forEachMovingCar(visit: Visit): void } | null;
@@ -97,6 +97,7 @@ const copyBody = (body: MovingBody): MovingBody => ({
   length: body.length,
   width: body.width,
   height: body.height,
+  ...(body.police && { police: true }),
 });
 
 /** Undefined for a body that did not travel (a turn on the spot). */
@@ -169,15 +170,7 @@ export function createCityImpacts(options: CityImpactsOptions): CityImpacts {
   return {
     kind: () => kind,
     recordDrive(from, to, size, dt) {
-      if (!(dt > 0)) return;
-      const least = MIN_IMPACT_SPEED_MPS * dt;
-      const turn = to.yaw - from.yaw;
-      // Vertical settlement is not motion; a turn counts by the travel of the footprint corners.
-      const corner = Math.hypot(size.length, size.width) / 2;
-      const moved =
-        Math.hypot(to.x - from.x, to.z - from.z) >= least ||
-        Math.abs(Math.atan2(Math.sin(turn), Math.cos(turn))) * corner >= least;
-      if (!moved) return;
+      if (!movesForImpact(from, to, size, dt)) return;
       sweeps.push({ from: { ...from }, to: { ...to }, ...size });
       if (sweeps.length > MAX_DRIVE_SWEEPS) sweeps.shift();
     },
@@ -230,7 +223,11 @@ export function createCityImpacts(options: CityImpactsOptions): CityImpacts {
         const travel = directionOf(hittingTrain);
         if (travel) options.onTrainHit?.(travel);
       } else if (!kind && carGrace === 0 && walker !== null) {
-        const hitter = cars.find(body => hitsPerson(body, walker.from, walker.to));
+        const hitter = cars.find(
+          body =>
+            !(body.police && walker.protectedFromPolice) &&
+            hitsPerson(body, walker.from, walker.to),
+        );
         if (hitter) down('car', directionOf(hitter));
       }
       return vehicles;

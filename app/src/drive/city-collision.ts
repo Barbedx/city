@@ -1,6 +1,7 @@
 // Shared 2D collision and terrain queries for the Okhtyrka city: the driving car, the walker
 // and the exit placement search all read the same building OBBs, tight convex parts,
 // parked-car rows and terrain grid.
+import { PERSON_HEIGHT, type ImpactPose } from './impact-geometry';
 import { iceAt } from '../season/ice';
 import { readBridges } from '../traffic/bridge-height';
 import { carDimensions, type CarKind } from '../traffic/car-model';
@@ -209,6 +210,13 @@ export interface RuntimeBox {
   box: GroundBox;
 }
 
+export interface WalkingVehicle {
+  to: ImpactPose;
+  length: number;
+  width: number;
+  height: number;
+}
+
 export interface CityCollision {
   readonly terrain: TerrainGrid;
   /** DEM height at (x, z), m. */
@@ -219,6 +227,14 @@ export interface CityCollision {
   walkHeight(x: number, z: number): number;
   bounds(): { minX: number; maxX: number; minZ: number; maxZ: number };
   setNearProbe(probe: NearProbe | null): void;
+  /** Live vehicle bodies are obstacles to walkers without changing driving contacts. */
+  setWalkingVehicles(vehicles: readonly WalkingVehicle[]): void;
+  collideVehicles(
+    x: number,
+    y: number,
+    z: number,
+    radius: number,
+  ): { x: number; z: number; hit: boolean };
   /**
    * Pushes a circle out of every nearby building and solid car; hit reports a push. With
    * `buildingsOnly` cars do not count: the caller lets them be shoved instead.
@@ -472,6 +488,7 @@ export function createCityCollision(
   }
   const runtimeBoxes = new Map<number, GroundBox>();
   const solidBoxes = new Map<number, GroundBox>();
+  const walkingBuckets = new Map<number, { box: GroundBox; bottom: number; top: number }[]>();
   const bridges = readBridges(surface.bridges);
   const deckAt = (x: number, z: number): number | null => {
     // Ice carries the walker where it rises above a ramp.
@@ -603,6 +620,35 @@ export function createCityCollision(
     return { x, z, hit: hitAny };
   };
 
+  const collideVehicles: CityCollision['collideVehicles'] = (startX, y, startZ, radius) => {
+    let x = startX;
+    let z = startZ;
+    let hit = false;
+    const push = (box: GroundBox): void => {
+      if (!resolveBox(x, z, radius, box)) return;
+      x = pushed.x;
+      z = pushed.z;
+      hit = true;
+    };
+    for (let pass = 0; pass < 2; pass++) {
+      const beforeX = x;
+      const beforeZ = z;
+      for (const index of nearby(x, z, around)) {
+        const entry = colliders[index]!;
+        if (entry.kind !== 'box' || !entry.parked || taken.has(entry.carIndex)) continue;
+        if (entry.gated && nearProbe && !nearProbe(entry.cx, entry.cz)) continue;
+        push(entry);
+      }
+      for (const box of runtimeBoxes.values()) push(box);
+      for (const body of walkingBuckets.get(key(Math.floor(x / CELL), Math.floor(z / CELL))) ??
+        []) {
+        if (y < body.top && y + PERSON_HEIGHT > body.bottom) push(body.box);
+      }
+      if (x === beforeX && z === beforeZ) break;
+    }
+    return { x, z, hit };
+  };
+
   return {
     terrain,
     heightAt,
@@ -622,6 +668,30 @@ export function createCityCollision(
       nearProbe = probe;
     },
     collideCircle,
+    collideVehicles,
+    setWalkingVehicles(vehicles) {
+      walkingBuckets.clear();
+      for (const { to, length, width, height } of vehicles) {
+        const box = boxFromPose(to.x, to.z, to.yaw, length / 2, width / 2);
+        const body = { box, bottom: to.y - 0.12, top: to.y + height };
+        const reach = Math.hypot(box.hu, box.hv) + MAX_RADIUS;
+        for (
+          let ix = Math.floor((to.x - reach) / CELL);
+          ix <= Math.floor((to.x + reach) / CELL);
+          ix++
+        )
+          for (
+            let iz = Math.floor((to.z - reach) / CELL);
+            iz <= Math.floor((to.z + reach) / CELL);
+            iz++
+          ) {
+            const id = key(ix, iz);
+            const bucket = walkingBuckets.get(id);
+            if (bucket) bucket.push(body);
+            else walkingBuckets.set(id, [body]);
+          }
+      }
+    },
     collideCar: (x, z, radius, buildingsOnly = false) =>
       collideCircle(x, z, radius, undefined, buildingsOnly, true, true),
     fenced(x, z, radius) {

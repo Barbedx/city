@@ -3,6 +3,7 @@
 // Reads only the JSON chunk of each near city GLB (no geometry decode), chunks.json, world.version,
 // drive.json (for the delta coefficients) and budgets.json (tier low). Deterministic: the same
 // package gives the same file. --check exits 1 when the committed index differs.
+import { worldRoot } from '../../scripts/world-paths';
 import { readFile, stat } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
@@ -37,7 +38,7 @@ const flag = (name: string) => {
 };
 const OUT = flag('--out') ?? 'src/build/tile-budget-index.json';
 const pkg = flag('--package') ?? 'public/okhtyrka';
-const budgetsPath = flag('--budgets') ?? '../map/budgets.json';
+const budgetsPath = flag('--budgets') ?? `${worldRoot}/map/budgets.json`;
 
 const json = async (path: string) => JSON.parse(await readFile(path, 'utf8'));
 const round = (v: number, digits = 4) => Number(v.toPrecision(digits));

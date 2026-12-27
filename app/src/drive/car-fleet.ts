@@ -7,6 +7,7 @@ import { carDimensions, type CarKind } from '../traffic/car-model';
 import type { CarLibrary } from '../traffic/car-library';
 import { createCarBodies, type CarDamage } from './car-bodies';
 import { createHeroCars } from './hero/hero-car';
+import { placeBoardedBus, swingBoardedBus } from '../render/bus-mesh';
 import { CYBERTRUCK_MODEL } from './water-rules';
 
 /** A car parked by the player (the one they left) or taken from the package/traffic and left. */
@@ -95,14 +96,19 @@ export function createCarFleet(scene: Scene, options: CarFleetOptions = {}): Car
   const heroes = createHeroCars(scene, bodies);
   const cars: FleetCar[] = [];
   let nextId = 1;
-  const { setPose, setDamage, getDamage, setDoor, setLights } = bodies;
+  const { setDamage, getDamage, setLights } = bodies;
+
+  const setPose: CarFleet['setPose'] = (mesh, x, y, z, yaw, wheels) => {
+    bodies.setPose(mesh, x, y, z, yaw, wheels);
+    placeBoardedBus(mesh, x, y, z, yaw, wheels);
+  };
 
   return {
     createMesh(kind, paint, model) {
       if (model === CYBERTRUCK_MODEL) return heroes.createCybertruck();
       if (model) {
         const library = options.library?.() ?? null;
-        const created = library?.createMesh(model, `fleet/${model}-${paint}`) ?? null;
+        const created = library?.createMesh(model, `fleet/${model}-${paint}`, 0, true) ?? null;
         const spec = library?.spec(model) ?? null;
         if (created && spec) {
           const { front, rear } = spec.wheels ?? DEFAULT_WHEELS;
@@ -144,7 +150,10 @@ export function createCarFleet(scene: Scene, options: CarFleetOptions = {}): Car
     setPose,
     setDamage,
     getDamage,
-    setDoor,
+    setDoor(mesh, angle) {
+      bodies.setDoor(mesh, angle);
+      swingBoardedBus(mesh, angle);
+    },
     dispose() {
       cars.length = 0;
       bodies.dispose();

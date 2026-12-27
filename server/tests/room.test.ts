@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 import { encodeMotion } from '../../app/src/net/motion';
 import {
   COUNTDOWN_MS,
+  PROTOCOL_VERSION,
   readToRoom,
   type FromRoom,
   type GameEvent,
@@ -76,7 +77,14 @@ function setup() {
   };
   const say = (client: Client, message: object): void => room.text(client, JSON.stringify(message));
   const hello = (client: Client, extra: object = { key: KEY }): Client => {
-    say(client, { t: 'hello', v: 1, nick: 'Їжак', look: { body: 'youth' }, map: 'M1', ...extra });
+    say(client, {
+      t: 'hello',
+      v: PROTOCOL_VERSION,
+      nick: 'Їжак',
+      look: { body: 'youth' },
+      map: 'M1',
+      ...extra,
+    });
     return client;
   };
   let ids = 0;
@@ -124,7 +132,7 @@ test('refusals: version, map, code, full', () => {
   const { connect, hello, enter, say } = setup();
   const why = (extra: object): string =>
     last(hello(connect(`x${Math.random()}`), extra), 'refused').why;
-  expect(why({ v: 2, key: KEY })).toBe('version');
+  expect(why({ v: PROTOCOL_VERSION - 1, key: KEY })).toBe('version');
   expect(why({ map: 'M2', key: KEY })).toBe('map');
   expect(why({ code: '0000' })).toBe('code');
   expect(why({})).toBe('code');
@@ -419,4 +427,66 @@ test('readToRoom validates new wreck and race events', () => {
   expect(ev({ k: 'raceCp', cp: 50 })).toBeNull();
   expect(ev({ k: 'raceFinish' })).toEqual({ t: 'event', id: 1, e: { k: 'raceFinish' } });
   expect(ev({ k: 'raceDnf' })).toEqual({ t: 'event', id: 1, e: { k: 'raceDnf' } });
+});
+
+test('taking an occupied car transfers its key and gets the passengers out', () => {
+  const { enter, act, say, sleep, wait } = setup();
+  const driver = enter();
+  const passenger = enter();
+  const taker = enter();
+  const key = 'parked:1,3';
+  expect(act(driver, { k: 'drive', car: CAR, key }).t).toBe('accepted');
+  expect(act(passenger, { k: 'sit', driver: 0, place: 1 }).t).toBe('accepted');
+  const request = { k: 'takeCar', driver: 0, key, spot: SPOT } as const;
+  expect(act(taker, request).t).toBe('denied');
+  say(taker, { t: 'seen', ...SPOT, x: 3, mode: 'foot' });
+  say(driver, { t: 'seen', ...SPOT, mode: 'car', speed: 8 });
+  expect(act(taker, request).t).toBe('denied');
+  say(driver, { t: 'seen', ...SPOT, mode: 'car', speed: 0 });
+  wait(1600);
+  expect(act(taker, request).t).toBe('denied');
+  say(taker, { t: 'seen', ...SPOT, x: 3, mode: 'foot' });
+  say(driver, { t: 'seen', ...SPOT, mode: 'car', speed: 0 });
+  expect(act(taker, request).t).toBe('accepted');
+  expect(last(driver, 'event')).toMatchObject({ by: 2, key, e: request });
+  expect(driver.link.player!.car).toBeNull();
+  expect(passenger.link.player!.seat).toBeNull();
+  expect(taker.link.player!.car).toEqual(CAR);
+  expect(act(driver, { k: 'park', spot: SPOT }).t).toBe('denied');
+  sleep();
+  expect(act(taker, { k: 'park', spot: SPOT }).t).toBe('accepted');
+  expect(last(driver, 'event')).toMatchObject({ by: 2, key, e: { k: 'park', spot: SPOT } });
+});
+
+test('a fight requires nearby players on foot who can fight', () => {
+  const { enter, act, say, wait } = setup();
+  const a = enter();
+  const b = enter();
+  const hit = { k: 'blow', target: 1 } as const;
+  say(a, { t: 'seen', ...SPOT, mode: 'foot' });
+  say(b, { t: 'seen', ...SPOT, y: 9, mode: 'foot' });
+  expect(act(a, hit).t).toBe('denied');
+  wait(400);
+  say(b, { t: 'seen', ...SPOT, mode: 'foot' });
+  expect(act(b, { k: 'look', look: { body: 'boy' } }).t).toBe('accepted');
+  expect(act(a, hit).t).toBe('denied');
+  wait(400);
+  expect(act(b, { k: 'look', look: { body: 'man' } }).t).toBe('accepted');
+  expect(act(a, { k: 'swing', clip: 'jab' }).t).toBe('accepted');
+  expect(act(a, hit).t).toBe('accepted');
+  expect(last(b, 'event')).toMatchObject({ by: 0, e: hit });
+  expect(act(a, hit)).toMatchObject({ t: 'denied', why: 'often' });
+});
+
+test('an escort car is visible to existing players and players who join during the arrest', () => {
+  const { enter, act, say } = setup();
+  const a = enter();
+  const b = enter();
+  say(a, { t: 'seen', ...SPOT, mode: 'other' });
+  expect(act(a, { k: 'custodyCar', spot: SPOT }).t).toBe('accepted');
+  expect(last(b, 'event')).toMatchObject({ by: 0, e: { k: 'custodyCar', spot: SPOT } });
+  const c = enter();
+  expect(last(c, 'welcome').players[0]?.custodyCar).toEqual(SPOT);
+  expect(act(a, { k: 'custodyCar', spot: null }).t).toBe('accepted');
+  expect(last(c, 'event')).toMatchObject({ by: 0, e: { k: 'custodyCar', spot: null } });
 });

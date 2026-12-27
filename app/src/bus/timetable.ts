@@ -220,6 +220,7 @@ export function createLine(route: BusRoute): Line {
     nextAt(index, time, delays) {
       let best = { bus: 0, seconds: Infinity };
       for (let bus = 0; bus < buses; bus++) {
+        if (delays?.[bus] === Infinity) continue; // This bus was taken off the route.
         const since = mod(phaseOf(bus, time - (delays?.[bus] ?? 0)) - arrivals[index]!);
         const seconds = since < dwell[index]! ? 0 : cycle - since;
         if (seconds < best.seconds) best = { bus, seconds };

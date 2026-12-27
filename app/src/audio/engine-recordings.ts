@@ -24,6 +24,8 @@ const engines = new Map<string, EngineProfile>([
   ['bogdan', { clip: 'isuzu-4hk1', pitch: 1.04, harmonics: [1, 1.5, 2, 3] }],
   ['police-duster', { clip: 'duster', pitch: 1.02, harmonics: [1, 3, 4, 5] }],
   ['police-corolla', { clip: 'corolla', pitch: 0.98, harmonics: [1, 2, 4, 5] }],
+  ['route-bus-city', { pitch: 0.82, harmonics: [1, 1.5, 2, 3] }],
+  ['route-bus-intercity', { pitch: 0.79, harmonics: [1, 1.5, 2, 3] }],
 ]);
 
 export const engineProfile = (model: string | undefined) => engines.get(model ?? '');

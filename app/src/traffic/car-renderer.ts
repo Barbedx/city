@@ -61,6 +61,7 @@ export interface CarRenderer {
   close(list: CarList): void;
   addBody(body: CarBody): void;
   removeBody(body: CarBody): void;
+  setPassengerCar?(pose: { x: number; y: number; z: number } | null): void;
   /** It has the geometry itself: the mesh of a body is only its place in the world. */
   readonly hollowBodies?: boolean;
 }
@@ -90,7 +91,12 @@ class MeshCarRenderer implements CarRenderer {
     if (!model) {
       const levels: CarInstances[] = [];
       for (let level = 0; level < (library.levels?.(id) ?? 1); level++) {
-        const mesh = library.createMesh(id, level === 0 ? name : `${name}/${level}`, level);
+        const mesh = library.createMesh(
+          id,
+          level === 0 ? name : `${name}/${level}`,
+          level,
+          level === 0,
+        );
         if (!mesh) return null;
         levels.push(new CarInstances(mesh, Math.min(capacity, 8 << (level * 2))));
       }

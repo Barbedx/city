@@ -5,6 +5,7 @@ import { RIBBON_STEP_M } from '../traffic/traffic-ribbon';
 import type { TrafficCar } from '../traffic/traffic-car';
 import type { TrafficPoint } from '../traffic/traffic-roads';
 import { signalColor } from '../traffic/signal-phase';
+import type { PathPose } from './path';
 import type { BusState, Line } from './timetable';
 
 const REACH_M = 90;
@@ -68,6 +69,28 @@ export type Car = Pick<
   | 'blocker'
   | 'wait'
 >;
+
+/** Never materialise on top of a driver or someone waiting to cross. */
+export function canStart(
+  bus: Coach,
+  at: PathPose,
+  cars: readonly Car[],
+  fleet: readonly Coach[],
+  player: RoadBody | null,
+  walker: TrafficPoint | null,
+  others: readonly RoadBody[],
+): boolean {
+  const touching = (other: RoadBody) =>
+    rectangleGap(other.x - at.x, other.z - at.z, at.yaw, bus, other.yaw, other) < 0;
+  if (player && touching(player)) return false;
+  if (walker && touching({ ...walker, yaw: at.yaw, width: WALKER_M, length: WALKER_M }))
+    return false;
+  return (
+    !cars.some(car => car.active && touching(car)) &&
+    !fleet.some(other => other !== bus && other.active && touching(other)) &&
+    !others.some(touching)
+  );
+}
 
 /** Upper bound on the next step from the free distance between two oriented bodies. */
 function allowed(
@@ -152,6 +175,7 @@ export function advance(
   player: RoadBody | null,
   walker: TrafficPoint | null,
   isClosed?: (id: string) => boolean,
+  others: readonly RoadBody[] = [],
 ): BusState {
   const { plan, delay, s, speed, bus: i } = bus;
 
@@ -226,6 +250,7 @@ export function advance(
       if (!cap) break;
     }
   }
+  for (const other of others) cap = Math.min(cap, allowed(bus, other, 0, hx, hz, dt));
   if (player) {
     const signed =
       -(player.vx ?? 0) * Math.sin(player.yaw) - (player.vz ?? 0) * Math.cos(player.yaw);

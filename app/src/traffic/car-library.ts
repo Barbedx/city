@@ -1,24 +1,29 @@
 // Loads the licensed car GLBs (public/assets/cars) and hands out meshes that share one material and
 // WebP atlas per model. A file holds the levels of detail, finest first; the turning wheels are
 // added here. Every consumer gets its own Mesh, so thin instances stay per mesh.
+import { publicUrl } from '../render/public-url';
 import { VertexBuffer } from '@babylonjs/core/Buffers/buffer';
 import type { Material } from '@babylonjs/core/Materials/material';
+import { MultiMaterial } from '@babylonjs/core/Materials/multiMaterial';
 import { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
+import { SubMesh } from '@babylonjs/core/Meshes/subMesh';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import { ImportMeshAsync } from '@babylonjs/core/Loading/sceneLoader';
 import type { Scene } from '@babylonjs/core/scene';
 import '../render/babylon-side-effects';
 import { CAR_MANIFEST_URL, findCarSpec, parseCarManifest, type CarModelSpec } from './car-catalog';
 import { createCarMaterial } from './car-paint-plugin';
-import { WHEEL_ATTRIBUTE } from './car-parts';
+import { splitCarGlass, WHEEL_ATTRIBUTE } from './car-parts';
 import { withWheels, type CarGeometryData } from './car-wheels';
 
 interface CarAsset {
   spec: CarModelSpec;
   levels: CarGeometryData[];
   material: Material;
+  windowMaterial?: MultiMaterial;
+  windowLevels?: Map<number, ReturnType<typeof splitCarGlass>>;
 }
 
 export interface CarLibrary {
@@ -28,7 +33,7 @@ export interface CarLibrary {
   /** Levels of detail of a model; a library without this has one. */
   levels?(id: string): number;
   /** Builds a fresh Mesh sharing this model's material/atlas; caller owns the mesh. */
-  createMesh(id: string, name: string, level?: number): Mesh | null;
+  createMesh(id: string, name: string, level?: number, translucentGlass?: boolean): Mesh | null;
   dispose(): void;
 }
 
@@ -153,13 +158,13 @@ export async function loadCarLibrary(scene: Scene, deps: CarLibraryDeps = {}): P
   const base = baseUrlOf(deps);
   const raw = await (deps.fetchManifest
     ? deps.fetchManifest(`${base}/manifest.json`)
-    : fetchJson(`${base}/manifest.json`));
+    : fetchJson(publicUrl(`${base}/manifest.json`)));
   const manifest = parseCarManifest(raw);
   if (!manifest) throw new Error('car manifest is malformed');
   const importMesh = deps.importMesh ?? importCarGlb;
   const results = await Promise.allSettled(
     manifest.map(async spec => {
-      const meshes = [await importMesh(`${base}/${spec.file}`, scene)].flat();
+      const meshes = [await importMesh(publicUrl(`${base}/${spec.file}`), scene)].flat();
       const [mesh] = meshes;
       try {
         if (!mesh) throw new Error('no mesh');
@@ -192,24 +197,51 @@ export async function loadCarLibrary(scene: Scene, deps: CarLibraryDeps = {}): P
   }
   if (assets.size === 0) throw new Error('no car models loaded');
   const specs = manifest.filter(spec => assets.has(spec.id));
+  let glassMaterial: StandardMaterial | undefined;
   return {
     specs,
     spec: id => findCarSpec(specs, id),
     levels: id => assets.get(id)?.levels.length ?? 0,
-    createMesh(id, name, level = 0) {
+    createMesh(id, name, level = 0, translucentGlass = false) {
       const asset = assets.get(id);
       const geometry = asset?.levels[level];
       if (!asset || !geometry) return null;
       const mesh = new Mesh(name, scene);
-      applyGeometry(mesh, geometry);
-      mesh.material = asset.material;
+      if (translucentGlass) {
+        asset.windowLevels ??= new Map();
+        const panes =
+          asset.windowLevels.get(level) ?? splitCarGlass(geometry.indices, geometry.colours);
+        asset.windowLevels.set(level, panes);
+        if (panes.solid < panes.sorted.length) {
+          if (!glassMaterial) {
+            glassMaterial = createCarMaterial(scene, 'cars/glass');
+            glassMaterial.alpha = 0.35;
+          }
+          if (!asset.windowMaterial) {
+            asset.windowMaterial = new MultiMaterial(`cars/${id}/panes`, scene);
+            asset.windowMaterial.subMaterials = [asset.material, glassMaterial];
+          }
+          applyGeometry(mesh, { ...geometry, indices: panes.sorted });
+          mesh.material = asset.windowMaterial;
+          const vertices = geometry.positions.length / 3;
+          mesh.releaseSubMeshes();
+          new SubMesh(0, 0, vertices, 0, panes.solid, mesh);
+          new SubMesh(1, 0, vertices, panes.solid, panes.sorted.length - panes.solid, mesh);
+        }
+      }
+      if (!mesh.material) {
+        applyGeometry(mesh, geometry);
+        mesh.material = asset.material;
+      }
       mesh.isPickable = false;
       return mesh;
     },
     dispose() {
       for (const asset of assets.values()) {
+        asset.windowMaterial?.dispose();
         asset.material.dispose(true, true);
       }
+      glassMaterial?.dispose();
       assets.clear();
     },
   };

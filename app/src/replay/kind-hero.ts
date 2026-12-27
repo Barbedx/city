@@ -2,6 +2,7 @@
 import { climbTime } from '../app/ladder-climb';
 import { fallPose, placeBody } from '../camera/player-knockdown';
 import { FOODS } from '../game/economy';
+import { FIGHT_CLIPS } from '../net/protocol';
 import { emoteByIndex } from '../net/emote-names';
 import { createPlayerFigure } from '../render/avatars/player-figure';
 import { DEFAULT_LOOK, type PlayerLook } from '../render/avatars/player-look';
@@ -77,9 +78,18 @@ export const heroKind: ActorKind = {
         let lastX = NaN;
         let lastZ = NaN;
         let ground = 0;
+        let cuffed = false;
+        let hidden = false;
         const props = createFoodProps(s.scene);
         return {
           apply(v, dt) {
+            const cuffs = !!v.cuffed;
+            if (cuffs !== cuffed) body.setCuffs((cuffed = cuffs));
+            if (!!v.hidden !== hidden) body.setVisible(!(hidden = !!v.hidden));
+            const roomAction =
+              v.roomAction === FIGHT_CLIPS.length + 1
+                ? 'hit_body'
+                : FIGHT_CLIPS[(v.roomAction ?? 0) - 1];
             const feet = { x: v.x!, y: v.y!, z: v.z! };
             const moved = v.rider ? 0 : Math.hypot(feet.x - lastX, feet.z - lastZ) || 0;
             lastX = feet.x;
@@ -97,6 +107,8 @@ export const heroKind: ActorKind = {
             const emote = v.emote ? emoteByIndex(Math.round(v.emote)) : null;
             if (hit) body.hold({ clip: hit, timeS: v.hitS ?? 0 });
             else if (v.climb) body.hold({ clip: 'ladder_climb', timeS: Math.max(0, v.climb - 1) });
+            else if (roomAction && !cuffed && !down)
+              body.hold({ clip: roomAction, timeS: v.roomActionS ?? 0 });
             else if (v.seated) body.hold({ clip: 'sit_bench', timeS: 0 });
             else if (emote && speed <= 0.25) body.hold({ clip: emote, timeS: v.emoteS ?? 0 });
             else body.hold(meal ? { clip: meal.eating, timeS: v.mealS ?? 0 } : null);

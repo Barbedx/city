@@ -7,6 +7,7 @@ import { wetAt } from './wet';
 import type { GroundProbe } from '../render/pedestrian-ground';
 import type { PedestrianSurface } from '../render/pedestrian-network';
 import { GROUND_KIND } from '../render/city/ground-kinds';
+import type { WalkingVehicle } from '../drive/city-collision';
 import type { FleetCar } from '../drive/car-fleet';
 import { createStandingCars } from '../traffic/standing-cars';
 import type { RoadBody } from '../traffic/traffic-bodies';
@@ -92,7 +93,28 @@ function playerOnRoad(s: Session): RoadBody | null {
 
 /** One step of the traffic round the camera at `eye`. */
 export function updateTraffic(s: Session, dt: number, eye: Vector3): void {
-  s.traffic?.update(dt, eye, s.buses?.aboard() ? null : s.walkerOnRoad(), playerOnRoad(s));
+  const walker = s.buses?.aboard() ? null : s.walkerOnRoad();
+  const driver = playerOnRoad(s);
+  if (s.traffic) s.traffic.update(dt, eye, walker, driver);
+  else s.buses?.transit(eye, [], driver, walker);
+}
+
+/** Snapshot rendered vehicle poses, including traffic waiting at a light. */
+export function updateWalkingVehicles(s: Session, eye: Vector3): void {
+  const collision = s.collision;
+  if (!collision) return;
+  const vehicles: WalkingVehicle[] = [...(s.friends?.roadCars() ?? [])];
+  s.traffic?.forEachNearbyCar(eye.x, eye.z, 1000, ({ to, length, width, height }) => {
+    vehicles.push({ to: { ...to }, length, width, height });
+  });
+  if (s.driveActive && s.drive) vehicles.push({ to: s.drive.pose(), ...drivenSize(s) });
+  for (const car of s.law?.policeCars() ?? []) vehicles.push({ to: car.motor.pose(), ...car.spec });
+  for (const { car, ...to } of s.stationPatrols) vehicles.push({ to, ...car.spec });
+  for (const bus of s.buses?.roadBodies() ?? []) {
+    const y = s.surfaceIndex.heightAt(bus.x, bus.z) ?? collision.walkHeight(bus.x, bus.z);
+    vehicles.push({ to: { ...bus, y }, length: bus.length, width: bus.width, height: 3.25 });
+  }
+  collision.setWalkingVehicles(vehicles);
 }
 
 /** People keep to paving and paths, as the maps of the shown tiles tell. */

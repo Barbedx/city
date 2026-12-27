@@ -82,6 +82,16 @@ export function seatWorldPose(car: CarPose3, place: number, dims: CarDims): CarP
   };
 }
 
+/** Hip position for a seated figure. The walker uses a separate eye offset. */
+export function passengerFigurePose(
+  car: CarPose3,
+  place: number,
+  dims: CarDims & { height: number },
+): CarPose3 {
+  const seat = seatWorldPose(car, place, dims);
+  return { ...seat, y: car.y + Math.max(0.62, dims.height * 0.45) };
+}
+
 /** First unoccupied passenger seat in `1..maxSeats` for a driver, or `null` if full. */
 export function freeSeat(
   players: Iterable<{ seat: { driver: number; place: number } | null }>,

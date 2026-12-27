@@ -1,50 +1,57 @@
-# Survey Map Specification (`map/survey/`)
+# Poltava and Sumy survey packages in City
 
-Portable, standalone specification and stdlib-only verifier for deterministic 1 km survey tile
-packages, formalized from `map/poltava/` and `map/sumy/`. It has no dependency on `app/` or
-`server/`.
+[Українська версія](README.uk.md)
 
-## Contents
+Update both language versions in the same change whenever you edit this guide.
 
-- [SPEC.md](SPEC.md) — normative specification (coordinate frame, acquisition, geometry/DEM rules,
-  binary package contract, verification invariants, extraction roadmap).
-- [target.schema.json](target.schema.json) — Draft 2020-12 JSON Schema for target manifests.
-- [check.py](check.py) — pure-Python (stdlib only) target validator and package verifier CLI.
-- [targets/poltava.json](targets/poltava.json) — Okhtyrka → Н-12 → Poltava target config.
-- [targets/sumy.json](targets/sumy.json) — Okhtyrka → Н-12 → Trostianets → Boromlya → Sumy target config.
+[World](https://github.com/vovche/world) owns the input manifests, committed OSM extracts,
+intercity road profile and file hashes. [World Builder](https://github.com/vovche/world-builder)
+owns the generator. City loads the resulting packages as static files and pins the expected
+World output manifests in [packages.sha256](packages.sha256). The City wrapper checks those
+pins before rebuilding with `--check`.
 
-## Quick start
+## Play locally
 
-Validate a target manifest (checks bbox ordering, exact 1°×1° Copernicus DEM tile list, z9
-Microsoft quadkeys, projection/quantization bounds, height table, and licenses):
+Run `bun run dev` and open `http://localhost:41060/fly?corridor`. City downloads
+the published packages pinned in `map.lock.json`. An offline launch needs the packages
+or their verified archives from an earlier download.
+
+### Drive to Poltava on Н-12
+
+Open `/drive?route=poltava&camera=third` to start in a car just before the southern
+edge of the Okhtyrka package. The route then streams Poltava survey tiles as the car
+moves. City uses the road and bridge surfaces for physical support and stops the car
+if it reaches an unloaded or unmapped section. Traffic and building collisions are
+currently limited to the Okhtyrka package.
+
+## Rebuild and publish
+
+Set `WORLD_BUILDER_ROOT` and `WORLD_ROOT` if the checkouts are in custom locations.
+Run the standard map command from City:
 
 ```sh
-python3 -B map/survey/check.py validate-target map/survey/targets/poltava.json
-python3 -B map/survey/check.py validate-target map/survey/targets/sumy.json
+bun run map:build survey        # rebuild, verify and install both survey maps
+bun run map:build poltava       # one destination and its corridor
+bun run map:build sumy --check  # verify reproducibility against World
 ```
 
-Verify a built survey package against its target manifest (pure stdlib; checks license files,
-canonical tile layout, 9-layer binary format, bounds, place tiles, 100% 5 m route coverage,
-elevation range, route step continuity, settlement water bands, triangle totals, raw/gzip bytes,
-and 3×3 streaming window budget):
+The build always runs the visual rules after verifying the driving geometry. It installs
+the geometry and artwork together, refreshes the shared navigation atlas when both packages
+are present, and updates the City pins for the World output manifests.
 
-```sh
-python3 -B map/survey/check.py verify-package map/survey/targets/sumy.json /path/to/sumy
-```
+For visual-only iteration on the cached package, run
+`bun run map:build poltava --only=roads,vegetation`.
+The rules are `land`, `roads`, `buildings`, `vegetation`, `fields` and `street`.
+`--only=all` refreshes the whole visual pass over the same geometry. A changed geometry
+digest requires all visual rules to run again. The generated results live in `.survey/`
+and are installed in `app/public`. Set `HEAVY_LOCK` to the machine's shared build lock
+when it differs from the default workspace lock.
 
-Note: legacy `map/poltava/fetch.sh` did not pass `--strategy=smart` to `osmium extract`;
-`targets/poltava.json` captures the normalized `"smart"` contract required for all new builds.
+For a new target, add its manifest and pinned inputs to World, plus its geometry builder
+and requirements to World Builder. The builder writes to `SURVEY_OUTPUT`. Use
+`bun run map:build survey:<target>`; the visual rules are applied by the same entry point.
 
-## Adding a new city / corridor target
-
-1. Copy [targets/sumy.json](targets/sumy.json) to `targets/<name>.json`.
-2. Set `name`, `description`, `bbox` (`[min_lon, min_lat, max_lon, max_lat]`), `corridor_buffer_m`,
-   `route` (`start`, `end`, `preferred_refs`), and `settlements` (with OSM names, area bounds, and
-   optional `water_check_j_range` / `min_water_tris`).
-3. Keep `origin` on the shared Okhtyrka frame if packages should align with existing survey maps,
-   or define a new origin for an independent region.
-4. Set `dem.tiles` and `buildings.ms_quadkeys_z9` to the exact tiles/quadkeys covering `bbox`
-   (running `validate-target` prints the expected lists if they differ).
-5. Run `python3 -B map/survey/check.py validate-target map/survey/targets/<name>.json`, build the
-   package inside a locked data directory (`flock "$HEAVY_LOCK" ...`), and pass `verify-package`
-   before copying into a viewer.
+With both rebuilt packages installed in `app/public`, `bun run map:publish poltava sumy`
+publishes only the survey packages and updates `map.lock.json`. New publications require
+artwork generated from the exact geometry being published.
+Keep the World output locks, City pins and the atlas together when adopting a new build.

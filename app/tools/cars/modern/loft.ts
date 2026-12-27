@@ -2,7 +2,7 @@
 // closed body with wheel wells, windows and pillars, and ended by rounded, raked faces.
 import { curve } from '../../../src/drive/hero/hero-spec';
 import type { Vec3 } from '../soup';
-import { BLACK, BODY, GLASS, type Look, Soup } from './soup';
+import { BLACK, BODY, GLASS, CHROME, type Look, Soup } from './soup';
 
 /** Pairs of (distance from the nose, value), m. */
 export type Knots = readonly (readonly [number, number])[];
@@ -43,14 +43,14 @@ export interface Shape {
 }
 
 export const ARCH_GAP_M = 0.055;
-const STEP_M = 0.09;
-const MERGE_M = 0.035;
+const STEP_M = 0.063;
+const MERGE_M = 0.012;
 const END_STATIONS_M = [0.035, 0.08, 0.14];
 const END_DEPTH_M = 0.5;
 const WELL_INSET_M = 0.035;
 const CROWN_M = 0.025;
 /** Columns across the top of the body and across the end faces, shares of the half width. */
-const ACROSS = [1, 0.9, 0.62, 0.32, 0];
+const ACROSS = [1, 0.92, 0.85, 0.76, 0.67, 0.44, 0.22, 0];
 
 type P2 = readonly [x: number, y: number];
 
@@ -115,7 +115,7 @@ function section(p: Profile, d: number): { points: P2[]; glass: number } {
   const roof = d > cowl && d < base ? Math.max(p.roof(d), belt) : belt;
   const cabin = Math.min(1, (roof - belt) / 0.14);
   const well = Math.min(w - 0.07, wheel.track - wheel.width / 2 - WELL_INSET_M);
-  const glassTop = Math.max(belt, roof - 0.075);
+  const glassTop = Math.max(belt, roof - 0.055);
   const lean = tumble * Math.min(1, (roof - belt) / (p.height - p.belt(cowl)));
   const edge = w - 0.06;
   const deck = (i: number): P2 => [edge * ACROSS[i]!, belt + CROWN_M * (1 - ACROSS[i]! ** 2)];
@@ -124,6 +124,9 @@ function section(p: Profile, d: number): { points: P2[]; glass: number } {
     return [x0 + (x - x0) * cabin, y0 + (y - y0) * cabin];
   };
   const side = belt - low;
+  const topEdge = edge - 0.028 - lean;
+  const crown = (i: number, share: number) =>
+    mix(i, (topEdge - 0.076) * share, roof + CROWN_M * (1 - share * share));
   return {
     glass: cabin,
     points: [
@@ -138,7 +141,10 @@ function section(p: Profile, d: number): { points: P2[]; glass: number } {
       [edge, belt],
       mix(1, edge - 0.028, belt + 0.01),
       mix(2, edge - 0.028 - lean, glassTop),
-      mix(3, edge - 0.11 - lean, roof - 0.005),
+      mix(3, topEdge - 0.076, roof),
+      crown(4, 0.86),
+      crown(5, 0.58),
+      crown(6, 0.29),
       [0, roof + CROWN_M],
     ],
   };
@@ -152,7 +158,7 @@ function stations(shape: Shape): number[] {
     marks.push(...knots.map(k => k[0]));
   const arch = wheel.radius + ARCH_GAP_M;
   for (const axle of axles)
-    for (let i = 0; i <= 12; i++) marks.push(axle - arch * Math.cos((i / 12) * Math.PI));
+    for (let i = 0; i <= 24; i++) marks.push(axle - arch * Math.cos((i / 24) * Math.PI));
   const sorted = [...new Set(marks.filter(d => d >= 0 && d <= length))].sort((a, b) => a - b);
   const out: number[] = [];
   for (const d of sorted) {
@@ -175,7 +181,7 @@ function lookOf(shape: Shape, segment: number, d: number, glass: number): Look {
     if (windows.some(([a, b]) => d > a && d < b)) return shape.sideGlass ?? GLASS;
     if (windows.some((w, i) => i > 0 && d > windows[i - 1]![1] && d < w[0])) return BLACK;
   }
-  if (segment >= 10 && glass > 0.2 && ((d > cowl && d < front) || (d > rear && d < base)))
+  if (segment >= 11 && glass > 0.2 && ((d > cowl && d < front) || (d > rear && d < base)))
     return GLASS;
   return segment >= 10 && glass > 0.5 ? (shape.roofPaint ?? BODY) : BODY;
 }
@@ -194,7 +200,39 @@ export function loft(p: Profile, soup = new Soup()): Soup {
     for (let k = 0; k + 1 < a.points.length; k++) {
       const [p0, p1] = [a.points[k]!, a.points[k + 1]!];
       const look = lookOf(shape, k, d, k >= 10 ? cabin : glass);
-      for (const side of [1, -1])
+      for (const side of [1, -1]) {
+        // Narrow strips follow the same section as the sheet, including its end rake.
+        const strip = (start: number, finish: number, trim: Look, lift: number) => {
+          const point = (cut: typeof a, station: number, t: number): Vec3 => {
+            const [x0, y0] = cut.points[k]!;
+            const [x1, y1] = cut.points[k + 1]!;
+            const x = x0 + (x1 - x0) * t;
+            const y = y0 + (y1 - y0) * t;
+            return [side * (x + (k < 10 ? lift : 0)), y + (k >= 10 ? lift : 0), p.z(x, y, station)];
+          };
+          soup.quad(
+            point(a, d0, start),
+            point(a, d0, finish),
+            point(b, d1, finish),
+            point(b, d1, start),
+            k < 10 ? [side, 0, 0] : [0, 1, 0],
+            trim,
+          );
+        };
+        if (k === 9 && glass > 0.5 && look !== BODY) {
+          strip(0, 0.055, BLACK, 0.004);
+          strip(0.945, 1, BLACK, 0.004);
+          strip(0, 0.018, CHROME, 0.006);
+        }
+        if (k === 11 && look === GLASS) strip(0, 0.055, BLACK, 0.005);
+        if (k === 10 && d > 0.1 && d < shape.screen[0] - 0.025) strip(0.43, 0.5, BLACK, 0.002);
+        if (
+          k === 3 &&
+          shape.axles.some(axle => Math.abs(axle - d) < shape.wheel.radius + ARCH_GAP_M)
+        ) {
+          strip(0, 0.24, BODY, 0.006);
+          strip(0, 0.09, BLACK, 0.007);
+        }
         soup.quad(
           place(p0, d0, side),
           place(p1, d0, side),
@@ -203,6 +241,7 @@ export function loft(p: Profile, soup = new Soup()): Soup {
           [(p1[1] - p0[1]) * side, p0[0] - p1[0], 0],
           look,
         );
+      }
     }
   }
   for (const [i, towards] of [
@@ -214,7 +253,7 @@ export function loft(p: Profile, soup = new Soup()): Soup {
     const row = (k: number): P2[] => ACROSS.map((f): P2 => [points[k]![0] * f, points[k]![1]]);
     // The bumper face from the sill to the edge of the lid, then its rounded top.
     const rows = [3, 4, 5, 6, 7, 8].map(row);
-    rows.push([points[8]!, ...[9, 10, 11, 12].map(k => points[k]!)]);
+    rows.push([points[8]!, ...[9, 10, 11, 12, 13, 14, 15].map(k => points[k]!)]);
     for (let r = 0; r + 1 < rows.length; r++)
       for (let c = 0; c + 1 < ACROSS.length; c++)
         for (const side of [1, -1])
@@ -227,5 +266,32 @@ export function loft(p: Profile, soup = new Soup()): Soup {
             BODY,
           );
   }
+  wipers(soup, p);
   return soup;
+}
+
+/** At rest the blades follow the curved glass, above the cowl. */
+function wipers(soup: Soup, p: Profile): void {
+  const [foot, top] = p.shape.screen;
+  const width = p.half(foot) * 0.71;
+  const at = (x: number, t: number, lift: number): Vec3 => {
+    const d = foot + (top - foot) * t;
+    const row = section(p, d).points;
+    for (let i = 11; i < row.length - 1; i++) {
+      const [a, ay] = row[i]!,
+        [b, by] = row[i + 1]!;
+      if (Math.abs(x) < b) continue;
+      const y = ay + (by - ay) * Math.max(0, (a - Math.abs(x)) / (a - b));
+      return [x, y + lift, p.z(x, y, d) - lift];
+    }
+    throw new Error('missing windscreen');
+  };
+  for (const side of [-1, 1]) {
+    const edge = (i: number, offset: number): Vec3 =>
+      at(width * (side * 0.47 + (i / 10 - 0.5) * 0.82), 0.19 + (0.052 * i) / 10 + offset, 0.009);
+    for (let i = 0; i < 10; i++)
+      soup.quad(edge(i, 0), edge(i, 0.021), edge(i + 1, 0.021), edge(i + 1, 0), [0, 1, -1], BLACK);
+    const pivot = (offset: number) => at(width * (side * 0.47 - 0.35), 0.115 + offset, 0.012);
+    soup.quad(pivot(0), pivot(0.021), edge(5, 0.024), edge(5, 0), [0, 1, -1], BLACK);
+  }
 }

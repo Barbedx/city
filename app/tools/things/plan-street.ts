@@ -2,6 +2,7 @@
 // package that has no list of things of its own. Run it again after a change of the map (a unit test
 // compares `world` with the map), or benches stand in the roads that moved:
 //   bun tools/things/plan-street.ts
+import { worldRoot } from '../../../scripts/world-paths';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { LibraryJson } from '../../src/render/city/things/library-types';
@@ -32,7 +33,7 @@ furnishLand(
   [...drive.roads, ...drive.regionRoads].map(([, axis]) => axis),
 );
 
-onHighway(site.rows, drive.bridges, join(import.meta.dir, '../../../map/sources/embankments'));
+onHighway(site.rows, drive.bridges, join(worldRoot, 'map/sources/embankments'));
 const things = Object.fromEntries(Object.entries(site.rows).sort(([a], [b]) => (a < b ? -1 : 1)));
 const world = readFileSync(join(PUBLIC, 'okhtyrka/world.version'), 'utf8').trim();
 const text = `{"version":1,"world":${JSON.stringify(world)},"things":{\n${Object.entries(things)
