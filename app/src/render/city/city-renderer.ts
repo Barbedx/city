@@ -22,6 +22,7 @@ import { createLookTable } from './look-table';
 import { createMemoryLedger } from './memory-ledger';
 import { createPageStore } from './page-store';
 import { createPageView, readCamera } from './page-view';
+import { SHOP_ROOMS } from './shop-sheet';
 import { createPictureLayers } from './picture-layers';
 import { createRendererHour } from './renderer-hour';
 import { offerSavings, weighMaps } from './renderer-savings';
@@ -77,7 +78,11 @@ export async function createCityRenderer(options: CityRendererOptions): Promise<
   const opening = openLayerWorkshop(gl, raw, sides, options.plainLayers);
   const surfaces = await loadSurfaces(gl, raw, decoder, opening, sides, options.onProblem);
   const pictures = createPictureLayers(gl, raw, options.root, decoder, opening, options.onProblem);
-  const looks = createLookTable(gl, { surface: surfaces.surface, picture: pictures.layerOf });
+  const looks = createLookTable(gl, {
+    surface: surfaces.surface,
+    picture: pictures.layerOf,
+    ...(!options.lean && { shopRooms: () => pictures.layerOf(SHOP_ROOMS) }),
+  });
   const pool = createBufferPool(gl, options.uploadBytes * SPARE_FRAMES);
   const uploads = createUploadQueue(gl, pool, raw, LOADING_BYTES);
   const memory = createMemoryLedger();

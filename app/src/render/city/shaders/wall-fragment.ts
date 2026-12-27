@@ -191,6 +191,10 @@ void main() {
     if (glassy < 0.995)
       light = litSurface(s.albedo, s.rough, s.f0, vPlace, s.normal, vAmbient, site, s.shade) + vGlow;
     light = mix(light, glass, glassy);
+#ifndef CUT
+    // Backlit vinyl, on the same circuit as the light under the awning.
+    if (trait == ${SURFACE_TRAIT.shop}) light += s.albedo * (0.045 + 0.62 * uSun.w);
+#endif
   }
   // Air and tone curve once, whatever it was.
   colour = vec4(display(throughAir(light, vPlace)), 1.0);

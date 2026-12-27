@@ -38,6 +38,7 @@ export const SURFACE_TRAIT = {
   panel: 6,
   plaster: 7,
   leaf: 8,
+  shop: 9,
 } as const;
 export type SurfaceTrait = (typeof SURFACE_TRAIT)[keyof typeof SURFACE_TRAIT];
 

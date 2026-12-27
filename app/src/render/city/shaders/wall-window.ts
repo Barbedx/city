@@ -2,13 +2,15 @@
 // frame at the bottom of it, panes that mirror the sky, and a room behind them. All of it is
 // arithmetic. Nearby glazing also sees the same street as car paint.
 
+import { SHOP_ROOM } from './shop-room';
+import { DISPLAY_ROW, SHOP_COLUMN, SIGN_COUNT } from '../shop-sheet';
+
 export const WALL_WINDOW = `
 /** Rooms: what stands behind the glass. */
 const float ROOM_HOME = 0.0;
 const float ROOM_STAIR = 1.0;
 const float ROOM_SHOP = 2.0;
 const float ROOM_HALL = 3.0;
-
 struct Opening {
   vec2 at;      // metres from its left lower corner
   vec2 size;    // m
@@ -22,6 +24,8 @@ struct Opening {
 };
 /** What an opening leaves to the light: how much of the pixel is glass and where it looks in. */
 struct Pane { float glass; vec2 at; vec2 size; float id; float room; float sunny; float edge; float tilt; float far; };
+
+${SHOP_ROOM}
 
 const Pane NO_PANE = Pane(0.0, vec2(0.0), vec2(1.0), 0.0, 0.0, 1.0, 1.0, 0.0, 0.0);
 
@@ -101,6 +105,15 @@ Opening paneOpening(Wall w, vec2 uv, float frame, float seed) {
   Opening o = Opening(vec2(at.x, 1.0 - at.y) * size, size, hash21(floor(uv) + seed * 251.0), 0.05,
     frame, vec2(size.x > 1.25 ? 2.0 : 1.0, size.y > 1.7 ? 0.7 : 0.0), vec3(0.7),
     size.x > 2.4 ? ROOM_SHOP : ROOM_HOME, 1.0);
+  if (frame > 0.0 && uv.y < 0.0 && uv.x >= ${SHOP_COLUMN}.0 && uv.x < ${SHOP_COLUMN + 2 * SIGN_COUNT}.0) {
+    float index = floor(uv.x) - ${SHOP_COLUMN}.0;
+    bool door = uv.y < ${DISPLAY_ROW}.0;
+    o.room = ROOM_SHOP;
+    o.id = hash21(vec2(floor(index * 0.5), 1.0));
+    o.panes = vec2(1.0, door ? 0.805 : 0.77);
+    o.paint = mix(vec3(0.27,0.3,0.32), vec3(0.79,0.78,0.71), step(0.3, o.id));
+    o.depth = 0.035;
+  }
   if (frame <= 0.0) { o.depth = 0.0; o.panes = vec2(1.0, 0.0); }
   return o;
 }
@@ -126,6 +139,10 @@ vec3 lampBehind(float id, float room) {
 
 /** The room behind a pane without its light: walls, floor, a picture, a wardrobe. */
 vec3 roomSeen(Pane p, Wall w, out vec3 place, out vec3 box) {
+#if !defined(LEAN) && !defined(CUT)
+  if (p.room == ROOM_SHOP && vLook.w >= FIRST_ROOM_LAYER && vUv.y < 0.0)
+    return shopRoom(p, w, place, box);
+#endif
   float side = p.room == ROOM_HOME ? 0.7 : 1.6;
   float sill = p.room == ROOM_HOME ? 0.85 : 0.5;
   box = vec3(p.size.x + 2.0 * side, max(2.7, p.size.y + sill + 0.3), p.room == ROOM_HOME ? 3.8 : 6.0);

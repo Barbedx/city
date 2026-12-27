@@ -10,6 +10,7 @@ import {
   paneFrame,
 } from './look-rules-walls';
 import { LOOK_KIND, SURFACE_TRAIT, type LookRule, type RuleRow } from './look-kinds';
+import { SHOP_SHEET } from './shop-sheet';
 import type { PageLook } from './page-format';
 
 const PLAIN: LookRule = {
@@ -69,6 +70,8 @@ function baseRule({ name, image, rough = 0.88 }: Named): LookRule {
   if (lying) return lying;
   const drawn = drawnWall(name);
   if (drawn) return drawn;
+  if (image === SHOP_SHEET)
+    return { ...PLAIN, kind: LOOK_KIND.picture, rough, trait: SURFACE_TRAIT.shop };
   if (image && !REPAINTED.test(name))
     return {
       ...PLAIN,

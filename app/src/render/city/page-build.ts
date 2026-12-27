@@ -25,7 +25,7 @@ import { propBuffers } from './page-props';
 import { readTile, type SourcePart } from './page-source';
 import { planThings } from './page-things';
 import { pitchVillageRoofs } from './village-roofs';
-import { addWallCoordinates } from './wall-coordinates';
+import { dressWalls } from './shop-fronts';
 import { prepareWater, tileHeights, type TileHeights } from './water/water-parts';
 
 export interface BuiltPage {
@@ -58,7 +58,7 @@ export async function buildPage(
   const groundAt = groundUnder(read, options.bounds);
   const houses = withoutParkedCars(read.parts, groundAt);
   pitchVillageRoofs(houses);
-  const source = houses.map(addWallCoordinates);
+  const source = dressWalls(houses, read.looks, options.bounds);
   markRibbons(source, material => bucketOf(material) === BUCKET.solid);
   const terrain = source.filter(
     ({ material }) => isGround(material) && groundLevel(material) === 0,

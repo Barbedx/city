@@ -1,9 +1,11 @@
 // Pictures of the map package (facade sheets, signs, fences) as layers of one texture array.
 // A picture is asked for when the first page that shows it arrives.
+import { publicUrl } from '../public-url';
 import type { LayerArray } from './blocks/layer-press';
 import type { RawGl } from './city-layer';
 import type { LayerDecoder } from './layer-decoder';
 import type { LayerWorkshop } from './layer-workshop';
+import { SHOP_ROOMS, SHOP_SHEET } from './shop-sheet';
 import { createSmallLayers } from './small-layers';
 
 const LAYERS = 24;
@@ -60,7 +62,15 @@ export function createPictureLayers(
     const { queue, sides } = await opening;
     const array = await opened;
     const side = sides.colour;
-    const [picture] = await decoder.decode({ kind: 'picture', colours: `${root}/${url}`, side });
+    const [picture] = await decoder.decode(
+      url === SHOP_SHEET
+        ? { kind: 'shops', side }
+        : {
+            kind: 'picture',
+            colours: url === SHOP_ROOMS ? publicUrl(url) : `${root}/${url}`,
+            side,
+          },
+    );
     if (!disposed) await queue.add(array, layer, { data: picture!.colours, side });
   }
 

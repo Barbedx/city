@@ -3,6 +3,7 @@
 import { LOOK_KIND } from './look-kinds';
 import { lookRule } from './look-rules';
 import type { PageLook } from './page-format';
+import { ROOM_TRAIT_BASE } from './shop-sheet';
 
 /** Texels per look, and looks per line of the texture. */
 export const LOOK_TEXELS = 3;
@@ -29,6 +30,8 @@ export interface LookSources {
   surface(name: string): SurfaceEntry;
   /** Layer of a picture of the map package; asks for it when it is not there yet. */
   picture(url: string): number;
+  /** Omitted when the shader skips room interiors. */
+  shopRooms?(): number;
 }
 
 export const LOOK_GLSL = `
@@ -52,6 +55,8 @@ export function lookFloats(look: PageLook, sources: LookSources): number[] {
   if (kind === LOOK_KIND.picture || (drawn && look.image))
     return [r, g, b, sources.picture(look.image!), 1, rough, kind, relief, ...look.glow, 2 * trait];
   const entry = sources.surface(surface);
+  const detail =
+    look.shopRooms && sources.shopRooms ? ROOM_TRAIT_BASE + sources.shopRooms() : trait;
   const roughness = ownUv ? entry.rough : rough + (entry.rough - rough) * SCANNED_ROUGHNESS;
   const wanted = tone === 'scan' ? entry.mean : tone === 'paint' ? [r, g, b] : tone;
   const tint = entry.mean.map((mean, i) => wanted[i]! / Math.max(mean, 0.004));
@@ -63,7 +68,7 @@ export function lookFloats(look: PageLook, sources: LookSources): number[] {
     kind,
     relief,
     ...look.glow,
-    Number(ownUv ?? false) + 2 * trait,
+    Number(ownUv ?? false) + 2 * detail,
   ];
 }
 
