@@ -1,12 +1,13 @@
 // What the direction markers point at: the day's quest, police on the player's trail and the
 // useful places round about. Drawn by ui/compass.ts.
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
+import { PERSON_HEIGHT, PERSON_RADIUS } from '../drive/impact-geometry';
 import boatRows from '../drive/boats.json';
 import MACHINES from '../drive/vending-spots.json';
 import { HUNGER } from '../game/economy';
 import { stationDoor } from '../site/police/site';
 import { createCompass, LARGE_SCREEN, type Mark, type MarkKind } from '../ui/compass';
-import { nearest, projectVehicle, type Screen } from '../ui/compass-math';
+import { nearest, projectBounds, type Screen } from '../ui/compass-math';
 import { hungerLevel } from '../ui/hunger-text';
 import { drivenSize } from './driving';
 import type { Session } from './session';
@@ -16,6 +17,7 @@ const PICK_EVERY_S = 0.3;
 /** Places further than this are not worth a marker, m. */
 const WITHIN_M = { food: 1500, bike: 1000, boat: 1000, station: 2000, bus: 600 } as const;
 const CHASERS = 3;
+const WALKER = { length: 2 * PERSON_RADIUS, width: 2 * PERSON_RADIUS, height: PERSON_HEIGHT };
 /** The marker stands this far above the ground of its place, m. */
 const ABOVE_M = 2.5;
 
@@ -114,7 +116,9 @@ export function createCompassFeed(s: Session): void {
         measured = model;
         size = drivenSize(s);
       }
-      screen.car = projectVehicle(s.drive.pose(), size, screen, matrix.m, forward);
+      screen.subject = projectBounds(s.drive.pose(), size, screen, matrix.m, forward);
+    } else if (s.current && s.onFoot() && s.playerCamera.shown !== 'first' && !s.buses?.aboard()) {
+      screen.subject = projectBounds(s.current, WALKER, screen, matrix.m, forward);
     }
     compass.show(marks, screen);
   };

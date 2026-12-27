@@ -5,26 +5,26 @@ export interface Screen {
   height: number;
   /** Vertical field of view, rad. */
   fov: number;
-  car?: VehicleBounds;
+  subject?: ScreenBounds;
   minimap?: Pick<DOMRect, 'left' | 'top' | 'bottom' | 'width'> | null;
 }
 
-interface VehicleBounds {
+interface ScreenBounds {
   left: number;
   top: number;
   right: number;
   bottom: number;
 }
 
-/** Project the eight corners of the car with the same view as the markers.
+/** Project the eight corners of the vehicle or walker with the same view as the markers.
  * The view is camera-relative and already includes the orbit and zoom. */
-export function projectVehicle(
+export function projectBounds(
   pose: { x: number; y: number; z: number; yaw: number },
   size: { length: number; width: number; height: number },
   screen: Screen,
   view: ArrayLike<number>,
   forward: number,
-): VehicleBounds | undefined {
+): ScreenBounds | undefined {
   const scale = screen.height / (2 * Math.tan(screen.fov / 2));
   const sin = Math.sin(pose.yaw),
     cos = Math.cos(pose.yaw);
@@ -113,17 +113,17 @@ function clearOfPanels(x: number, y: number, { width, height }: Screen): number 
 /** Two markers closer than this cover each other, px. */
 export const GAP = { x: 136, y: 46 } as const;
 
-const touchesCar = (x: number, y: number, car: VehicleBounds): boolean =>
-  x > car.left - MARGIN.side &&
-  x < car.right + MARGIN.side &&
-  y > car.top - GAP.y / 2 &&
-  y < car.bottom + GAP.y / 2;
+const touchesSubject = (x: number, y: number, subject: ScreenBounds): boolean =>
+  x > subject.left - MARGIN.side &&
+  x < subject.right + MARGIN.side &&
+  y > subject.top - GAP.y / 2 &&
+  y < subject.bottom + GAP.y / 2;
 
 function fits(x: number, y: number, screen: Screen, placed: readonly Placed[]): boolean {
-  const { width, height, minimap, car } = screen;
+  const { width, height, minimap, subject } = screen;
   if (x < MARGIN.side || x > width - MARGIN.side || y < MARGIN.top || y > height - MARGIN.bottom)
     return false;
-  if (clearOfPanels(x, y, screen) !== y || (car && touchesCar(x, y, car))) return false;
+  if (clearOfPanels(x, y, screen) !== y || (subject && touchesSubject(x, y, subject))) return false;
   if (
     minimap &&
     minimap.width > 0 &&
@@ -141,7 +141,7 @@ function fits(x: number, y: number, screen: Screen, placed: readonly Placed[]): 
  * along that edge. Omit a lower-priority marker if there is no clear slot. */
 export function spread<T extends Placed>(markers: readonly T[], screen: Screen): T[] {
   const done: T[] = [];
-  const { car, minimap: map } = screen;
+  const { subject, minimap: map } = screen;
   for (const marker of markers) {
     const onSide =
       marker.edge && (marker.x <= MARGIN.side + 1 || marker.x >= screen.width - MARGIN.side - 1);
@@ -154,9 +154,13 @@ export function spread<T extends Placed>(markers: readonly T[], screen: Screen):
       y <= map.bottom + GAP.y / 2
     )
       x = map.left - MARGIN.side;
-    if (car && touchesCar(x, y, car)) {
-      if (!marker.edge || onSide) y = car.top - GAP.y / 2;
-      else x = x < (car.left + car.right) / 2 ? car.left - MARGIN.side : car.right + MARGIN.side;
+    if (subject && touchesSubject(x, y, subject)) {
+      if (!marker.edge || onSide) y = subject.top - GAP.y / 2;
+      else
+        x =
+          x < (subject.left + subject.right) / 2
+            ? subject.left - MARGIN.side
+            : subject.right + MARGIN.side;
     }
     const horizontal = marker.edge && !onSide;
     const slots = Math.ceil(horizontal ? screen.width / GAP.x : screen.height / GAP.y);

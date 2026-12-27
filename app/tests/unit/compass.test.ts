@@ -4,7 +4,7 @@ import {
   MARGIN,
   nearest,
   placeMarker,
-  projectVehicle,
+  projectBounds,
   spread,
 } from '../../src/ui/compass-math';
 
@@ -63,7 +63,7 @@ test('right-edge directions stay clear of the minimap', () => {
 
 test('a trailing direction slides past the plate and a projected target stays above the roof', () => {
   const car = { left: 511, right: 769, top: 354, bottom: 609 };
-  const small = { ...screen, width: 1280, height: 720, car };
+  const small = { ...screen, width: 1280, height: 720, subject: car };
   const rear = { x: 673, y: 570, angle: Math.PI, edge: true };
   const ahead = { x: 600, y: 434, angle: Math.PI, edge: false };
   const placed = spread([rear, ahead], small);
@@ -80,7 +80,7 @@ test('crowded markers cannot be pushed under the map, over the car or off screen
     width: 1200,
     height: 700,
     minimap: { left: 1010, top: 130, bottom: 320, width: 180 },
-    car: { left: 319, top: 248, right: 930, bottom: 518 },
+    subject: { left: 319, top: 248, right: 930, bottom: 518 },
   };
   const edge = { x: 1200 - MARGIN.side, y: 300, angle: 1.55, edge: true };
   const group = Array.from({ length: 6 }, (_, priority) => ({ ...edge, priority }));
@@ -95,10 +95,10 @@ test('crowded markers cannot be pushed under the map, over the car or off screen
         p.y <= small.minimap.top - GAP.y / 2,
     ).toBe(true);
     expect(
-      p.x <= small.car.left - MARGIN.side ||
-        p.x >= small.car.right + MARGIN.side ||
-        p.y <= small.car.top - GAP.y / 2 ||
-        p.y >= small.car.bottom + GAP.y / 2,
+      p.x <= small.subject.left - MARGIN.side ||
+        p.x >= small.subject.right + MARGIN.side ||
+        p.y <= small.subject.top - GAP.y / 2 ||
+        p.y >= small.subject.bottom + GAP.y / 2,
     ).toBe(true);
     for (const other of placed.slice(i + 1))
       expect(Math.abs(other.x - p.x) >= GAP.x || Math.abs(other.y - p.y) >= GAP.y).toBe(true);
@@ -111,14 +111,14 @@ test('a side marker beside the minimap moves up to clear the car without disappe
     width: 1200,
     height: 700,
     minimap: { left: 984, top: 168, bottom: 378, width: 196 },
-    car: { left: 453, top: 268, right: 923, bottom: 594 },
+    subject: { left: 453, top: 268, right: 923, bottom: 594 },
   };
   const heli = { x: 885, y: 112, angle: 0, edge: true };
   const cafe = { x: 1200 - MARGIN.side, y: 261, angle: 1.55, edge: true };
   const placed = spread([heli, cafe], small);
   expect(placed.length).toBe(2);
   expect(placed[1]!.x).toBeLessThanOrEqual(small.minimap.left - MARGIN.side);
-  expect(placed[1]!.y).toBeLessThanOrEqual(small.car.top - GAP.y / 2);
+  expect(placed[1]!.y).toBeLessThanOrEqual(small.subject.top - GAP.y / 2);
 });
 
 test('marker clearance follows the view and the model dimensions', () => {
@@ -126,11 +126,23 @@ test('marker clearance follows the view and the model dimensions', () => {
   const size = { width: 2, length: 4, height: 1.5 };
   const identity = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
   const square = { width: 1000, height: 1000, fov: Math.PI / 2 };
-  const rear = projectVehicle(at, size, square, identity, -1)!;
+  const rear = projectBounds(at, size, square, identity, -1)!;
   expect(rear.left).toBeCloseTo(437.5);
   expect(rear.right).toBeCloseTo(562.5);
   expect(rear.top).toBeCloseTo(406.25);
-  const side = projectVehicle({ ...at, yaw: Math.PI / 2 }, size, square, identity, -1)!;
+  const side = projectBounds({ ...at, yaw: Math.PI / 2 }, size, square, identity, -1)!;
   expect(side.right).toBeGreaterThan(rear.right);
-  expect(projectVehicle(at, size, square, identity, 1)).toBeUndefined();
+  expect(projectBounds(at, size, square, identity, 1)).toBeUndefined();
+});
+
+test('bottom markers share the space on either side of the walker', () => {
+  const subject = { left: 573, top: 410, right: 707, bottom: 706 };
+  const small = { ...screen, width: 1280, height: 720, subject };
+  const along = (x: number) => ({ x, y: 570, edge: true, angle: Math.PI });
+  const result = spread([along(658), along(641), along(632)], small);
+  expect(result).toHaveLength(3);
+  for (const { x, y } of result) {
+    expect(y).toBe(570);
+    expect(x <= subject.left - MARGIN.side || x >= subject.right + MARGIN.side).toBe(true);
+  }
 });
