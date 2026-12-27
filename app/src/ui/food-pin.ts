@@ -1,11 +1,13 @@
-// The sign of a food vending machine on the minimap and the city map.
+// The signs of the food vending machines and the garages on the minimap and the city map.
 export const FOOD_ICON = '🍔';
+export const GARAGE_ICON = '🔧';
 
 export function drawFoodPin(
   context: CanvasRenderingContext2D,
   x: number,
   y: number,
   radius: number,
+  icon = FOOD_ICON,
 ): void {
   context.beginPath();
   context.arc(x, y, radius, 0, Math.PI * 2);
@@ -18,6 +20,6 @@ export function drawFoodPin(
   context.textAlign = 'center';
   context.textBaseline = 'middle';
   context.fillStyle = '#000';
-  context.fillText(FOOD_ICON, x, y + 1);
+  context.fillText(icon, x, y + 1);
   context.textAlign = 'start';
 }

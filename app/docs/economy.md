@@ -14,6 +14,7 @@ hunger, bag, tests of the day) is one `localStorage` record, `bell.economy`.
 | Taxi         | 20 ₴ + 25 ₴ per km as the crow flies, and a tip of up to 40 % of that                                                                                                                     |
 | Courier      | 15 ₴ + 15 ₴ per km, and a tip of up to 120 % of that                                                                                                                                      |
 | Food         | `FOODS` in `economy.ts`; 8 slots in the bag (I)                                                                                                                                           |
+| Garage       | 1 ₴ per hundredth of the suspension, 100 ₴ at most; money that runs out repairs a part                                                                                                    |
 
 ## Vending machines
 
@@ -32,6 +33,18 @@ over 1.5 km without going round a single hole about 75 % of the tip is left at 2
 and 25 % at 60 km/h. A jump over the map, another car or a driver who walks away ends the order without
 pay. The stops (`src/drive/order-stops.ts`) follow from the streets and need nothing after a map rebuild.
 Clients and money are the player's own: friends in a room do not see them.
+
+## Suspension and garages
+
+Every pothole takes `HARDEST_WEAR · blow²` of the suspension of the driven car (`src/drive/suspension.ts`;
+the blow comes from `hole-ride.ts`), so speed costs more than distance: from new to nothing in about
+25 km of streets at 40 km/h, 10 km at 60 km/h and 6 km at 90 km/h. Below 60 % the car starts to wander,
+sway and knock; it never stops or slows down. Each car keeps its own health in `localStorage`,
+`bell.suspension`, under the same key as its radio.
+
+A car that stands in the yellow bay of a garage (`src/drive/garages.ts`) is repaired by 25 % a second
+and pays as the bar fills; driving off ends the work. The compass shows the nearest garage once the wear
+is felt. The bays lie on paved ground outside the carriageways: check them after a map rebuild.
 
 ## Test
 

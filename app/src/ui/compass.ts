@@ -14,6 +14,7 @@ const MAX_MARK_DISTANCE_M = 10_000;
 export type MarkKind =
   | 'order'
   | 'quest'
+  | 'garage'
   | 'police'
   | 'heli'
   | 'food'

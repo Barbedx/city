@@ -46,6 +46,7 @@ import { createBumpRide, type Bump } from './speed-bumps';
 import { createHoleRide, holeBlow } from './hole-ride';
 import { DEEPEST_HOLE_M, type RoadHoles } from './potholes';
 import { createRoughRide } from './rough-ride';
+import { weave } from './suspension';
 import { createStuckHud } from './stuck-hud';
 import { nearestRoadSpot } from './tow';
 import { onFlats } from './traction';
@@ -140,6 +141,8 @@ export interface DriveMode {
   setHandling(handling: Handling): void;
   /** Additional collision probes on the nose and tail of a long vehicle. */
   setLongBody(length: number, width?: number): void;
+  /** How worn the suspension is, 0…1: the car weaves and sways. */
+  setSlack(slack: number): void;
   /** Realistic figures of the boarded car; null = the arcade physics. */
   setReal(real: RealCar | null): void;
   /** Current pose for parking the car on exit. */
@@ -333,6 +336,10 @@ export function createDriveMode(
   let radius = CAR_RADIUS;
   let endOffset = 0;
   let endRadius = 0;
+  let slack = 0;
+  /** Road covered on worn springs, m, and how far they turn the nose now, rad. */
+  let rolled = 0;
+  let astray = 0;
 
   const hud = showHud && minimap ? createDriveHud(surface, hudOptions) : null;
   const hint = showHud ? document.createElement('div') : null;
@@ -385,6 +392,13 @@ export function createDriveMode(
     }
     stepVehicle(car, input, dt);
     Object.assign(input, { throttle, boost, handbrake }, nitro === undefined ? {} : { nitro });
+    if (slack > 0) {
+      const pace = travelSpeed(car);
+      rolled += pace * dt;
+      const next = weave(slack, rolled, pace);
+      car.yaw += next - astray;
+      astray = next;
+    }
     worldVelocity(car, velocity);
     const toX = x + velocity.x * dt;
     const toZ = z + velocity.z * dt;
@@ -500,6 +514,11 @@ export function createDriveMode(
     setLongBody(length, width = 0) {
       endRadius = width / 2;
       endOffset = Math.max(0, length / 2 - endRadius);
+    },
+    setSlack(next) {
+      slack = next;
+      if (!slack) astray = 0;
+      if (holeRide) holeRide.slack = next;
     },
     setReal(real) {
       if (real) input.real = real;
@@ -639,7 +658,7 @@ export function createDriveMode(
     motion() {
       motion.grounded = !hop?.airborne && !floating && fallMps === 0;
       motion.roadPitch = hop?.airborne ? 0 : bumps.ride.pitch + tilt.pitch;
-      motion.roadRoll = tilt.roll;
+      motion.roadRoll = tilt.roll + (holeRide?.sway ?? 0);
       motion.forward = car.speed;
       motion.throttle = input.throttle;
       motion.travel = travelSpeed(car);

@@ -1,7 +1,7 @@
 // Interactive Okhtyrka city & surrounding settlements fast-travel map + searchable menu.
 import { symbol } from './hud-symbol';
 import MACHINES from '../drive/vending-spots.json';
-import { drawFoodPin, FOOD_ICON } from './food-pin';
+import { drawFoodPin, FOOD_ICON, GARAGE_ICON } from './food-pin';
 import { drawQuestPins, type QuestMapPin } from './quest-pin';
 import { localToLatLon } from '../app/geo';
 import { inOkhtyrkaMap, paintCorridorRoads } from '../app/corridor-navigation';
@@ -115,6 +115,8 @@ function badgeForPlace(place: CityPlace): string {
       return '🚌';
     case 'sight':
       return '✨';
+    case 'garage':
+      return GARAGE_ICON;
     case 'hero':
       return '🏠';
     default:
@@ -663,12 +665,15 @@ export function createCityMapUi(options: CityMapOptions): CityMapUi {
     }
 
     const food = view.zoom >= FOOD_ZOOM;
-    legend.textContent = `${FOOD_ICON} Автомат з їжею${food ? '' : ' (наблизьте карту)'}`;
+    legend.textContent = `${FOOD_ICON} Автомат з їжею${food ? '' : ' (наблизьте карту)'} · ${GARAGE_ICON} СТО`;
     for (const machine of food ? MACHINES : []) {
       const { sx, sy } = worldToScreen(machine.x, machine.z);
       if (sx < -12 || sx > viewW + 12 || sy < -12 || sy > viewH + 12) continue;
       drawFoodPin(ctx, sx, sy, 9);
     }
+
+    for (const { place, sx, sy } of visiblePins)
+      if (place.kind === 'garage') drawFoodPin(ctx, sx, sy, 10, GARAGE_ICON);
 
     if (!options.corridor || view.zoom >= 1)
       drawQuestPins(ctx, options.questPins?.() ?? [], worldToScreen, viewW, viewH);

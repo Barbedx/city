@@ -8,7 +8,8 @@
   grid-template:
     'street street street' auto
     'health money bag' auto
-    'food money bag' auto/minmax(0, 1fr) auto auto;
+    'food money bag' auto
+    'suspension money bag' auto/minmax(0, 1fr) auto auto;
   align-items: center;
   column-gap: 10px;
   padding: 10px 11px 9px 13px;
@@ -73,6 +74,9 @@
 }
 .bell-health {
   grid-area: health;
+}
+.bell-suspension {
+  grid-area: suspension;
 }
 .bell-economy__food {
   grid-area: food;

@@ -55,6 +55,7 @@ import { roadBoardingTarget } from './road-boarding-target';
 import { createSchoolTest } from './school-test';
 import { createVending } from './vending';
 import { createGliderPlay } from './glider-play';
+import { createSuspension } from './suspension';
 import { createVitals } from './vitals';
 
 /** Smoke puffs alive at once: every one covers a good part of a small screen. */
@@ -191,6 +192,7 @@ export interface Driving {
 export interface DrivingOptions {
   /** The key of the car the player sat down in; null after getting out. */
   onCar(key: string | null): void;
+  storage: Storage | null;
 }
 
 export function createDriving(s: Session, options: DrivingOptions): Driving {
@@ -198,6 +200,8 @@ export function createDriving(s: Session, options: DrivingOptions): Driving {
   const aftermath = createAftermath();
   const vitals = createVitals(s);
   s.vitals = vitals;
+  const suspension = createSuspension(s, options.storage);
+  s.suspension = suspension;
   /** A car keeps its body through parking and driving off again, and its key with it. */
   const carKeys = new WeakMap<Mesh, string>();
   let ownParked: FleetCar | null = null;
@@ -271,8 +275,14 @@ export function createDriving(s: Session, options: DrivingOptions): Driving {
         tables: raisedCrossings(s),
         holes: roadHoles(s),
         cameraPath: cityCameraPath(s),
-        onBump: speed => playBump(s.audio, speed),
-        onHole: blow => s.orders?.shake('hole', blow),
+        onBump(speed) {
+          playBump(s.audio, speed);
+          suspension.knock(speed);
+        },
+        onHole(blow) {
+          suspension.wear(blow);
+          s.orders?.shake('hole', blow);
+        },
         onCrash: mps => s.orders?.shake('crash', mps),
         onStuck(what, x, z) {
           if (what !== 'tow') return s.stats?.stuck(x, z, what);
@@ -639,6 +649,7 @@ export function createDriving(s: Session, options: DrivingOptions): Driving {
     heliBoarding.frame();
     gliderPlay.frame(dt);
     vitals.update(dt);
+    suspension.update(dt);
     sinking.effects(dt);
     parkCybertruck();
     boating.frame();

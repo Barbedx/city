@@ -1,6 +1,7 @@
 // Okhtyrka landmarks, surrounding villages, map projection and collision-safe teleport landing.
 import type { HeroEntry } from '../render/hero-lod';
 import type { CityCollision } from './city-collision';
+import { GARAGE_NAME, GARAGES } from './garages';
 import { HELIPAD } from './helicopter-site';
 
 export type CityPlaceCategory = 'landmark' | 'settlement';
@@ -21,6 +22,7 @@ export type CityPlaceKind =
   | 'bus'
   | 'sight'
   | 'hero'
+  | 'garage'
   | 'village';
 
 export type CityPlaceFilter = 'all' | CityPlaceCategory;
@@ -328,6 +330,24 @@ export function extractCityPlaces(worldJson: unknown, heroes?: readonly HeroEntr
     order: 1,
   });
   usedIds.add('okhtyrka-helicopter');
+  GARAGES.forEach(({ x, z, yaw, street }, i) => {
+    const id = `okhtyrka-garage-${i}`;
+    landmarksWithOrder.push({
+      place: {
+        id,
+        name: GARAGE_NAME,
+        subtitle: `Ремонт підвіски · ${street}`,
+        category: 'landmark',
+        kind: 'garage',
+        x,
+        z,
+        yaw,
+        distanceM: Math.hypot(x - spawnX, z - spawnZ),
+      },
+      order: 7,
+    });
+    usedIds.add(id);
+  });
 
   for (const hero of heroes ?? []) {
     const meta = HERO_META[hero.id];
