@@ -76,12 +76,19 @@ describe('wipers on the nearest car level', () => {
       expect(occupied.levels[1]!.cabin).toBeUndefined();
       expect(occupied.row).toEqual(after.row);
       const packed = new DataView(occupied.vertices.buffer);
-      let moving = 0;
-      for (let i = 0; i < occupied.vertices.length; i += CAR_VERTEX_BYTES) {
-        if (packed.getUint16(i + 6, true) & DRIVER_SEAT) moving++;
+      // Vertices shared between adjacent faces must retain the seat mask
+      // at every referenced corner, including boundaries with static trim.
+      let moving = 0,
+        mistakes = 0;
+      for (let i = 0; i < occupied.indices.length; i++) {
+        const at = occupied.indices[i]! * CAR_VERTEX_BYTES;
+        const tagged = !!(packed.getUint16(at + 6, true) & DRIVER_SEAT);
+        const onSeat = i < cabin.indices.length && cabin.indices[i]! < cabin.seatVertices;
+        if (tagged) moving++;
+        if (tagged !== onSeat) mistakes++;
       }
       expect(moving).toBeGreaterThan(0);
-      expect(moving).toBe(cabin.seatVertices);
+      expect(mistakes).toBe(0);
       const extra = wipers.indices.length;
       expect(full!.solid).toBe(before.levels[0]!.solid + extra);
       expect(full!.count).toBe(before.levels[0]!.count + extra);

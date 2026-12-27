@@ -42,14 +42,14 @@ const pack = (...levels: ReturnType<typeof model>[]) =>
   packCar(levels, { id: 'm', size, wheelRadius: () => 0.3 });
 
 describe('packing a car', () => {
-  test('puts the levels one behind the other', () => {
+  test('keeps levels consecutive in the index buffer while sharing exact vertices', () => {
     const { levels, vertices, indices } = pack(model(['body', 'glass', 'trim']), model(['body']));
     expect(levels).toEqual([
       { first: 0, count: 9, solid: 6, interior: false },
       { first: 9, count: 3, solid: 3, interior: false },
     ]);
-    expect(vertices.byteLength).toBe(12 * CAR_VERTEX_BYTES);
-    expect([...indices.slice(9)]).toEqual([9, 10, 11]);
+    expect(vertices.byteLength).toBe(9 * CAR_VERTEX_BYTES);
+    expect([...indices.slice(9)]).toEqual([0, 1, 2]);
   });
 
   test('draws the windows of a model with an inside last', () => {

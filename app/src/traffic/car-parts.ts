@@ -31,15 +31,19 @@ export const partClassByte = (part: PartClass): number =>
   PART_CLASS[part] * PART_CLASS_STEP + PART_CLASS_STEP / 2;
 
 /** The glass indices come last so they can be drawn after the cabin. */
-export function splitCarGlass(indices: ArrayLike<number>, colours: ArrayLike<number>) {
-  const sorted = new Uint32Array(indices.length);
+export function splitCarGlass(
+  indices: ArrayLike<number>,
+  colours: ArrayLike<number>,
+  sorted: Uint32Array = new Uint32Array(indices.length),
+  base = 0,
+) {
   let at = 0;
   let solid = 0;
   for (const glass of [false, true]) {
     for (let i = 0; i < indices.length; i += 3) {
       const part = Math.floor(colours[indices[i]! * 4 + 3]! / PART_CLASS_STEP);
       if ((part === PART_CLASS.glass) !== glass) continue;
-      for (let k = 0; k < 3; k++) sorted[at++] = indices[i + k]!;
+      for (let k = 0; k < 3; k++) sorted[at++] = indices[i + k]! + base;
     }
     if (!glass) solid = at;
   }

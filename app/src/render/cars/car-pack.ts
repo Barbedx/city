@@ -1,5 +1,6 @@
 // Turns the levels of a car model into the bytes the GPU reads and measures what the shaders must
 // know about it: wheels, windows, lamps. Pure, runs in the worker.
+import { shareCarVertices } from './car-vertices';
 import { PART_CLASS, splitCarGlass, WHEEL_KIND } from '../../traffic/car-parts';
 import type { CarGeometryData } from '../../traffic/car-wheels';
 import {
@@ -75,11 +76,14 @@ function grow(box: Box, positions: ArrayLike<number>, at: number, mirror = false
 }
 
 /** Octahedral normal, −1…1. */
-function octahedral(x: number, y: number, z: number): [number, number] {
+function writeNormal(shorts: Int16Array, at: number, x: number, y: number, z: number) {
   const sum = Math.abs(x) + Math.abs(y) + Math.abs(z) || 1;
-  const [a, b] = [x / sum, z / sum];
-  if (y >= 0) return [a, b];
-  return [(1 - Math.abs(b)) * (a < 0 ? -1 : 1), (1 - Math.abs(a)) * (b < 0 ? -1 : 1)];
+  const a = x / sum,
+    b = z / sum;
+  const px = y >= 0 ? a : (1 - Math.abs(b)) * (a < 0 ? -1 : 1);
+  const pz = y >= 0 ? b : (1 - Math.abs(a)) * (b < 0 ? -1 : 1);
+  shorts[at] = Math.round(px * 32767);
+  shorts[at + 1] = Math.round(pz * 32767);
 }
 
 function wheelCode(wheels: ArrayLike<number> | null, vertex: number): number {
@@ -196,7 +200,9 @@ export function packCar(levels: readonly CarGeometryData[], options: PackOptions
     for (let v = 0; v < count; v++) {
       const part = classOfByte(colours[v * 4 + 3]!);
       if (part === PART_CLASS.interior) interior = true;
-      const [x, y, z] = [positions[v * 3]!, positions[v * 3 + 1]!, positions[v * 3 + 2]!];
+      const x = positions[v * 3]!,
+        y = positions[v * 3 + 1]!,
+        z = positions[v * 3 + 2]!;
       const at = ((base + v) * CAR_VERTEX_BYTES) / 2;
       shorts[at] = Math.round(x * PLACE_STEPS);
       shorts[at + 1] = Math.round(y * PLACE_STEPS);
@@ -205,9 +211,7 @@ export function packCar(levels: readonly CarGeometryData[], options: PackOptions
       const plain = uvs && uvs[v * 2]! <= -1 && uvs[v * 2 + 1]! <= -1;
       const seat = level === options.cabin && v < options.cabin.seatVertices ? DRIVER_SEAT : 0;
       shorts[at + 3] = seat | part | (wheel << WHEEL_SHIFT) | (plain ? PLAIN_TINT : 0);
-      const normal = octahedral(normals[v * 3]!, normals[v * 3 + 1]!, normals[v * 3 + 2]!);
-      shorts[at + 4] = Math.round(normal[0] * 32767);
-      shorts[at + 5] = Math.round(normal[1] * 32767);
+      writeNormal(shorts, at + 4, normals[v * 3]!, normals[v * 3 + 1]!, normals[v * 3 + 2]!);
       let u = uvs ? uvs[v * 2]! : 0;
       let w = uvs ? uvs[v * 2 + 1]! : 0;
       if (plain) {
@@ -224,14 +228,22 @@ export function packCar(levels: readonly CarGeometryData[], options: PackOptions
       words[at + 6] = Math.round(Math.min(1, Math.max(0, u)) * 65535);
       words[at + 7] = Math.round(Math.min(1, Math.max(0, w)) * 65535);
       const bytes = at * 2 + 16;
-      const rgb = [colours[v * 4]!, colours[v * 4 + 1]!, colours[v * 4 + 2]!];
+      const red = colours[v * 4]!,
+        green = colours[v * 4 + 1]!,
+        blue = colours[v * 4 + 2]!;
       const gain = part === PART_CLASS.glass ? 1 / GLASS_TINT : OPEN_GAIN;
-      const shade = wheel === WHEEL_CODE.none ? (Math.max(...rgb) / 255) * gain : 1;
-      vertices.set(rgb, bytes);
+      const shade = wheel === WHEEL_CODE.none ? (Math.max(red, green, blue) / 255) * gain : 1;
+      vertices[bytes] = red;
+      vertices[bytes + 1] = green;
+      vertices[bytes + 2] = blue;
       vertices[bytes + 3] = Math.round(Math.min(1, shade) * 255);
     }
-    const { sorted, solid } = splitCarGlass(level.indices, colours);
-    for (let i = 0; i < sorted.length; i++) indices[first + i] = sorted[i]! + base;
+    const { sorted, solid } = splitCarGlass(
+      level.indices,
+      colours,
+      indices.subarray(first, first + level.indices.length),
+      base,
+    );
     if (level !== options.wipers && level !== options.cabin) {
       const prefix = level === levels[0] ? first : 0;
       out.push({
@@ -246,5 +258,11 @@ export function packCar(levels: readonly CarGeometryData[], options: PackOptions
     first += sorted.length;
   }
   const row = modelRow(measures, options.size, levels[0]!.wheels, options.wheelRadius);
-  return { id: options.id, levels: out, vertices, indices, row };
+  return {
+    id: options.id,
+    levels: out,
+    vertices: shareCarVertices(vertices, indices),
+    indices,
+    row,
+  };
 }
