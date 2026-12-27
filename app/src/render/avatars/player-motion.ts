@@ -1,5 +1,6 @@
 // How the own body moves: walks, runs and jumps by what the player does, plays the moves it is told
 // to, and does not stand like a post while waiting. No Babylon imports.
+import { followShare } from '../../game/motion';
 import { advanceGait, changeAct, strideM, type CrowdPose, type CrowdRig } from './crowd-pose';
 import { swimClip } from '../../drive/swim';
 import { hasClip, type ClipName } from './people-clips';
@@ -111,11 +112,11 @@ export function createPlayerMotion(): PlayerMotion {
       pose.timeS += dt;
       pose.pastS += dt;
       pose.pastWeight = Math.max(0, pose.pastWeight - dt * GAIT_PER_S);
-      speed += (metres / dt - speed) * Math.min(1, dt * SPEED_PER_S);
+      speed += (metres / dt - speed) * followShare(SPEED_PER_S, dt);
       const still = speed < STILL_MPS && !airborne;
       const run = smooth(RUN_FROM, RUN_FULL, speed);
       const walk = smooth(0.1, 0.9, speed) * (1 - run);
-      const share = Math.min(1, dt * GAIT_PER_S);
+      const share = followShare(GAIT_PER_S, dt);
       pose.run += (run - pose.run) * share;
       pose.walk += (walk - pose.walk) * share;
       const natural = strideM(rig, 'run', pose.scale) / rig.clips.clips.run.durationS;

@@ -28,6 +28,7 @@ export interface PlayerInputOptions {
   getCameraMode?: () => PlayerCameraMode;
   /** Live driving state of the local player; a driver keeps signed throttle and steering. */
   getVehicle?: () => boolean;
+  carOrbit?: () => { look(dx: number, dy: number): void } | undefined;
   getPlayerYaw?: () => number;
   onTouchStick?: (state: TouchStickState | null) => void;
 }
@@ -155,7 +156,14 @@ export function createPlayerInput(
     keys.delete(e.code);
   };
   const mouse = (e: MouseEvent): void => {
-    if (!blocked && document.pointerLockElement === canvas) {
+    if (blocked) return;
+    const locked = document.pointerLockElement === canvas;
+    const orbit = options.carOrbit?.();
+    if (orbit && locked) {
+      orbit.look(...scaleMouse(e.movementX, e.movementY));
+      return;
+    }
+    if (locked) {
       const [dx, dy] = scaleMouse(e.movementX, e.movementY);
       yaw -= dx * MOUSE_RAD_PER_PX;
       pitch = clampPitch(pitch - dy * MOUSE_RAD_PER_PX);
@@ -173,7 +181,20 @@ export function createPlayerInput(
   };
   const pointerDown = (e: PointerEvent): void => {
     lastPointerType = e.pointerType;
-    if (blocked || !touchEnabled || e.pointerType !== 'touch') return;
+    if (blocked) return;
+    if (
+      e.pointerType === 'mouse' &&
+      e.button === 0 &&
+      document.pointerLockElement !== canvas &&
+      rightPointer === null &&
+      options.carOrbit?.()
+    ) {
+      rightPointer = e.pointerId;
+      capturePointer(e.pointerId);
+      previous = { x: e.clientX, y: e.clientY };
+      return;
+    }
+    if (!touchEnabled || e.pointerType !== 'touch') return;
     const rect = canvas.getBoundingClientRect();
     const x = e.clientX - rect.left;
     const y = e.clientY - rect.top;
@@ -209,6 +230,13 @@ export function createPlayerInput(
     if (e.pointerId === rightPointer && previous) {
       const dx = e.clientX - previous.x;
       const dy = e.clientY - previous.y;
+      const orbit = options.carOrbit?.();
+      if (orbit) {
+        orbit.look(dx, dy);
+        previous = { x: e.clientX, y: e.clientY };
+        return;
+      }
+      if (e.pointerType !== 'touch') return;
       yaw -= dx * TOUCH_LOOK_RAD_PER_PX;
       pitch = clampPitch(pitch - dy * TOUCH_LOOK_RAD_PER_PX);
       // The fly camera rotates from the same swipe, so the raw effort is handed over as well.
@@ -283,6 +311,7 @@ export function createPlayerInput(
   canvas.addEventListener('lostpointercapture', lostPointerCapture);
   const click = (e: MouseEvent): void => {
     canvas.focus();
+    if (options.carOrbit?.()) return;
     // A touch tap that lands on the canvas after an overlay dismissed itself (the fly hint)
     // must not lock the pointer either: the click itself carries its pointer type.
     if (lastPointerType !== 'touch' && (e as PointerEvent).pointerType !== 'touch')

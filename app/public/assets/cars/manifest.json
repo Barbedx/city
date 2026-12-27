@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "license": "CC BY 4.0; see CARS-CREDITS.txt",
+  "license": "CC BY 4.0 and CC BY-NC 4.0; see CARS-CREDITS.txt",
   "plates": {
     "scheme": "the name of the game, not a registration",
     "values": [
@@ -202,12 +202,12 @@
       "file": "jetta.glb",
       "kind": "sedan",
       "role": "hero",
-      "length": 4.664,
+      "length": 4.667,
       "width": 2.04,
       "height": 1.48,
       "triangles": 9720,
-      "bytes": 146256,
-      "sha256": "650c1b7525536f4234f5f7f2ed2a3cc49953cdecb63f93db4a3993822e396786",
+      "bytes": 146240,
+      "sha256": "b35830fd5f1319144b82e8f3147328642196912243adaae02659c3d68af7275a",
       "credits": "Original model of the game, made in code by app/tools/cars/modern",
       "levels": [9720, 4500, 1499],
       "paint": [0.933, 0.941, 0.953],

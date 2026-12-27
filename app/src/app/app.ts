@@ -181,6 +181,7 @@ export async function startApp(canvas: HTMLCanvasElement): Promise<void> {
     lighting: s.lighting,
     enabled: params.zp,
     pages: params.pages,
+    pageFeatures: s.pace?.features,
     quality: initialQuality,
     time: params.time,
     lamps: !params.pages,

@@ -8,6 +8,8 @@ import { HERO_SPECS } from '../../drive/hero/hero-spec';
 import { WHEEL_KIND } from '../../traffic/car-parts';
 import { withWheels, type CarGeometryData, type WheelSpec } from '../../traffic/car-wheels';
 import { decodeMeshoptGlb } from '../tile-decode';
+import { refinePanels } from './car-curves';
+import { fitBody } from './car-fittings';
 import { readCarFile } from './car-file';
 import { packCar, type CarSize, type PackedCar } from './car-pack';
 import { drawPlates } from './car-plates';
@@ -25,6 +27,7 @@ export interface CarsRequest {
   orders: CarOrder[];
   /** Levels finer than this stay in the file: phones never draw them. */
   finest: number;
+  highDetail: boolean;
   /** Longest side of a picture, pixels. */
   pictureSide: number;
 }
@@ -126,7 +129,7 @@ async function picture(
 
 async function make(
   { id, size, url, hero, wheels }: CarOrder,
-  { finest, pictureSide }: CarsRequest,
+  { finest, highDetail, pictureSide }: CarsRequest,
 ): Promise<{ packed: PackedCar; picture: ImageBitmap | null }> {
   if (hero) {
     const levels = (await heroLevels(hero)).slice(finest).map(compact);
@@ -139,11 +142,14 @@ async function make(
   const file = readCarFile(await decodeMeshoptGlb(await response.arrayBuffer(), MeshoptDecoder));
   const { levels: bodies, wheels: own } = file;
   if (!bodies.length) throw new Error('no body');
-  const levels = bodies
-    .map((body, level) =>
-      wheels ? withWheels(body, wheels, level, own[Math.min(level, own.length - 1)]) : body,
-    )
-    .slice(Math.min(finest, bodies.length - 1));
+  const first = Math.min(finest, bodies.length - 1);
+  const levels = bodies.slice(first).map((body, index) => {
+    const level = index + first;
+    const detailed = highDetail && level === 0;
+    const shell = fitBody(detailed ? refinePanels(body) : body, id, size.height, level, finest);
+    const wheel = own[Math.min(level, own.length - 1)];
+    return wheels ? withWheels(shell, wheels, level, wheel, id, detailed) : shell;
+  });
   const radiusOf = (kind: number): number =>
     (kind === WHEEL_KIND.front ? wheels?.front : wheels?.rear)?.radius ?? 0.3;
   return {

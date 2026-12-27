@@ -16,6 +16,7 @@ import { enablePoltavaExit, POLTAVA_EXIT_SEAM_Z, SURVEY_FLIGHT_RADIUS_TILES } fr
 import type { Session } from './session';
 import { createStuntMode } from './stunt-mode';
 import { createWeatherDirector } from '../weather/director';
+import { createStreetSound } from './street-sound';
 import { createNatureSound } from '../nature/sound';
 import { handOver } from './sites';
 import { flightAltitude } from './travel';
@@ -46,6 +47,7 @@ export function createFrame(s: Session, driving: Driving, panels: Panels): Frame
   const stunts = createStuntMode(s);
   const weather = createWeatherDirector(s);
   const nature = createNatureSound(s);
+  const streetSound = createStreetSound(s);
   const ticks = createTickLoop(() => {
     const sample = s.input.sampleInput(++s.sequence);
     lastSample = sample;
@@ -153,12 +155,16 @@ export function createFrame(s: Session, driving: Driving, panels: Panels): Frame
     s.pedestrians.update(dt, camera.position.x, camera.position.z, facing, moving, stoppedCar);
   };
 
-  const speedKmh = (): number | null => {
-    if (s.gliding) return s.gliding.kmh;
-    if (s.heliActive && s.helicopter) return Math.abs(s.helicopter.pose().speed) * MPS_TO_KMH;
-    if (s.driveActive && s.drive)
-      return s.impacts.kind() ? 0 : s.drive.motion().travel * MPS_TO_KMH;
-    return s.walk ? null : s.free.getSpeed() * MPS_TO_KMH;
+  const updateSpeed = (): void => {
+    if (s.gliding) return s.hud.setSpeed(s.gliding.kmh);
+    if (s.heliActive && s.helicopter)
+      return s.hud.setSpeed(Math.abs(s.helicopter.pose().speed) * MPS_TO_KMH);
+    if (s.driveActive && s.drive) {
+      if (s.impacts.kind()) return s.hud.setSpeed(0, 0);
+      const motion = s.drive.motion();
+      return s.hud.setSpeed(motion.travel * MPS_TO_KMH, motion.forward);
+    }
+    s.hud.setSpeed(s.walk ? null : s.free.getSpeed() * MPS_TO_KMH);
   };
 
   /** The game stands still: only the replay moves and the town streams round it. */
@@ -218,12 +224,13 @@ export function createFrame(s: Session, driving: Driving, panels: Panels): Frame
     updatePedestrians(dt, updateImpacts(s, dt, walkerFrom));
     s.rescue?.update(dt);
     driving.update(dt);
-    s.hud.setSpeed(speedKmh());
+    updateSpeed();
     const slowFlight = !s.walk && !s.driveActive && !s.heliActive && !s.gliding && s.free.isSlow();
     s.hud.setSpeedMode(slowFlight ? 'повільно · C' : null);
     s.hud.setAltitude(s.gliding ? s.gliding.metres : flightAltitude(s));
     weather.update(dt);
     nature.update(dt);
+    streetSound(dt);
     panels.update();
     s.economy?.update(dt);
     s.friends?.frame(dt);

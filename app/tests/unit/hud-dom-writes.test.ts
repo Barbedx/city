@@ -63,3 +63,19 @@ test('the speedometer writes only what changed', () => {
   expect(during(() => speed.setSpeed(400))).toContain('text.textContent=400');
   expect(during(() => speed.setSpeed(400))).toEqual([]);
 });
+
+test('changing direction at the same speed updates the gauge once and clears on flight', () => {
+  const speed = createSpeedometer();
+  speed.setSpeed(5, 1.4);
+  writes = [];
+  speed.setSpeed(5, -1.4);
+  expect(writes).toEqual([
+    'text.textContent=R',
+    'div@aria-label=Швидкість 5 кілометрів за годину, задній хід',
+  ]);
+  writes = [];
+  speed.setSpeed(5, -1.4);
+  expect(writes).toEqual([]);
+  speed.setSpeed(5);
+  expect(writes).toContain('text.textContent=');
+});

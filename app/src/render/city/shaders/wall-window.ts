@@ -1,6 +1,6 @@
 // The eyes of the town: one window for everybody. An opening is a hole in a wall with a depth, a
 // frame at the bottom of it, panes that mirror the sky, and a room behind them. All of it is
-// arithmetic: no texture is read here.
+// arithmetic. Nearby glazing also sees the same street as car paint.
 
 export const WALL_WINDOW = `
 /** Rooms: what stands behind the glass. */
@@ -231,6 +231,19 @@ vec3 paneLight(Pane p, Wall w, vec3 v, Site site) {
   float roofs = 0.05 + 0.16 * noise(R.xz * 7.0 + w.at.x * 0.02);
   vec3 street = uBounce.rgb * 0.75;
   vec3 mirrored = mix(street, skyMirror(R, 0.0), smoothstep(roofs - 0.03, roofs + 0.05, R.y));
+#if !defined(CUT) && !defined(LEAN)
+  // Windows face the opposite side of the street, farther than the first
+  // reflections on bodywork. Let them fade into the horizon with distance.
+  if (uStreetAt.w>0.5 && w.distance<32.0) {
+    vec3 P = v + uEye.xyz;
+    float near = 1.0 - smoothstep(12.0,32.0,max(w.distance,length(P-uStreetAt.xyz)));
+    if (near>0.0) mirrored=mix(mirrored,streetMirror(R*2.0,P,mirrored,0.085),near);
+  }
+  // The glass sits behind the rebate. Old panes pick up a green cast along their edges.
+  float seal = (1.0-smoothstep(0.0,0.035+w.px.x,p.edge)) * (1.0-smoothstep(0.04,0.14,w.px.x));
+  light *= (1.0-0.45*seal) * mix(vec3(1.0),vec3(0.78,0.93,0.9),p.tilt);
+  mirrored *= vec3(0.91,0.96,1.0) * (1.0-0.3*seal);
+#endif
   float glint = pow(max(dot(R, uSun.xyz), 0.0), 900.0) * 6.0;
   mirrored += uSunLight.rgb * glint * (1.0 - smoothstep(-0.2, 2.0, site.shadowTop - site.height));
   light = light * (1.0 - share) * 0.9 + mirrored * share;

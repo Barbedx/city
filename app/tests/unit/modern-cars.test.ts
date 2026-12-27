@@ -6,6 +6,7 @@ import { isOffroadModel } from '../../src/drive/traction';
 import { doorOf } from '../../src/traffic/car-doors';
 import {
   assignTrafficModels,
+  movingFleet,
   carModelForFleet,
   carModelForParked,
   carModelForRoomStart,
@@ -47,6 +48,23 @@ describe('modern cars', () => {
       for (const kind of ['sedan', 'hatchback', 'van'] as const)
         expect(carModelForFleet(specs, kind, i)!.id).not.toBe('jetta');
     }
+  });
+
+  test('ordinary patrols scale with traffic density without replacing buses', () => {
+    const kinds = Array.from({ length: 60 }, (_, i) => (i < 16 ? 'primary' : 'residential'));
+    const cars = movingFleet(kinds, specs);
+    const patrols = (count: number) =>
+      cars.slice(0, count).filter(id => spec(id).role === 'police');
+    expect(patrols(16)).toEqual(['police-duster']);
+    expect(patrols(36)).toEqual(['police-duster', 'police-corolla']);
+    expect(patrols(60)).toHaveLength(3);
+    expect(cars.filter(id => spec(id).role === 'bus')).toHaveLength(2);
+    expect(
+      movingFleet(
+        kinds,
+        specs.filter(s => s.role !== 'police'),
+      ),
+    ).toEqual(assignTrafficModels(kinds, specs));
   });
 
   test('room starters vary across rooms and give each seat a different ordinary car', () => {

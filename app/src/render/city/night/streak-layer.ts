@@ -90,11 +90,17 @@ export function createStreakLayer(scene: Scene, context: CityContext): StreakLay
     gl.colorMask(true, true, true, true);
     gl.bindVertexArray(null);
   };
-  const observer = scene.onAfterDrawPhaseObservable.add(() => {
-    if (!shown || !program.ready()) return;
-    raw(draw);
-    scene.resetCachedMaterial();
-  });
+  // The post-process may already be listening. Draw into the scene before
+  // its after-draw callback resolves the target and restores the canvas.
+  const observer = scene.onAfterDrawPhaseObservable.add(
+    () => {
+      if (!shown || !program.ready()) return;
+      raw(draw);
+      scene.resetCachedMaterial();
+    },
+    -1,
+    true,
+  );
 
   return {
     ready: program.ready,

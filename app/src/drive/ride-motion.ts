@@ -1,5 +1,6 @@
 // How the bicycle and the scooter go: pedalling or motor, coasting, brakes, steering, what the
 // ground and the rain take, and what throws the rider off. Pure.
+import { followShare } from '../game/motion';
 import type { RideKind } from './ride-spots';
 import type { SurfaceKind } from './surface-kind';
 
@@ -28,6 +29,7 @@ export const RIDE_SPECS: Readonly<Record<RideKind, Spec>> = {
   },
 }; // prettier-ignore
 
+const STEER_PER_S = 8;
 /** Walking the vehicle backwards, m/s. */
 const BACK_MPS = 1;
 const MAX_STEER_RAD = 0.6;
@@ -76,13 +78,17 @@ export function stepRide(
   const soft = surface !== 'asphalt';
   const factor = spec.ground[surface] * (soft ? 1 - WET_SOFT_LOSS * wet : 1);
   const top = (input.sprint ? spec.sprint : spec.top) * factor;
-  const braking = input.throttle < 0 && state.speed > 0.2;
+  const initialSpeed = state.speed;
+  const braking = input.throttle < 0 && initialSpeed > 0;
   if (braking) {
-    state.speed = Math.max(0, state.speed - spec.brake * (1 - WET_BRAKE_LOSS * wet) * dt);
+    state.speed = Math.max(
+      0,
+      state.speed - spec.brake * (1 - WET_BRAKE_LOSS * wet) * -input.throttle * dt,
+    );
   } else if (input.throttle > 0 && state.speed <= top) {
-    state.speed = Math.min(top, Math.max(0, state.speed) + spec.accel * input.throttle * dt);
+    state.speed = Math.min(top, state.speed + spec.accel * input.throttle * dt);
   } else if (input.throttle < 0) {
-    state.speed = -BACK_MPS;
+    state.speed = Math.max(-BACK_MPS, state.speed + spec.accel * input.throttle * dt);
   } else {
     // Rolling to a stand; soft ground holds the wheels, and holds them more above its top speed.
     const drag = spec.coast + (1 - factor) * 2 + (state.speed > top ? 2 : 0);
@@ -91,10 +97,14 @@ export function stepRide(
   const grip = GRIP_MPS2 * (1 - WET_GRIP_LOSS * wet);
   const limit = Math.atan((grip * spec.wheelbase) / Math.max(1, state.speed * state.speed));
   const want = input.steer * Math.min(MAX_STEER_RAD, limit);
-  state.steer += (want - state.steer) * Math.min(1, dt * 8);
-  state.yaw -= (Math.tan(state.steer) * state.speed * dt) / spec.wheelbase;
-  state.x -= Math.sin(state.yaw) * state.speed * dt;
-  state.z -= Math.cos(state.yaw) * state.speed * dt;
+  const barChange = (want - state.steer) * followShare(STEER_PER_S, dt);
+  const distance = (initialSpeed + state.speed) * 0.5 * dt;
+  const turn = (Math.tan(state.steer + barChange * 0.5) * distance) / spec.wheelbase;
+  const heading = state.yaw - turn * 0.5;
+  state.steer += barChange;
+  state.yaw -= turn;
+  state.x -= Math.sin(heading) * distance;
+  state.z -= Math.cos(heading) * distance;
   return braking && wet > WET_ENOUGH && Math.abs(input.steer) > 0.5 && state.speed > SKID_MPS;
 }
 

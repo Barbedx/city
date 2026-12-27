@@ -1,9 +1,11 @@
 // Loads the town as pages behind the loading screen and starts the chosen mode. Everything that
 // can run side by side does: downloads, shader links, the packing of the first tiles.
+import { cityStart } from '../drive/city-places';
 import { setIceWater } from '../season/ice';
 import { createNearProbe } from '../drive/drive';
 import { createWaterField } from '../drive/water-field';
 import { isCityGraded, setCityGradeAllowed } from '../render/classic-look';
+import { pagePostBytes } from '../render/zp-postprocess';
 import { installBabylonLight } from '../render/light/babylon-light';
 import { SHOW_MODES } from '../render/city/city-pass';
 import { markStart, recentEvents, startSteps } from '../render/city/city-log';
@@ -118,7 +120,7 @@ export async function loadPages(
   s.worldSource = source;
   s.cityRoot = source.cityRoot;
   markStart('source');
-  const spawn = s.resume ?? params.at ?? source.json.spawn;
+  const spawn = s.resume ?? params.at ?? cityStart(source.json.spawn, params.startInCar);
   const start = { ...STILL, x: spawn.x, z: spawn.z };
   const chunks = source.chunks ?? [];
   const tiles = createPageTiles(chunks, () => s.restart.classic('фоновий потік міста двічі впав'));
@@ -132,6 +134,11 @@ export async function loadPages(
 
   const renderer = await rendererComing.catch(goClassic);
   light.join(renderer);
+  renderer.context.memory.add('maps', 'контактні тіні й колір', () =>
+    s.zp.state().postProcess
+      ? pagePostBytes(s.engine.getRenderWidth(true), s.engine.getRenderHeight(true))
+      : 0,
+  );
   const city = (s.city = createPageCity(s, world, tiles, renderer));
   s.onDispose(() => city.dispose());
   Object.assign(globalThis, {

@@ -5,7 +5,7 @@ export interface Screen {
   height: number;
   /** Vertical field of view, rad. */
   fov: number;
-  minimap?: { left: number; top: number; bottom: number };
+  minimap?: Pick<DOMRect, 'left' | 'top' | 'bottom' | 'width'> | null;
 }
 
 /** A target in the camera's own axes, m: right of the view, above it, ahead of the lens. */
@@ -84,10 +84,10 @@ export function spread<T extends Placed>(markers: readonly T[], screen: Screen):
     const keepOnScreen = (left: number) => {
       const map = screen.minimap;
       const right =
-        marker.halfWidth && map && y > map.top - GAP.y / 2 && y < map.bottom + GAP.y / 2
-          ? map.left - 8
-          : screen.width - 4;
-      return Math.max(halfWidth + 4, Math.min(right - halfWidth, left));
+        map && map.width > 0 && y > map.top - GAP.y / 2 && y < map.bottom + GAP.y / 2
+          ? map.left - Math.max(MARGIN.side, halfWidth + 8)
+          : screen.width - halfWidth - 4;
+      return Math.max(halfWidth + 4, Math.min(right, left));
     };
     x = keepOnScreen(x);
     for (let step = 1; step <= markers.length * 2; step++) {

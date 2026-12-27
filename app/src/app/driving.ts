@@ -15,8 +15,10 @@ import { parkedKey } from '../friends/car-key';
 import { CYBERTRUCK_SIZE } from '../drive/hero/cybertruck-geometry';
 import { handlingOf, isElectric } from '../drive/handling';
 import { realCarOf, type RealCar } from '../drive/realistic';
+import { createMotorSound, playBump } from '../audio/street';
 import { playEvHum } from '../audio/ev-hum';
 import { CYBERTRUCK_MODEL, floats } from '../drive/water-rules';
+import { raisedCrossings } from './road-rules';
 import { createBoating } from './boating';
 import { createCybertruck } from './cybertruck';
 import { createCybertruckHint } from './cybertruck-hint';
@@ -59,6 +61,8 @@ export function syncDrivenVisual(s: Session): void {
   const pose = s.drive.pose();
   const motion = s.drive.motion();
   s.fleet.setPose(s.drivenCar.mesh, pose.x, pose.y, pose.z, pose.yaw, frontWheelAngle(motion));
+  s.drivenCar.mesh.rotation.x = -(motion.roadPitch ?? 0);
+  s.drivenCar.mesh.rotation.z = motion.roadRoll ?? 0;
 }
 
 const STANDING: DriveMotion = { travel: 0, slipAngle: 0, slide: 0, steer: 0 };
@@ -115,6 +119,8 @@ function applyPhysics(s: Session, car: DriveMode): void {
   s.destruction?.weigh(real?.mass ?? null);
 }
 
+const motors = new WeakMap<DriveMode, ReturnType<typeof createMotorSound>>();
+
 /** One driving step; only this motion is swept for impacts, placements never are. */
 export function stepDrivenCar(
   s: Session,
@@ -131,7 +137,15 @@ export function stepDrivenCar(
   const before = drivenPose(car);
   s.poltavaExit?.update(before.x, before.z);
   car.update(dt, throttle, steer, boost, handbrake, nitro);
-  if (s.driveActive && isElectric(s.drivenCar?.model)) playEvHum(s.audio, dt, car.pose().speed);
+  if (s.driveActive && s.drivenCar && dt > 0) {
+    const { model, kind } = s.drivenCar;
+    const { speed } = car.pose();
+    const electric = isElectric(model);
+    if (electric) playEvHum(s.audio, dt, speed, model);
+    let sound = motors.get(car);
+    if (!sound) motors.set(car, (sound = createMotorSound(s.audio)));
+    sound(dt, speed, throttle, realCarOf(model, kind).mass, electric, model);
+  }
   if (s.driveActive) s.impacts.recordDrive(before, drivenPose(car), drivenSize(s), dt);
 }
 
@@ -232,6 +246,8 @@ export function createDriving(s: Session, options: DrivingOptions): Driving {
             roomContact(at, height, width, length, state, dt, others);
           },
         }),
+        tables: raisedCrossings(s),
+        onBump: speed => playBump(s.audio, speed),
         onStuck(what, x, z) {
           if (what !== 'tow') return s.stats?.stuck(x, z, what);
           s.stats?.deed('tow');
@@ -308,7 +324,8 @@ export function createDriving(s: Session, options: DrivingOptions): Driving {
     car.setActive(true);
     s.fleet!.setPose(driven.mesh, x, car.pose().y, z, yaw);
     s.driveActive = true;
-    s.destruction?.board(driven.mesh, drivenSize(s));
+    car.chase.fit(size);
+    s.destruction?.board(driven.mesh, size);
     // The new body starts with the mass of its footprint.
     applied.delete(car);
     applyPhysics(s, car);
@@ -588,6 +605,9 @@ export function createDriving(s: Session, options: DrivingOptions): Driving {
   const parkCybertruck = createCybertruck(s);
   const boating = createBoating(s);
   s.boating = boating;
+
+  // Keep the action key and the prompt in agreement when a bus opens its doors
+  // beside a parked car. A passenger must still be able to get off.
 
   const update = (dt: number): void => {
     const { collision, fleet } = s;

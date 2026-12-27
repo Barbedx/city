@@ -52,3 +52,11 @@ test('nearest keeps within the distance', () => {
   expect(nearest(places, { x: 0, z: 0 })).toBe(places[1]!);
   expect(nearest(places, { x: 0, z: 0 }, 10)).toBeNull();
 });
+
+test('right-edge directions stay clear of the minimap', () => {
+  const minimap = { left: 1700, top: 180, bottom: 388, width: 208 };
+  const marker = { x: 1856, y: 220, angle: 0, edge: true };
+  const [moved] = spread([marker], { ...screen, minimap });
+  expect(moved!.x).toBeLessThanOrEqual(minimap.left - MARGIN.side);
+  expect(spread([marker], screen)[0]!.x).toBe(marker.x);
+});

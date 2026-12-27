@@ -3,6 +3,7 @@ import { extractCityPlaces, readCityMapBounds } from '../drive/city-places';
 import { createDriveHud, type DriveHud } from '../drive/drive-hud';
 import { createStreetLocator } from '../drive/street-locator';
 import { createCityMapUi, type CityMapUi } from '../ui/city-map';
+import { createWaypointHud } from '../ui/waypoint-hud';
 import { createCoordinates } from '../ui/coordinates';
 import { isTextField } from '../ui/escape';
 import { mountHud, unmountHud } from '../ui/hud-regions';
@@ -51,6 +52,11 @@ function createPlaceName(s: Session): () => void {
 
 export function createPanels(s: Session, closeRadio: () => void): Panels {
   let map: CityMapUi | null = null;
+  const waypoint = () => map?.waypoint() ?? null;
+  const getPose = () => cityPose(s);
+  const getLook = () => s.scene.activeCamera?.getForwardRay().direction;
+  const guide = s.params.mode === 'build' ? null : createWaypointHud(getPose, getLook);
+  s.onDispose(() => guide?.dispose());
   let coordinates: ReturnType<typeof createCoordinates> | null = null;
   let updatePlace: (() => void) | null = null;
   let minimap: DriveHud | null = null;
@@ -76,6 +82,7 @@ export function createPanels(s: Session, closeRadio: () => void): Panels {
       const existing = new Set(places.map(p => p.name));
       const remote = corridorPlaces.filter(p => !inOkhtyrkaMap(p.x, p.z) || !existing.has(p.name));
       const cityMap = createCityMapUi({
+        canPin: !!guide,
         places,
         ...(!s.editor && { corridor: { bounds: CORRIDOR_BOUNDS, places: remote } }),
         bounds: readCityMapBounds(source.json, s.surface?.map),
@@ -101,7 +108,7 @@ export function createPanels(s: Session, closeRadio: () => void): Panels {
       map = cityMap;
       const position = createCoordinates({
         onOpen: closeRadio,
-        getPose: () => cityPose(s),
+        getPose,
         onApply: ({ x, y, z, yaw, pitch }) =>
           void travelTo(s, { x, y, z, yaw, pitch, exactPose: true }),
         onInputFocusChange: focused => s.setKeyboardOwner('coordinates-input', focused),
@@ -116,11 +123,12 @@ export function createPanels(s: Session, closeRadio: () => void): Panels {
     update() {
       coordinates?.update();
       map?.update();
+      guide?.update(s.replays?.playing || s.site ? null : waypoint());
       updatePlace?.();
       const drivingOrFlying = s.driveActive || s.heliActive || !s.walk;
       const pose = map && !s.editor && !s.replays?.playing && drivingOrFlying ? cityPose(s) : null;
       if (pose && s.surface && !minimap) {
-        minimap = createDriveHud(s.surface, { onOpenMap: openMap });
+        minimap = createDriveHud(s.surface, { onOpenMap: openMap, waypoint });
         s.onDispose(minimap.dispose);
       }
       if (!minimap) return;

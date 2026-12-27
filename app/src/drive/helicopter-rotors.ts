@@ -1,4 +1,5 @@
 // Spins the rotors up and down; at speed the blades give way to a soft blurred disc.
+import { followShare } from '../game/motion';
 import type { HelicopterModel } from './helicopter-model';
 
 const MAX_IDLE_RAD_S = 0.35;
@@ -11,24 +12,34 @@ const BLADES_LEFT = 0.3;
 const TAIL_RATIO = 1.7;
 
 export interface HelicopterRotors {
+  reset(): void;
   update(dt: number, running: boolean): void;
 }
 
 export function createHelicopterRotors(model: HelicopterModel): HelicopterRotors {
   let angle = 0;
   let speed = 0;
+  let previousBlur = -1;
   return {
+    reset() {
+      speed = angle = 0;
+      previousBlur = -1;
+      this.update(0, false);
+    },
     update(dt, running) {
-      const target = running ? MAX_ACTIVE_RAD_S : 0;
-      speed += (target - speed) * Math.min(1, dt * SPOOL_PER_S);
-      if (!running && speed < MAX_IDLE_RAD_S) speed = MAX_IDLE_RAD_S;
-      angle += speed * dt;
+      const target = running ? MAX_ACTIVE_RAD_S : MAX_IDLE_RAD_S;
+      const change = (target - speed) * followShare(SPOOL_PER_S, dt);
+      // Integrate the same exponential used for speed over this frame.
+      angle += target * dt - change / SPOOL_PER_S;
+      speed += change;
       model.mainRotor.rotation.y = angle;
       model.tailRotor.rotation.x = angle * TAIL_RATIO;
       const blur = Math.min(
         1,
         Math.max(0, (speed / MAX_ACTIVE_RAD_S - BLUR_FROM) / (BLUR_TO - BLUR_FROM)),
       );
+      if (blur === previousBlur) return;
+      previousBlur = blur;
       for (const blades of model.blades) blades.visibility = 1 - blur * (1 - BLADES_LEFT);
       for (const disc of model.discs) {
         disc.setEnabled(blur > 0.02);

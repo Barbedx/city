@@ -19,6 +19,7 @@ import {
 } from './post/composite-shader';
 import { lensOf, type PassTarget } from './post/pass';
 import { canSampleDepth } from './depth-sampling';
+import type { FeatureList } from './pace/features';
 import type { Quality } from './quality-levels';
 import { skyNoiseTexture } from './sky-noise';
 
@@ -27,6 +28,10 @@ export const WATER_MASK_ALPHA = 0.25;
 
 /** Edge smoothing of the scene target, samples per pixel. */
 const MSAA_SAMPLES = 4;
+/** Colour and depth, multisample and resolved, plus half-size AO and quarter-size halo. */
+const BYTES_PER_PIXEL = 8 * (MSAA_SAMPLES + 1) + 3;
+export const pagePostBytes = (width: number, height: number) => width * height * BYTES_PER_PIXEL;
+const POST_LIMIT_BYTES = 96 * 1024 * 1024;
 /** Display brightness that starts to glow, and the glow added back. */
 const GLOW = {
   day: { threshold: 0.95, color: [0.2, 0.18, 0.14] },
@@ -67,7 +72,7 @@ function exposeDepth(engine: AbstractEngine, post: PostProcess): void {
 /** Everything that belongs to one camera and one picture size. */
 interface Chain {
   ao: AmbientOcclusion;
-  bloom: Bloom;
+  bloom: Bloom | null;
   depth: InternalTexture;
 }
 
@@ -75,6 +80,7 @@ export function createZpPostProcess(
   scene: Scene,
   initialCamera: Camera | null,
   initialQuality?: Quality,
+  pageFeatures?: FeatureList,
 ): ZpPostProcess {
   const engine = scene.getEngine();
   const startedAt = performance.now();
@@ -84,6 +90,8 @@ export function createZpPostProcess(
   let waterSsrEnabled = true;
   let disposed = false;
 
+  const compact = !!pageFeatures;
+  let reduced = false;
   let post: PostProcess | null = null;
   let builtCamera: Camera | null = null;
   let renderer: EffectRenderer | null = null;
@@ -93,9 +101,20 @@ export function createZpPostProcess(
 
   const dropChain = (): void => {
     chain?.ao.dispose();
-    chain?.bloom.dispose();
+    chain?.bloom?.dispose();
     chain = null;
     shade = glow = null;
+  };
+
+  // Pages only bloom at dusk and night. Daylight needs none of its targets or shaders.
+  const syncBloom = (): void => {
+    if (!chain || !renderer || !post) return;
+    if (!compact || night) {
+      chain.bloom ??= createBloom(engine, renderer, post.width, post.height, compact);
+    } else {
+      chain.bloom?.dispose();
+      chain.bloom = glow = null;
+    }
   };
 
   const buildChain = (created: PostProcess): void => {
@@ -107,24 +126,26 @@ export function createZpPostProcess(
     renderer ??= new EffectRenderer(engine);
     const { width, height } = created;
     chain = {
-      ao: createAmbientOcclusion(engine, renderer, width, height),
-      bloom: createBloom(engine, renderer, width, height),
+      ao: createAmbientOcclusion(engine, renderer, width, height, compact),
+      bloom: null,
       depth,
     };
+    syncBloom();
   };
 
   // Between the last mesh and the final pass: the scene target still is the current one.
   const prepare = scene.onAfterDrawPhaseObservable.add(() => {
     shade = glow = null;
     if (!chain || !post || !builtCamera || scene.activeCamera !== builtCamera) return;
-    if (!chain.ao.ready() || !chain.bloom.ready()) return;
+    if (!chain.ao.ready()) return;
     const colour = post.inputTexture.texture;
     if (!colour) return;
     // Leaving the target resolves its colour and depth.
     engine.restoreDefaultFramebuffer();
     const lens = lensOf(builtCamera.getProjectionMatrix());
     shade = chain.ao.render(chain.depth, lens);
-    glow = chain.bloom.render(colour, GLOW[night ? 'night' : 'day'].threshold);
+    if (chain.bloom?.ready())
+      glow = chain.bloom.render(colour, GLOW[night ? 'night' : 'day'].threshold);
   });
 
   const bindComposite = (effect: Effect, camera: Camera): void => {
@@ -133,20 +154,20 @@ export function createZpPostProcess(
     effect._bindTexture('depthSampler', chain.depth);
     effect.setFloat4('zpLens', lens[0], lens[1], lens[2], lens[3]);
     effect.setMatrix('viewMat', camera.getViewMatrix());
-    effect.setTexture('waveSampler', skyNoiseTexture(scene));
+    const blank = compact ? chain.depth : skyNoiseTexture(scene).getInternalTexture();
+    effect._bindTexture('waveSampler', blank);
     effect.setFloat4(
       'zpParams',
       ((performance.now() - startedAt) * 0.001) % 3600,
       waterSsrEnabled ? 1 : 0,
       shade ? 1 : 0,
-      0,
+      compact ? 1 : 0,
     );
     const colour = GLOW[night ? 'night' : 'day'].color;
     const on = glow ? 1 : 0;
     effect.setFloat4('zpGlow', colour[0] * on, colour[1] * on, colour[2] * on, 0);
     effect.setFloat2('zpAoTexel', 1 / (shade?.width ?? 1), 1 / (shade?.height ?? 1));
     // Until the small passes are compiled their samplers read any valid texture at zero strength.
-    const blank = skyNoiseTexture(scene).getInternalTexture();
     effect._bindTexture('aoSampler', shade?.texture ?? blank);
     effect._bindTexture('bloomSampler', glow?.texture ?? blank);
   };
@@ -162,7 +183,13 @@ export function createZpPostProcess(
     const { colorBufferFloat, colorBufferHalfFloat } = engine.getCaps();
     // Contact shade and glow are half-float pictures; without them the city looks like medium.
     const capable = !engine.isWebGPU && (colorBufferFloat || colorBufferHalfFloat);
-    const camera = quality === 'high' && !disposed && capable ? currentCamera : null;
+    const withinBudget =
+      !compact ||
+      (canSampleDepth(engine) &&
+        pagePostBytes(engine.getRenderWidth(true), engine.getRenderHeight(true)) <=
+          POST_LIMIT_BYTES);
+    const camera =
+      quality === 'high' && !disposed && capable && withinBudget && !reduced ? currentCamera : null;
     if (camera === builtCamera) return;
     drop();
     if (!camera) return;
@@ -182,6 +209,18 @@ export function createZpPostProcess(
     post = created;
     builtCamera = camera;
   };
+  // Let the governor give up screen effects before taking resolution from the whole scene.
+  const resize = compact ? engine.onResizeObservable.add(sync) : null;
+  pageFeatures?.add({
+    name: 'контактні тіні',
+    priority: 9,
+    steps: 1,
+    savesMs: 1.55,
+    apply(step) {
+      reduced = step > 0;
+      sync();
+    },
+  });
   sync();
 
   return {
@@ -190,7 +229,9 @@ export function createZpPostProcess(
       sync();
     },
     setNight(next) {
+      if (night === next) return;
       night = next;
+      syncBloom();
     },
     setWaterSsrEnabled(enabled) {
       waterSsrEnabled = enabled;
@@ -203,6 +244,7 @@ export function createZpPostProcess(
     dispose() {
       if (disposed) return;
       disposed = true;
+      resize?.remove();
       scene.onAfterDrawPhaseObservable.remove(prepare);
       sync();
       renderer?.dispose();

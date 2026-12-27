@@ -2,6 +2,9 @@
 import type { CityTime } from '../okh-art/city-time';
 import { SKY_HOURS, type Rgb, type SkyHour } from './sky-model';
 
+/** Dipped headlights in daytime rain or fog, relative to their night brightness. */
+export const OVERCAST_BEAM = 0.42;
+
 export interface HourLook extends SkyHour {
   /** Light of street lamps and of other cars' headlights, 0 off … 1. */
   lamp: number;

@@ -2,9 +2,11 @@
 import { createCityProgram, type CityContext } from '../city/city-layer';
 import type { GlProgram } from '../city/gl-program';
 import { resetUnpacking } from '../city/gl-program';
+import { bindStreet, STREET_UNITS } from '../city/street-sampling';
 import { FIRST_LAYER_UNIT } from '../city/texture-units';
 import { MODEL_ROWS, ROW_FLOATS, ROW_TEXELS } from './car-format';
 import { ROW_COUNT, type CarRows, type Section } from './car-rows';
+import type { CarShadow } from './car-shadow';
 import type { CarStock } from './car-stock';
 import { CAR_DEPTH_FRAGMENT, carFragment } from './shaders/car-fragment';
 import { GLOW_FRAGMENT, GLOW_VERTEX, MARK_FRAGMENT, MARK_VERTEX } from './shaders/car-marks-shader';
@@ -14,6 +16,8 @@ const UNITS = {
   uCars: FIRST_LAYER_UNIT,
   uCarPictures: FIRST_LAYER_UNIT + 1,
   uHeights: FIRST_LAYER_UNIT + 2,
+  ...STREET_UNITS,
+  uFootprint: FIRST_LAYER_UNIT + 7,
 } as const;
 /** Corners of the four lamps of a car. */
 const GLOW_CORNERS = 24;
@@ -55,6 +59,7 @@ export interface CarProgramOptions {
 export function createCarPrograms(
   context: CityContext,
   { stock, heights, metresOfRed }: CarProgramOptions,
+  shadow: CarShadow | null,
 ): CarPrograms {
   const { gl } = context;
   const multi = (gl as { getExtension(name: string): unknown }).getExtension(
@@ -124,6 +129,7 @@ export function createCarPrograms(
     gl.uniform4f(program.uniform('uPlates'), plates[0]!, plates[1]!, plates[2]!, plates[3]!);
     gl.uniform1f(program.uniform('uPlateLayer'), plateLayer);
     bindTextures();
+    if (context.street && program !== depth) bindStreet(gl, program, context.street);
     gl.bindVertexArray(stock.vertices);
     if (multi) {
       multi.multiDrawElementsWEBGL(gl.TRIANGLES, counts, 0, gl.UNSIGNED_INT, offsets, 0, used);
@@ -204,6 +210,10 @@ export function createCarPrograms(
         gl.blendFuncSeparate(gl.ONE, gl.SRC_ALPHA, gl.ZERO, gl.ONE);
         gl.useProgram(marks.program);
         bindTextures();
+        if (shadow) {
+          gl.activeTexture(gl.TEXTURE0 + UNITS.uFootprint);
+          gl.bindTexture(gl.TEXTURE_2D, shadow.texture);
+        }
         gl.uniform1i(marks.uniform('uFirst'), first);
         gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, used);
         gl.blendFunc(gl.ONE, gl.ONE);

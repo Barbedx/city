@@ -9,6 +9,7 @@ const FOLDERS = [
   'people',
   'assets/cars',
   'assets/things',
+  'assets/engines',
   'assets/horizon',
   'assets/school-vysoke',
 ];

@@ -2,7 +2,7 @@
 // of the town in the haze.
 import type { Scene } from '@babylonjs/core/scene';
 import type { HeightfieldMeta } from '../../city-heightfield';
-import type { HourLook } from '../../light/hour-look';
+import { OVERCAST_BEAM, type HourLook } from '../../light/hour-look';
 import { fallenLights, setLightsCars } from '../../lamps/lamp-sites';
 import { FRAME } from '../../light/frame-block';
 import { createLampMap, LAMP_MAP_PIXELS } from '../../light/lamp-map';
@@ -10,6 +10,7 @@ import type { CityRenderer } from '../city-renderer';
 import { createCarLights, type LitCar } from './car-lights';
 import { createGlowLayer } from './glow-layer';
 import { LIGHT_KIND, type LightSite } from './light-sites';
+import { STREAK_REACH_M } from './streaks';
 import { createStreetStreaks } from './street-streaks';
 import { createTownLights, lightDiscs, lightHalos, type TownLights } from './town-lights';
 
@@ -26,7 +27,7 @@ export type NightLook = Pick<HourLook, 'lamp' | 'beam' | 'townHaze'>;
 export interface NightOptions {
   scene: Scene;
   renderer: CityRenderer;
-  /** The hour it starts with; by day nothing of it is lit or drawn. */
+  /** The hour it starts with. In overcast daylight only the cars light up. */
   look: NightLook;
   heights: WebGLTexture;
   meta: HeightfieldMeta;
@@ -101,8 +102,8 @@ export function createNight(options: NightOptions): Night {
     renderer.setTownHaze([r * haze, g * haze, b * haze]);
   }
 
-  function aimBeam(car: LitCar | null, seconds: number): void {
-    values[FRAME.beamAt + 3] = car ? level.beam : 0;
+  function aimBeam(car: LitCar | null, seconds: number, power: number): void {
+    values[FRAME.beamAt + 3] = car ? power : 0;
     if (!car) return;
     const fx = -Math.sin(car.yaw);
     const fz = -Math.cos(car.yaw);
@@ -122,20 +123,40 @@ export function createNight(options: NightOptions): Night {
     const camera = scene.activeCamera;
     linked ||= raw(() => [map.ready(), glow.ready(), streaks?.ready() ?? true].every(Boolean));
     const lit = level.lamp > 0;
+    const dipped = OVERCAST_BEAM * values[FRAME.bounce + 3]!;
     glow.setOn(lit);
     if (!lit) {
-      // By day: the numbers that switch the light off in every shader, and nothing else.
+      // Daylight never needs a lamp atlas, even in fog and rain.
       values[FRAME.lamps + 3] = values[FRAME.beamAt + 3] = values[FRAME.beamTo + 3] = 0;
-      streaks?.off();
       if (haze) renderer.setTownHaze([0, 0, 0]);
       haze = 0;
-      return;
+      if (dipped === 0) {
+        streaks?.off();
+        return;
+      }
     }
     if (!camera || !linked) return;
     const now = performance.now();
     const seconds = Math.min((now - last) / 1000, 0.2);
     last = now;
     const { x, y, z } = camera.globalPosition;
+    const player = options.player();
+    aimBeam(player, seconds, Math.max(level.beam, dipped));
+    frame++;
+    // Use the existing ribbons only on wet roads, and keep the daytime
+    // search inside the distance where a car can contribute a streak.
+    if (!lit) {
+      if (!streaks || values[FRAME.halo + 3]! < 0.35) {
+        streaks?.off();
+        return;
+      }
+      if (frame % STREAK_FRAMES) return;
+      cars.begin({ x, z });
+      if (player) cars.add(player, false);
+      options.forEachCar(x, z, STREAK_REACH_M / 2, car => cars.add(car, false));
+      raw(() => streaks.update({ x, y, z }, [0, 0], cars, 0, dipped));
+      return;
+    }
     const height = Math.max(y - groundAt(x, z), 0);
     const view = camera.getViewMatrix().m;
     // The third column of the turn looks backwards.
@@ -143,11 +164,9 @@ export function createNight(options: NightOptions): Night {
     const lookX = -view[2]! / flat;
     const lookZ = -view[10]! / flat;
     const ahead = Math.min(AHEAD.m + height * AHEAD.perHeight, AHEAD.most);
-    const player = options.player();
     cars.begin({ x, z });
-    options.forEachCar(x, z, CARS_M, car => cars.add(car, true));
     if (player) cars.add(player, false);
-    frame++;
+    options.forEachCar(x, z, CARS_M, car => cars.add(car, true));
     raw(() => {
       readTown();
       const moved = map.update(x + lookX * ahead, z + lookZ * ahead);
@@ -159,7 +178,6 @@ export function createNight(options: NightOptions): Night {
     values.set(map.place, FRAME.lamps);
     values[FRAME.lamps + 3] = level.lamp;
     values[FRAME.beamTo + 3] = level.lamp;
-    aimBeam(player, seconds);
     if (frame % HAZE.frames === 0) countLamps(x, z);
     lightHaze(height, seconds);
   };

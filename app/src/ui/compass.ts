@@ -60,37 +60,35 @@ export function createCompass(): Compass {
 
   return {
     show(marks, screen) {
-      root.hidden = false;
+      if (root.hidden) root.hidden = false;
       const nearby = marks.filter(mark => mark.far >= HERE_M && mark.far <= MAX_MARK_DISTANCE_M);
-      const map = nearby.some(mark => mark.name)
-        ? document.getElementById('bell-drive-map')?.getBoundingClientRect()
-        : undefined;
-      const layout = map?.width ? { ...screen, minimap: map } : screen;
       const placed = spread(
         nearby.map(mark => ({
           ...placeMarker(mark.seen, screen),
           halfWidth: mark.name ? 114 : undefined,
           mark,
         })),
-        layout,
+        screen,
       );
       const shown = new Set<string>();
       for (const { mark, x, y, edge, angle } of placed) {
         const { el, arrow, text } = node(mark);
         shown.add(mark.id);
-        el.hidden = false;
+        if (el.hidden) el.hidden = false;
         el.classList.toggle('bell-compass__mark--edge', edge);
-        el.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px) translate(-50%, -50%)`;
+        const position = `translate(${Math.round(x)}px, ${Math.round(y)}px) translate(-50%, -50%)`;
+        if (el.style.transform !== position) el.style.transform = position;
         const bearing = mark.name ? Math.atan2(mark.seen.side, mark.seen.ahead) : angle;
-        arrow.style.transform = `rotate(${bearing.toFixed(2)}rad)`;
+        const rotation = `rotate(${bearing.toFixed(2)}rad)`;
+        if (arrow.style.transform !== rotation) arrow.style.transform = rotation;
         const far = formatDistanceKm(Math.round(mark.far / 5) * 5);
         const label = mark.name ? `${mark.name} · ${far}` : far;
         if (text.textContent !== label) text.textContent = label;
       }
-      for (const [id, { el }] of nodes) if (!shown.has(id)) el.hidden = true;
+      for (const [id, { el }] of nodes) if (!shown.has(id) && !el.hidden) el.hidden = true;
     },
     hide() {
-      root.hidden = true;
+      if (!root.hidden) root.hidden = true;
     },
     dispose() {
       root.remove();

@@ -1,6 +1,8 @@
 import { expect, test } from 'bun:test';
 import type { TargetCamera } from '@babylonjs/core/Cameras/targetCamera';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
+import { createRoadTilt } from '../../src/drive/road-tilt';
+import { shelterInView } from '../../src/drive/shelter-view';
 import { createChaseCamera } from '../../src/drive/chase-camera';
 
 // The car looks to -z, so the camera is at +z. Everything beyond `wallZ` is a house.
@@ -10,6 +12,9 @@ const setup = (wall: { z: number }) => {
     () => 0,
     (_x, z, radius) => z + radius > wall.z,
   );
+  chase.cycle();
+  chase.cycle();
+  expect(chase.view).toBe('wide');
   const frame = (): number => {
     chase.apply(camera, 1 / 60, 0, 0, 0, 0, 0);
     return camera.position.z;
@@ -17,7 +22,7 @@ const setup = (wall: { z: number }) => {
   return { frame, camera };
 };
 
-test('on an open road the camera keeps its distance', () => {
+test('on an open road the wide camera keeps its distance', () => {
   const { frame } = setup({ z: 1000 });
   expect(frame()).toBeCloseTo(9.2);
   expect(frame()).toBeCloseTo(9.2);
@@ -43,4 +48,92 @@ test('the camera comes in at once and goes back smoothly', () => {
   expect(next).toBeLessThan(near + 0.5);
   for (let i = 0; i < 120; i++) frame();
   expect(frame()).toBeCloseTo(9.2);
+});
+
+test('road speed raises the view smoothly and stopping settles it back', () => {
+  const camera = { position: new Vector3(), setTarget: () => {} } as unknown as TargetCamera;
+  const chase = createChaseCamera(() => 0);
+  const frame = (speed: number) => {
+    chase.apply(camera, 1 / 60, 0, 0, 0, 0, 0, speed);
+    return camera.position.y;
+  };
+  const still = frame(0);
+  const first = frame(30);
+  expect(first).toBeGreaterThan(still);
+  expect(frame(30)).toBeGreaterThan(first);
+  for (let i = 0; i < 60; i++) frame(0);
+  expect(frame(0)).toBeCloseTo(still, 3);
+});
+
+test('orbit circles the car without moving through it, and returns to a wide chase', () => {
+  const pos = new Vector3();
+  let aspect = 1.6;
+  const camera = {
+    position: pos,
+    fov: (70 * Math.PI) / 180,
+    getEngine: () => ({ getAspectRatio: () => aspect }),
+    setTarget: () => {},
+  } as unknown as TargetCamera;
+  const chase = createChaseCamera(() => 0);
+  const frame = () => chase.apply(camera, 1 / 60, 0, 0, 0, 0, 0);
+  const settle = () => {
+    for (let i = 0; i < 120; i++) frame();
+  };
+  expect(chase.view).toBe('close');
+  frame();
+  expect(pos.z).toBeLessThan(7);
+  const close = pos.z;
+  chase.cycle();
+  expect(chase.view).toBe('orbit');
+  settle();
+  const radius = Math.hypot(pos.x, pos.z);
+  expect(radius).toBeLessThan(close);
+  expect(pos.x).toBeLessThan(-2);
+  chase.look(260, -1000);
+  for (let i = 0; i < 90; i++) {
+    frame();
+    expect(Math.hypot(pos.x, pos.z)).toBeCloseTo(radius, 3);
+  }
+  expect(pos.z).toBeLessThan(-4);
+  expect(pos.y).toBeGreaterThan(0.4);
+  aspect = 0.46;
+  settle();
+  expect(Math.hypot(pos.x, pos.z)).toBeGreaterThan(8);
+  chase.cycle();
+  settle();
+  expect(pos.z).toBeCloseTo(9.2, 2);
+  chase.cycle();
+  settle();
+  expect(pos.z).toBeCloseTo(close, 2);
+  chase.fit({ length: 10, height: 3.2 });
+  chase.reset();
+  frame();
+  expect(pos.z).toBeGreaterThan(close + 2);
+  expect(pos.y).toBeGreaterThan(4);
+});
+
+test('orbit clears a shelter only when it crosses the sightline', () => {
+  const stop = { x: 579.8, z: 358.2, yaw: -0.481 },
+    car = { x: 577.15, z: 360.1 };
+  expect(shelterInView(stop, car, { x: 581.01, z: 362.69 })).toBe(true);
+  expect(shelterInView(stop, car, { x: 572, z: 361 })).toBe(false);
+  expect(shelterInView(stop, car, { x: 578, z: 360.5 })).toBe(false);
+});
+
+test('the displayed wheels follow grade and crossfall with cached stationary samples', () => {
+  let samples = 0;
+  const tilt = createRoadTilt((x, z) => {
+    samples++;
+    return x * 0.035 - z * 0.07;
+  });
+  for (let i = 0; i < 60; i++) tilt.update(0, 0, 0, 2.6, 1 / 60);
+  expect(tilt.pitch).toBeCloseTo(Math.atan(-0.07), 4);
+  expect(tilt.roll).toBeCloseTo(Math.atan(0.035), 4);
+  expect(samples).toBeLessThanOrEqual(12);
+  tilt.reset();
+  expect(tilt.pitch).toBe(0);
+  expect(tilt.roll).toBe(0);
+  for (let i = 0; i < 60; i++) tilt.update(2, 1, Math.PI, 2.6, 1 / 60);
+  expect(tilt.pitch).toBeCloseTo(Math.atan(0.07), 4);
+  expect(tilt.roll).toBeCloseTo(Math.atan(-0.035), 4);
 });

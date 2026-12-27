@@ -29,6 +29,8 @@ const RULES: readonly (readonly [RegExp, LightClass])[] = [
   [/^(tree_|city-sky|horizon|water$|blueprint)/, NOT_OURS],
   [/^dynamic\/crossing-lamp|marker|beacon/, { kind: 'glow', rough: 100, f0: 0 }],
   [/^(drift|crash)\//, { kind: 'dust', rough: 100, f0: 0 }],
+  [/^bus\/glass$/, solid(17, 89)],
+  [/^bus\/solid$/, solid(35, 55)],
   [/^dynamic\/train/, solid(42)],
   [/^dynamic\/crossing/, solid(45)],
   [/^ped-crowd/, solid(82, 28)],

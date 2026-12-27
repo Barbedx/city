@@ -9,7 +9,12 @@ import type { PlayerInput } from '../game/state';
 import { groundShades } from '../render/light/page-light-state';
 import { mountHud, unmountHud } from '../ui/hud-regions';
 import type { HelicopterFlightState } from './helicopter-flight';
-import { helicopterInput, isHelicopterLanded, stepHelicopterFlight } from './helicopter-flight';
+import {
+  helicopterInput,
+  isHelicopterLanded,
+  stepHelicopterFlight,
+  tiltHelicopter,
+} from './helicopter-flight';
 import { createHelicopterModel, type HelicopterModel } from './helicopter-model';
 import type { HelicopterWorld, SurfaceKind } from './helicopter-obstacles';
 import { createHelicopterRotors } from './helicopter-rotors';
@@ -139,6 +144,8 @@ export function createHelicopter(scene: Scene, options: HelicopterOptions): Heli
 
   const place = (x: number, z: number, yaw: number, altitude = 0): void => {
     wreck.repair();
+    rotors.reset();
+    model.root.rotation.setAll(0);
     state.x = x;
     state.z = z;
     state.yaw = yaw;
@@ -197,11 +204,14 @@ export function createHelicopter(scene: Scene, options: HelicopterOptions): Heli
       } else {
         wreck.update(step, state, world);
         if (inside && input) {
+          const previousSpeed = state.speed;
+          const previousYaw = state.yaw;
           const hit = stepHelicopterFlight(state, helicopterInput(input), step, world);
           if (hit) {
+            model.root.rotation.setAll(0);
             wreck.start(state, hit);
             notice('Ой, аварія! Усі цілі — зараз повернемось на майданчик.');
-          }
+          } else tiltHelicopter(model.root.rotation, state, previousSpeed, previousYaw, step);
         }
         if (!wreck.active) rotors.update(step, inside);
       }
