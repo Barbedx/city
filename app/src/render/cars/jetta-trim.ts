@@ -2,6 +2,7 @@
 // The middle level keeps just the identification details and lights.
 import { partClassByte, type PartClass } from '../../traffic/car-parts';
 import type { CarGeometryData } from '../../traffic/car-wheels';
+import { rearBumper, cornerLights } from './jetta-bumper';
 import type { Fittings, Point } from './car-fittings';
 
 const STEEL = 0xc3cdd5;
@@ -229,16 +230,14 @@ export function jettaTrim(mesh: Fittings, close: boolean) {
   rearStrip(mesh, -0.373, 0.373, [0.834, 2.322, 0.127], [0.823, 2.299, 0.127], 'trim', GASKET);
   rearStrip(mesh, -0.571, 0.571, [0.655, 2.322, 0.115], [0.619, 2.337, 0.115], 'body', 0xffffff);
   rearStrip(mesh, -0.571, 0.571, [0.619, 2.337, 0.115], [0.601, 2.315, 0.115], 'body', 0x74757a);
-  // Rounded lower valance, side reflectors and rolled exhaust edges.
-  rearStrip(mesh, -0.72, 0.72, [0.475, 2.301, 0.123], [0.422, 2.307, 0.123], 'body', 0xffffff);
-  rearStrip(mesh, -0.72, 0.72, [0.422, 2.307, 0.123], [0.37, 2.298, 0.123], 'body', 0xbabcc2);
-  rearStrip(mesh, -0.72, 0.72, [0.37, 2.298, 0.123], [0.309, 2.25, 0.122], 'trim', 0x23252b);
-  rearStrip(mesh, -0.72, 0.72, [0.309, 2.25, 0.122], [0.302, 2.18, 0.114], 'trim', GASKET);
-  for (const s of [-1, 1]) {
-    const x = s > 0 ? 0.528 : -0.705;
-    rearStrip(mesh, x, x + 0.177, [0.441, 2.321, 0.123], [0.398, 2.316, 0.123], 'gloss', 0x70060f);
-  }
+  // Lower edge of the painted section, with the recess for the twin pipes.
+  rearStrip(mesh, -0.7, 0.7, [0.44, 2.31, 0.126], [0.386, 2.312, 0.14], 'body', 0xe8ecf1);
+  rearStrip(mesh, -0.7, 0.7, [0.386, 2.312, 0.14], [0.335, 2.241, 0.144], 'trim', 0x22252a);
+  rearStrip(mesh, -0.7, 0.7, [0.335, 2.241, 0.144], [0.313, 2.13, 0.14], 'trim', 0x141619);
+  rearBumper(mesh);
+  cornerLights(mesh);
   for (const x of [-0.54, -0.455]) {
+    ring(mesh, x, 0.351, 2.21, 1, 0.035, 0.035, 0.105, 'chrome', 0x75797c);
     ring(mesh, x, 0.351, 2.315, 1, 0.035, 0.028, 0.004, 'chrome', STEEL);
     ring(mesh, x, 0.351, 2.319, 1, 0.028, 0, -0.002, 'trim', 0x040505);
   }

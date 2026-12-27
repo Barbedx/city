@@ -1,5 +1,9 @@
 // Headlamps, rear lights, brake lights and turn signals share a reflector.
 import { PART_CLASS } from '../../../traffic/car-parts';
+import { OVERCAST_BEAM } from '../../light/hour-look';
+
+// Emissive lens and halo turn on together at dusk and in rain or fog.
+export const RUNNING_LIGHT = `max(smoothstep(0.05, 0.28, uSun.w), ${OVERCAST_BEAM} * uBounce.w)`;
 
 export const CAR_LAMPS_GLSL = /* glsl */ `
     // A bowl of mirrors behind the lens, seen a little sideways as the eye moves.
@@ -45,10 +49,10 @@ export const CAR_LAMPS_GLSL = /* glsl */ `
       glow += vec3(1.0, 0.9, 0.72) * clear * lit * (0.6 + 9.0 * bulb) * (0.7 + 0.5 * ribs);
     } else {
       float guide = 1.0 - smoothstep(0.12,0.50,abs(inner.y));
-      albedo *= 0.32 + 0.61 * cells + 0.17 * guide;
-      glow += red * vec3(0.18,0.003,0.002) * guide * (0.7+0.6*cells) * ambient;
+      albedo *= 0.37 + 0.33 * cells + 0.16 * guide;
+      glow += red * vec3(0.14,0.003,0.002) * guide * (0.7+0.6*cells) * ambient;
       // The unlit red reflector still returns the daylight falling into its housing.
-      glow += vec3(0.21, 0.002, 0.001) * red * (0.4 + cells) * bulb * ambient;
+      glow += vec3(0.18, 0.002, 0.001) * red * (0.39 + 0.77*cells) * bulb * ambient;
       float tail = vLamps.x * night;
       glow += vec3(1.0, 0.035, 0.015) * red * (0.35 + 1.5 * bulb) * (0.6 + 0.8 * cells)
         * max(tail * 0.8, vLamps.y * (2.2 + night));

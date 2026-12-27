@@ -5,6 +5,7 @@ import { LONGEST_SHADOW, SHADOW_HALF_M } from '../car-shadow';
 import { FRAME_GLSL } from '../../light/frame-block';
 import { LIGHT_GLSL, LIGHT_SAMPLERS_GLSL, SKY_GLSL } from '../../light/light-glsl';
 import { CAR_TEXEL, MODEL_TEXEL } from '../car-format';
+import { RUNNING_LIGHT } from './car-lamps';
 import { CAR_ROWS_GLSL } from './car-vertex';
 
 /** The mark is drawn this much nearer than it lies, so that an uneven road does not cut it, m. */
@@ -99,12 +100,6 @@ float footprint(){
 #endif
 void main() {
   const vec3 ROAD = vec3(0.15);
-  vec3 up = vec3(0.0, 1.0, 0.0);
-  Site s = siteAt(vPlace + uEye.xyz, up);
-  vec3 ambient = ambientLight(up) * s.open + uBounce.rgb * (1.0 - s.open);
-  vec3 sun = uSunLight.rgb * uSun.y * sunShare(vPlace, up, s);
-  vec3 lamps = lampLight(vPlace + uEye.xyz, up);
-  vec3 before = ROAD * (ambient + sun + lamps);
   float gap = box(vAt, vSize.xy, 0.4);
   // Close to the ground the car hides most of the sky, a little of it beside the car too.
   float wheels = max(wheelContact(vAxles.xy), wheelContact(vAxles.zw));
@@ -121,6 +116,17 @@ void main() {
     float top = dragged(vAt, vec2(0.0, (vCabin.x + vCabin.y) * 0.5), cabin, vCabin.z, vSize.z);
     shadow = max(under, max(body, top));
   }
+  // Most of the bounding rectangle is clear, especially when the sun is low.
+  if (shadow <= 0.0) {
+    colour = vec4(0.0,0.0,0.0,1.0);
+    return;
+  }
+  vec3 up = vec3(0.0, 1.0, 0.0);
+  Site s = siteAt(vPlace + uEye.xyz, up);
+  vec3 ambient = ambientLight(up) * s.open + uBounce.rgb * (1.0 - s.open);
+  vec3 sun = uSunLight.rgb * uSun.y * sunShare(vPlace, up, s);
+  vec3 lamps = lampLight(vPlace + uEye.xyz, up);
+  vec3 before = ROAD * (ambient + sun + lamps);
   vec3 after = ROAD * ((ambient + lamps) * (1.0 - under) + sun * (1.0 - shadow));
   before = display(throughAir(before, vPlace));
   after = display(throughAir(after, vPlace));
@@ -154,7 +160,7 @@ void main() {
   float r = length(v);
   vec3 towards = -v / r;
   float facing = dot(towards, normalize(Z.xyz)) * (rear ? 1.0 : -1.0);
-  float night = smoothstep(0.05, 0.28, uSun.w);
+  float night = ${RUNNING_LIGHT};
   float brake = floor(mod(look.w, 32.0) * 0.5) / 15.0;
   vShine = rear
     ? vec3(1.0, 0.05, 0.02) * (0.22 * who.y * night + 0.75 * brake * (0.25 + night))

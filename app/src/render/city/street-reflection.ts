@@ -224,3 +224,20 @@ export function createStreetReflection(
     },
   };
 }
+
+// A projection may be dirty on every frame of a turn. Give each map first
+// refusal in turn, and yield unused slots without rendering twice in a frame.
+export function localMapUpdates(layer: () => boolean, street: () => boolean) {
+  let streetFirst = false;
+  return () => {
+    if (streetFirst && street()) {
+      streetFirst = false;
+      return 'street reflection';
+    }
+    if (layer()) {
+      streetFirst = true;
+      return 'layer map';
+    }
+    return !streetFirst && street() ? 'street reflection' : null;
+  };
+}

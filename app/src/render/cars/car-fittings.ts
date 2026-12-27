@@ -4,6 +4,7 @@ import { modelTrim } from './model-trim';
 import { partClassByte, type PartClass } from '../../traffic/car-parts';
 import type { CarGeometryData } from '../../traffic/car-wheels';
 import { classicGrille, dusterTrim } from './fleet-trim';
+import { tuckApron } from './jetta-bumper';
 import { jettaTrim, seatPlates } from './jetta-trim';
 import { addOptics } from './car-optics';
 import { lightbarZ } from '../../police/lightbar';
@@ -212,5 +213,6 @@ export function fitBody(
   if (patrol) patrolBar(mesh, height, lightbarZ(id), level === 0);
   const fitted = mesh.attach(body);
   if (id === 'jetta') seatPlates(fitted);
+  if (jetta && level === 0) tuckApron(fitted, body.positions.length);
   return fitted;
 }

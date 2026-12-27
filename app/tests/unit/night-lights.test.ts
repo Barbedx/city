@@ -1,6 +1,10 @@
 import { expect, test } from 'bun:test';
 import { NullEngine } from '@babylonjs/core/Engines/nullEngine';
 import { Scene } from '@babylonjs/core/scene';
+import { createGlowLayer } from '../../src/render/city/night/glow-layer';
+import { createStreakLayer } from '../../src/render/city/night/streak-layer';
+import { fakeGl } from './city-fake-gl';
+import { fakePass } from './city-pass-fixture';
 import { createCarLights } from '../../src/render/city/night/car-lights';
 import { findLights, LIGHT_KIND } from '../../src/render/city/night/light-sites';
 import {
@@ -122,4 +126,50 @@ test('a wet road mirrors sharper than a dry one, a lawn not at all', () => {
   // Dark at both ends, red strongest.
   expect(out[4]).toBe(0);
   expect(Math.max(...out.filter((_, i) => i % STREAK_FLOATS === 4))).toBeGreaterThan(0.05);
+});
+
+test('the close chase camera sees both low tail lamps in rain', () => {
+  const out = new Float32Array(STREAK_PLACES * 2 * STREAK_FLOATS * 2);
+  const eye = { x: 0, y: 2.6, z: 0 };
+  const rear = [-0.64, 0.64].map(x => ({
+    x,
+    y: 0.72,
+    z: -3.8,
+    colour: [1, 0.05, 0.01] as const,
+    power: 0.4,
+    vehicle: true,
+  }));
+  const road = { heightAt: () => 0, mirrorAt: () => 1 };
+  expect(writeStreaks(rear, 2, eye, road, 1, out)).toBe(2);
+  expect(out[0]!).toBeLessThan(0);
+  expect(out[STREAK_PLACES * 2 * STREAK_FLOATS]!).toBeGreaterThan(0);
+});
+
+test('halos and wet road reflections are drawn before the post-process resolves the scene', () => {
+  const engine = new NullEngine();
+  const scene = new Scene(engine);
+  const order: string[] = [];
+  scene.onAfterDrawPhaseObservable.add(() => order.push('resolve'));
+  const { context } = fakePass(
+    fakeGl({
+      drawArraysInstanced: () => order.push('halos'),
+      drawElements: () => order.push('streaks'),
+    }),
+  );
+  Object.assign(context, { raw: (work: () => unknown) => work() });
+  const halos = createGlowLayer(scene, context);
+  const streaks = createStreakLayer(scene, context);
+  try {
+    halos.setOn(true);
+    streaks.set(new Float32Array(STREAK_PLACES * 2 * STREAK_FLOATS), 1);
+    scene.onAfterDrawPhaseObservable.notifyObservers(scene);
+    expect(order.indexOf('resolve')).toBe(2);
+    expect(order).toContain('halos');
+    expect(order).toContain('streaks');
+  } finally {
+    halos.dispose();
+    streaks.dispose();
+    scene.dispose();
+    engine.dispose();
+  }
 });

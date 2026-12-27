@@ -4,6 +4,7 @@ import { passTextures } from '../../src/render/city/texture-units';
 import { createPageView } from '../../src/render/city/page-view';
 import {
   createStreetReflection,
+  localMapUpdates,
   STREET_PIXELS,
   streetView,
 } from '../../src/render/city/street-reflection';
@@ -185,4 +186,31 @@ test('a reflection between the preview swap and the next main draw sees the new 
   for (const t of preview) expect(bound.includes(t)).toBe(false);
   for (const t of [surfaces.colours, surfaces.reliefs, pictures.texture])
     expect(bound.includes(t)).toBe(true);
+});
+
+test('turning every frame still finishes a reflection and never draws two maps at once', () => {
+  const { street } = setup();
+  let shadows = 0,
+    faces = 0;
+  let turning = true;
+  street.focus(0, 1, 0);
+  const update = localMapUpdates(
+    () => {
+      if (!turning) return false;
+      shadows++;
+      return true;
+    },
+    () => street.update(0, () => faces++),
+  );
+  for (let i = 0; i < 10; i++) {
+    update();
+    expect(shadows + faces).toBe(i + 1);
+  }
+  expect(faces).toBe(5);
+  expect(street.current.ready).toBe(true);
+  expect(update()).toBe('layer map');
+  expect(update()).toBe('layer map');
+  turning = false;
+  expect(update()).toBeNull();
+  street.dispose();
 });

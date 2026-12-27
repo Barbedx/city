@@ -27,7 +27,7 @@ import { createRendererHour } from './renderer-hour';
 import { offerSavings, weighMaps } from './renderer-savings';
 import { loadSurfaces } from './surface-library';
 import { ARRAY_MAPS, passTextures, type OpenMap } from './texture-units';
-import { createStreetReflection } from './street-reflection';
+import { createStreetReflection, localMapUpdates } from './street-reflection';
 import { createUploadQueue } from './upload-queue';
 import { snowDiscs } from '../snow';
 import { seasonNow } from '../../season/state';
@@ -208,6 +208,10 @@ export async function createCityRenderer(options: CityRendererOptions): Promise<
 
   const updateMap = (layer: (typeof pass.layers)[number]) => layer.updateMap?.();
   const reflectStreet = (from: typeof view) => pass.drawReflection(from, textures);
+  const localMap = localMapUpdates(
+    () => pass.layers.some(updateMap),
+    () => street?.update(changes, reflectStreet) ?? false,
+  );
   let paused = false;
   const groundUnder = (): number => heightfieldGroundAt(scene, view.eye[0]!, view.eye[2]!) ?? 0;
   const draw = scene.onBeforeDrawPhaseObservable.add(() => {
@@ -344,18 +348,9 @@ export async function createCityRenderer(options: CityRendererOptions): Promise<
         drawSunMap,
       );
       const edgeDrawn = !sunDrawn && ground.update(eye, changes, drawEdgeMap);
-      const smallDrawn = !sunDrawn && !edgeDrawn && pass.layers.some(updateMap);
-      if (!sunDrawn && !edgeDrawn && !smallDrawn && !street?.update(changes, reflectStreet)) return;
-      noteEvent(
-        sunDrawn
-          ? 'sun map'
-          : edgeDrawn
-            ? 'edge map'
-            : smallDrawn
-              ? 'layer map'
-              : 'street reflection',
-        performance.now() - from,
-      );
+      const mapName = sunDrawn ? 'sun map' : edgeDrawn ? 'edge map' : localMap();
+      if (!mapName) return;
+      noteEvent(mapName, performance.now() - from);
       engine.wipeCaches(true);
       scene.resetCachedMaterial();
     },
