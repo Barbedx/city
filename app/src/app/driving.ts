@@ -1,3 +1,4 @@
+import { vehicleHint } from '../ui/vehicle-hint';
 import { placeBoardedBus } from '../render/boarded-bus';
 import { streamSurvey } from './survey-stream';
 // The drivable car: getting in and out, one driving step, and the hint that a car can be entered.
@@ -208,14 +209,10 @@ export function createDriving(s: Session, options: DrivingOptions): Driving {
   mountHud(hint, 'bottom');
   s.onDispose(() => unmountHud(hint));
 
-  const setCandidate = (candidate: EnterCandidate | null): void => {
-    const heli = s.heliCandidate;
-    s.enterCandidate = candidate;
-    const near = candidate !== null || heli !== null;
+  const clearCandidate = (): void => {
+    s.enterCandidate = null;
     hint.classList.remove('bell-chip--ladder');
-    hint.textContent = heli && !candidate ? 'G — сісти в гелікоптер' : 'G — сісти';
-    hint.style.display = near ? '' : 'none';
-    s.touchControls.setCanEnter(near);
+    vehicleHint(hint, s.touchControls, null);
   };
 
   const heliBoarding = createHeliBoarding(s, {
@@ -226,7 +223,7 @@ export function createDriving(s: Session, options: DrivingOptions): Driving {
       }
       options.onCar(null);
       s.heliCandidate = null;
-      setCandidate(null);
+      clearCandidate();
     },
     onStepOut: () => update(0),
   });
@@ -363,7 +360,7 @@ export function createDriving(s: Session, options: DrivingOptions): Driving {
     s.hud.setSpeed(0);
     s.pitch = s.input.getLook().pitch;
     s.input.setLook(yaw, s.pitch);
-    setCandidate(null);
+    clearCandidate();
     options.onCar(driven.key);
     if (announce) s.friends?.cars?.onDrive(driven, driven.source, () => abortDrive(driven));
   };
@@ -641,7 +638,7 @@ export function createDriving(s: Session, options: DrivingOptions): Driving {
     s.holiday?.frame();
     if (s.stage || s.impacts.kind() || !s.onFoot() || !collision || !fleet) {
       s.heliCandidate = null;
-      setCandidate(null);
+      clearCandidate();
       if (boating.aboard()) s.touchControls.setCanEnter(true);
       if (s.cinema && s.site === s.cinema) s.touchControls.setCanEnter(s.cinema.canAct());
       schoolTest.prompt(hint);
@@ -649,7 +646,8 @@ export function createDriving(s: Session, options: DrivingOptions): Driving {
     }
     if (s.walker!.riding()) {
       s.heliCandidate = null;
-      setCandidate(null);
+      s.enterCandidate = null;
+      hint.classList.remove('bell-chip--ladder');
       if (passenger.riding()) passenger.prompt(hint);
       else if (rides.riding()) rides.prompt(hint);
       else if (buses.aboard()) buses.prompt(hint);
@@ -668,22 +666,27 @@ export function createDriving(s: Session, options: DrivingOptions): Driving {
     const carDist = target?.dist;
     const near = heliBoarding.near(x, y, z);
     s.heliCandidate = near && !(carDist !== undefined && carDist <= near.dist) ? near : null;
-    setCandidate(!s.heliCandidate && target?.type === 'car' ? target.car : null);
-    if (!s.heliCandidate && target) {
-      if (target.type === 'friend') s.friends!.passenger!.prompt(hint, target.friend);
-      else {
-        hint.textContent =
-          target.type === 'patrol'
-            ? target.passenger
-              ? 'Поліцейська машина замкнена'
-              : 'G — спробувати відібрати патрульну машину'
-            : target.passenger
-              ? 'G — сісти пасажиром'
-              : 'G — сісти за кермо';
-        hint.style.display = '';
-        s.touchControls.setCanEnter(true);
-      }
-    }
+    s.enterCandidate = !s.heliCandidate && target?.type === 'car' ? target.car : null;
+    hint.classList.remove('bell-chip--ladder');
+    if (s.heliCandidate) vehicleHint(hint, s.touchControls, 'G — сісти в гелікоптер');
+    else if (!target) vehicleHint(hint, s.touchControls, null);
+    else if (target.type === 'friend') s.friends!.passenger!.prompt(hint, target.friend);
+    else if (target.type === 'bus' && target.passenger) buses.prompt(hint, target.bus);
+    else if (target.type === 'patrol')
+      vehicleHint(
+        hint,
+        s.touchControls,
+        target.passenger
+          ? 'Поліцейська машина замкнена'
+          : 'G — спробувати відібрати патрульну машину',
+        !target.passenger,
+      );
+    else
+      vehicleHint(
+        hint,
+        s.touchControls,
+        target.passenger ? 'G — сісти пасажиром' : 'G — сісти за кермо',
+      );
     if (!s.heliCandidate) gliderPlay.prompt(hint);
     const bike = rides.reach();
     if (!s.heliCandidate && bike !== null && !(carDist !== undefined && carDist < bike))

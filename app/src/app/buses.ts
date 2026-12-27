@@ -46,7 +46,6 @@ export interface Buses
 export interface BusWorld {
   lines: readonly Line[];
   pose(at: BusAt): BusPose | null;
-  near(): readonly BusAt[];
   model(at: BusAt): BusModel;
 }
 
@@ -139,7 +138,7 @@ export function createBuses(s: Session): Buses {
     }
   };
 
-  const ride: BusRide = createBusRide(s, { lines, pose, near: () => near, model });
+  const ride: BusRide = createBusRide(s, { lines, pose, model });
   const frame = (): void => {
     loadRoad();
     const at = focus();

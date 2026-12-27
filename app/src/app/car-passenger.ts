@@ -148,11 +148,12 @@ export function createCarPassenger(s: Session) {
       s.playerCamera.setScene({ aim, eye });
     },
     prompt(hint: HTMLElement) {
-      hint.textContent = ride?.stopping
+      const text = ride?.stopping
         ? 'Водій зупиняється…'
         : Math.abs(ride?.pose.speed ?? 0) > STOPPED_MPS
           ? 'G — попросити зупинитися'
           : 'G — вийти з машини';
+      if (hint.textContent !== text) hint.textContent = text;
       hint.style.display = '';
       s.touchControls.setCanEnter(true);
     },
