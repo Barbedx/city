@@ -1,11 +1,11 @@
-import { CYBERTRUCK_MODEL } from '../drive/water-rules';
 // Cars: the driven one, traffic, the ones the player has left, police cars.
 import type { Session } from '../app/session';
-import { drivenPose } from '../app/driving';
+import { drivenPose, rearTyre } from '../app/driving';
 import { effectLight } from '../app/crashes';
 import { createDriftEffects, type DriftEffects } from '../drive/drift-effects';
 import { frontWheelAngle } from '../drive/hero/hero-car';
-import { createPoliceCar, type PoliceCar } from '../police/police-car-mesh';
+import { CYBERTRUCK_MODEL } from '../drive/water-rules';
+import { createPoliceCar } from '../police/police-car-mesh';
 import type { CarKind } from '../traffic/car-model';
 import { angle, metres, NEAR_M, POSE, ratio, type ActorKind, type Puppet } from './kinds';
 
@@ -24,6 +24,8 @@ export const carKind: ActorKind = {
     metres('travel'),
     angle('slip'),
     ratio('damage'),
+    angle('pitch'),
+    angle('roll'),
   ],
   capture(s, around, add) {
     const near = (x: number, z: number): boolean => Math.hypot(x - around.x, z - around.z) < NEAR_M;
@@ -35,21 +37,27 @@ export const carKind: ActorKind = {
       z: number,
       yaw: number,
       damage = 0,
-    ) => add(key, info, [x, y, z, yaw, 0, 0, 0, 0, damage]);
+      pitch = 0,
+      roll = 0,
+      wheels = 0,
+    ) => add(key, info, [x, y, z, yaw, wheels, 0, 0, 0, damage, pitch, roll]);
     const { drive, drivenCar, fleet } = s;
     if (s.driveActive && drive && drivenCar) {
       const { x, y, z, yaw } = drivenPose(drive);
       const motion = drive.motion();
+      const rolling = motion.grounded !== false && !s.sinking?.active() && !s.impacts.kind();
       add('me/car', infoOf(drivenCar.kind, drivenCar.paint, drivenCar.model), [
         x,
         y,
         z,
         yaw,
         frontWheelAngle(motion),
-        motion.slide,
-        motion.travel,
+        rolling ? motion.slide : 0,
+        rolling ? motion.travel * ((motion.forward ?? 0) < 0 ? -1 : 1) : 0,
         motion.slipAngle,
         fleet?.getDamage(drivenCar.mesh)?.amount ?? 0,
+        -drivenCar.mesh.rotation.x,
+        drivenCar.mesh.rotation.z,
       ]);
     }
     for (const car of s.traffic?.snapshot() ?? []) {
@@ -62,6 +70,9 @@ export const carKind: ActorKind = {
         car.z,
         car.yaw,
         car.damage,
+        car.pitch,
+        car.roll,
+        car.wheelSteer,
       );
     }
     for (const car of fleet?.list() ?? []) {
@@ -87,26 +98,29 @@ export const carKind: ActorKind = {
       .filter(mesh => mesh.isEnabled(false));
     for (const mesh of meshes) mesh.setEnabled(false);
     s.traffic?.hide();
+    const restoreTyres = s.drift?.hide();
     return () => {
+      restoreTyres?.();
       for (const mesh of meshes) if (!mesh.isDisposed()) mesh.setEnabled(true);
     };
   },
   async createStage(s) {
     let drift: DriftEffects | null = null;
     let flash = 0;
-    const police: PoliceCar[] = [];
+    const pose = { x: 0, y: 0, z: 0, yaw: 0 };
+    const motion = { travel: 0, forward: 0, slide: 0, slipAngle: 0, steer: 0 };
+    let owner: Puppet | null = null;
     return {
-      puppet(info): Puppet | null {
+      puppet(info, key): Puppet | null {
         const fleet = s.fleet;
         if (!fleet) return null;
         if (info === POLICE || info === AMBULANCE) {
           const style = info === AMBULANCE ? 'ambulance' : 'police';
           const car = createPoliceCar(s.scene, fleet, s.carLibrary?.specs ?? [], style);
           if (!car) return null;
-          police.push(car);
           return {
-            apply(v) {
-              fleet.setPose(car.mesh, v.x!, v.y!, v.z!, v.yaw!);
+            apply(v, dt) {
+              fleet.setPose(car.mesh, v.x!, v.y!, v.z!, v.yaw!, undefined, dt);
               car.flash(flash);
             },
             dispose: () => car.dispose(),
@@ -120,34 +134,54 @@ export const carKind: ActorKind = {
           s.carLibrary?.specs.some(spec => spec.id === model);
         const mesh = fleet.createMesh(kind, Number(paint), known && model ? model : undefined);
         let damaged = 0;
-        return {
+        const puppet: Puppet = {
           apply(v, dt) {
-            fleet.setPose(mesh, v.x!, v.y!, v.z!, v.yaw!, v.wheels);
+            fleet.setPose(mesh, v.x!, v.y!, v.z!, v.yaw!, v.wheels, dt);
+            mesh.rotation.x = -(v.pitch ?? 0);
+            mesh.rotation.z = v.roll ?? 0;
             const damage = v.damage ?? 0;
             if (damage !== damaged) {
               damaged = damage;
               fleet.setDamage(mesh, damage, 0, -1);
             }
-            if (!v.travel && !v.slide) return;
-            drift ??= createDriftEffects(s.scene, {
-              audio: s.audio,
-              roadAt: (x, z) => s.surfaceIndex.heightAt(x, z),
-              puffs: 16,
-              light: effectLight(s),
-            });
-            const motion = {
-              travel: v.travel ?? 0,
-              slipAngle: v.slip ?? 0,
-              slide: v.slide ?? 0,
-              steer: 0,
-            };
-            drift.update(dt, { x: v.x!, y: v.y!, z: v.z!, yaw: v.yaw! }, motion);
+            if (key !== 'me/car' || !v.travel) return;
+            if (owner !== puppet) {
+              owner = puppet;
+              drift ??= createDriftEffects(s.scene, {
+                audio: s.audio,
+                roadAt: (x, z) => s.surfaceIndex.heightAt(x, z),
+                puffs: 16,
+                light: effectLight(s),
+              });
+              drift.fit(rearTyre(s, kind, model));
+            }
+            pose.x = v.x!;
+            pose.y = v.y!;
+            pose.z = v.z!;
+            pose.yaw = v.yaw!;
+            motion.forward = v.travel;
+            motion.travel = Math.abs(v.travel);
+            motion.slide = v.slide ?? 0;
+            motion.slipAngle = v.slip ?? 0;
           },
-          dispose: () => mesh.dispose(),
+          dispose() {
+            if (owner === puppet) owner = null;
+            mesh.dispose();
+          },
         };
+        return puppet;
       },
       frame(dt) {
         flash += dt;
+        // A stopped or absent car emits nothing. Its old smoke must still dissipate.
+        if (drift && dt > 0) drift.update(dt, pose, motion);
+        motion.travel = 0;
+      },
+      reset() {
+        flash = 0;
+        owner = null;
+        motion.travel = 0;
+        drift?.clear();
       },
       dispose() {
         drift?.dispose();

@@ -77,9 +77,6 @@ export function createReplays(s: Session): Replays {
       offer.hide();
       s.setKeyboardOwner('replay', true);
       if (document.pointerLockElement) document.exitPointerLock();
-      // Silences the tyres of the car left behind.
-      const pose = s.drive?.pose();
-      if (pose) s.drift?.update(0, pose, { travel: 0, slipAngle: 0, slide: 0, steer: 0 });
       player = await createReplayPlayer(s, clip);
       document.body.classList.add('bell-replaying');
       let shot: ShotName | null = null;

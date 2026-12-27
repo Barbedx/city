@@ -117,6 +117,11 @@ export const peopleKind: ActorKind = {
         renderer.endList();
         rows.release();
       },
+      reset() {
+        rows.release();
+        timeS = 0;
+        lastRow = -1;
+      },
       dispose: () => renderer.dispose(),
     };
   },

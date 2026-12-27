@@ -89,6 +89,15 @@ export function createMarks(scene: Scene, roadAt: (x: number, z: number) => numb
   return {
     mesh,
     material,
+    clear() {
+      lastX = lastZ = NaN;
+      for (const tyre of tyres) {
+        tyre.x = NaN;
+        tyre.next = 0;
+      }
+      colors.fill(0);
+      mesh.setEnabled(false);
+    },
     lift(): void {
       for (const tyre of tyres) tyre.x = NaN;
     },

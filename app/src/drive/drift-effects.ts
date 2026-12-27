@@ -72,7 +72,9 @@ export interface DriftEffects {
     pose: { x: number; y: number; z: number; yaw: number },
     motion: DriveMotion,
   ): void;
-  /** Smoke fades and marks stay when the player leaves the car. */
+  /** Suspend the live effect while a replay owns the scene. */
+  hide(): () => void;
+  clear(): void;
   dispose(): void;
 }
 
@@ -173,6 +175,18 @@ export function createDriftEffects(scene: Scene, options: DriftEffectsOptions): 
         squealIn = SQUEAL_EVERY_S;
         squeal(rubber);
       }
+    },
+    hide() {
+      const showing = [marks.mesh, smoke.mesh].filter(mesh => mesh.isEnabled());
+      for (const mesh of showing) mesh.setEnabled(false);
+      return () => {
+        for (const mesh of showing) if (!mesh.isDisposed()) mesh.setEnabled(true);
+      };
+    },
+    clear() {
+      smoke.clear();
+      marks.clear();
+      nextTyre = owedPuffs = squealIn = 0;
     },
     dispose() {
       for (const { mesh, material } of [marks, smoke]) {

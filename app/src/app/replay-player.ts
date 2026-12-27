@@ -57,7 +57,7 @@ export async function createReplayPlayer(s: Session, clip: Clip): Promise<Replay
   s.respawnFocus = focus;
 
   const puppets = new Map<Track, Puppet | null>();
-  const values: Record<string, number> = {};
+  const channels = new Map<Track, Record<string, number>>();
   const effects: CrashEffects = createCrashEffects(s.scene, {
     audio: s.audio,
     quality: s.quality.get(),
@@ -86,6 +86,9 @@ export async function createReplayPlayer(s: Session, clip: Clip): Promise<Replay
     for (const track of clip.tracks) {
       const stage = stages.get(track.kind);
       if (!stage) continue;
+      // Tracks from older clips may lack channels. Keep a separate scratch object for each one.
+      let values = channels.get(track);
+      if (!values) channels.set(track, (values = {}));
       const now = sampleTrack(track, at, values);
       let puppet = puppets.get(track);
       if (!now) {
@@ -95,7 +98,7 @@ export async function createReplayPlayer(s: Session, clip: Clip): Promise<Replay
         continue;
       }
       if (puppet === undefined) {
-        puppet = stage.puppet(track.info);
+        puppet = stage.puppet(track.info, track.key);
         puppets.set(track, puppet);
       }
       puppet?.apply(now, dt);
@@ -164,6 +167,11 @@ export async function createReplayPlayer(s: Session, clip: Clip): Promise<Replay
     },
     shot: () => shot,
     restart() {
+      for (const puppet of puppets.values()) puppet?.dispose();
+      puppets.clear();
+      for (const stage of stages.values()) stage.reset?.();
+      effects.clear();
+      fresh = true;
       time = 0;
       turn = 0;
       shotAge = SHOT_S;

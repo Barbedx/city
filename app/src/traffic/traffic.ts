@@ -44,6 +44,10 @@ export interface TrafficCarInfo {
   active: boolean;
   /** Ground speed, m/s. */
   speed?: number;
+  /** Slope and steering at capture time, rad. */
+  pitch?: number;
+  roll?: number;
+  wheelSteer?: number;
   /** 0 new … 1 wrecked. */
   damage?: number;
 }
@@ -260,6 +264,9 @@ export function createTraffic(
       dist: 0,
       active: car.active,
       speed: car.currentSpeed,
+      pitch: car.pitch,
+      roll: car.roll,
+      wheelSteer: car.wheelSteer,
       damage: car.damage,
     };
   };

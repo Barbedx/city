@@ -44,6 +44,7 @@ export interface Puffs {
     vz: number,
     alpha: number,
   ): void;
+  clear(): void;
   update(dt: number): void;
 }
 
@@ -106,6 +107,12 @@ export function createPuffs(scene: Scene, name: string, count: number): Puffs {
       puff.age = 0;
       puff.live = true;
       next = (next + 1) % count;
+    },
+    clear() {
+      puffs.fill(null);
+      next = 0;
+      colors.fill(0);
+      mesh.setEnabled(false);
     },
     update(dt) {
       let alive = false;

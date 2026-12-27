@@ -92,6 +92,14 @@ export function drivenSize(s: Session): { length: number; width: number; height:
   return { length, width, height };
 }
 
+/** Shared with replays so skids follow the same physical wheels there. */
+export function rearTyre(s: Session, kind: DrivenCar['kind'], model?: string) {
+  if (model === CYBERTRUCK_MODEL) return CYBERTRUCK_REAR_TYRE;
+  const rear = model && s.carLibrary?.spec(model)?.wheels?.rear;
+  const fallback = HERO_SPECS[kind];
+  return rear || { x: fallback.trackHalf, z: fallback.archZ[1], width: fallback.tyreWidth };
+}
+
 /** The mass the crash physics was last told, per car mode. */
 const applied = new WeakMap<DriveMode, { mesh: Mesh; real: RealCar | null }>();
 
@@ -287,14 +295,7 @@ export function createDriving(s: Session, options: DrivingOptions): Driving {
     s.driveActive = true;
     const size = drivenSize(s);
     car.chase.fit(size);
-    const rear =
-      driven.model === CYBERTRUCK_MODEL
-        ? CYBERTRUCK_REAR_TYRE
-        : driven.model && s.carLibrary?.spec(driven.model)?.wheels?.rear;
-    const fallback = HERO_SPECS[driven.kind];
-    s.drift?.fit(
-      rear || { x: fallback.trackHalf, z: fallback.archZ[1], width: fallback.tyreWidth },
-    );
+    s.drift?.fit(rearTyre(s, driven.kind, driven.model));
     s.destruction?.board(driven.mesh, size);
     // The new body starts with the mass of its footprint.
     applied.delete(car);

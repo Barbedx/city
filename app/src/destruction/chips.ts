@@ -134,6 +134,7 @@ export interface Chips {
   readonly mesh: Mesh;
   readonly material: Material;
   burst(burst: ChipBurst): void;
+  clear(): void;
   update(dt: number): void;
 }
 
@@ -270,6 +271,12 @@ export function createChips(scene: Scene, capacity: number, light: number): Chip
         }
         next = (next + 1) % capacity;
       }
+    },
+    clear() {
+      chips.length = 0;
+      next = 0;
+      colors.fill(0);
+      mesh.setEnabled(false);
     },
     update(dt) {
       let alive = false;
