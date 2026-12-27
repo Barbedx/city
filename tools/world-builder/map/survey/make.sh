@@ -22,7 +22,7 @@ fi
 
 MAP_SURVEY=$(cd "$(dirname "$0")" && pwd)
 ROOT=$(dirname "$(dirname "$MAP_SURVEY")")
-export WORLD_ROOT=$(realpath -m "${WORLD_ROOT:-$ROOT/../world}")
+export WORLD_ROOT=$(realpath -m "${WORLD_ROOT:-$ROOT/../../world}")
 WORLD_SURVEY="$WORLD_ROOT/map/survey"
 if [[ ! -f "$WORLD_SURVEY/sources.lock.json" ]]; then
   echo "Set WORLD_ROOT to a World checkout with the survey inputs: $WORLD_ROOT" >&2

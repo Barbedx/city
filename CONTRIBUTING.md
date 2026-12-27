@@ -22,7 +22,7 @@ bun run map:build           # перезібрати карту з даних, �
 bun run check               # формат, типи, модульні тести, джерела карти
 ```
 
-`bun run map:build` бере всі вхідні дані з `map/inputs/` і `map/region-inputs/` у [World](map/okhtyrka.md) і
+`bun run map:build` бере всі вхідні дані з `world/map/inputs/` і `world/map/region-inputs/` ([збірка Охтирки](map/okhtyrka.uk.md)) і
 пише результат у `.map-work/` та `app/public/okhtyrka/` (ігноруються git). Перезбірка довга й
 потребує Blender 5.3; для правки одного асета її не обов'язково чекати, якщо ви можете перевірити
 модель окремо.
@@ -33,10 +33,10 @@ bun run check               # формат, типи, модульні тест�
 ## Варіант 1: унікальна будівля як окремий асет
 
 Це основний шлях для пам'яток та будинків із власним силуетом. Один асет — один каталог
-`map/assets/<група>/<id>/`:
+`world/map/assets/<група>/<id>/`:
 
 ```text
-map/assets/civic/example-building/
+world/map/assets/civic/example-building/
   asset.json      # контракт: OSM id, розміщення, колайдер, бюджети, матеріали, sha256
   build.py        # детермінований генератор моделі (Blender bpy або чистий Python)
   model.glb       # результат build.py; у git, бо це джерело істини
@@ -47,7 +47,7 @@ map/assets/civic/example-building/
 Покроково:
 
 1. **Знайдіть об'єкт.** Візьміть OSM id (`way/…` або `relation/…`) і перевірте, чи будівля вже не
-   має асета в `map/assets/**` і чи не генерується вона процедурно (`map/generator/stages/`).
+   має асета в `world/map/assets/**` і чи не генерується вона процедурно (`tools/world-builder/map/generator/stages/`).
 2. **Зберіть референси.** У `refs/` кладіть лише фото з відкритою ліцензією (наприклад, Wikimedia
    Commons). У `refs/source.json` для кожного файла вкажіть сторінку, автора, ліцензію, URL
    ліцензії, дату завантаження і `sha256`. Якщо вільного фото немає — не вигадуйте декор, а
@@ -56,13 +56,13 @@ map/assets/civic/example-building/
    "source": { "refs": null, "noRefs": "Опублікованого вільного фото немає; модель за описом оператора." }
    ```
    Не додавайте фото з інтернету без ліцензії, скріншоти з карт і чужі моделі.
-3. **Скопіюйте найближчий приклад** (`map/assets/churches/pokrovsky-sobor/`,
-   `map/assets/civic/administration/`, `map/assets/schools/…`) і змініть `id`, `osm`, `placement`,
+3. **Скопіюйте найближчий приклад** (`world/map/assets/churches/pokrovsky-sobor/`,
+   `world/map/assets/civic/administration/`, `world/map/assets/schools/…`) і змініть `id`, `osm`, `placement`,
    `budget`. Каталог має називатися так само, як `id`. Для звичайної будівлі `placement.anchor`
    зазвичай `"osm-centroid"`; `collider` — `"osm-mrr"` або `"none"` для декорацій.
 4. **Напишіть `build.py`.** Він має відтворювати `model.glb` байт-у-байт на тій самій версії
    інструментів: без `random()` без фіксованого seed, без часу й мережі. Матеріали беріть лише з
-   палітри `map/generator/build_glb.py` (`COLORS`); великі власні текстури не потрібні. Якщо
+   палітри `tools/world-builder/map/generator/build_glb.py` (`COLORS`); великі власні текстури не потрібні. Якщо
    будівля важка, робіть LOD за схемою `lod` у `map/assets.md` (окремий `model_lod.glb` і бюджет).
 5. **Оновіть `asset.json`.** `model.sha256` і `model.triangles` мають відповідати `model.glb`;
    більшість `build.py` роблять це самі, але перевірте. `materials` має точно збігатися зі списком
@@ -88,13 +88,13 @@ map/assets/civic/example-building/
 Якщо це не унікальна пам'ятка, а типова забудова, правте генератор, а не додавайте сотні однакових
 GLB:
 
-- приватні хати й типи фасадів: `map/generator/stages/08_town_houses.py`,
+- приватні хати й типи фасадів: `tools/world-builder/map/generator/stages/08_town_houses.py`,
   `09_house_types.py`, `10_house_facade.py`, `house_textures.py`, `build_house_facades.py`;
 - багатоповерхівки, магазини, цехи: `10_kit_buildings.py`, `11_buildings.py`;
-- балкони: `map/generator/stages/23_balconies.py`;
-- панельні будинки, школи, коти: `map/generator/city_kits.py`, `map/assets/panel9/`,
-  `map/assets/schools/`;
-- дахи, вікна, огорожі, двори: відповідні стадії `map/generator/stages/`.
+- балкони: `tools/world-builder/map/generator/stages/23_balconies.py`;
+- панельні будинки, школи, коти: `tools/world-builder/map/generator/city_kits.py`, `world/map/assets/panel9/`,
+  `world/map/assets/schools/`;
+- дахи, вікна, огорожі, двори: відповідні стадії `tools/world-builder/map/generator/stages/`.
 
 Такі зміни можуть змінити id, колапсери й вигляд сотень будинків. Запускайте `bun run check`,
 `bun run map:build`, дивіться скріншоти й описуйте в PR, що саме змінилося.
@@ -116,9 +116,9 @@ GLB:
   з'явиться один файл у `map/edits/<назва>.json`. Не редагуйте `app/public/okhtyrka/` вручну.
 - Для [пілота рев’ю доріг](map/review/README.md) збережіть дві сесії, до і після зміни.
   Спершу виконайте `bun run packages:pull`. Команда `bun run map:review before.edits after.edits --svg /tmp/roads.svg` покаже,
-  які квартали зачеплено. [Пропозиції забудови](https://github.com/vovche/world-builder)
+  які квартали зачеплено. [Пропозиції забудови](tools/world-builder/README.md)
   перевіряйте окремо перед додаванням у повну сесію.
-- **Факти про місто**: один JSON-файл на об'єкт у `map/sources/<тип>/` (дороги, будинки, площі,
+- **Факти про місто**: один JSON-файл на об'єкт у `world/map/sources/<тип>/` (дороги, будинки, площі,
   парковки, двори, спортивні майданчики, винятки). Формат — у `map/AGENTS.md`.
 - **OpenStreetMap**: якщо лагодите дані для всього світу, краще зробіть це в OSM; оновлення
   `map/inputs/osm.json` підхопить зміни. Для околиць — `map/region-inputs/`.
@@ -141,7 +141,7 @@ GLB:
 
 > Прочитай `AGENTS.md`, `map/AGENTS.md`, `map/assets.md` і `CONTRIBUTING.md`. Не змінюй
 > згенеровані `app/public/okhtyrka` і `app/dist`. Покращення роби в одному каталозі
-> `map/assets/<група>/<id>/` або в одному файлі генератора. Спочатку перевір наявність асета й
+> `world/map/assets/<група>/<id>/` або в одному файлі генератора. Спочатку перевір наявність асета й
 > OSM id; якщо є вільні фото — додай `refs/` із `source.json`, якщо ні — `source.noRefs`. Модель
 > будуй детермінованим `build.py` з матеріалів палітри `build_glb.py`. Після змін запусти
 > `bun run map:check` і `bun run check`; якщо доступні `uv` і Blender 5.3 —

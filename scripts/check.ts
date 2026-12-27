@@ -19,14 +19,12 @@ const UNIT_SHARDS = Math.min(4, availableParallelism());
 type Task = { name: string; cwd: string; cmd: string[] };
 
 const scope = process.argv[2];
-const mapAvailable =
-  existsSync(join(MAP, 'generator/build_data.py')) && existsSync(join(worldRoot, 'map/inputs/osm.json'));
-const withMap = scope !== 'server' && mapAvailable;
-if (scope === 'map' && !mapAvailable) {
-  console.error('Set WORLD_ROOT and WORLD_BUILDER_ROOT to the Okhtyrka checkouts');
+const withMap = scope !== 'server';
+if (withMap && (!existsSync(join(MAP, 'generator/build_data.py')) ||
+    !existsSync(join(worldRoot, 'map/inputs/osm.json')))) {
+  console.error(`Missing map modules. World: ${worldRoot}. World Builder: ${worldBuilder}.`);
   process.exit(2);
 }
-if (!withMap && scope !== 'server') console.log('Map checks skipped. World and World Builder are optional for City.');
 
 const withClient = scope !== 'server';
 try {
@@ -40,6 +38,8 @@ try {
 const uv = ['uv', 'run', '-q', '--no-project', '--python', '3.12', '--with-requirements', 'requirements.txt'];
 
 const mapTasks: Task[] = [
+  { name: 'world checks', cwd: worldRoot, cmd: ['./check'] },
+  { name: 'world-builder checks', cwd: worldBuilder, cmd: ['./check'] },
   { name: 'map sources', cwd: MAP, cmd: ['python3', '-B', 'generator/sources.py'] },
   { name: 'map assets', cwd: MAP, cmd: ['python3', '-B', 'generator/assets.py', '--check'] },
   { name: 'map edits', cwd: MAP, cmd: ['python3', '-B', 'generator/edits.py', 'check'] },

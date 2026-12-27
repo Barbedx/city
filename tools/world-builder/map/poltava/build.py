@@ -263,7 +263,7 @@ def extent():
     graph = defaultdict(list)
     cities = []
     places = {}
-    world = Path(os.environ.get("WORLD_ROOT", Path(__file__).resolve().parents[3] / "world"))
+    world = Path(os.environ.get("WORLD_ROOT", Path(__file__).resolve().parents[4] / "world"))
     names = json.loads((world / "map/survey/poltava-access.json").read_text())
     factory = osmium.geom.WKBFactory()
     for obj in osmium.FileProcessor("local.osm.pbf").with_areas():

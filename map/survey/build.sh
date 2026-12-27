@@ -2,14 +2,13 @@
 # Standard City pipeline for surveyed destinations.
 set -euo pipefail
 
-ROOT=$(cd "$(dirname "$0")/../.." && pwd)
-BUILDER=${WORLD_BUILDER_ROOT:-$ROOT/../world-builder}
-if [[ -z "${WORLD_BUILDER_ROOT:-}" && ! -x "$BUILDER/map/survey/make.sh" ]]; then
-  BUILDER="$ROOT/../../world-builder"
+source "$(dirname "$0")/../world-paths.sh"
+ROOT=$CITY_ROOT
+BUILDER=$WORLD_BUILDER_ROOT
+if [[ ! -x "$BUILDER/map/survey/make.sh" ]]; then
+  echo "World Builder survey entry point missing: $BUILDER/map/survey/make.sh" >&2
+  exit 2
 fi
-BUILDER=$(cd "$BUILDER" && pwd)
-export WORLD_BUILDER_ROOT="$BUILDER"
-export WORLD_ROOT=$(realpath -m "${WORLD_ROOT:-$BUILDER/../world}")
 export SURVEY_DATA=$(realpath -m "${SURVEY_DATA:-$ROOT/.survey}")
 export HEAVY_LOCK=${HEAVY_LOCK:-$ROOT/../work/heavy.lock}
 mkdir -p "$(dirname "$HEAVY_LOCK")" "$SURVEY_DATA"

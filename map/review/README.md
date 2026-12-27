@@ -3,7 +3,6 @@
 З кореня City виконайте
 
 ```sh
-bun run packages:pull
 bun run map:review map/review/before.edits map/review/after.edits --svg /tmp/road-review.svg
 bun test ./app/tests/unit/world-review.test.ts
 ```
@@ -20,7 +19,7 @@ SVG показує стару лінію пунктиром, нову суціл
 
 ## Межі й повноваження
 
-[pilot.json](https://github.com/vovche/world/blob/ea47ab495545a3955dfc8b5ec6c6d32ef36d9511/map/review/pilot.json) задає два умовні квартали в метрах Охтирки, x на схід,
+[pilot.json](../../world/map/review/pilot.json) задає два умовні квартали в метрах Охтирки, x на схід,
 z на південь. Межа x=800. Дорога через межу має один ID і спільну внутрішню
 вершину на кожному перетині. Кінці на межі та відрізки вздовж неї заборонені.
 Обидві версії дороги разом з 15 м запасу визначають потрібні погодження.
@@ -42,11 +41,8 @@ CLI лише готує рев’ю. Він не записує зміни в к
 перевірки дорожнього графа, висот і колізій, повторне погодження при розширенні
 впливу та захищений запис лише перевірених операцій. SVG порівнює осі доріг до генерації.
 
-## Окремі репозиторії
+## Джерела інструментів
 
-Команда `bun run packages:pull` завантажує зафіксовані у
-[скрипті](../../scripts/ext-packages.ts) версії [world](https://github.com/vovche/world),
-[world-builder](https://github.com/vovche/world-builder) і [cars](https://github.com/vovche/cars)
-в `.cache/packages`. Команда `map:review` використовує код із world. Для роботи гри
-завантаження не потрібне. Моделі з [3D-студії](https://vovche.github.io/cars/)
-і характеристики в City залишаються локальним знімком. Синхронізація ручна.
+`map:review` запускає інструмент із модуля [World](../../world/). Команда
+`bun run packages:pull` окремо завантажує зафіксовану версію [Cars](https://github.com/vovche/cars)
+до `.cache/packages`, якщо потрібні джерела моделей.

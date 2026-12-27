@@ -15,6 +15,9 @@
 
 ## Розробка
 
+Один клон City містить гру, [джерела карт](world/) та [генератори](tools/world-builder/).
+Готові карти завантажуються з релізів за версіями з `map.lock.json`.
+
 ```bash
 bun run dev          # http://localhost:41060/ — перший запуск завантажить карту (~0,9 ГБ)
 bun run map:build    # повністю перезібрати карту з даних, що лежать у репозиторії
@@ -35,7 +38,7 @@ VITE_STUN_SERVER= bun run dev`. Деталі — у [server/README.md](server/RE
 
 ### Без інтернету
 
-Усе нижче після одноразової підготовки (`bun install --frozen-lockfile` у `app/` і `map/`, `bun run
+Усе нижче після одноразової підготовки (`bun install --frozen-lockfile` у `app/` і `tools/world-builder/map/`, `bun run
 map:pull`, системний Chrome для браузерних тестів) працює без мережі і нічого не завантажує:
 
 ```bash
@@ -54,7 +57,7 @@ YouTube і радіо (`src/site/cinema`, `src/audio/radio-stations.ts`) — ц�
 лише з мережею.
 
 Для гри потрібні лише [Bun](https://bun.sh) і Git. Для перезбірки карти — ще `uv` (Python 3.12) і
-Blender 5.3 і два [репозиторії карти](map/okhtyrka.md). `bun run dev` також завантажує
+Blender 5.3. Див. [інструкцію збірки Охтирки](map/okhtyrka.uk.md). `bun run dev` також завантажує
 готові пакети [Полтави й Сум](map/survey/README.md) для `/fly?corridor`. Як долучитися до
 моделей будівель — у [CONTRIBUTING.md](CONTRIBUTING.md), загальні правила розробки — в
 [AGENTS.md](AGENTS.md).

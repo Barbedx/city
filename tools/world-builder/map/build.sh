@@ -4,12 +4,12 @@
 #   map/build.sh --from tiles       resume at a step (names: see `step` below)
 #   map/build.sh --only data        one step
 #   map/build.sh --to verify        stop after a step (the app keeps its current map)
-# Env: WORLD_ROOT (default ../world), CITY_ROOT (optional install), MAP_WORK (default .map-work),
+# Env: WORLD_ROOT (default ../../world), CITY_ROOT (optional install), MAP_WORK (default .map-work),
 #      MAP_INPUTS and MAP_REGION_INPUTS (default to the World inputs), BLENDER.
 set -euo pipefail
 MAP=$(cd "$(dirname "$0")" && pwd)
 ROOT=$(dirname "$MAP")
-export WORLD_ROOT=$(realpath -m "${WORLD_ROOT:-$ROOT/../world}")
+export WORLD_ROOT=$(realpath -m "${WORLD_ROOT:-$ROOT/../../world}")
 INPUTS=$(realpath -m "${MAP_INPUTS:-$WORLD_ROOT/map/inputs}")
 REGION_INPUTS=$(realpath -m "${MAP_REGION_INPUTS:-$WORLD_ROOT/map/region-inputs}")
 WORK=$(realpath -m "${MAP_WORK:-$ROOT/.map-work}")

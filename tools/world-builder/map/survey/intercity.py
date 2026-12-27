@@ -92,7 +92,7 @@ def _components(ids, ways):
 def plan(pbf, project, ground, inside=lambda x, z: True):
     """Returns (embanked way ids, {layer: (N,3,3) triangles in world XYZ}, entry count).
     `inside` keeps only roads whose every point the builder can sample (its DEM and mask)."""
-    profile_path = Path(os.environ["WORLD_ROOT"]) / "map/survey/intercity-profile.json"
+    profile_path = Path(os.environ.get("WORLD_ROOT", Path(__file__).resolve().parents[4] / "world")) / "map/survey/intercity-profile.json"
     profiles = json.loads(profile_path.read_text(encoding="utf-8"))
     ways, places, stops = _read(pbf, project)
     intercity = {i for i, (tags, _) in ways.items() if is_intercity(tags)}

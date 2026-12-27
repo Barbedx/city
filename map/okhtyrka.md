@@ -1,12 +1,14 @@
 # Okhtyrka
 
-[World](https://github.com/vovche/world) owns the inner and regional inputs, authored sources,
-editor edits, measured inputs, landmarks and texture references. [World Builder](https://github.com/vovche/world-builder)
+[Українська версія](okhtyrka.uk.md)
+
+[World](../world) owns the inner and regional inputs, authored sources,
+editor edits, measured inputs, landmarks and texture references. [World Builder](../tools/world-builder)
 runs the Blender, Python and Bun build. City installs the verified package, updates the editor
 budget index and pins the published release through `map.lock.json`.
 
-Check out World and World Builder side by side. Set `WORLD_BUILDER_ROOT` in City if the builder
-is elsewhere. Set `WORLD_ROOT` if the World checkout lives elsewhere. Run from City.
+A City checkout includes both modules. Set `WORLD_BUILDER_ROOT` or `WORLD_ROOT` to override their
+paths. Run the commands from the City root.
 
 ```sh
 bun run map:check

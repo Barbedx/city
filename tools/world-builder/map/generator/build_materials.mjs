@@ -6,7 +6,7 @@ import sharp from "sharp";
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 
-const sources = join(process.env.WORLD_ROOT ?? join(import.meta.dirname, "../../../world"), "map/refs/materials");
+const sources = join(process.env.WORLD_ROOT ?? join(import.meta.dirname, "../../../../world"), "map/refs/materials");
 const out = process.argv[2];
 if (!out) throw new Error("usage: bun build_materials.mjs <output directory>");
 await mkdir(out, { recursive: true });
