@@ -165,17 +165,24 @@ function shell(shape: BusShape, paint: Livery, driver: CarDoor): Box[] {
   return solid;
 }
 
+export function busFrame(kind: BusKind, shape: BusShape, driver: CarDoor) {
+  const paint = LIVERY[kind];
+  const panels = busPanels(
+    shape,
+    between(shape),
+    SILL_M,
+    paint.grille ? paint.body : paint.band,
+    driverWall(shape, driver),
+  );
+  const data = busBoxes(shell(shape, paint, driver));
+  data.merge(panels, true);
+  return data;
+}
+
 export function busShell(scene: Scene, kind: BusKind, shape: BusShape, driver: CarDoor) {
   return sharedPart(scene, 'bus/body', kind, () => {
     const paint = LIVERY[kind];
-    const panels = busPanels(
-      shape,
-      between(shape),
-      SILL_M,
-      paint.grille ? paint.body : paint.band,
-      driverWall(shape, driver),
-    );
-    const data = busBoxes(shell(shape, paint, driver));
+    const data = busFrame(kind, shape, driver);
     const outer = fittings(
       shape,
       driver,
@@ -184,7 +191,7 @@ export function busShell(scene: Scene, kind: BusKind, shape: BusShape, driver: C
       paint.grille,
     );
     housings(outer, shape);
-    data.merge([panels, outer.data()], true);
+    data.merge(outer.data(), true);
     return detailedMesh(scene, 'bus/body', rake(data, shape));
   });
 }
