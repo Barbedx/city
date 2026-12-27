@@ -17,6 +17,9 @@ Read the input notes in [README.md](README.md). Run `python3 -B suggest.py examp
 Use `map/survey/make.sh <target> --check` with the World checkout set through `WORLD_ROOT`.
 Use the shared `HEAVY_LOCK` for full builds. World owns source inputs, route manifests,
 road profiles, the format verifier and output locks.
+Both targets always run `map/survey/beautify.py` after geometry verification. Use
+`--only=land,roads,buildings,vegetation,fields,street` to select rules for a visual-only change
+over an existing package. Use the City `map:build` entry point to install the result.
 
 ## Finish
 

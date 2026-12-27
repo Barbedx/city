@@ -5,6 +5,7 @@ import sys
 import itertools
 import json
 import math
+import os
 import re
 from collections import Counter, defaultdict
 from pathlib import Path
@@ -29,7 +30,7 @@ from geo_layers import (
     unproject,
 )
 
-OUT = Path("sumy")
+OUT = Path(os.environ.get("SURVEY_OUTPUT", "sumy"))
 PBF = Path("local.osm.pbf")
 PLACES = (
     ("Суми", 50e6, 200e6, "city"),

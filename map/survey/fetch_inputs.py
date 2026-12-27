@@ -33,7 +33,7 @@ def fetch(url: str, dest: Path) -> None:
 
 def main() -> int:
     parser = argparse.ArgumentParser()
-    parser.add_argument("target", choices=["sumy", "poltava"])
+    parser.add_argument("target")
     parser.add_argument("--world", type=Path, required=True)
     parser.add_argument("--data", type=Path, required=True)
     parser.add_argument("--offline", action="store_true", help="fail instead of downloading")
@@ -41,6 +41,8 @@ def main() -> int:
 
     lock_path = args.world / "map/survey/sources.lock.json"
     lock = json.loads(lock_path.read_text(encoding="utf-8"))
+    if args.target not in lock["targets"]:
+        parser.error(f"no pinned input files for {args.target!r}")
     files = lock["targets"][args.target]["files"]
     args.data.mkdir(parents=True, exist_ok=True)
     for name, spec in files.items():

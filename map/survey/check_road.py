@@ -56,19 +56,24 @@ def check_tile(path):
 
 def verify(package):
     index = json.loads((package / "index.json").read_text())
-    route = s.LineString(index["route"])
+    routes = {"main": s.LineString(index["route"])}
+    routes.update({name: s.LineString(points) for name, points in index.get("access", {}).items()})
     surfaces = []
     for key in index["tiles"]:
         i, j = (int(n) for n in key.split("_"))
         x, z = i * TILE_M, j * TILE_M
         deck = check_tile(package / f"{key}.bin")
-        if s.intersects(route, s.box(x, z, x + TILE_M, z + TILE_M)) and not deck.is_empty:
+        tile = s.box(x, z, x + TILE_M, z + TILE_M)
+        if not deck.is_empty and any(s.intersects(route, tile) for route in routes.values()):
             surfaces.append(translate(deck, xoff=x, yoff=z))
-    missing = s.difference(route, s.union_all(surfaces).buffer(JOIN_TOLERANCE_M))
-    if missing.length > JOIN_TOLERANCE_M:
-        first = s.get_coordinates(missing)[0]
-        raise ValueError(f"Asphalt missing on {missing.length:.2f} m of route, starting near {first}")
-    print(f"Clear asphalt in {len(index['tiles'])} tiles; continuous deck over {route.length / 1000:.2f} km")
+    deck = s.union_all(surfaces).buffer(JOIN_TOLERANCE_M)
+    for name, route in routes.items():
+        missing = s.difference(route, deck)
+        if missing.length > JOIN_TOLERANCE_M:
+            first = s.get_coordinates(missing)[0]
+            raise ValueError(f"{name}: asphalt missing on {missing.length:.2f} m, starting near {first}")
+        print(f"{name}: continuous deck over {route.length / 1000:.2f} km")
+    print(f"Clear asphalt in {len(index['tiles'])} tiles")
 
 
 if __name__ == "__main__":

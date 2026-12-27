@@ -3,6 +3,7 @@
 import itertools
 import json
 import math
+import os
 import sys
 from collections import Counter
 from pathlib import Path
@@ -21,7 +22,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "survey"))
 import intercity  # noqa: E402
 from road_clearance import LAYERS, open_asphalt  # noqa: E402
 
-OUT = Path("poltava")
+OUT = Path(os.environ.get("SURVEY_OUTPUT", "poltava"))
 WIDTH = {
     "trunk": 9,
     "primary": 8,
@@ -228,14 +229,46 @@ def tile(x, z, mask, rows, sample, solids=None):
             f.write(q.astype("<u2").tobytes())
 
 
+def access_routes(graph, main, places):
+    """Find the shortest mapped drive from the main route to each settlement."""
+    import heapq
+
+    parents = {}
+    distance = dict.fromkeys(main, 0)
+    queue = [(0, point) for point in sorted(distance)]
+    heapq.heapify(queue)
+    while queue:
+        score, a = heapq.heappop(queue)
+        if score != distance[a]:
+            continue
+        for b, _ in graph[a]:
+            candidate = score + math.dist(a, b)
+            if candidate < distance.get(b, math.inf):
+                distance[b], parents[b] = candidate, a
+                heapq.heappush(queue, (candidate, b))
+    result = {}
+    for name, location in sorted(places.items()):
+        end = min(distance, key=lambda point: (math.dist(point, location), point))
+        line = [end]
+        while line[-1] in parents:
+            line.append(parents[line[-1]])
+        result[name] = line[::-1]
+    return result
+
+
 def extent():
     import heapq
     from collections import defaultdict
 
     graph = defaultdict(list)
     cities = []
+    places = {}
+    world = Path(os.environ.get("WORLD_ROOT", Path(__file__).resolve().parents[3] / "world"))
+    names = json.loads((world / "map/survey/poltava-access.json").read_text())
     factory = osmium.geom.WKBFactory()
     for obj in osmium.FileProcessor("local.osm.pbf").with_areas():
+        if obj.is_node() and obj.tags.get("place") and obj.tags.get("name") in names:
+            places[obj.tags["name"]] = project(obj.lon, obj.lat)
         if obj.is_area() and obj.tags.get("name") == "Полтава":
             geom = transform(project, s.from_wkb(factory.create_multipolygon(obj)))
             print("Poltava candidate", obj.orig_id(), geom.area, obj.tags, flush=True)
@@ -288,7 +321,16 @@ def extent():
         flush=True,
     )
     Path("route.json").write_text(json.dumps(path[::-1]))
-    return city.union(route.buffer(50, quad_segs=16)), path[::-1]
+    if set(names) != set(places):
+        raise ValueError(f"Missing access settlements: {sorted(set(names) - set(places))}")
+    access = access_routes(graph, path, places)
+    road_masks = [route.buffer(50, quad_segs=16)]
+    for name, points in access.items():
+        if len(points) > 1:
+            road_masks.append(s.LineString(points).buffer(50, quad_segs=16))
+        road_masks.append(s.Point(points[-1]).buffer(120))
+        print(f"Access {name}: {len(points)} route vertices", flush=True)
+    return city.union(s.union_all(road_masks)), path[::-1], access
 
 
 def fill_buildings(mask, rows):
@@ -317,7 +359,7 @@ def fill_buildings(mask, rows):
 def main():
     OUT.mkdir(exist_ok=True)
     (OUT / "CDLA.txt").write_bytes(Path(__file__).with_name("CDLA.txt").read_bytes())
-    mask, path = extent()
+    mask, path, access = extent()
     s.prepare(mask)
     sample = dem()
 
@@ -352,7 +394,7 @@ def main():
                 print(len(tiles), counts, flush=True)
     print(len(tiles), counts)
     (OUT / "index.json").write_text(
-        json.dumps({"tiles": tiles, "route": np.round(path, 2).tolist()}, separators=(",", ":"))
+        json.dumps({"tiles": tiles, "route": np.round(path, 2).tolist(), "access": {name: np.round(points, 2).tolist() for name, points in access.items()}}, ensure_ascii=False, separators=(",", ":"))
     )
 
 
