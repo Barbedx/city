@@ -251,6 +251,7 @@ export function createPlayerCamera(scene: Scene) {
   };
   return {
     camera,
+    wheel: body.wheel,
     get firstPerson() {
       return (borrowed ?? chosen) === 'first';
     },

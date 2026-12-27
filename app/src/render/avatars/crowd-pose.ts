@@ -40,6 +40,7 @@ export const restingArm = (): ArmPose => ({ weight: 0, upper: [0, -1, 0], lower:
 
 export interface CrowdPose {
   target?: HandTarget | undefined;
+  legs?: ReturnType<typeof import('./seat-pose').seatedLegs>;
   secondTarget?: HandTarget | undefined;
   /** Steps taken, in cycles of two; see `advanceGait`. */
   phase: number;
@@ -233,7 +234,8 @@ function poseBody(rig: CrowdRig, pose: CrowdPose): void {
   mixClips(rig, pose);
   const { local, hipM } = rig;
   const { turns, pelvis } = mix;
-  for (let i = 0; i < BONES; i++) {
+  const end = pose.legs?.restore(place, turn) ?? BONES;
+  for (let i = 0; i < end; i++) {
     const at = i * 3;
     const parent = BONE_PARENT[i]!;
     if (parent < 0) {
@@ -262,6 +264,7 @@ function poseBody(rig: CrowdRig, pose: CrowdPose): void {
     } else if (i === BONE.upperarm_l || i === BONE.lowerarm_l) poseArm(rig, i, pose.arms[0], 1);
     else if (i === BONE.upperarm_r || i === BONE.lowerarm_r) poseArm(rig, i, pose.arms[1], -1);
   }
+  if (end === BONES) pose.legs?.fit(place, turn);
 }
 
 /** Lets what the hand holds take over from the clip; `out` = x that leads away from the body. */

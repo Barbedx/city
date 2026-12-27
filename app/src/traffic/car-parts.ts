@@ -18,6 +18,10 @@ export const PART_CLASS = {
   interior: 11,
   /** Worker-fitted articulated trim. */
   wiper: 12,
+  /** Steering rim, hub and spokes of the inner wheel. */
+  column: 13,
+  panel: 14,
+  cloth: 15,
 } as const;
 export type PartClass = keyof typeof PART_CLASS;
 

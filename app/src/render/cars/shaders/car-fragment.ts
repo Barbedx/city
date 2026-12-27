@@ -282,6 +282,7 @@ void main() {
     if (pane) finish *= vec3(0.8,0.91,0.97);
     light += finish * bright * mix(0.5, 1.0, open) + sun * min(0.04 * glint(N, V, wide), 7.0) * min(coat, 1.0);
   }
+  if (part == ${PART_CLASS.panel} && mod(vLocal.w,2.0) > 0.5) light += albedo*0.53;
   light += glow;
   light = throughAir(light, v);
 #ifdef SEE_THROUGH

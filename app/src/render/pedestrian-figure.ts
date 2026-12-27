@@ -89,7 +89,8 @@ type DressedPerson = Pick<
   | 'variantId'
   | 'look'
   | 'guest'
-  | 'busDriver'
+  | 'driverSeed'
+  | 'transitDriver'
   | 'officer'
   | 'medic'
   | 'running'
@@ -109,8 +110,8 @@ function outfitOf(
   const variant = PEOPLE_VARIANTS[ped.variantId]!;
   const habit = ped.guest ? 'plain' : habitOf(ped.id, variant.category, ped.running, raining);
   const person = {
-    id: ped.busDriver ?? ped.id,
-    transit: ped.busDriver !== undefined,
+    id: ped.driverSeed ?? ped.id,
+    transit: !!ped.transitDriver,
     variant,
     look: ped.look,
     habit,

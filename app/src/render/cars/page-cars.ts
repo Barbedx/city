@@ -103,7 +103,7 @@ export function createPageCars(options: PageCarsOptions): PageCars {
   const { scene, context, quality, onProblem } = options;
   const { gl, raw } = context;
   const { texture: heights, meta } = getHeightfieldState(scene)!;
-  const lists = createCarLists();
+  const lists = createCarLists(context.lean);
   const stock = createCarStock(context);
   const layer = createCarLayer(context, {
     lists,

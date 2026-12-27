@@ -1,4 +1,5 @@
 // The number plates of the game, «ГЕРОЙ 01» … «ГЕРОЙ 09»: no registration looks like that.
+import { PANEL_SHARE, instruments } from './cabin-instruments';
 import { PLATE_COUNT } from './car-format';
 
 /** Plates side by side in the picture; the shader finds a plate by the same numbers. */
@@ -15,6 +16,8 @@ export function drawPlates(side: number): ImageBitmap {
   const pen = canvas.getContext('2d')!;
   pen.textBaseline = 'middle';
   pen.textAlign = 'center';
+  pen.save();
+  pen.scale(1 - PANEL_SHARE, 1);
   for (let i = 0; i < PLATE_COUNT; i++) {
     const x = (i % PLATE_COLUMNS) * width;
     const y = Math.floor(i / PLATE_COLUMNS) * height;
@@ -33,5 +36,7 @@ export function drawPlates(side: number): ImageBitmap {
     const middle = x + line + flag + (width - line * 2 - flag) / 2;
     pen.fillText(`ГЕРОЙ 0${i + 1}`, middle, y + height * 0.54, width - flag - line * 6);
   }
+  pen.restore();
+  instruments(pen);
   return canvas.transferToImageBitmap();
 }

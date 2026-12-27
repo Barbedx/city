@@ -1,5 +1,6 @@
 // The rows of the cars of one frame. Every draw call wants its cars in one run, so the texture has
 // a section for each of them; all sections are filled in one walk over the cars.
+import type { StockLevel } from './car-stock';
 import type { CarDoor } from '../../traffic/car-doors';
 import { DENT_OFFSET, LOOK_OFFSET } from '../../traffic/car-instances';
 import { CAR_TEXEL, MODEL_ROWS, ROW_FLOATS } from './car-format';
@@ -70,6 +71,7 @@ export interface RowExtra {
   /** The door and its angle as CAR_TEXEL.who tells it; absent = shut. */
   door?: CarDoor | null;
   swing?: number;
+  seatTravel?: number;
 }
 
 /**
@@ -120,6 +122,25 @@ export function pushRow(
       ? -2 - door.rake
       : door?.cabin === 'wing'
         ? -1 - door.rake
-        : (door?.rake ?? 0);
+        : (door?.rake ?? extra.seatTravel ?? 0);
   return index;
+}
+
+/** Keep glass at the end and skip the leading cabin triangles behind opaque glass.
+ * On the three atlas bodies both passes read the shell, never the cockpit twice. */
+export function indexLevel(
+  section: Section,
+  i: number,
+  level: StockLevel,
+  glazed: boolean,
+  atlas: boolean,
+): number {
+  const cabin = level.cabin ?? 0;
+  const skip = glazed ? 0 : cabin;
+  section.counts[i] = glazed && !atlas ? level.solid : level.count - skip;
+  section.offsets[i] = level.offset + skip * Uint32Array.BYTES_PER_ELEMENT;
+  const first = atlas ? cabin : level.solid;
+  section.glassCounts[i] = glazed ? level.count - first : 0;
+  section.glassOffsets[i] = level.offset + first * Uint32Array.BYTES_PER_ELEMENT;
+  return (section.counts[i]! + section.glassCounts[i]!) / 3;
 }

@@ -7,6 +7,7 @@ import {
   classOfByte,
   MODEL_TEXEL,
   PLACE_STEPS,
+  DRIVER_SEAT,
   PLAIN_TINT,
   ROW_FLOATS,
   WHEEL_CODE,
@@ -21,6 +22,8 @@ export interface CarLevel {
   solid: number;
   /** The model has geometry behind its glass. */
   interior?: boolean;
+  /** Leading indices for the fitted interior, skipped when the glass is opaque. */
+  cabin?: number;
 }
 
 export interface PackedCar {
@@ -163,6 +166,7 @@ function modelRow(
 
 export interface PackOptions {
   wipers?: CarGeometryData;
+  cabin?: import('./cabin-shell').CabinGeometry;
   id: string;
   size: CarSize;
   /** Radius of the wheels, m, by WHEEL_KIND. */
@@ -172,7 +176,9 @@ export interface PackOptions {
 /** `levels`: finest first. */
 export function packCar(levels: readonly CarGeometryData[], options: PackOptions): PackedCar {
   // Prefix the finest level with solid triangles. Glass must stay at the end of its draw.
-  const pieces = options.wipers ? [options.wipers, ...levels] : levels;
+  const pieces = [...levels];
+  if (options.wipers) pieces.unshift(options.wipers);
+  if (options.cabin) pieces.unshift(options.cabin);
   const vertexCount = pieces.reduce((n, { positions }) => n + positions.length / 3, 0);
   const vertices = new Uint8Array(vertexCount * CAR_VERTEX_BYTES);
   const shorts = new Int16Array(vertices.buffer);
@@ -197,7 +203,8 @@ export function packCar(levels: readonly CarGeometryData[], options: PackOptions
       shorts[at + 2] = Math.round(z * PLACE_STEPS);
       const wheel = wheelCode(wheels, v);
       const plain = uvs && uvs[v * 2]! <= -1 && uvs[v * 2 + 1]! <= -1;
-      shorts[at + 3] = part | (wheel << WHEEL_SHIFT) | (plain ? PLAIN_TINT : 0);
+      const seat = level === options.cabin && v < options.cabin.seatVertices ? DRIVER_SEAT : 0;
+      shorts[at + 3] = seat | part | (wheel << WHEEL_SHIFT) | (plain ? PLAIN_TINT : 0);
       const normal = octahedral(normals[v * 3]!, normals[v * 3 + 1]!, normals[v * 3 + 2]!);
       shorts[at + 4] = Math.round(normal[0] * 32767);
       shorts[at + 5] = Math.round(normal[1] * 32767);
@@ -225,13 +232,14 @@ export function packCar(levels: readonly CarGeometryData[], options: PackOptions
     }
     const { sorted, solid } = splitCarGlass(level.indices, colours);
     for (let i = 0; i < sorted.length; i++) indices[first + i] = sorted[i]! + base;
-    if (level !== options.wipers) {
+    if (level !== options.wipers && level !== options.cabin) {
       const prefix = level === levels[0] ? first : 0;
       out.push({
         first: first - prefix,
         count: sorted.length + prefix,
         solid: solid + prefix,
         interior,
+        ...(level === levels[0] && options.cabin && { cabin: options.cabin.indices.length }),
       });
     }
     base += count;

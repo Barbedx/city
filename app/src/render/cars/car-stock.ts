@@ -21,6 +21,7 @@ export interface StockLevel {
   count: number;
   solid: number;
   interior?: boolean;
+  cabin?: number;
   row: number;
 }
 
@@ -123,11 +124,12 @@ export function createCarStock({ gl }: CityContext): CarStock {
         vertexBytes += car.vertices.byteLength;
         indexBytes += indices.byteLength;
 
-        const levels: StockLevel[] = car.levels.map(({ first, count, solid, interior }) => ({
+        const levels: StockLevel[] = car.levels.map(({ first, count, solid, interior, cabin }) => ({
           offset: (firstIndex + first) * INDEX_BYTES,
           count,
           solid,
           interior,
+          cabin,
           row,
         }));
         if (coarse) levels.push(...coarse.levels);

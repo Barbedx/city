@@ -12,6 +12,7 @@ import { refinePanels } from './car-curves';
 import { fitBody } from './car-fittings';
 import { readCarFile } from './car-file';
 import { packCar, type CarSize, type PackedCar } from './car-pack';
+import { carCabin } from './cabin-shell';
 import { carWipers } from './car-wipers';
 import { withoutFixedWipers } from './car-wiper-mounts';
 import { drawPlates } from './car-plates';
@@ -133,13 +134,14 @@ async function make(
   { id, size, url, hero, wheels }: CarOrder,
   { finest, highDetail, pictureSide }: CarsRequest,
 ): Promise<{ packed: PackedCar; picture: ImageBitmap | null }> {
+  const cabin = carCabin(id, finest !== 0, wheels);
   let wipers = finest === 0 ? carWipers(id) : undefined;
   if (hero) {
     const levels = (await heroLevels(hero)).slice(finest).map(compact);
     const wheelRadius =
       hero === 'cybertruck' ? CYBERTRUCK_WHEEL.radius : HERO_SPECS[hero].wheelRadius;
     return {
-      packed: packCar(levels, { id, size, wipers, wheelRadius: () => wheelRadius }),
+      packed: packCar(levels, { id, size, cabin, wipers, wheelRadius: () => wheelRadius }),
       picture: null,
     };
   }
@@ -164,7 +166,7 @@ async function make(
   const radiusOf = (kind: number): number =>
     (kind === WHEEL_KIND.front ? wheels?.front : wheels?.rear)?.radius ?? 0.3;
   return {
-    packed: packCar(levels, { id, size, wipers, wheelRadius: radiusOf }),
+    packed: packCar(levels, { id, size, cabin, wipers, wheelRadius: radiusOf }),
     picture: file.picture && (await picture(file.picture, pictureSide)),
   };
 }

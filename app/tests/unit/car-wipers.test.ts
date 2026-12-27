@@ -5,7 +5,13 @@ import { withWheels, type CarGeometryData } from '../../src/traffic/car-wheels';
 import { resolve } from 'node:path';
 import { MeshoptDecoder } from 'meshoptimizer/decoder';
 import { readCarFile } from '../../src/render/cars/car-file';
-import { CAR_VERTEX_BYTES, PLAIN_TINT, ROW_FLOATS } from '../../src/render/cars/car-format';
+import {
+  CAR_VERTEX_BYTES,
+  DRIVER_SEAT,
+  PLAIN_TINT,
+  ROW_FLOATS,
+} from '../../src/render/cars/car-format';
+import { carCabin } from '../../src/render/cars/cabin-shell';
 import { packCar } from '../../src/render/cars/car-pack';
 import { WINDSCREENS } from '../../src/render/cars/car-windscreens';
 import {
@@ -62,6 +68,20 @@ describe('wipers on the nearest car level', () => {
       const before = packCar(near, options),
         after = packCar(near, { ...options, wipers });
       const [full, far] = after.levels;
+      const cabin = carCabin(id, false, wheels)!;
+      const occupied = packCar(near, { ...options, cabin, wipers });
+      expect(occupied.levels[0]!.cabin).toBe(cabin.indices.length);
+      expect(occupied.levels[0]!.solid).toBe(full!.solid + cabin.indices.length);
+      expect(occupied.levels[1]!.first).toBe(far!.first + cabin.indices.length);
+      expect(occupied.levels[1]!.cabin).toBeUndefined();
+      expect(occupied.row).toEqual(after.row);
+      const packed = new DataView(occupied.vertices.buffer);
+      let moving = 0;
+      for (let i = 0; i < occupied.vertices.length; i += CAR_VERTEX_BYTES) {
+        if (packed.getUint16(i + 6, true) & DRIVER_SEAT) moving++;
+      }
+      expect(moving).toBeGreaterThan(0);
+      expect(moving).toBe(cabin.seatVertices);
       const extra = wipers.indices.length;
       expect(full!.solid).toBe(before.levels[0]!.solid + extra);
       expect(full!.count).toBe(before.levels[0]!.count + extra);

@@ -6,7 +6,8 @@ import { PART_CLASS_STEP } from '../../traffic/car-parts';
 export const CAR_VERTEX_BYTES = 20;
 /** Steps of a place per metre: half a millimetre, up to 16 m from the middle of the car. */
 export const PLACE_STEPS = 2048;
-/** The code of a vertex: part class, and from here on the wheel it belongs to. */
+/** The code of a vertex: part, wheel, untextured tint and adjustable driver seat. */
+export const DRIVER_SEAT = 1 << 8;
 export const PLAIN_TINT = 1 << 7;
 export const WHEEL_SHIFT = 4;
 export const WHEEL_CODE = {
@@ -32,7 +33,7 @@ export const MODEL_ROWS = 2 * MAX_CAR_MODELS;
  * in w; `look`: CarBatch look; `dent`: CarBatch dent; `lean`: pitch, roll, heave, and what the
  * drawer wants to say (share of a cross-fade, strength of the box shadow); `who`: seed, somebody
  * drives, row of the model, angle of the door, rad: + the door alone, − the car without it, 0 shut;
- * `door`: hinge, rear edge, sill and rake of the door (car-doors.ts).
+ * `door`: hinge, rear edge, sill and rake of the door (car-doors.ts). A closed door uses w for seat travel.
  */
 export const CAR_TEXEL = {
   xAxis: 0,
@@ -65,3 +66,6 @@ export const MODEL_TEXEL = {
 
 /** Rows of number plates in their picture, «ГЕРОЙ 01» … «ГЕРОЙ 09». */
 export const PLATE_COUNT = 9;
+
+/** Upper bound of the steering axis along the tilted plane, including the minibus. */
+export const COLUMN_RANGE_M = 3;

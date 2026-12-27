@@ -1,5 +1,6 @@
 // The own body: one figure of the crowd renderer in a finer cut, with its soft shadow. The file of a
 // body (public/people/player) is fetched when the body is first seen: a driver never pays for it.
+import { createWheelFigure } from './wheel-figure';
 import { Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import type { Scene } from '@babylonjs/core/scene';
@@ -36,6 +37,7 @@ const TALLEST = Math.max(...Object.values(PLAYER_BODIES).map(b => b.heightM));
 export interface PlayerFigure {
   /** Middle of the body, `height` tall; whoever moves the player places it. */
   readonly root: Mesh;
+  readonly wheel: ReturnType<typeof createWheelFigure>;
   /** Height of the tallest body, m; children are smaller in proportion. */
   setHeight(height: number): void;
   setLook(look: PlayerLook): void;
@@ -145,6 +147,13 @@ export function createPlayerFigure(scene: Scene, name: string, height: number): 
     if (eye) renderer.shadows.setEye(eye);
   };
 
+  const wheel = createWheelFigure(
+    () => {
+      ensure(true);
+      return loaded;
+    },
+    () => tall / TALLEST,
+  );
   const show = (): void => {
     const shown = visible && loaded !== null;
     if (loaded) loaded.renderer.mesh.setEnabled(shown);
@@ -181,6 +190,7 @@ export function createPlayerFigure(scene: Scene, name: string, height: number): 
 
   return {
     root,
+    wheel,
     setHeight(next) {
       tall = next;
     },
@@ -197,6 +207,7 @@ export function createPlayerFigure(scene: Scene, name: string, height: number): 
       return true;
     },
     setVisible(next) {
+      wheel.hide();
       if (visible !== next) {
         visible = next;
         root.setEnabled(next);

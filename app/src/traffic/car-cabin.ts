@@ -38,7 +38,7 @@ export const CAR_CABINS:Readonly<Record<string,CarCabin>>={
  nexia: cab(.371,1.108,-.052,.904,-.695,.732,.805),
  octavia: cab(.362,1.136,-.096,.918,-.745,.695,.817),
  bogdan: cab(.540,1.912,-2.681,1.400,-3.285,1.004,-1.384,'utility'),
- gazelle: cab(.398,1.568,-.862,1.235,-1.453,.753,.142,'utility'),
+ gazelle: cab(.365,1.568,-.799,1.21,-1.407,.677,.142,'utility'),
  jetta: cab(.354,1.195,-.078,.960,-.689,.656,.835),
  inster: cab(.345,1.289,-.112,1.042,-.729,.658,.796,'electric'),
  enyaq: cab(.402,1.325,-.139,1.070,-.761,.775,.881,'electric'),
@@ -53,4 +53,39 @@ export const CAR_CABINS:Readonly<Record<string,CarCabin>>={
  'hero/cybertruck': cab(.445,1.500,-.376,1.245,-1.004,.848,.335,'electric'),
 };
 export const SEATED_EYE_M = 0.653;
+export const DRIVER_HIP_M = 0.591;
+export const DRIVER_FORWARD_M = 0.019;
 export const REAR_DROP_M = 0.058;
+
+/** Vehicle coordinates. The upper half of the rim tilts towards the windscreen. */
+export const COLUMN_TILT_RAD = 0.36;
+export const RIM_M = 0.175;
+export const WHEEL_BELOW_EYE_M = 0.286;
+export const WHEEL_FORWARD_M = 0.389;
+export const WHEEL_TURN_LIMIT = 0.56;
+export const STEER_RATIO = 1.48;
+
+/** Keep the carpet and seat bases above the sill and inboard of the wheel arches. */
+export function carpetHeight(c: CarCabin): number {
+  return Math.max(0.272, c.eye - SEATED_EYE_M - 0.217);
+}
+
+/** Disjoint from pedestrian, patrol and scheduled bus identities. */
+export const trafficDriverId = (index: number): number => 1_000_000 + index;
+
+export const bodyDriverId = (meshId: number): number => 2_000_000 + meshId;
+
+export const carDriverSeat = (c: CarCabin) => ({
+  x: -c.x,
+  y: c.eye - DRIVER_HIP_M,
+  z: c.z - DRIVER_FORWARD_M,
+});
+
+/** Seat rails travel up and towards the pedals together for a shorter driver. */
+export const RAIL_RISE = 0.65;
+export const RAIL_REACH = 0.7;
+export const seatTravel = (hipM: number): number => Math.max(0, 0.82 - hipM);
+export function fitDriverSeat(seat: { y: number; z: number }, travel: number) {
+  seat.y += travel * RAIL_RISE;
+  seat.z -= travel * RAIL_REACH;
+}

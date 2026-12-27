@@ -136,8 +136,9 @@ export interface SimPed {
   blows: number;
   /** Came out of a car and does not count among the passers-by. */
   guest: boolean;
-  /** Keep a scheduled driver's outfit when the person leaves the bus. */
-  busDriver?: number;
+  /** Preserve a driver's face and clothes across the handover at the door. */
+  driverSeed?: number;
+  transitDriver?: boolean;
   /** A police officer: moved by police/, not by the pavement. */
   officer: boolean;
   /** An officer in the white of an ambulance. */
@@ -837,11 +838,9 @@ export function createPedestrianSim(
       samplePathAt(lane.path, lane.s, sampleScratch);
       const { tx, tz } = sampleScratch;
       const ped = makePed(seed, mulberry32(seed), lane.path, lane.s, 1, x, z, tx, tz, true, 'man');
-      // Someone already visible at the wheel keeps that body. For unseen
-      // drivers we can still avoid a likeness elsewhere on the pavement.
-      const used = role === 'bus' ? undefined : new Set([...peds.values()].map(other => other.key));
-      ped.key = driverKey(seed, used);
-      if (role === 'bus') ped.busDriver = seed;
+      ped.key = driverKey(seed);
+      ped.driverSeed = seed;
+      ped.transitDriver = role === 'bus';
       ped.variantId = Math.floor(ped.key / 2);
       ped.look = ped.key % 2 === 1 ? 'b' : 'a';
       ped.officer = role === 'patrol';

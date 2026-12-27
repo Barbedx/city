@@ -43,11 +43,12 @@ export function nearestLane(
   return best;
 }
 
+const grown = PEOPLE_VARIANTS.flatMap(({ id, category }) =>
+  category === 'man' || category === 'woman' ? [id * 2, id * 2 + 1] : [],
+);
+
 /** The body for a driver; the same `seed` is always the same person. */
 export function driverKey(seed: number, taken?: ReadonlySet<number>): number {
-  const grown = PEOPLE_VARIANTS.flatMap(({ id, category }) =>
-    category === 'man' || category === 'woman' ? [id * 2, id * 2 + 1] : [],
-  );
   const from = Math.abs(Math.imul(seed + 1, 2654435761)) % grown.length;
   for (let i = 0; i < grown.length; i++) {
     const key = grown[(from + i) % grown.length]!;

@@ -1,5 +1,5 @@
-// Draws all cars with the pages of the town: at most three draw calls for the cars, one for the
-// ground around them and two for their lamps. Traffic, parked cars and the player keep their lists
+// Draws all cars with the pages of the town: separate batches for glass and for the
+// two-sided shell around a passenger. Traffic, parked cars and the player keep their lists
 // (car-lists.ts); a frame copies the visible ones into the rows of one texture.
 import { CAR_FLOATS, DENT_OFFSET, LOOK_OFFSET } from '../../traffic/car-instances';
 import { doorOf } from '../../traffic/car-doors';
@@ -9,10 +9,11 @@ import type { CityContext, CityLayer, SunView } from '../city/city-layer';
 import { FRAME } from '../light/frame-block';
 import type { CullView } from '../city/page-cull';
 import { chooseLevel, nextDetail, REFERENCE_CAR_HEIGHT_M, type LevelChoice } from './car-levels';
+import { CABIN_RANGE_M } from './car-drivers';
 import type { CarLists } from './car-lists';
 import { createCarShadow } from './car-shadow';
 import { createCarPrograms } from './car-programs';
-import { createCarRows, pushRow, type RowExtra, type Section } from './car-rows';
+import { indexLevel, createCarRows, pushRow, type RowExtra, type Section } from './car-rows';
 import { createStandingCars, placeKey } from './car-standing';
 import type { CarStock, StockLevel, StockModel } from './car-stock';
 
@@ -127,15 +128,9 @@ export function createCarLayer(context: CityContext, options: CarLayerOptions): 
     aim(model, level, size);
     extra.note = note;
     const index = pushRow(rows, section, data, at, lean, view.eye, extra);
-    if (index < 0) return;
-    const { offset, count, solid: opaque } = level;
+    if (index < 0 || section === marks) return;
     const glazed = section === open || section === riding;
-    const atlas = glazed && extra.clearsAtlas;
-    section.counts[index] = glazed && !atlas ? opaque : count;
-    section.offsets[index] = offset;
-    section.glassCounts[index] = atlas ? count : count - opaque;
-    section.glassOffsets[index] = atlas ? offset : offset + opaque * 4;
-    stats.triangles += count / 3;
+    stats.triangles += indexLevel(section, index, level, glazed, !!extra.clearsAtlas);
   }
 
   const see: Visit = (model, size, data, at, lean, detailLevel) => {
@@ -167,7 +162,6 @@ export function createCarLayer(context: CityContext, options: CarLayerOptions): 
       )
         boxShadow = 2;
       push(marks, model, model.levels[0]!, boxShadow, size, data, at, null);
-      stats.triangles -= model.levels[0]!.count / 3;
     }
     if (!visible(view, x, middle, z, radius)) return;
     const looks = (distance / zoom) * (REFERENCE_CAR_HEIGHT_M / size.height);
@@ -208,17 +202,13 @@ export function createCarLayer(context: CityContext, options: CarLayerOptions): 
     if (next > 0) {
       push(fading, model, now, 1 - next, size, data, at, lean);
       push(fading, model, model.levels[level + 1]!, -next, size, data, at, lean);
-    } else
-      push(
-        now.interior && now.solid < now.count ? open : solid,
-        model,
-        now,
-        1,
-        size,
-        data,
-        at,
-        lean,
-      );
+    } else {
+      const glazed = now.interior && now.solid < now.count;
+      const cabin = !!now.cabin && !context.lean && distance < CABIN_RANGE_M;
+      const inside = (glazed || cabin) && open.used < open.capacity;
+      extra.clearsAtlas = inside && now.solid === now.count;
+      push(inside ? open : solid, model, now, 1, size, data, at, lean);
+    }
   };
 
   const cast: Visit = (model, size, data, at, lean) => {
@@ -234,17 +224,20 @@ export function createCarLayer(context: CityContext, options: CarLayerOptions): 
   };
 
   function forEach(visit: Visit): void {
+    extra.seatTravel = 0;
     for (const { spec, data, count } of lists.lists) {
       const model = stock.find(spec.id);
       if (model) for (let i = 0; i < count; i++) visit(model, spec, data, i * CAR_FLOATS, null);
     }
-    for (const { mesh, look, dent, lean, size, model: id, detailLevel } of lists.bodies) {
+    for (const body of lists.bodies) {
+      const { mesh, look, dent, size, model: id } = body;
       const model = stock.find(id);
       if (!model || !mesh.isEnabled()) continue;
+      extra.seatTravel = body.seatTravel ?? 0;
       bodyData.set(mesh.computeWorldMatrix().m);
       bodyData.set(look, LOOK_OFFSET);
       bodyData.set(dent, DENT_OFFSET);
-      visit(model, size, bodyData, 0, lean, detailLevel);
+      visit(model, size, bodyData, 0, body.lean, body.detailLevel);
     }
   }
 

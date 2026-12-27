@@ -1,15 +1,25 @@
 // Places a vertex of a car: wheels roll and steer, blows press the sheet in, the body leans on its
 // springs. DEPTH_ONLY leaves it at that, for the sun map.
 import { BRAKE_STEPS, SIGNAL_UNIT } from '../../../traffic/car-instances';
+import {
+  RAIL_RISE,
+  RAIL_REACH,
+  COLUMN_TILT_RAD,
+  WHEEL_TURN_LIMIT,
+  STEER_RATIO,
+} from '../../../traffic/car-cabin';
+import { PANEL_SHARE } from '../cabin-instruments';
 import { PART_CLASS } from '../../../traffic/car-parts';
 import { FRAME_GLSL } from '../../light/frame-block';
 import { SKY_GLSL } from '../../light/light-glsl';
 import {
   CAR_ATTRIBUTE,
   CAR_TEXEL,
+  COLUMN_RANGE_M,
   MODEL_TEXEL,
   MAX_CAR_MODELS,
   PLACE_STEPS,
+  DRIVER_SEAT,
   PLAIN_TINT,
   WHEEL_SHIFT,
   PLATE_COUNT,
@@ -132,6 +142,23 @@ void main() {
     if (uHalo.w > 0.0 && mod(who.y, 2.0) > 0.5) wipe(p, n, model, who.x);
   }
 #endif
+#if !defined(SEE_THROUGH) && !defined(DEPTH_ONLY)
+  if ((code & ${DRIVER_SEAT}) != 0 && who.w == 0.0) {
+    p.yz += vec2(${RAIL_RISE}, -${RAIL_REACH}) * rowTexel(row,${CAR_TEXEL.door}).w;
+  }
+  if (part == ${PART_CLASS.column}) {
+    // The pivot needs only two coordinates: the rim turns in its own inclined plane.
+    vec2 up = vec2(${Math.cos(COLUMN_TILT_RAD).toFixed(7)}, -${Math.sin(COLUMN_TILT_RAD).toFixed(7)});
+    vec2 axis = vec2(-up.y, up.x);
+    vec2 pivot = vec2((aUv.x-0.5)*4.0, aUv.y*${COLUMN_RANGE_M}.0);
+    float turn = -clamp(look.z * ${STEER_RATIO}, -${WHEEL_TURN_LIMIT}, ${WHEEL_TURN_LIMIT});
+    vec2 q = pivot + turned(vec2(p.x, dot(p.yz, up))-pivot, turn);
+    vec2 dir = turned(vec2(n.x, dot(n.yz, up)), turn);
+    p = vec3(q.x, q.y * up + dot(p.yz, axis) * axis);
+    n = vec3(dir.x, dir.y * up + dot(n.yz, axis) * axis);
+    part = ${PART_CLASS.interior};
+  }
+#endif
   vec3 still = p;
   if (wheel > 0) {
     vec3 centre = wheelCentre(wheel, model);
@@ -144,7 +171,7 @@ void main() {
     }
     p = centre + spoke;
   } else {
-    if (dent.z > 0.0) {
+    if (dent.z > 0.0 && part < ${PART_CLASS.interior}) {
       vec2 away = p.xz - dent.xy;
       blow.x = exp(-dot(away, away) * 1.25) * smoothstep(0.1, 0.4, p.y);
       blow.y = crease(p, dent.w);
@@ -197,7 +224,12 @@ void main() {
     int plate = int(mod(who.x, ${PLATE_COUNT}.0));
     vec2 cell = vec2(plate % ${PLATE_COLUMNS}, plate / ${PLATE_COLUMNS});
     vec4 all = uPlates;
+    all.z *= ${1 - PANEL_SHARE};
     vPicture.xyz = vec3(all.xy + (cell + clamp(aUv, 0.01, 0.99)) / vec2(${PLATE_COLUMNS}.0, ${PLATE_ROWS}.0) * all.zw, uPlateLayer);
+  } else if (part == ${PART_CLASS.panel} || part == ${PART_CLASS.cloth}) {
+    if (part == ${PART_CLASS.cloth}) vPlace.w = ${PART_CLASS.interior}.0;
+    vec2 uv = vec2(${1 - PANEL_SHARE} + aUv.x*${PANEL_SHARE}, aUv.y);
+    vPicture.xyz = vec3(uPlates.xy + uv*uPlates.zw, uPlateLayer);
   } else if (plain) {
     // Coloured fittings have no atlas. The lenses have their own centre and radius.
     if(aUv.x > 0.0) vPicture.z = -2.0;

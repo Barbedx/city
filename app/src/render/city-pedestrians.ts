@@ -12,6 +12,7 @@ import { parseCrowd, type CrowdData } from './avatars/crowd-data';
 import { CROWD_ROWS } from './avatars/crowd-material';
 import { createNearSteps } from './avatars/crowd-near';
 import { createCrowdRenderer, ROW_FLOATS, type CrowdRenderer } from './avatars/crowd-renderer';
+import type { CarDrivers } from '../traffic/car-renderer';
 import { createBusDrivers, type BusDrivers } from './bus-drivers';
 import { createCrowdRowPool } from './avatars/crowd-rows';
 import { readPeopleFile } from './avatars/people-assets';
@@ -92,6 +93,7 @@ export interface CityPedestrians {
 
 export interface PedestrianOptions {
   drivers?: BusDrivers;
+  carDrivers?: CarDrivers;
   quality(): Quality;
   /** The hour of the city: evenings have pale shadows. */
   time: 'day' | 'dusk' | 'night';
@@ -257,7 +259,16 @@ export function createCityPedestrians(
       lastRow = Math.max(lastRow, figure.row, figure.pet?.row ?? 0);
     }
     if (options.drivers && eye) {
-      drivers.draw(options.drivers, crowd, eye, used, budget, timeS, hour !== 'day');
+      drivers.draw(
+        options.drivers,
+        crowd,
+        eye,
+        used,
+        budget,
+        timeS,
+        hour !== 'day',
+        options.carDrivers,
+      );
       lastRow = Math.max(lastRow, drivers.lastRow);
       listStale ||= drivers.stale;
       appeared ||= drivers.stale;
