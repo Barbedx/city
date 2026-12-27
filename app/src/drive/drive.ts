@@ -3,6 +3,7 @@
 // or vehicle colliders, so the car samples the DEM height grid and pushes out of building and
 // parked-car OBBs through the shared city collision index (city-collision.ts).
 import { iceAt } from '../season/ice';
+import { readBridges } from '../traffic/bridge-height';
 import type { TargetCamera } from '@babylonjs/core/Cameras/targetCamera';
 import type { Scene } from '@babylonjs/core/scene';
 import { createDriveHud, type DriveHudOptions } from './drive-hud';
@@ -259,41 +260,7 @@ export function createDriveMode(
   let nearProbe: NearProbe | null = null;
   const arm = createArmCollision();
 
-  const bridges = (surface.bridges ?? []).map(row => {
-    const halfWidth = row[0] as number;
-    // Older packages nested the profile as row[1]; accept both shapes.
-    const nested = row[1] as unknown;
-    const flat = Array.isArray(nested) ? (nested as number[]) : row;
-    const start = Array.isArray(nested) ? 0 : 1;
-    const points: { x: number; z: number; h: number }[] = [];
-    for (let i = start; i + 2 < flat.length; i += 3) {
-      points.push({ x: flat[i]!, z: flat[i + 1]!, h: flat[i + 2]! });
-    }
-    return { halfWidth, points };
-  });
-  /** Height of a bridge deck/ramp under the car, or null when it is on open ground. */
-  const bridgeHeightAt = (x: number, z: number): number | null => {
-    let best: number | null = null;
-    for (const bridge of bridges) {
-      for (let i = 1; i < bridge.points.length; i++) {
-        const a = bridge.points[i - 1]!;
-        const b = bridge.points[i]!;
-        const ex = b.x - a.x;
-        const ez = b.z - a.z;
-        const lengthSq = ex * ex + ez * ez;
-        if (lengthSq < 1e-6) continue;
-        const t = Math.min(Math.max(((x - a.x) * ex + (z - a.z) * ez) / lengthSq, 0), 1);
-        const px = a.x + ex * t;
-        const pz = a.z + ez * t;
-        const distance = Math.hypot(x - px, z - pz);
-        if (distance > bridge.halfWidth + 0.6) continue;
-        const h = a.h + (b.h - a.h) * t;
-        if (best === null || h > best) best = h;
-      }
-    }
-    return best;
-  };
-
+  const bridgeHeightAt = readBridges(surface.bridges).heightAt;
   const bumps = createBumpRide(surface.bumps ?? [], tables);
 
   let x = surface.spawn.x;
