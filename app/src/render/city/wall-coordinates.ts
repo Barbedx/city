@@ -1,14 +1,19 @@
 // Texture coordinates for walls and panes that the map left without any: panes get one window
 // each, blank private houses get bays with windows (facade-contract.ts). Pure, runs in the worker.
-import { FACADE_KIND, facadeU, facadeV } from './facade-contract';
+import {
+  VILLAGE_WALL,
+  blankHouse,
+  FACADE_KIND,
+  FACADE_KIND_STEP,
+  facadeU,
+  facadeV,
+} from './facade-contract';
 import { bareName } from './heroes/hero-names';
 import type { SourcePart } from './page-source';
 
 const PANES = /^(landmark_glass|window_glass)$/;
 /** Blocks of large panels in old packages: their windows are quads in front of the wall. */
 const PANEL_BLOCKS = /^panel_gray_tex/;
-/** Private houses of old packages: boxes of brick with nothing on them. */
-export const BLANK_HOUSES = /^house_brick_(white|red)$/;
 
 const WELD_STEPS = 50;
 /** Steps of the direction that tells one side of a box from the next. */
@@ -27,6 +32,8 @@ const BLOCK_SKIRT_M = 0.4;
 const FLOOR_M = 3;
 /** Floor of a private house above the lowest edge of its walls: skirt and plinth, m. */
 const PLINTH_M = 0.85;
+const VILLAGE_PLINTH_M = 0.41;
+const VILLAGE_FLOOR_M = 2.72;
 const LOWEST_HOUSE_M = 2.9;
 const NARROWEST_SIDE_M = 4.5;
 /** Share of a side that its triangles must fill: gables and cut corners stay blank. */
@@ -141,7 +148,7 @@ function paneOf(side: Side): Place {
 }
 
 /** Bays of a private house; some short sides have no window. */
-function houseOf(side: Side): Place {
+function houseOf(side: Side, village = false): Place {
   const width = side.right - side.left;
   const height = side.high - side.low;
   const whole = side.area > FULL_SHARE * width * height;
@@ -153,10 +160,15 @@ function houseOf(side: Side): Place {
     : lucky > 0.72
       ? FACADE_KIND.cottageDoor
       : FACADE_KIND.cottage;
-  const bays = Math.max(1, Math.round(width / BAY_M));
+  const bays = Math.max(1, Math.min(FACADE_KIND_STEP - 1, Math.round(width / BAY_M)));
+  const sill = village ? VILLAGE_PLINTH_M : PLINTH_M;
+  // A short second storey would put half a window through the roof.
+  const room = height - sill;
+  const floors = Math.max(1, Math.floor(room / VILLAGE_FLOOR_M));
+  const storey = village ? Math.max(FLOOR_M, room / floors) : FLOOR_M;
   return (along, up) => [
     facadeU(kind, INSET + ((along - side.left) / width) * (bays - 2 * INSET)),
-    facadeV((up - side.low - PLINTH_M) / FLOOR_M),
+    facadeV((up - side.low - sill) / storey),
   ];
 }
 
@@ -193,6 +205,7 @@ export function addWallCoordinates(part: SourcePart): SourcePart {
   if (PANEL_BLOCKS.test(material)) return withCoordinates(part, panelOf);
   if (part.uv) return part;
   if (PANES.test(material)) return withCoordinates(part, paneOf);
-  if (BLANK_HOUSES.test(material)) return withCoordinates(part, houseOf);
+  if (blankHouse(material))
+    return withCoordinates(part, side => houseOf(side, VILLAGE_WALL.test(material)));
   return part;
 }

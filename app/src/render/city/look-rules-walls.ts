@@ -1,5 +1,5 @@
 // Material names of everything that stands. First match wins.
-import { FACADE_STYLES, FACADE_SURFACE, type FacadeStyle } from './facade-contract';
+import { blankHouse, FACADE_STYLES, FACADE_SURFACE, type FacadeStyle } from './facade-contract';
 import { LOOK_KIND, SURFACE_TRAIT, type LookRule, type RuleRow } from './look-kinds';
 
 /** Mirror colour of leaf gold, of zinc in the weather. */
@@ -74,7 +74,7 @@ export function drawnWall(name: string): LookRule | null {
   if (name === 'fence_tex') return sheet(LOOK_KIND.fence, 0.7);
   const panels = /^panel_gray_tex(?:_([bc]))?$/.exec(name);
   if (panels) return facade('panel', PANEL_TONES[panels[1] ?? 'a']!);
-  if (/^house_brick_(white|red)$/.test(name)) return facade('cottage', 'scan');
+  if (blankHouse(name)) return facade('cottage', 'scan');
   return null;
 }
 

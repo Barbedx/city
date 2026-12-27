@@ -146,7 +146,7 @@ Bay facadeBay(Wall w, vec2 uv, float style, float kind, float seed, inout Surfac
   } else if (kind >= ${FACADE_KIND.cottage}.0) {
     size = vec2(1.1, 1.25);
     sill = 0.88;
-    if (kind == ${FACADE_KIND.cottageDoor}.0 && cell.x < 0.5) {
+    if (kind == ${FACADE_KIND.cottageDoor}.0 && cell.x < 0.5 && cell.y < 0.5) {
       b.doorSize = vec2(0.96, 2.08);
       b.doorAt = at - vec2((m.x - 0.96) * 0.5, 0.0);
       return b;

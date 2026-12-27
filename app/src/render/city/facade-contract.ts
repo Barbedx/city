@@ -2,6 +2,11 @@
 // stands where. The map package and the worker (wall-coordinates.ts) write it, the wall shader
 // reads it.
 
+/** Solid blocks of housing in the town and the regional survey. */
+export const VILLAGE_WALL = /^region_wall_[abc]$/;
+export const blankHouse = (name: string) =>
+  VILLAGE_WALL.test(name) || /^house_brick_(white|red)$/.test(name);
+
 /** Material names `facade_<style>__<rrggbb>`. */
 export const FACADE_STYLES = ['panel', 'brick', 'silicate', 'plaster', 'hall', 'cottage'] as const;
 export type FacadeStyle = (typeof FACADE_STYLES)[number];
