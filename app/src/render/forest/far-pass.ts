@@ -36,7 +36,13 @@ interface MultiDraw {
 export interface FarPass {
   ready(): boolean;
   /** The static forest from `begin` on, and before it the pictures of the list. */
-  draw(view: PageView, begin: number, list: TreeList): void;
+  draw(
+    view: PageView,
+    begin: number,
+    list: TreeList | null,
+    area?: FarReach,
+    height?: number,
+  ): void;
   reach: FarReach;
   /** Takes a plant away for good or gives it back. */
   setHidden(plant: number, on: boolean): void;
@@ -112,7 +118,13 @@ export function createFarPass(
   const stats = { draws: 0, triangles: 0 };
   const wired = new Set<GlProgram>();
 
-  function use(user: GlProgram, view: PageView, begin: number, reach: FarReach): void {
+  function use(
+    user: GlProgram,
+    view: PageView,
+    begin: number,
+    reach: FarReach,
+    heightPx: number,
+  ): void {
     gl.useProgram(user.program);
     if (!wired.has(user)) {
       wired.add(user);
@@ -123,7 +135,7 @@ export function createFarPass(
     const { eye, viewProjection: m } = view;
     gl.uniform4f(user.uniform('uOrigin'), far.x0 - eye[0]!, -eye[1]!, far.z0 - eye[2]!, begin);
     // How many pixels a metre spans at distance 1: the length of the row that makes clip y.
-    const pixels = Math.hypot(m[1]!, m[5]!, m[9]!) * gl.drawingBufferHeight * 0.5;
+    const pixels = Math.hypot(m[1]!, m[5]!, m[9]!) * heightPx * 0.5;
     gl.uniform4f(user.uniform('uReach'), reach.thin, reach.end, pixels, pictures.tile[1]);
   }
 
@@ -147,10 +159,11 @@ export function createFarPass(
     reach,
     bytes: indices.byteLength + far.words.byteLength + far.words.length + pictures.bytes,
     ready: () => [program.ready(), listed.ready()].every(Boolean),
-    draw(view, begin, list) {
-      const runs = choose(view, this.reach);
+    draw(view, begin, list, area, height = gl.drawingBufferHeight) {
+      area ??= this.reach;
+      const runs = choose(view, area);
       stats.draws = 0;
-      stats.triangles = (runs.trees + list.pictureCount) * 2;
+      stats.triangles = (runs.trees + (list?.pictureCount ?? 0)) * 2;
       for (const [unit, target, texture] of [
         [FAR_UNIT.uPlants, gl.TEXTURE_2D, plants],
         [FAR_UNIT.uPlantLight, gl.TEXTURE_2D, plantLight],
@@ -161,17 +174,17 @@ export function createFarPass(
         gl.bindTexture(target, texture);
       }
       gl.bindVertexArray(vertices);
-      if (smooth) {
+      if (smooth && list) {
         gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE);
         gl.colorMask(true, true, true, false);
       }
-      if (list.pictureCount) {
+      if (list?.pictureCount) {
         uploadList(list);
-        use(listed, view, begin, this.reach);
+        use(listed, view, begin, area, height);
         gl.drawElements(gl.TRIANGLES, list.pictureCount * INDICES, gl.UNSIGNED_INT, 0);
         stats.draws++;
       }
-      use(program, view, begin, this.reach);
+      use(program, view, begin, area, height);
       if (multi) {
         const { count, first, length } = runs;
         const type = gl.UNSIGNED_INT;
@@ -180,7 +193,7 @@ export function createFarPass(
       } else
         for (let k = 0; k < runs.length; k++, stats.draws++)
           gl.drawElements(gl.TRIANGLES, runs.count[k]!, gl.UNSIGNED_INT, runs.first[k]!);
-      if (smooth) {
+      if (smooth && list) {
         gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE);
         gl.colorMask(true, true, true, true);
       }

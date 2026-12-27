@@ -176,6 +176,8 @@ function optic(
   const curve = (u: number) =>
     steps === HEAD || steps === SMALL_HEAD ? u : Math.sign(u) * Math.abs(u) ** (rear ? 0.38 : 0.23);
   for (const side of [-1, 1]) {
+    const glass = rear ? 0.91 : steps === HEAD ? 0.52 : 0.94;
+    const aperture = [side * x, y, rx * glass, ry * glass] as const;
     const point = (i: number, [r, h]: Step): Point => {
       const angle = (side * sign * i * Math.PI * 2) / count;
       const a = rx * r * curve(Math.cos(angle)),
@@ -189,7 +191,17 @@ function optic(
         const step = steps[j]!;
         const c = point(i + 1, step),
           d = point(i, step);
-        mesh.face(step[2], step[3], a, b, c, step[0] ? d : undefined);
+        const lens = step[2] === 'frontLamp' || step[2] === 'rearLamp';
+        mesh.face(
+          step[2],
+          step[3],
+          a,
+          b,
+          c,
+          step[0] ? d : undefined,
+          undefined,
+          lens ? aperture : undefined,
+        );
         a = d;
         b = c;
       }

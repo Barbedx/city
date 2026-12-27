@@ -9,6 +9,7 @@ import type { CityContext, CityLayer, SunView } from '../city/city-layer';
 import type { CullView } from '../city/page-cull';
 import { chooseLevel, nextDetail, REFERENCE_CAR_HEIGHT_M, type LevelChoice } from './car-levels';
 import type { CarLists } from './car-lists';
+import { createCarShadow } from './car-shadow';
 import { createCarPrograms } from './car-programs';
 import { createCarRows, pushRow, type RowExtra, type Section } from './car-rows';
 import { createStandingCars, placeKey } from './car-standing';
@@ -54,6 +55,7 @@ type Visit = (
 
 /** The marks on the ground end here, m. */
 const MARKS_END_M = 130;
+const REFLECTION_REACH_M = 22;
 /** A car out of sight still throws its shadow into the picture, m. */
 const SHADOW_REACH_M = 3;
 const REFERENCE_HEIGHT_PX = 900;
@@ -85,7 +87,8 @@ function visible({ planes }: CullView, x: number, y: number, z: number, r: numbe
 
 export function createCarLayer(context: CityContext, options: CarLayerOptions): CarLayer {
   const { lists, stock } = options;
-  const programs = createCarPrograms(context, options);
+  const shadow = context.lean ? null : context.raw(() => createCarShadow(context, stock));
+  const programs = createCarPrograms(context, options, shadow);
   const rows = createCarRows();
   const { solid, open, fading, doors, marks, shadows } = rows.sections;
   const ofFrame = [solid, open, fading, doors, marks];
@@ -98,6 +101,7 @@ export function createCarLayer(context: CityContext, options: CarLayerOptions): 
   let view!: CullView;
   let lastFrame = 0;
   let zoom = 1;
+  let nearest = Infinity;
 
   /** Rows of silhouettes are stretched from their standard size to the model's. */
   function aim(model: StockModel, level: StockLevel, size: Size): void {
@@ -149,6 +153,14 @@ export function createCarLayer(context: CityContext, options: CarLayerOptions): 
     const distance = Math.hypot(x - eye[0]!, y - eye[1]!, z - eye[2]!);
     extra.driver = driven;
     if (distance < MARKS_END_M) {
+      // Only a driven, individual body can claim the cached projection. Traffic is batched.
+      if (
+        driven &&
+        data === bodyData &&
+        distance < REFLECTION_REACH_M &&
+        shadow?.request(model.levels[0]!, data)
+      )
+        boxShadow = 2;
       push(marks, model, model.levels[0]!, boxShadow, size, data, at, null);
       stats.triangles -= model.levels[0]!.count / 3;
     }
@@ -156,6 +168,14 @@ export function createCarLayer(context: CityContext, options: CarLayerOptions): 
     const looks = (distance / zoom) * (REFERENCE_CAR_HEIGHT_M / size.height);
     if (looks > LOOKS_END_M) return;
     stats.cars++;
+    if (context.street && distance < REFLECTION_REACH_M) {
+      // Favour the player over traffic that passes between the car and camera.
+      const score = distance + (data === bodyData ? 0 : REFLECTION_REACH_M);
+      if (score < nearest) {
+        nearest = score;
+        context.street.focus(x, middle, z);
+      }
+    }
     const door = lean?.[DOOR_AT] ? doorOf(model.id) : null;
     if (door) {
       extra.door = door;
@@ -206,6 +226,7 @@ export function createCarLayer(context: CityContext, options: CarLayerOptions): 
     setPictures: programs.setPictures,
     setPlates: programs.setPlates,
     ready: programs.ready,
+    updateMap: () => shadow?.update() ?? false,
     prepare(next) {
       view = next;
       const seconds = performance.now() / 1000;
@@ -213,8 +234,10 @@ export function createCarLayer(context: CityContext, options: CarLayerOptions): 
       zoom = (height / REFERENCE_HEIGHT_PX) * (Math.tan(REFERENCE_FOV_RAD / 2) / Math.tan(fov / 2));
       stats.draws = stats.cars = stats.triangles = 0;
       for (const section of ofFrame) section.used = 0;
+      nearest = Infinity;
       standing.begin();
       forEach(see);
+      if (nearest === Infinity) context.street?.focus(NaN, NaN, NaN);
       if (standing.end(seconds - lastFrame)) options.refreshSun();
       lastFrame = seconds;
       stats.detail = nextDetail(stats.detail, stats.triangles, options.triangleBudget);
@@ -243,6 +266,7 @@ export function createCarLayer(context: CityContext, options: CarLayerOptions): 
       programs.drawShadows(shadows);
     },
     dispose() {
+      shadow?.dispose();
       programs.dispose();
       stock.dispose();
     },

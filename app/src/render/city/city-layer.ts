@@ -1,5 +1,6 @@
 // What draws together with the pages of the town: the forest, the grass, flying debris.
 import type { Engine } from '@babylonjs/core/Engines/engine';
+import type { StreetReflection } from './street-reflection';
 import type { FrameBlock } from '../light/frame-block';
 import { createProgram, type GlProgram, type ProgramSource } from './gl-program';
 import type { LookTable } from './look-table';
@@ -19,6 +20,7 @@ export interface CityContext {
   /** Light and camera of the frame; `connect` it to every program that declares FRAME_GLSL. */
   readonly frame: FrameBlock;
   readonly raw: RawGl;
+  readonly street: StreetReflection | null;
   /** Rows of looks: a layer adds its own and removes them when it goes. */
   readonly looks: LookTable;
   /** Phones: every program gets the define `LEAN`. */
@@ -92,6 +94,10 @@ export interface CityLayer {
   prepare?(view: PageView): void;
   /** Depth into the near sun map, which is drawn only now and then. */
   drawDepth?(view: SunView): void;
+  /** A small cached texture between frames. True if it changed GL state. */
+  updateMap?(): boolean;
+  /** Static scenery only. Uses its own culling, independent of the main camera. */
+  drawReflection?(view: PageView): void;
   /** After walls and before the ground. */
   draw?(view: PageView): void;
   /** After the ground and before the sky: what has holes or lets light through. */

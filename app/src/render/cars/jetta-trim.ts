@@ -41,11 +41,12 @@ function ring(
   depth: number,
   part: PartClass,
   colour: number,
+  rake = 0,
 ) {
   const steps = outer > 0.055 ? 20 : 10;
   const point = (i: number, r: number, h: number): Point => {
     const a = (side * i * 2 * Math.PI) / steps;
-    return [x + r * Math.cos(a), y + r * Math.sin(a), z + h * side];
+    return [x + r * Math.cos(a), y + r * Math.sin(a), z + h * side + rake * r * Math.sin(a)];
   };
   for (let i = 0; i < steps; i++) {
     mesh.face(
@@ -60,9 +61,10 @@ function ring(
 }
 
 function badge(mesh: Fittings, side: number, y: number, z: number, r: number) {
-  ring(mesh, 0, y, z, side, r, r * 0.86, 0.009, 'chrome', STEEL);
-  ring(mesh, 0, y, z + side * 0.009, side, r * 0.86, 0, -0.002, 'gloss', 0x101b28);
-  const mark = (x: number, h: number): Point => [x * r, h * r + y, z + side * 0.012];
+  const rake = side < 0 ? 0.423 : -0.293;
+  ring(mesh, 0, y, z, side, r, r * 0.86, 0.007, 'chrome', STEEL, rake);
+  ring(mesh, 0, y, z + side * 0.007, side, r * 0.86, 0, -0.002, 'trim', 0x101b28, rake);
+  const mark = (x: number, h: number): Point => [x * r, h * r + y, z + side * 0.009 + rake * h * r];
   // The two strokes of the existing grille emblem, set forward of its dark centre.
   for (const s of [-1, 1]) {
     const stroke = (x: number, h: number, u: number, v: number) => {
@@ -91,7 +93,7 @@ function rearStrip(
   part: PartClass,
   rgb: number,
 ) {
-  const steps = Math.ceil((to - from) / 0.1);
+  const steps = Math.ceil((to - from) / 0.135);
   const at = (i: number, [y, z, sweep]: Point): Point => {
     const x = from + ((to - from) * i) / steps;
     // Feather the stamped creases back into the sheet at the side of the boot.
@@ -215,8 +217,8 @@ function wing(mesh: Fittings) {
 export function jettaTrim(mesh: Fittings, close: boolean) {
   lamps(mesh);
   wing(mesh);
-  badge(mesh, 1, 0.98, 2.277, 0.064);
-  badge(mesh, -1, 0.64, -2.31, 0.081);
+  badge(mesh, 1, 0.975, 2.266, 0.064);
+  badge(mesh, -1, 0.637, -2.302, 0.083);
   mesh.box('trim', GASKET, 0, 0.766, 2.31, 0.544, 0.132, 0.022);
   mesh.box('trim', GASKET, 0, 0.42, -2.331, 0.544, 0.13, 0.024);
   if (!close) return;

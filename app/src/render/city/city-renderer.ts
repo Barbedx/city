@@ -27,6 +27,7 @@ import { createRendererHour } from './renderer-hour';
 import { offerSavings, weighMaps } from './renderer-savings';
 import { loadSurfaces } from './surface-library';
 import { ARRAY_MAPS, type OpenMap, type SharedMap } from './texture-units';
+import { createStreetReflection } from './street-reflection';
 import { createUploadQueue } from './upload-queue';
 import { snowDiscs } from '../snow';
 import { seasonNow } from '../../season/state';
@@ -99,7 +100,11 @@ export async function createCityRenderer(options: CityRendererOptions): Promise<
   const frame = createFrameBlock(gl);
   // Materials of the game read the block as well, and may draw before the town does.
   raw(frame.bind);
+  const street = options.lean
+    ? null
+    : raw(() => createStreetReflection(gl, frame, memory, options.features));
   const context: CityContext = {
+    street,
     gl,
     engine,
     frame,
@@ -204,6 +209,8 @@ export async function createCityRenderer(options: CityRendererOptions): Promise<
     },
   });
 
+  const updateMap = (layer: (typeof pass.layers)[number]) => layer.updateMap?.();
+  const reflectStreet = (from: typeof view) => pass.drawReflection(from, textures);
   let paused = false;
   const groundUnder = (): number => heightfieldGroundAt(scene, view.eye[0]!, view.eye[2]!) ?? 0;
   const draw = scene.onBeforeDrawPhaseObservable.add(() => {
@@ -342,8 +349,19 @@ export async function createCityRenderer(options: CityRendererOptions): Promise<
         changes + sunRevision,
         drawSunMap,
       );
-      if (!sunDrawn && !ground.update(eye, changes, drawEdgeMap)) return;
-      noteEvent(sunDrawn ? 'sun map' : 'edge map', performance.now() - from);
+      const edgeDrawn = !sunDrawn && ground.update(eye, changes, drawEdgeMap);
+      const smallDrawn = !sunDrawn && !edgeDrawn && pass.layers.some(updateMap);
+      if (!sunDrawn && !edgeDrawn && !smallDrawn && !street?.update(changes, reflectStreet)) return;
+      noteEvent(
+        sunDrawn
+          ? 'sun map'
+          : edgeDrawn
+            ? 'edge map'
+            : smallDrawn
+              ? 'layer map'
+              : 'street reflection',
+        performance.now() - from,
+      );
       engine.wipeCaches(true);
       scene.resetCachedMaterial();
     },
@@ -366,6 +384,7 @@ export async function createCityRenderer(options: CityRendererOptions): Promise<
       pictures.dispose();
       sunMap.dispose();
       ground.dispose();
+      street?.dispose();
       frame.dispose();
       gl.deleteTexture(lightMap);
       gl.deleteTexture(looks.texture);
