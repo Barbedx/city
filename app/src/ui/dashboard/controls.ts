@@ -1,4 +1,5 @@
 // Rows of the dashboard: a switch, a slider, a choice of several, a plain action.
+import { glyph } from './icons';
 import type { Binding } from './settings-port';
 
 export interface Row {
@@ -18,14 +19,27 @@ export function element<K extends keyof HTMLElementTagNameMap>(
   return node;
 }
 
-export function switchRow(id: string, label: string, binding: Binding<boolean>): Row {
+export function switchRow(
+  id: string,
+  label: string,
+  binding: Binding<boolean>,
+  description?: string,
+): Row {
   const row = element('label', 'dash__row');
   const input = element('input', 'dash__switch');
   input.type = 'checkbox';
   input.id = id;
   input.setAttribute('role', 'switch');
   input.addEventListener('change', () => binding.set(input.checked));
-  row.append(element('span', '', label), input);
+  const title = element('span', '', label);
+  if (description) {
+    const hint = element('small', '', description);
+    hint.id = id + '-hint';
+    input.setAttribute('aria-label', label);
+    input.setAttribute('aria-describedby', hint.id);
+    title.append(hint);
+  }
+  row.append(title, input);
   return { element: row, sync: () => void (input.checked = binding.get()) };
 }
 
@@ -56,8 +70,15 @@ export function sliderRow(
   input.min = String(range.min);
   input.max = String(range.max);
   input.step = String(range.step);
+  input.setAttribute('aria-label', label);
   const value = element('output', 'dash__value');
-  const show = (): void => void (value.textContent = range.format(Number(input.value)));
+  value.htmlFor.add(input.id);
+  const show = (): void => {
+    const text = range.format(Number(input.value));
+    if (text === value.textContent) return;
+    value.textContent = text;
+    input.setAttribute('aria-valuetext', text);
+  };
   input.addEventListener('input', () => {
     binding.set(Number(input.value));
     show();
@@ -108,6 +129,9 @@ export function actionRow(id: string, label: string, onClick: () => void): Row {
   const button = element('button', 'city-button dash__action', label);
   button.type = 'button';
   button.id = id;
+  if (id === 'bell-settings-appearance') button.prepend(glyph('hero'));
+  if (id === 'bell-settings-replays') button.prepend(glyph('replays'));
+  button.append(glyph('next'));
   button.addEventListener('click', onClick);
   return { element: button, sync: () => undefined };
 }

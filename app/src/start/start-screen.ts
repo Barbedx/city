@@ -2,18 +2,16 @@
 // engine or the map; `/drive`, `/fly` and `/build` skip it.
 import './start-screen.css';
 import type { CityMode } from '../app/params';
+import { audioControlsShown } from '../audio/settings';
 import { BUILD_LABEL } from '../ui/build-info';
 import { createDashboard, MODE_TITLES } from '../ui/dashboard/dashboard';
 import { createSections } from '../ui/dashboard/sections';
-import { createStoredSettings, type SettingsPort } from '../ui/dashboard/settings-port';
+import { launchSettings } from './launch-settings';
 import { STATS_URL } from '../stats/address';
+import { glyph } from '../ui/dashboard/icons';
 import { createArt } from './art';
 
 export const GAME_TITLE = 'Місто-герой';
-
-/** Address options that a choice in the settings overrules. */
-const OVERRULED = ['quality', 'time', 'camera', 'touch', 'minimal'] as const;
-type Overruled = (typeof OVERRULED)[number];
 
 const NEXT_KEYS = new Set(['ArrowDown', 'ArrowRight', 'KeyS', 'KeyD']);
 const PREVIOUS_KEYS = new Set(['ArrowUp', 'ArrowLeft', 'KeyW', 'KeyA']);
@@ -61,23 +59,8 @@ function createCredits(): HTMLElement {
   all.href = '/credits.txt';
   for (const link of [osm, esa, all]) link.target = '_blank';
   credits.append(osm, ' · ', esa, ' · ', all);
-  if (STATS_URL)
-    credits.append(' · Гра збирає анонімну статистику; вимкнути можна у вкладці «Гра».');
+  if (STATS_URL) credits.append(' · Анонімну статистику можна вимкнути у вкладці «Гра».');
   return credits;
-}
-
-/** Stored settings; `onOverrule` hears which address options they replace from now on. */
-function startSettings(onOverrule: (name: Overruled) => void): SettingsPort {
-  const port = createStoredSettings(browserStorage());
-  for (const name of OVERRULED) {
-    const binding = port[name];
-    const save = binding.set as (value: unknown) => void;
-    binding.set = (value: unknown) => {
-      save(value);
-      onOverrule(name);
-    };
-  }
-  return port;
 }
 
 export function showStartScreen(root: HTMLElement = document.body): void {
@@ -92,6 +75,7 @@ export function showStartScreen(root: HTMLElement = document.body): void {
   menu.setAttribute('aria-label', 'Режими гри');
   const links = MODE_TITLES.map(([mode, text]) => {
     const link = element('a', 'city-button', text);
+    link.prepend(glyph('play'));
     link.dataset.mode = mode;
     return link;
   });
@@ -99,9 +83,11 @@ export function showStartScreen(root: HTMLElement = document.body): void {
   gear.type = 'button';
   gear.id = 'start-settings';
   const friends = element('button', 'city-button', 'Грати з друзями');
+  friends.prepend(glyph('friends'));
+  gear.prepend(glyph('more'));
   menu.append(...links, friends, gear);
 
-  const dropped = new Set<Overruled>();
+  const dropped = new Set<string>();
   const href = (mode: CityMode): string => modeHref(mode, location.search, dropped);
   const syncLinks = (): void =>
     links.forEach((link, i) => {
@@ -114,20 +100,21 @@ export function showStartScreen(root: HTMLElement = document.body): void {
     mode: null,
     href,
     sections: createSections(
-      startSettings(name => {
+      launchSettings(browserStorage(), location.search, name => {
         dropped.add(name);
         syncLinks();
         dashboard.update();
       }),
-      { sound: true },
+      { sound: audioControlsShown(location.search) },
     ),
     footer: createCredits(),
   });
   gear.addEventListener('click', () => dashboard.open());
 
   const version = element('p', 'start__version', BUILD_LABEL);
+  const city = element('p', 'start__city', 'Охтирка');
 
-  screen.append(createArt(), title, menu, version);
+  screen.append(createArt(), title, city, menu, version);
   root.append(screen);
 
   const openRoom = async () => {
@@ -137,7 +124,7 @@ export function showStartScreen(root: HTMLElement = document.body): void {
   friends.onclick = openRoom;
   if (location.hash.startsWith('#room=')) void openRoom();
   const buttons: HTMLElement[] = [...links, friends, gear];
-  // Focus, hover and the arrow keys share one orange button.
+  // Focus, hover and the arrow keys highlight the same choice.
   for (const button of buttons) {
     button.addEventListener('focus', () => {
       for (const other of buttons) other.classList.toggle('city-button--on', other === button);

@@ -47,8 +47,8 @@ const CAMERAS: ReadonlyArray<readonly [CameraChoice, string]> = [
 ];
 const TOUCH: ReadonlyArray<readonly [TouchChoice, string]> = [
   ['auto', 'Авто'],
-  ['on', 'Є'],
-  ['off', 'Нема'],
+  ['on', 'Завжди'],
+  ['off', 'Ніколи'],
 ];
 const QUALITY: ReadonlyArray<readonly [Quality | null, string]> = [
   [null, 'Авто'],
@@ -56,7 +56,7 @@ const QUALITY: ReadonlyArray<readonly [Quality | null, string]> = [
 ];
 
 const STATS_NOTE =
-  'Раз на 5 хвилин гра надсилає числа: скільки грали, де були, що сталося. Без імен і чату.';
+  'Раз на 5 хвилин гра надсилає дані про час у грі, місця й події. Ці звіти не містять імен і чату.';
 
 /** Nothing to switch while there is no server for it. */
 const statsRows = (port: SettingsPort): Row[] =>
@@ -68,7 +68,7 @@ const statsRows = (port: SettingsPort): Row[] =>
     : [];
 
 const FULLSCREEN_NOTE =
-  'На iPhone повний екран дає «Поділитися → На головний екран»: гра відкриється без панелі Safari.';
+  'Щоб грати на iPhone без панелі Safari, оберіть «Поділитися → На головний екран».';
 
 function fullscreenRow(): Row {
   const row = switchRow('bell-settings-fullscreen', 'Повний екран', {
@@ -83,6 +83,7 @@ function fullscreenRow(): Row {
 
 export interface SharedRows {
   room?: boolean;
+  hero?: Row;
   game?: readonly Row[];
   controls?: readonly Row[];
   /** `?hud=0` hides the sound tab; the sound itself keeps playing. */
@@ -109,6 +110,7 @@ export function createSections(port: SettingsPort, extra: SharedRows): Section[]
       id: 'game',
       title: 'Гра',
       rows: [
+        ...(extra.hero ? [extra.hero] : []),
         ...(extra.room
           ? []
           : [
@@ -122,7 +124,12 @@ export function createSections(port: SettingsPort, extra: SharedRows): Section[]
         switchRow('bell-settings-minimap', 'Мінікарта в машині', port.minimap),
         switchRow('bell-diag-speed', 'Спідометр', port.speed),
         switchRow('bell-settings-stunts', 'Трюки й турбо (аркада)', port.stunts),
-        switchRow('bell-settings-police', 'Поліція', port.police),
+        switchRow(
+          'bell-settings-police',
+          'Поліція',
+          port.police,
+          'Розшук, шипи, перевірки ТЦК і погоня ЗСУ',
+        ),
         switchRow('bell-settings-hunger', 'Голод', port.hunger),
         switchRow('bell-settings-minimal', 'Менше підказок', port.minimal),
         ...(extra.game ?? []),
@@ -157,11 +164,11 @@ export function createSections(port: SettingsPort, extra: SharedRows): Section[]
         choiceRow('bell-settings-touch', 'Кнопки на екрані', TOUCH, port.touch),
         sliderRow(
           'bell-settings-mouse',
-          'Швидкість мишки',
+          'Чутливість миші',
           { ...MOUSE_SPEED, format: value => `×${value.toFixed(1)}` },
           port.mouseSpeed,
         ),
-        switchRow('bell-settings-invert', 'Мишка: верх і низ навпаки', port.invertY),
+        switchRow('bell-settings-invert', 'Інвертувати рух миші по вертикалі', port.invertY),
         ...(extra.controls ?? []),
         help,
       ],

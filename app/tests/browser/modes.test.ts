@@ -1,5 +1,6 @@
 // The production build in a real browser: the start screen and the three modes on the real map.
 // One build and one browser for the whole file.
+import { checkLaunchSettings, checkMenuControls } from './menu-checks';
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -83,6 +84,8 @@ function layoutProblems(page: Page, selectors: string[]): Promise<string[]> {
 }
 
 const START_PARTS = [
+  '.start__city',
+  '.start__version',
   '.start__title',
   '.start__menu [data-mode=drive]',
   '.start__menu [data-mode=build]',
@@ -262,6 +265,12 @@ test('on foot: walking, tab switch, HUD keys and the appearance editor', async (
     expect(await minimal()).toBe(!before);
 
     await page.locator('#bell-settings-open').click();
+    const search = page.getByRole('searchbox', { name: 'Пошук у меню' });
+    await search.fill('шипи');
+    expect(await page.locator('#bell-settings-police').isVisible()).toBe(true);
+    await page.keyboard.press('Escape');
+    expect(await search.inputValue()).toBe('');
+    await search.fill('вік героя');
     await page.locator('#bell-settings-appearance').click();
     await page.keyboard.down('KeyW');
     await standsStill();
@@ -337,3 +346,7 @@ test(
   },
   MOVE_LIMIT_MS,
 );
+
+test('settings honour launch parameters until the player chooses a replacement', () =>
+  checkLaunchSettings(browser));
+test('settings keyboard, filtered tabs and a narrow phone', () => checkMenuControls(browser));
