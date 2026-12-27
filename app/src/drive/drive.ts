@@ -91,6 +91,7 @@ export interface DriveMotion {
   roadRoll?: number;
   /** Signed longitudinal speed used for the direction indicator, m/s. */
   forward?: number;
+  throttle?: number;
   /** Travel speed whatever way the nose points, m/s. */
   travel: number;
   /** Angle from the nose to the travel, rad; + = travels to the right of the nose. */
@@ -584,6 +585,7 @@ export function createDriveMode(
       motion.roadPitch = hop?.airborne ? 0 : bumps.ride.pitch + tilt.pitch;
       motion.roadRoll = tilt.roll;
       motion.forward = car.speed;
+      motion.throttle = input.throttle;
       motion.travel = travelSpeed(car);
       motion.slipAngle = slipAngle(car);
       motion.slide = car.slide;

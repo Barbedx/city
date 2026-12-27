@@ -3,7 +3,9 @@
 import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTexture';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
-import type { BusShape } from '../bus/seats';
+import { busNeedles } from './bus-instruments';
+import { SHAPES, type BusShape } from '../bus/seats';
+import type { BusKind } from '../bus/types';
 import { weatherNow } from '../weather/state';
 import { wipers } from './bus-wipers';
 import { filaments } from './bus-lamps';
@@ -64,7 +66,8 @@ function faces({ width, length, floor, height }: BusShape) {
   return data;
 }
 
-export function busSigns(root: Mesh, shape: BusShape, number: string, towards: string) {
+export function busSigns(root: Mesh, kind: BusKind, number: string, towards: string) {
+  const shape = SHAPES[kind];
   const scene = root.getScene();
   const signs = new Mesh('bus/signs', scene);
   signs.parent = root;
@@ -72,9 +75,11 @@ export function busSigns(root: Mesh, shape: BusShape, number: string, towards: s
   const u = 447 / WIDTH_PX,
     v = 1 - 53 / HEIGHT_PX;
   const blades = wipers(data, shape, u, v);
+  const pointers = busNeedles(data, kind, u, v);
   const bulbs = filaments(data, shape, u, v);
   rake(data, shape);
   blades.park();
+  pointers.park();
   data.applyToMesh(signs, true);
   bulbs(signs, false);
   const texture = new DynamicTexture(
@@ -118,10 +123,12 @@ export function busSigns(root: Mesh, shape: BusShape, number: string, towards: s
   change(towards);
   return {
     change,
-    update(night: boolean, speed?: number) {
+    update(night: boolean, speed?: number, throttle?: number) {
       const rain = weatherNow.kind === 'rain';
       bulbs(signs, night || rain || weatherNow.kind === 'fog', speed);
-      blades.update(signs, root, rain && speed !== undefined);
+      const swept = blades.update(signs, root, rain && speed !== undefined);
+      if (pointers.update(root, speed, throttle) || swept)
+        signs.updateVerticesData('position', data.positions!);
     },
   };
 }

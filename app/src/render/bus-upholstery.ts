@@ -5,12 +5,18 @@ import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTextur
 import { Texture } from '@babylonjs/core/Materials/Textures/texture';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import type { Scene } from '@babylonjs/core/scene';
+import { busScales, DASH } from './bus-instruments';
 import type { Patch } from './bus-details';
 
 const SIDE_PX = 256;
 export const CLOTH: Patch = [12 / SIDE_PX, 80 / SIDE_PX, 112 / SIDE_PX, 164 / SIDE_PX];
 // The instrument panel faces backwards. Its local top points to the floor.
-export const INSTRUMENTS: Patch = [16 / SIDE_PX, 64 / SIDE_PX, 224 / SIDE_PX, -54 / SIDE_PX];
+export const INSTRUMENTS: Patch = [
+  16 / SIDE_PX,
+  64 / SIDE_PX,
+  DASH.widthPx / SIDE_PX,
+  -DASH.heightPx / SIDE_PX,
+];
 
 function swatch(pen: CanvasRenderingContext2D) {
   pen.fillStyle = '#fff';
@@ -38,8 +44,6 @@ function swatch(pen: CanvasRenderingContext2D) {
   pen.fillRect(12, 188, 234, 64);
   for (const [x, r, start] of [
     [37, 14, 2],
-    [80, 25, 5],
-    [176, 25, 15],
     [219, 14, 9],
   ] as const) {
     for (let n = 0; n < 27; n++) {
@@ -53,6 +57,7 @@ function swatch(pen: CanvasRenderingContext2D) {
     for (let n = 0; n < r - 3; n++)
       pen.fillRect(x + n * Math.cos(a), 219 + n * Math.sin(a), 2.1, 2.1);
   }
+  busScales(pen);
   pen.fillStyle = '#8cba94';
   pen.fillRect(110, 206, 36, 26);
   pen.fillStyle = '#1f3839';

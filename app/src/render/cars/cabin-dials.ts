@@ -17,12 +17,7 @@ export function setDials(
   reading: { speed?: number; throttle?: number },
 ) {
   const speed = reading.speed ?? 0;
-  const load =
-    reading.throttle === undefined
-      ? Math.abs(speed) < 0.1
-        ? 0
-        : 0.3
-      : engineLoad(speed, reading.throttle);
+  const load = engineLoad(speed, reading.throttle);
   row.speedKmh = speed * 3.6;
   row.dial = isElectric(model)
     ? Math.min(1, load)

@@ -163,8 +163,8 @@ void main() {
       p.xy = pivot + turned(p.xy-pivot, ${DIAL_START} + ${DIAL_TRAVEL}*clamp(t,0.0,1.0));
     } else if (band < 3.0) {
       p.x += min(1.0,abs(dials.x)/${STRIP_LIMIT_KMH}.0)*${172 * TICK_M};
-    } else if (abs(dials.x) > 0.5) {
-      if (abs(dials.x) > ${GEAR_IDLE_MPS * 3.6}) p.x += sign(dials.x)*${12 * TICK_M};
+    } else if (abs(dials.x) > ${GEAR_IDLE_MPS * 3.6}) {
+      p.x += sign(dials.x)*${12 * TICK_M};
     }
   }
   if (part == ${PART_CLASS.column}) {

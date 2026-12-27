@@ -21,7 +21,14 @@ export interface BusModel {
   readonly root: Mesh;
   readonly shape: BusShape;
   /** `doors` 0 shut … 1 open; `metres` rolled so far. */
-  set(doors: number, metres: number, twist?: number, steer?: number, speed?: number): void;
+  set(
+    doors: number,
+    metres: number,
+    twist?: number,
+    steer?: number,
+    speed?: number,
+    throttle?: number,
+  ): void;
   setDestination(towards: string): void;
   setShown(on: boolean): void;
   setDriverDoor(angle: number): void;
@@ -64,13 +71,13 @@ export function createBusModel(
   }
 
   distantBus(root, kind, driver, [body, interior, ...wheels]);
-  const { change: setDestination, update } = busSigns(root, shape, number, towards);
+  const { change: setDestination, update } = busSigns(root, kind, number, towards);
   return {
     root,
     shape,
     setDestination,
-    set(doors, metres, twist = 0, steer = 0, speed) {
-      update(night(), speed);
+    set(doors, metres, twist = 0, steer = 0, speed, throttle) {
+      update(night(), speed, throttle);
       entrances.slide(doors);
       turnWheel(steer);
       for (let index = 0; index < wheels.length; index++) {

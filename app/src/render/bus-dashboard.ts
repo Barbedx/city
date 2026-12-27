@@ -4,6 +4,7 @@ import { detailedMesh, sharedPart } from './bus-parts';
 import { DRIVER_X_M, SEAT_FROM_NOSE_M, type BusShape } from '../bus/seats';
 import { BusDetails } from './bus-details';
 import type { Colour } from './bus-parts';
+import { DASH, gaugeBezels } from './bus-instruments';
 import { CLOTH, INSTRUMENTS } from './bus-upholstery';
 
 export const RIM_FROM_NOSE_M = 0.793;
@@ -62,7 +63,29 @@ export function steeringSpokes(root: Mesh, shape: BusShape) {
       const d = r * Math.sin(a);
       m.tube(BLACK, 0.019, [0, -0.012, 0], [r * Math.cos(a), s * d, -c * d]);
     }
-    m.tube(METAL, 0.009, [-0.043, 0.018, 0.01], [0.043, 0.018, 0.01]);
+    // Shallow horn button with a bright turned lip and recessed rubber centre.
+    m.turn(
+      [0, 0, 0],
+      [0, c, s],
+      20,
+      [
+        [0.061, 0.013, 0, BLACK],
+        [0.058, 0.018, 0.48, BLACK],
+        [0.055, 0.019, 1, METAL],
+        [0.052, 0.018, 0.94, METAL],
+        [0.048, 0.022, 0.78, BLACK],
+        [0.023, 0.026, 0.99, GRAPHITE],
+      ],
+      true,
+    );
+    m.tube(METAL, 0.0034, [-0.021, 0.028 * c, 0.028 * s], [0.021, 0.028 * c, 0.028 * s]);
+    for (const sign of [-1, 1])
+      m.tube(
+        METAL,
+        0.0021,
+        [sign * 0.018, 0.028 * c, 0.028 * s],
+        [sign * 0.01, 0.028 * c + 0.012 * s, 0.028 * s - 0.012 * c],
+      );
     return detailedMesh(scene, 'bus/spokes', m.data());
   });
   mesh.position.set(
@@ -109,15 +132,17 @@ export function cabFittings(m: BusDetails, shape: BusShape) {
   m.pad(UPHOLSTERY, GRAPHITE, [x, f + 1.246, z + 0.248], 0.337, 0.221, 0.143, 0.092);
   m.pad(BLACK, GRAPHITE, [x, f + 0.836, front + 0.39], 0.579, 0.215, 0.225, Math.PI - 0.384);
   m.pad(
-    [0.97, 0.994, 0.98],
+    // A brighter face simulates backlit scales even in the roof shadow.
+    [2.26, 2.4, 2.35],
     BLACK,
-    [x, f + 0.873, front + 0.498],
-    0.46,
-    0.167,
-    0.044,
-    Math.PI - 0.384,
+    [x, f + DASH.y, front + DASH.fromNose],
+    DASH.width,
+    DASH.height,
+    DASH.depth,
+    Math.PI - DASH.rake,
     INSTRUMENTS,
   );
+  gaugeBezels(m, f, front);
   // A bank of rocker switches beside the instrument binnacle.
   for (const sign of [-1, 1]) {
     const sx = x + 0.346 * sign;

@@ -132,8 +132,8 @@ test('the route changes on the bus without replacing its meshes or allocating a 
     const textures = signMaps();
     expect(textures).toHaveLength(1);
     const signs = before.find(m => m.name === 'bus/signs')!;
-    // Three boards, two plates and ten reflectors, plus the paired wet-weather links.
-    expect(signs.getTotalIndices()).toBe(5 * 6 + 10 * 12 * 3 + 2 * (4 * 6 * 6 + 36));
+    // Three boards, two plates, two needles, ten reflectors and the paired wet-weather links.
+    expect(signs.getTotalIndices()).toBe(7 * 6 + 10 * 12 * 3 + 2 * (4 * 6 * 6 + 36));
     expect(signs.subMeshes).toHaveLength(1);
     for (let n = 0; n < 8; n++) {
       labels.length = 0;

@@ -10,6 +10,7 @@ interface Support {
   roadPitch?: number;
   roadRoll?: number;
   forward?: number;
+  throttle?: number;
 }
 
 interface Boarded {
@@ -77,7 +78,7 @@ export function placeBoardedBus(
   );
   // The driver and eye are placed before Babylon advances its render ID.
   mesh.computeWorldMatrix(true);
-  bus.model.set(0, bus.metres, fit?.twist ?? 0, steer, motion?.forward);
+  bus.model.set(0, bus.metres, fit?.twist ?? 0, steer, motion?.forward, motion?.throttle);
   return true;
 }
 

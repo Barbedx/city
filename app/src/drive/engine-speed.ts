@@ -14,6 +14,9 @@ export function engineHz(speed: number, mass: number, load: number): number {
   return scale * Math.min(200, 28 + load * 12 + pace * ratio);
 }
 
-export function engineLoad(speed: number, throttle: number): number {
+export function engineLoad(speed: number, throttle?: number): number {
+  // Seated passengers receive velocity only. Estimate the same cruising
+  // load as the shared passing-engine voice.
+  if (throttle === undefined) return Math.abs(speed) < 0.1 ? 0 : 0.3;
   return speed * throttle >= 0 ? Math.abs(throttle) : 0;
 }

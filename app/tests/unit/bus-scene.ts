@@ -10,6 +10,10 @@ export function fixture() {
       width,
       height,
       getContext: () => ({
+        save() {},
+        restore() {},
+        translate() {},
+        scale() {},
         fillRect() {},
         fillText(text: string) {
           labels.push(text);

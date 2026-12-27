@@ -90,7 +90,7 @@ export function wipers(data: VertexData, shape: BusShape, u: number, v: number) 
       phase = next >= 1 ? (wet ? next % 1 : 0) : next;
       elapsed = 0;
       pose(-PARK_RAD * Math.cos(2 * Math.PI * phase));
-      mesh.updateVerticesData('position', data.positions!);
+      return true;
     },
   };
 }
