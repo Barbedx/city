@@ -5,6 +5,7 @@ export interface Screen {
   height: number;
   /** Vertical field of view, rad. */
   fov: number;
+  minimap?: Pick<DOMRect, 'left' | 'top' | 'bottom' | 'width'> | null;
 }
 
 /** A target in the camera's own axes, m: right of the view, above it, ahead of the lens. */
@@ -77,6 +78,15 @@ export function spread<T extends Placed>(markers: readonly T[], screen: Screen):
     const onSide =
       marker.edge && (marker.x <= MARGIN.side + 1 || marker.x >= screen.width - MARGIN.side - 1);
     let { x, y } = marker;
+    const map = screen.minimap;
+    if (
+      map &&
+      map.width > 0 &&
+      x > map.left - MARGIN.side &&
+      y >= map.top - GAP.y / 2 &&
+      y <= map.bottom + GAP.y / 2
+    )
+      x = map.left - MARGIN.side;
     for (let step = 1; step <= markers.length * 2; step++) {
       if (!done.some(o => Math.abs(o.x - x) < GAP.x && Math.abs(o.y - y) < GAP.y)) break;
       // Alternately further to one side and to the other.

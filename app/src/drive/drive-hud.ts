@@ -1,10 +1,9 @@
-// Drive HUD for the Okhtyrka experiment: a rotating minimap and the street under the car.
+// Drive HUD for the Okhtyrka experiment: a rotating minimap. The shared place panel names the street.
 // The map is a pre-rendered picture of the same triangles (minimap-image.ts); the canvas only
 // crops and rotates it, so no vector road network is needed for drawing.
 import type { DriveSurface } from './drive';
 import { mountHud, unmountHud } from '../ui/hud-regions';
 import { createMinimapImage } from './minimap-image';
-import { createStreetLocator } from './street-locator';
 import { drawWaypoint, minimapOffset, type Waypoint } from '../ui/waypoint';
 import { drawFoodPin } from '../ui/food-pin';
 import MACHINES from './vending-spots.json';
@@ -45,12 +44,16 @@ export function createDriveHud(surface: DriveSurface, options?: DriveHudOptions)
     canvas.title = 'Відкрити карту міста (M)';
     canvas.setAttribute('role', 'button');
     canvas.setAttribute('aria-label', 'Відкрити карту міста');
+    canvas.tabIndex = 0;
     canvas.addEventListener('click', () => options.onOpenMap?.());
+    canvas.addEventListener('keydown', event => {
+      if (event.key !== 'Enter' && event.key !== ' ') return;
+      event.preventDefault();
+      event.stopPropagation();
+      if (!event.repeat) options.onOpenMap?.();
+    });
   }
-  const label = document.createElement('div');
-  label.className = 'bell-drive-street';
-  label.textContent = '—';
-  root.append(canvas, label);
+  root.append(canvas);
   mountHud(root, 'right');
 
   const context = canvas.getContext('2d');
@@ -66,19 +69,16 @@ export function createDriveHud(surface: DriveSurface, options?: DriveHudOptions)
   const mapZ0 = map?.z0 ?? terrain.z0;
   const zoom = CANVAS / SPAN_M;
 
-  // --- street index ---------------------------------------------------------
-  const streetLocator = createStreetLocator(surface);
-  let streetName: string | null = null;
-
   let x = 0;
   let z = 0;
   let yaw = 0;
   let dirty = true;
   let active = false;
   let lastDraw = 0;
-  let lastStreetCheck = 0;
+  let targetX: number | undefined;
+  let targetZ: number | undefined;
 
-  const draw = (): void => {
+  const draw = (target: Waypoint | null): void => {
     if (!context) return;
     context.clearRect(0, 0, CANVAS, CANVAS);
     context.save();
@@ -119,24 +119,28 @@ export function createDriveHud(surface: DriveSurface, options?: DriveHudOptions)
       drawFoodPin(context, HALF + dx * cos - dz * sin, HALF + dx * sin + dz * cos, FOOD_PIN_PX);
     }
 
-    const target = options?.waypoint?.();
     if (target) {
       const offset = minimapOffset(target, { x, z, yaw }, zoom, WAYPOINT_LIMIT_PX);
       drawWaypoint(context, HALF + offset.x, HALF + offset.y, WAYPOINT_RADIUS_PX);
     }
 
-    // Car marker: a white arrow at the centre, always pointing up.
+    // A dark ring keeps the arrow visible even over a pale road or a food pin.
+    context.beginPath();
+    context.arc(HALF, HALF, 20, 0, Math.PI * 2);
+    context.fillStyle = '#0a1a2c';
+    context.fill();
+    context.lineWidth = 3;
+    context.strokeStyle = '#fff';
+    context.stroke();
     context.beginPath();
     context.moveTo(HALF, HALF - 13);
     context.lineTo(HALF + 9, HALF + 10);
     context.lineTo(HALF, HALF + 5);
     context.lineTo(HALF - 9, HALF + 10);
     context.closePath();
-    context.fillStyle = '#ffffff';
+    context.fillStyle = '#69edff';
     context.fill();
-    context.lineWidth = 3;
-    context.strokeStyle = 'rgba(15, 20, 14, 0.85)';
-    context.stroke();
+
     context.restore();
 
     context.beginPath();
@@ -148,23 +152,27 @@ export function createDriveHud(surface: DriveSurface, options?: DriveHudOptions)
 
   return {
     update(nextX, nextZ, nextYaw) {
+      if (!minimap.visible(active)) return;
+      const now = performance.now();
+      if (!dirty && now - lastDraw < DRAW_INTERVAL_MS) return;
+      const target = options?.waypoint?.() ?? null;
+      if (
+        !dirty &&
+        x === nextX &&
+        z === nextZ &&
+        yaw === nextYaw &&
+        target?.x === targetX &&
+        target?.z === targetZ
+      )
+        return;
       x = nextX;
       z = nextZ;
       yaw = nextYaw;
-      const now = performance.now();
-      if (now - lastStreetCheck > 220) {
-        lastStreetCheck = now;
-        const found = streetLocator.nearest(x, z);
-        if (found !== streetName) {
-          streetName = found;
-          label.textContent = found ?? '—';
-        }
-      }
-      if (minimap.visible(active) && (dirty || now - lastDraw >= DRAW_INTERVAL_MS)) {
-        dirty = false;
-        lastDraw = now;
-        draw();
-      }
+      targetX = target?.x;
+      targetZ = target?.z;
+      dirty = false;
+      lastDraw = now;
+      draw(target);
     },
     setActive(next) {
       active = next;

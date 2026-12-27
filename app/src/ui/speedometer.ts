@@ -1,13 +1,13 @@
-// Compact arc speedometer: inline SVG, <= 120 px wide, shown only while driving or flying.
+// Compact arc speedometer: inline SVG, shown only while driving or flying.
 // The arc fills from 0 to MAX_KMH; the number in the middle is the current speed.
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 export const MAX_KMH = 200;
-const ARC_PATH = 'M 14 60 A 48 48 0 0 1 106 60';
+const ARC_PATH = 'M 10 64 A 50 50 0 0 1 110 64';
 
 export interface Speedometer {
   element: HTMLDivElement;
-  setSpeed(kmh: number | null): void;
+  setSpeed(kmh: number | null, forwardMps?: number): void;
   setVisible(visible: boolean): void;
   /** A line naming a special speed mode; null hides it. */
   setMode(text: string | null): void;
@@ -24,11 +24,11 @@ export function createSpeedometer(initialVisible = true): Speedometer {
   root.hidden = true;
 
   const svg = document.createElementNS(SVG_NS, 'svg');
-  svg.setAttribute('viewBox', '0 0 120 78');
+  svg.setAttribute('viewBox', '0 0 120 86');
   svg.setAttribute('class', 'bell-speed__svg');
   svg.setAttribute('aria-hidden', 'true');
   svg.setAttribute('width', '112');
-  svg.setAttribute('height', '73');
+  svg.setAttribute('height', '80');
 
   const track = document.createElementNS(SVG_NS, 'path');
   track.setAttribute('d', ARC_PATH);
@@ -45,18 +45,28 @@ export function createSpeedometer(initialVisible = true): Speedometer {
   const valueText = document.createElementNS(SVG_NS, 'text');
   valueText.setAttribute('class', 'bell-speed__value');
   valueText.setAttribute('x', '60');
-  valueText.setAttribute('y', '56');
+  valueText.setAttribute('y', '61');
   valueText.setAttribute('text-anchor', 'middle');
   valueText.textContent = '0';
 
   const unitText = document.createElementNS(SVG_NS, 'text');
   unitText.setAttribute('class', 'bell-speed__label');
   unitText.setAttribute('x', '60');
-  unitText.setAttribute('y', '71');
+  unitText.setAttribute('y', '77');
   unitText.setAttribute('text-anchor', 'middle');
   unitText.textContent = 'км/год';
 
-  svg.append(track, progress, valueText, unitText);
+  const ticks = document.createElementNS(SVG_NS, 'path');
+  ticks.setAttribute('d', 'M 4 64 A 56 56 0 0 1 116 64');
+  ticks.setAttribute('class', 'bell-speed__ticks');
+  ticks.setAttribute('pathLength', '100');
+  ticks.setAttribute('stroke-dasharray', '1 4');
+  const direction = document.createElementNS(SVG_NS, 'text');
+  direction.setAttribute('class', 'bell-speed__direction');
+  direction.setAttribute('x', '60');
+  direction.setAttribute('y', '32');
+  direction.setAttribute('text-anchor', 'middle');
+  svg.append(ticks, track, progress, direction, valueText, unitText);
   const altitude = document.createElement('div');
   altitude.className = 'bell-speed__alt';
   altitude.hidden = true;
@@ -73,6 +83,8 @@ export function createSpeedometer(initialVisible = true): Speedometer {
   let shown = false;
   let lastValue = -1;
   let lastOffset = '';
+  let gear = '';
+  let shownGear = '';
 
   const render = (): void => {
     const show = visible && current !== null;
@@ -84,10 +96,13 @@ export function createSpeedometer(initialVisible = true): Speedometer {
     // The number is the real speed; only the arc is full at MAX_KMH (boosted flight doubles it).
     const kmh = Math.max(0, current);
     const rounded = Math.round(kmh);
-    if (rounded !== lastValue) {
+    if (gear !== shownGear || rounded !== lastValue) {
+      if (rounded !== lastValue) valueText.textContent = String(rounded);
+      if (gear !== shownGear) direction.textContent = gear;
+      shownGear = gear;
       lastValue = rounded;
-      valueText.textContent = String(rounded);
-      root.setAttribute('aria-label', `Швидкість ${rounded} кілометрів за годину`);
+      const travel = gear === 'R' ? ', задній хід' : gear === 'D' ? ', вперед' : '';
+      root.setAttribute('aria-label', `Швидкість ${rounded} кілометрів за годину${travel}`);
     }
     const offset = (100 - (Math.min(kmh, MAX_KMH) / MAX_KMH) * 100).toFixed(1);
     if (offset !== lastOffset) {
@@ -98,7 +113,8 @@ export function createSpeedometer(initialVisible = true): Speedometer {
 
   return {
     element: root,
-    setSpeed(kmh) {
+    setSpeed(kmh, forwardMps) {
+      gear = forwardMps === undefined ? '' : forwardMps < -0.2 ? 'R' : forwardMps > 0.2 ? 'D' : '–';
       current = kmh === null || !Number.isFinite(kmh) ? null : Math.max(0, kmh);
       render();
     },

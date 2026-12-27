@@ -1,3 +1,4 @@
+import { followShare } from '../game/motion';
 // What the body and the wheels of a car do while it moves, read from its poses alone: rolled and
 // steered wheels, brake lamps, and the body leaning on its springs. Only the picture: the physics
 // never sees any of it.
@@ -5,9 +6,10 @@
 /** Larger jumps between poses are teleports (park, board): nothing moves for them. */
 const TELEPORT_M = 3;
 const MAX_STEER_RAD = 0.5;
-/** Per-pose smoothing of a steering angle guessed from the path (0…1). */
-const STEER_FOLLOW = 0.3;
-const MIN_STEER_TRAVEL_M = 0.02;
+/** Follow a steering angle inferred from the path. Ignore jitter below walking pace. */
+const STEER_PER_S = 21;
+const MIN_STEER_MPS = 0.6;
+const MAX_SPRING_STEP_S = 1 / 120;
 const FULL_TURN = Math.PI * 2;
 
 /** Lean per m/s² and its limits, rad. */
@@ -17,7 +19,7 @@ const MAX_LEAN_RAD = 0.06;
 /** Spring of the body, 1/s² and 1/s: about 1.4 swings a second, two of them visible. */
 const SPRING = 78;
 const DAMPING = 7.2;
-const LONGEST_STEP_S = 0.05;
+const LONGEST_STEP_S = 0.1;
 /** The road shakes the body a little more the faster it goes, m. */
 const BOB_PER_MPS = 0.00035;
 const MAX_BOB_M = 0.006;
@@ -50,7 +52,10 @@ const wrap = (angle: number): number => angle - Math.round(angle / FULL_TURN) * 
 
 export function createCarMotion(wheelRadius: number, wheelbase: number): CarMotion {
   const state: CarMotionState = { spin: 0, steer: 0, pitch: 0, roll: 0, heave: 0, brake: 0 };
-  let last: { x: number; z: number; yaw: number } | null = null;
+  let ready = false;
+  let lastX = 0,
+    lastZ = 0,
+    lastYaw = 0;
   let speed = 0;
   let acceleration = 0;
   let pitchRate = 0;
@@ -68,34 +73,38 @@ export function createCarMotion(wheelRadius: number, wheelbase: number): CarMoti
     state,
     step(x, z, yaw, elapsed, wheels) {
       const dt = Math.min(elapsed, LONGEST_STEP_S);
-      const from = last;
-      last = { x, z, yaw };
-      if (!from || Math.hypot(x - from.x, z - from.z) > TELEPORT_M) {
+      const dx = x - lastX,
+        dz = z - lastZ;
+      const turn = wrap(yaw - lastYaw);
+      lastX = x;
+      lastZ = z;
+      lastYaw = yaw;
+      if (!ready || Math.hypot(dx, dz) > TELEPORT_M) {
+        ready = true;
         speed = acceleration = pitchRate = rollRate = 0;
         state.pitch = state.roll = state.heave = state.brake = 0;
         if (wheels !== undefined) state.steer = wheels;
         return;
       }
       // Nose at −z locally: forward = (−sin yaw, −cos yaw).
-      const travel = -(x - from.x) * Math.sin(yaw) - (z - from.z) * Math.cos(yaw);
-      const turn = wrap(yaw - from.yaw);
+      const heading = yaw - turn / 2;
+      const travel = -dx * Math.sin(heading) - dz * Math.cos(heading);
       state.spin = (state.spin + travel / wheelRadius) % FULL_TURN;
       if (wheels !== undefined) state.steer = wheels;
-      else if (Math.abs(travel) > MIN_STEER_TRAVEL_M) {
+      else if (dt > 0 && Math.abs(travel) > MIN_STEER_MPS * dt) {
         const target = clamp(Math.atan((turn / travel) * wheelbase), MAX_STEER_RAD);
-        state.steer += (target - state.steer) * STEER_FOLLOW;
+        state.steer += (target - state.steer) * followShare(STEER_PER_S, dt);
       }
       if (!(dt > 0)) return;
       const follow = 1 - Math.exp(-dt * SPEED_FOLLOW_PER_S);
       const before = speed;
       speed += (travel / dt - speed) * follow;
       acceleration += ((speed - before) / dt - acceleration) * follow;
-      settle(
-        dt,
-        -acceleration * PITCH_PER_MPS2,
-        // A left turn (yaw grows) throws the body to the right.
-        -((speed * turn) / dt) * ROLL_PER_MPS2,
-      );
+      // Resolve body springs at a bounded interval even when a frame is late.
+      const steps = Math.ceil(dt / MAX_SPRING_STEP_S);
+      const pitch = -acceleration * PITCH_PER_MPS2;
+      const roll = -((speed * turn) / dt) * ROLL_PER_MPS2;
+      for (let i = 0; i < steps; i++) settle(dt / steps, pitch, roll);
       distance += Math.abs(travel);
       const bob = Math.min(Math.abs(speed) * BOB_PER_MPS, MAX_BOB_M);
       state.heave = bob * (Math.sin(distance * 1.9) + 0.6 * Math.sin(distance * 4.3 + 1));

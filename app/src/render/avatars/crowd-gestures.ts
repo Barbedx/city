@@ -1,5 +1,6 @@
 // Arm and head poses of the crowd: how things are held and what hands do while people stand or talk.
 // Directions are in body space (+z ahead, x outwards from the body on either side).
+import { followShare } from '../../game/motion';
 import { BONE } from './people-bones';
 import type { ArmPose, CrowdPose } from './crowd-pose';
 import type { Habit } from '../pedestrian-traits';
@@ -94,16 +95,16 @@ export interface Doing {
 export function gesture(pose: CrowdPose, doing: Doing, dt: number): void {
   const { habit, waving, startled, down, timeS } = doing;
   const held = down ? undefined : HABIT_POSES[habit];
-  const share = Math.min(1, dt * EASE_PER_S);
+  const share = followShare(EASE_PER_S, dt);
   const free = held?.hand === RIGHT ? LEFT : RIGHT;
   for (const side of [LEFT, RIGHT]) {
     const arm = pose.arms[side as 0 | 1];
     if (held && side === held.hand) ease(arm, held.hold, 0, share);
     else if (down) ease(arm, null, 0, share);
-    else if (startled) ease(arm, STARTLED, 0, Math.min(1, share * 2));
+    else if (startled) ease(arm, STARTLED, 0, share * (2 - share));
     // With empty hands the whole body waves: see pedestrian-acts.ts.
     else if (waving && held && side === free)
-      ease(arm, WAVE, 0.5 * Math.sin(timeS * WAVE_RATE), Math.min(1, share * 2));
+      ease(arm, WAVE, 0.5 * Math.sin(timeS * WAVE_RATE), share * (2 - share));
     else ease(arm, null, 0, share);
   }
   pose.holds[0] = held?.hand === LEFT ? BONE.hand_l : BONE.hand_r;

@@ -1,5 +1,6 @@
 // The scene between the G key and the wheel: a moving car is stopped, the player runs round it to
 // the driver's door, opens it, pulls the driver out if there is one, and sits down.
+import { followShare } from '../game/motion';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import {
   BESIDE_DOOR_S,
@@ -219,7 +220,11 @@ export function playCarEntry(
         const far = Math.hypot(to.x - x, to.z - z);
         const share = far > left ? left / far : 1;
         const heading = far > 0.02 ? Math.atan2(x - to.x, z - to.z) : yaw;
-        put(x + (to.x - x) * share, z + (to.z - z) * share, turned(heading, dt));
+        put(
+          x + (to.x - x) * share,
+          z + (to.z - z) * share,
+          turned(heading, Math.min(left, far) / mps),
+        );
         left -= far;
         if (share === 1) way.shift();
       }
@@ -227,7 +232,7 @@ export function playCarEntry(
     };
     const turned = (to: number, dt: number): number => {
       const by = Math.atan2(Math.sin(to - yaw), Math.cos(to - yaw));
-      return yaw + by * Math.min(1, dt * TURN_PER_S);
+      return yaw + by * followShare(TURN_PER_S, dt);
     };
     const faceCar = (dt: number): boolean => {
       const to = facing() - Math.PI / 2;

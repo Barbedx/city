@@ -5,6 +5,9 @@ import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 
 const BEHIND_M = 9.2;
 const ABOVE_M = 3.5;
+/** Lift the view at road speed so the roof leaves more of the next junction visible. */
+const ROAD_LIFT_M = 0.85;
+const ROAD_SPEED_MPS = 23;
 const GROUND_CLEARANCE_M = 0.8;
 const AIM_AHEAD_M = 6;
 const AIM_UP_M = 1.1;
@@ -28,6 +31,7 @@ export interface ChaseCamera {
     z: number,
     yaw: number,
     drift: number,
+    speedMps?: number,
   ): void;
   /** The next frame starts behind the car instead of gliding there. */
   reset(): void;
@@ -60,14 +64,15 @@ export function createChaseCamera(
   const aim = new Vector3();
 
   return {
-    apply(camera, dt, x, y, z, yaw, drift) {
+    apply(camera, dt, x, y, z, yaw, drift, speedMps = 0) {
       const wantTurn = -drift * DRIFT_VIEW_SHARE;
       turn = ready ? turn + (wantTurn - turn) * (1 - Math.exp(-dt * DRIFT_VIEW_PER_S)) : 0;
       const fx = -Math.sin(yaw + turn);
       const fz = -Math.cos(yaw + turn);
       const wantX = x - fx * BEHIND_M;
       const wantZ = z - fz * BEHIND_M;
-      const wantY = Math.max(y + ABOVE_M, heightAt(wantX, wantZ) + GROUND_CLEARANCE_M);
+      const lift = ROAD_LIFT_M * Math.min(1, Math.max(0, speedMps / ROAD_SPEED_MPS));
+      const wantY = Math.max(y + ABOVE_M + lift, heightAt(wantX, wantZ) + GROUND_CLEARANCE_M);
       const k = ready ? 1 - Math.exp(-dt * FOLLOW_PER_S) : 1;
       camX += (wantX - camX) * k;
       camY += (wantY - camY) * k;
