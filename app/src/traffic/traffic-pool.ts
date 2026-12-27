@@ -1,5 +1,6 @@
 // Keeps the streets round the player busy: cars left behind come back ahead, on main streets first,
 // out of sight or so far away that nobody sees them appear. Pure; no allocation after creation.
+import type { RoadRules } from './road-rules';
 import type { TrafficCar } from './traffic-car';
 import type { TrafficGraph } from './traffic-graph';
 import { nextRandom, sampleRoad, type RoadSample, type Seeded } from './traffic-roads';
@@ -36,6 +37,8 @@ export function aimViewer(
   viewer.hz = -m[10]! / horizontal;
 }
 
+/** Cars farther than this from the camera are neither drawn nor advanced, m (horizontal). */
+export const VISIBLE_RADIUS_M = 900;
 /** Cars are kept alive inside this circle round the camera, m. */
 export const POOL_RADIUS_M = 360;
 /** Behind the camera a car may be taken away sooner, m. */
@@ -56,6 +59,8 @@ const ALWAYS_SEEN_M = 40;
 const SPOT_STEP_M = 30;
 /** Free street wanted round a new car, m. */
 const SPOT_CLEAR_M = 20;
+/** Keep new bumpers off stop lines and zebras, including the lane offset, m. */
+const GATE_CLEAR_M = 12;
 const MAX_SPOTS_NEAR = 2048;
 /** The list of places near the player is made again after this much travel, m. */
 const REFRESH_M = 40;
@@ -84,7 +89,7 @@ export function seesPoint(viewer: TrafficViewer, x: number, z: number): boolean 
 
 export interface TrafficPool {
   /** Moves cars that are no longer needed to streets round the viewer. */
-  update(viewer: TrafficViewer, limit: number, dt: number): void;
+  update(viewer: TrafficViewer, limit: number, dt: number, rules: RoadRules | null): void;
 }
 
 export function createTrafficPool(
@@ -101,7 +106,11 @@ export function createTrafficPool(
   graph.edges.forEach((edge, index) => {
     const count = Math.max(1, Math.round(edge.length / SPOT_STEP_M));
     for (let i = 0; i < count; i++) {
-      const distance = ((i + 0.5) / count) * edge.length;
+      // The pen also clamps to the lane between the trimmed junctions.
+      const distance = Math.min(
+        edge.length - edge.trimEnd,
+        Math.max(edge.trimStart, ((i + 0.5) / count) * edge.length),
+      );
       sampleRoad(edge, distance, sample);
       spotEdge.push(index);
       spotDistance.push(distance);
@@ -160,8 +169,13 @@ export function createTrafficPool(
     return true;
   };
 
+  let nearGate = false;
+  const markGate = (): void => {
+    nearGate = true;
+  };
+
   /** Puts a car on a random suitable place; false when none turned up. */
-  const relocate = (index: number, viewer: TrafficViewer): boolean => {
+  const relocate = (index: number, viewer: TrafficViewer, rules: RoadRules | null): boolean => {
     for (let attempt = 0; attempt < SPOT_TRIES; attempt++) {
       const spot = pick();
       const edgeIndex = spotEdge[spot]!;
@@ -173,6 +187,9 @@ export function createTrafficPool(
       const seen = seesPoint(viewer, x, z);
       const least = settling ? APPEAR_AFTER_JUMP_M : seen ? APPEAR_IN_SIGHT_M : APPEAR_UNSEEN_M;
       if (distance < least || (!seen && distance > APPEAR_UNSEEN_MAX_M) || !isFree(x, z)) continue;
+      nearGate = false;
+      rules?.forNear(x, z, GATE_CLEAR_M, markGate);
+      if (nearGate) continue;
       sampleRoad(edge, spotDistance[spot]!, sample);
       const towards = sample.fx * (viewer.x - x) + sample.fz * (viewer.z - z) > 0;
       const forward = nextRandom(random) < TOWARDS_SHARE ? towards : !towards;
@@ -193,7 +210,7 @@ export function createTrafficPool(
   };
 
   return {
-    update(viewer, limit, dt) {
+    update(viewer, limit, dt, rules) {
       if (Math.hypot(viewer.x - lastX, viewer.z - lastZ) > JUMP_M) settling = true;
       lastX = viewer.x;
       lastZ = viewer.z;
@@ -202,8 +219,20 @@ export function createTrafficPool(
       let present = 0;
       for (const car of cars) {
         if (car.wrecked) car.unseen = seesPoint(viewer, car.x, car.z) ? 0 : car.unseen + dt;
-        if (car.absent) car.absentFor += dt;
-        else if (Math.hypot(car.x - viewer.x, car.z - viewer.z) <= POOL_RADIUS_M) present++;
+        if (car.absent) {
+          car.absentFor += dt;
+          continue;
+        }
+        const dx = car.x - viewer.x;
+        const dz = car.z - viewer.z;
+        const distance2 = dx * dx + dz * dz;
+        if (distance2 <= POOL_RADIUS_M * POOL_RADIUS_M) present++;
+        // Recycle cars leaving the simulation instead of freezing a queue
+        // there. Keep the fleet intact if the camera leaves the road network.
+        else if (nearCount > 0 && distance2 > VISIBLE_RADIUS_M * VISIBLE_RADIUS_M && !car.wrecked) {
+          car.absent = true;
+          car.absentFor = ABSENT_S;
+        }
       }
       const target = Math.min(limit, Math.round(total));
       let left = settling ? PLACE_AFTER_JUMP : PLACE_PER_UPDATE;
@@ -222,7 +251,7 @@ export function createTrafficPool(
         // A car inside the circle changes its place; one from outside must be wanted.
         if (nearCount === 0 || (!inside && present >= target)) continue;
         left--;
-        if (!relocate(scan, viewer)) continue;
+        if (!relocate(scan, viewer, rules)) continue;
         moved = true;
         if (!inside) present++;
       }

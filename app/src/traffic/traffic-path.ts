@@ -3,7 +3,7 @@
 import type { SurfaceHeightSource } from '../drive/surface-index';
 import type { ImpactPoint } from '../drive/impact-geometry';
 import type { TrafficObstacles } from './traffic-arms';
-import { BodyTable, type RoadBody } from './traffic-bodies';
+import { BodyTable, LOOK_AHEAD_M, type RoadBody } from './traffic-bodies';
 import { createPeopleGrid, type AddPerson } from './people-grid';
 import type { RoadRules } from './road-rules';
 import {
@@ -17,7 +17,7 @@ import { createContactStep } from './traffic-contact';
 import { createDriver, startSpeed, type DriverWorld } from './traffic-driver';
 import { buildTrafficGraph, type TrafficGraph } from './traffic-graph';
 import { createRoadHeight } from './traffic-height';
-import { createTrafficPool, type TrafficViewer } from './traffic-pool';
+import { createTrafficPool, VISIBLE_RADIUS_M, type TrafficViewer } from './traffic-pool';
 import {
   moveBody,
   poseOnRibbon,
@@ -41,8 +41,7 @@ import {
 export type { TrafficObstacles } from './traffic-arms';
 export type { TrafficCar } from './traffic-car';
 export const TRAFFIC_CAR_COUNT = 48;
-/** Cars farther than this from the camera are neither drawn nor advanced, m (horizontal). */
-export const VISIBLE_RADIUS_M = 900;
+export { VISIBLE_RADIUS_M };
 /** Paint slots; traffic.ts maps them to the paints of the car catalogue. */
 export const TRAFFIC_COLOR_COUNT = 3;
 /** Drivers may cruise this far below the speed of a street. */
@@ -238,16 +237,17 @@ export function createTrafficPath(
     visitParked?.(addBody);
   };
   const setBody = (car: TrafficCar, index: number): void => {
-    if (!car.active) {
+    // A frozen car just beyond the simulation boundary still occupies
+    // its lane. Drivers must see it before the camera wakes it up.
+    if (car.absent || car.cameraDistance > VISIBLE_RADIUS_M + LOOK_AHEAD_M + car.length / 2) {
       bodies.empty(index);
       return;
     }
     bodies.set(index, car);
-    bodies.loose[index] = car.wrecked ? 1 : 0;
-    if (car.wrecked) {
-      bodies.vx[index] = car.vx;
-      bodies.vz[index] = car.vz;
-    } else if (car.currentSpeed > STANDING_MPS) {
+    bodies.loose[index] = car.wrecked && car.active ? 1 : 0;
+    if (!car.active) {
+      bodies.vx[index] = bodies.vz[index] = 0;
+    } else if (!car.wrecked && car.currentSpeed > STANDING_MPS) {
       bodies.vx[index] = bodies.hx[index]! * car.currentSpeed;
       bodies.vz[index] = bodies.hz[index]! * car.currentSpeed;
     }
@@ -258,8 +258,6 @@ export function createTrafficPath(
     settleWreck(car, dt, sliding, heightAt);
     if (sliding) {
       bodies.set(index, car);
-      bodies.vx[index] = car.vx;
-      bodies.vz[index] = car.vz;
       pushOthers(cars, index, bodies);
     }
   };
@@ -296,7 +294,7 @@ export function createTrafficPath(
       if (car && !car.absent) startWreck(car, hit);
     },
     populate(dt, viewer) {
-      pool.update(viewer, limit, dt);
+      pool.update(viewer, limit, dt, world.rules);
     },
     update(dt, viewer, walker = null, player = null) {
       const step = Number.isFinite(dt) && dt > 0 ? dt : 0;
