@@ -1,4 +1,4 @@
-import { publicUrl } from '../render/public-url';
+import { sampleFor } from './samples';
 
 // See public/assets/engines/CREDITS.txt for the recorded variants and family substitutes.
 // The shifting and pitch curves are game tuning, not measured engine specifications.
@@ -30,32 +30,9 @@ const engines = new Map<string, EngineProfile>([
 
 export const engineProfile = (model: string | undefined) => engines.get(model ?? '');
 
-export interface Recording {
-  buffer?: AudioBuffer;
-}
-
-// A voice gets a temporary context wrapper. The output owns the decoded
-// samples so street, pursuit and player voices share even an in-flight load.
-const library = new WeakMap<object, Map<string, Recording>>();
-
-export function recordingFor(output: object, ctx: AudioContext, name: string): Recording {
-  let clips = library.get(output);
-  if (!clips) {
-    clips = new Map();
-    library.set(output, clips);
-  }
-  const known = clips.get(name);
-  if (known) return known;
-  const clip: Recording = {};
-  clips.set(name, clip);
-  void fetch(publicUrl(`/assets/engines/${name}.wav`))
-    .then(async response => {
-      if (response.ok) clip.buffer = await ctx.decodeAudioData(await response.arrayBuffer());
-    })
-    .catch(() => {
-      // Offline, corrupt or unsupported: keep the procedural motor for this session.
-    });
-  return clip;
+export { type Recording } from './samples';
+export function recordingFor(output: object, ctx: AudioContext, name: string) {
+  return sampleFor(output, ctx, '/assets/engines/' + name + '.wav');
 }
 
 /** Limit the pitch shift of the recorded mechanical noise. The low pulse follows full RPM. */

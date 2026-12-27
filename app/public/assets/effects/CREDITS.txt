@@ -1,0 +1,3 @@
+patrol.wav
+Two original game sound effects generated with OpenAI Sound. Selected, edited,
+high-pass filtered, level matched and packed as two 780 ms mono cues at 24 kHz.
