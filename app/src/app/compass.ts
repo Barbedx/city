@@ -6,8 +6,9 @@ import MACHINES from '../drive/vending-spots.json';
 import { HUNGER } from '../game/economy';
 import { stationDoor } from '../site/police/site';
 import { createCompass, LARGE_SCREEN, type Mark, type MarkKind } from '../ui/compass';
-import { nearest } from '../ui/compass-math';
+import { nearest, projectVehicle, type Screen } from '../ui/compass-math';
 import { hungerLevel } from '../ui/hunger-text';
+import { drivenSize } from './driving';
 import type { Session } from './session';
 
 /** The list of places is made anew this often, s; the markers move every frame. */
@@ -33,6 +34,8 @@ export function createCompassFeed(s: Session): void {
   let places: Place[] = [];
   let next = 0;
   let minimap: DOMRect | null = null;
+  let measured: string | undefined;
+  let size: ReturnType<typeof drivenSize> | null = null;
 
   const player = (): { x: number; z: number } | null => {
     if (s.heliActive && s.helicopter) return s.helicopter.pose();
@@ -72,7 +75,17 @@ export function createCompassFeed(s: Session): void {
     const camera = s.scene.activeCamera;
     const at = player();
     const playing = s.walk && !s.editor && !s.site && !s.replays?.playing && !s.keyboardOwned();
-    if (!large.matches || !camera || !at || !playing || document.getElementById('bell-loading')) {
+    if (
+      !large.matches ||
+      !camera ||
+      !at ||
+      !playing ||
+      s.hud.minimal ||
+      s.hud.hudHidden ||
+      s.impacts.kind() ||
+      document.body.classList.contains('bell--touch') ||
+      document.getElementById('bell-loading')
+    ) {
       compass.hide();
       return;
     }
@@ -94,7 +107,16 @@ export function createCompassFeed(s: Session): void {
       const seen = { side: view.x, up: view.y, ahead: view.z * forward };
       return { id, kind, icon, seen, far: Math.hypot(x - at.x, z - at.z) };
     });
-    compass.show(marks, { width: innerWidth, height: innerHeight, fov: camera.fov, minimap });
+    const screen: Screen = { width: innerWidth, height: innerHeight, fov: camera.fov, minimap };
+    if (s.driveActive && s.drive && s.drivenCar) {
+      const model = s.drivenCar.model ?? s.drivenCar.kind;
+      if (measured !== model || !size) {
+        measured = model;
+        size = drivenSize(s);
+      }
+      screen.car = projectVehicle(s.drive.pose(), size, screen, matrix.m, forward);
+    }
+    compass.show(marks, screen);
   };
 
   const observer = s.scene.onBeforeRenderObservable.add(frame);
