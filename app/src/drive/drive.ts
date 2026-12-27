@@ -80,6 +80,8 @@ export interface DriveSurface {
 }
 
 export interface DriveMotion {
+  /** False in flight or supported by water. */
+  grounded?: boolean;
   /** Height difference between axles divided by wheelbase. */
   roadPitch?: number;
   /** Cross slope under the wheels, positive when the right side is higher, rad. */
@@ -286,6 +288,7 @@ export function createDriveMode(
   let floatOn: ((x: number, z: number) => number | null) | null = null;
   /** Downward speed after leaving a bridge through its railing, m/s. */
   let fallMps = 0;
+  let floating = false;
   let radius = CAR_RADIUS;
 
   const hud = showHud ? createDriveHud(surface, hudOptions) : null;
@@ -449,7 +452,8 @@ export function createDriveMode(
       if (floatOn) {
         const ride = rideHeight(targetY, floatOn(x, z));
         const travel = travelSpeed(car);
-        if (ride > targetY && Math.abs(travel) > FLOAT_MAX_MPS)
+        floating = ride > targetY;
+        if (floating && Math.abs(travel) > FLOAT_MAX_MPS)
           scaleVelocity(car, FLOAT_MAX_MPS / Math.abs(travel));
         targetY = ride;
       }
@@ -483,6 +487,7 @@ export function createDriveMode(
     },
     pose: () => ({ x, y, z, yaw: car.yaw, speed: car.speed }),
     motion() {
+      motion.grounded = !hop?.airborne && !floating && fallMps === 0;
       motion.roadPitch = hop?.airborne ? 0 : bumps.ride.pitch + tilt.pitch;
       motion.roadRoll = tilt.roll;
       motion.forward = car.speed;
@@ -494,6 +499,7 @@ export function createDriveMode(
     },
     setFloat(water) {
       floatOn = water;
+      floating = false;
     },
     place(nextX, nextZ, nextYaw) {
       x = nextX;
@@ -510,7 +516,9 @@ export function createDriveMode(
       onBump = false;
       // A move by hand ends whatever trick was running.
       crashed = true;
-      y = rideHeight(restAt(x, z), floatOn?.(x, z) ?? null);
+      const groundY = restAt(x, z);
+      y = rideHeight(groundY, floatOn?.(x, z) ?? null);
+      floating = y > groundY;
       chase.reset();
     },
     setActive(next) {

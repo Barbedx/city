@@ -1,31 +1,21 @@
 // What a drift leaves behind: rubber on the road, smoke from the rear tyres and their squeal.
 // One mesh for all marks and one for all smoke, both with fixed buffers: nothing is allocated while
 // driving, and both leave the scene when there is nothing to show.
-import { Color3 } from '@babylonjs/core/Maths/math.color';
-import { VertexBuffer } from '@babylonjs/core/Buffers/buffer';
 import type { Scene } from '@babylonjs/core/scene';
 import type { AudioEngine } from '../audio/engine';
 import { noiseBurst } from '../audio/synth';
 import type { DriveMotion } from './drive';
-import { effectMaterial, effectMesh } from './effect-mesh';
+import { weatherNow } from '../weather/state';
+import { seasonNow } from '../season/state';
+import type { WheelSpec } from '../traffic/car-wheels';
+import { createMarks } from './tyre-marks';
 import { createPuffs, type PuffLook } from './puffs';
 
 /** Rear tyre contacts of the player's car in its own axes, m. */
-const TYRE_SIDE_M = 0.78;
-const TYRE_BACK_M = 1.35;
-const TYRES = [-1, 1] as const;
-
-const MARKS_PER_TYRE = 180;
-const MARK_HALF_WIDTH_M = 0.11;
-const MARK_STEP_M = 0.4;
-/** A longer gap is a teleport or a new drift: the marks do not connect across it. */
-const MARK_GAP_M = 3;
-const MARK_LIFT_M = 0.02;
-const MARK_ALPHA = 0.55;
-/** Marks this far from the car are no longer drawn, m. */
-const MARKS_VISIBLE_M = 250;
-/** Pulls the marks in front of the asphalt overlays, which use offsets down to −6. */
-const MARK_DEPTH_OFFSET = -8;
+type RearTyre = Pick<WheelSpec, 'x' | 'z' | 'width'>;
+const STANDARD_TYRE: RearTyre = { x: 0.78, z: 1.35, width: 0.22 };
+const MARK_ALPHA = 0.6;
+const SNOW_TRACK_ALPHA = 0.18;
 
 const TYRE_SMOKE: PuffLook = {
   color: [0.86, 0.87, 0.88],
@@ -35,7 +25,32 @@ const TYRE_SMOKE: PuffLook = {
   alpha: 0.32,
   riseMps: 0.4,
 };
+const ROAD_SPRAY: PuffLook = {
+  color: [0.76, 0.82, 0.88],
+  lifeS: 0.43,
+  fromM: 0.14,
+  toM: 0.7,
+  alpha: 0.34,
+  riseMps: 0.08,
+};
+const SNOW_DUST: PuffLook = {
+  color: [0.9, 0.95, 1],
+  lifeS: 0.62,
+  fromM: 0.2,
+  toM: 0.93,
+  alpha: 0.52,
+  riseMps: 0.15,
+};
 const PUFFS_PER_S = 22;
+const SPRAY_START_MPS = 5;
+const SPRAY_FULL_MPS = 19;
+const SPRAY_SPREAD_MPS = 1.2;
+const SPRAY_BACK_MPS = 2;
+
+function lit(look: PuffLook, light: number): PuffLook {
+  const [r, g, b] = look.color;
+  return { ...look, color: [r * light, g * light, b * light] };
+}
 
 /** Sideways speed at which the tyres smoke and squeal fully, m/s. */
 const FULL_SCRUB_MPS = 7;
@@ -50,6 +65,8 @@ export function tyreScrub({ slide, travel, slipAngle }: DriveMotion): number {
 }
 
 export interface DriftEffects {
+  /** A change of car fits the actual wheel positions and breaks the old tracks. */
+  fit(rear: RearTyre): void;
   update(
     dt: number,
     pose: { x: number; y: number; z: number; yaw: number },
@@ -69,87 +86,16 @@ export interface DriftEffectsOptions {
   light: number;
 }
 
-function createMarks(scene: Scene, roadAt: DriftEffectsOptions['roadAt']) {
-  const quads = MARKS_PER_TYRE * TYRES.length;
-  const positions = new Float32Array(quads * 12);
-  const colors = new Float32Array(quads * 16);
-  const indices: number[] = [];
-  for (let i = 0; i < quads; i++) {
-    const v = i * 4;
-    indices.push(v, v + 1, v + 2, v + 2, v + 1, v + 3);
-  }
-  const mesh = effectMesh(scene, 'drift/marks', quads * 4, indices);
-  const material = effectMaterial(scene, 'drift/marks', new Color3(0.05, 0.05, 0.055));
-  material.zOffset = MARK_DEPTH_OFFSET;
-  material.zOffsetUnits = MARK_DEPTH_OFFSET * 4;
-  mesh.material = material;
-  const tyres = TYRES.map(() => ({ x: NaN, y: 0, z: 0, alpha: 0, next: 0 }));
-  let lastX = NaN;
-  let lastZ = NaN;
-
-  /** Corner pair of the band across the way from `a` to `b`. */
-  const writeQuad = (
-    quad: number,
-    a: { x: number; y: number; z: number; alpha: number },
-    b: { x: number; y: number; z: number; alpha: number },
-  ): void => {
-    const length = Math.hypot(b.x - a.x, b.z - a.z);
-    const sx = (-(b.z - a.z) / length) * MARK_HALF_WIDTH_M;
-    const sz = ((b.x - a.x) / length) * MARK_HALF_WIDTH_M;
-    let p = quad * 12;
-    let c = quad * 16 + 3;
-    for (const end of [a, b])
-      for (const side of TYRES) {
-        positions[p++] = end.x + sx * side;
-        positions[p++] = end.y;
-        positions[p++] = end.z + sz * side;
-        colors[c] = end.alpha;
-        c += 4;
-      }
-  };
-
-  return {
-    mesh,
-    material,
-    /** The tyre with this index rubs over the road at (x, z); `alpha` 0 lifts it. */
-    draw(tyre: number, x: number, carY: number, z: number, alpha: number): boolean {
-      const last = tyres[tyre]!;
-      if (alpha === 0) {
-        last.x = NaN;
-        return false;
-      }
-      const moved = Math.hypot(x - last.x, z - last.z);
-      if (moved < MARK_STEP_M) return false;
-      const to = { x, y: (roadAt(x, z) ?? carY) + MARK_LIFT_M, z, alpha: alpha * MARK_ALPHA };
-      const connected = moved < MARK_GAP_M;
-      if (connected) {
-        writeQuad(tyre * MARKS_PER_TYRE + last.next, last, to);
-        last.next = (last.next + 1) % MARKS_PER_TYRE;
-      }
-      Object.assign(last, to);
-      return connected;
-    },
-    flush(x: number, z: number): void {
-      lastX = x;
-      lastZ = z;
-      mesh.updateVerticesData(VertexBuffer.PositionKind, positions);
-      mesh.updateVerticesData(VertexBuffer.ColorKind, colors);
-    },
-    show(x: number, z: number): void {
-      const near = Math.hypot(x - lastX, z - lastZ) < MARKS_VISIBLE_M;
-      if (mesh.isEnabled() !== near) mesh.setEnabled(near);
-    },
-  };
-}
-
 export function createDriftEffects(scene: Scene, options: DriftEffectsOptions): DriftEffects {
   const marks = createMarks(scene, options.roadAt);
   const smoke = createPuffs(scene, 'drift/smoke', options.puffs);
   // Compiled now, not in the middle of the first drift.
   for (const { mesh, material } of [marks, smoke]) material.forceCompilation(mesh);
-  const [r, g, b] = TYRE_SMOKE.color;
-  const { light } = options;
-  const puff: PuffLook = { ...TYRE_SMOKE, color: [r * light, g * light, b * light] };
+  const dry = lit(TYRE_SMOKE, options.light);
+  const spray = lit(ROAD_SPRAY, options.light);
+  const powder = lit(SNOW_DUST, options.light);
+  let wheel = STANDARD_TYRE;
+  let nextTyre = 0;
   let owedPuffs = 0;
   let squealIn = 0;
 
@@ -168,35 +114,70 @@ export function createDriftEffects(scene: Scene, options: DriftEffectsOptions): 
   };
 
   return {
+    fit(rear) {
+      wheel = rear;
+      marks.lift();
+      owedPuffs = 0;
+    },
     update(dt, { x, y, z, yaw }, motion) {
-      const scrub = tyreScrub(motion);
-      const sin = Math.sin(yaw);
-      const cos = Math.cos(yaw);
-      let drawn = false;
-      if (scrub > 0) owedPuffs += PUFFS_PER_S * scrub * dt;
-      for (let tyre = 0; tyre < TYRES.length; tyre++) {
-        // Nose at −z: right = (cos, −sin), back = (sin, cos).
-        const wx = x + cos * TYRES[tyre]! * TYRE_SIDE_M + sin * TYRE_BACK_M;
-        const wz = z - sin * TYRES[tyre]! * TYRE_SIDE_M + cos * TYRE_BACK_M;
-        if (marks.draw(tyre, wx, y, wz, scrub)) drawn = true;
-        if (owedPuffs >= 1) {
-          owedPuffs -= 1;
-          smoke.emit(puff, wx, y, wz, Math.random() - 0.5, Math.random() - 0.5, scrub);
+      const travel = motion.grounded === false ? 0 : motion.travel;
+      const winter = seasonNow.winter;
+      const wet = weatherNow.wet;
+      const scrub = travel > 0 ? tyreScrub(motion) : 0;
+      const rubber = winter ? 0 : scrub * (1 - wet);
+      const mark = winter && travel > 0 ? SNOW_TRACK_ALPHA * (1 + scrub) : MARK_ALPHA * rubber;
+      const speed = Math.max(
+        0,
+        Math.min(1, (travel - SPRAY_START_MPS) / (SPRAY_FULL_MPS - SPRAY_START_MPS)),
+      );
+      const mist = winter ? speed : speed * wet;
+      const strength = Math.max(mist, rubber);
+      if (!mark) marks.lift();
+      // Share a single emission budget, alternating the first tyre when a frame gets one puff.
+      owedPuffs = strength > 0 ? owedPuffs + PUFFS_PER_S * strength * dt : 0;
+      const count = Math.min(2, Math.floor(owedPuffs));
+      owedPuffs %= 1;
+      if (mark || count) {
+        const sin = Math.sin(yaw);
+        const cos = Math.cos(yaw);
+        const puff = winter ? powder : mist > rubber ? spray : dry;
+        const back = (motion.forward ?? travel) < 0 ? -SPRAY_BACK_MPS : SPRAY_BACK_MPS;
+        let drawn = false;
+        for (let tyre = 0; tyre < 2; tyre++) {
+          const side = tyre === 0 ? -1 : 1;
+          // Nose at −z: right = (cos, −sin), back = (sin, cos).
+          const wx = x + cos * side * wheel.x + sin * wheel.z;
+          const wz = z - sin * side * wheel.x + cos * wheel.z;
+          if (mark && marks.draw(tyre, wx, y, wz, mark, wheel.width)) drawn = true;
+          if (count === 2 || (count === 1 && tyre === nextTyre)) {
+            const out = puff === dry ? 0 : side * SPRAY_SPREAD_MPS;
+            const along = puff === dry ? 0 : back;
+            smoke.emit(
+              puff,
+              wx,
+              y,
+              wz,
+              cos * out + sin * along + Math.random() - 0.5,
+              -sin * out + cos * along + Math.random() - 0.5,
+              strength,
+            );
+          }
         }
+        if (count === 1) nextTyre = 1 - nextTyre;
+        if (drawn) marks.flush(x, z);
       }
-      if (drawn) marks.flush(x, z);
       marks.show(x, z);
       smoke.update(dt);
       squealIn -= dt;
-      if (scrub > 0 && squealIn <= 0) {
+      if (rubber > 0 && squealIn <= 0) {
         squealIn = SQUEAL_EVERY_S;
-        squeal(scrub);
+        squeal(rubber);
       }
     },
     dispose() {
       for (const { mesh, material } of [marks, smoke]) {
         mesh.dispose();
-        material.dispose();
+        material.dispose(false, true);
       }
     },
   };

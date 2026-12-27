@@ -9,7 +9,8 @@ import { frontWheelAngle } from '../drive/hero/hero-car';
 import type { ImpactPose } from '../drive/impact-geometry';
 import { findExitPlacement } from '../drive/onfoot';
 import { parkedKey } from '../friends/car-key';
-import { CYBERTRUCK_SIZE } from '../drive/hero/cybertruck-geometry';
+import { HERO_SPECS } from '../drive/hero/hero-spec';
+import { CYBERTRUCK_SIZE, CYBERTRUCK_REAR_TYRE } from '../drive/hero/cybertruck-geometry';
 import { handlingOf, isElectric } from '../drive/handling';
 import { realCarOf, type RealCar } from '../drive/realistic';
 import { createMotorSound, playBump } from '../audio/street';
@@ -71,7 +72,7 @@ export function updateDriftEffects(s: Session, dt: number): void {
   // The town is complete once it has people: from then on its fences stand in the way.
   if (s.pedestrians) ensureCrashes(s);
   if (s.drive) {
-    const rolling = s.driveActive && !s.impacts.kind();
+    const rolling = s.driveActive && !s.impacts.kind() && !s.sinking?.active();
     s.drift?.update(dt, s.drive.pose(), rolling ? s.drive.motion() : STANDING);
   }
   const at = (!s.driveActive && s.walker?.get()) || s.drive?.pose();
@@ -286,6 +287,14 @@ export function createDriving(s: Session, options: DrivingOptions): Driving {
     s.driveActive = true;
     const size = drivenSize(s);
     car.chase.fit(size);
+    const rear =
+      driven.model === CYBERTRUCK_MODEL
+        ? CYBERTRUCK_REAR_TYRE
+        : driven.model && s.carLibrary?.spec(driven.model)?.wheels?.rear;
+    const fallback = HERO_SPECS[driven.kind];
+    s.drift?.fit(
+      rear || { x: fallback.trackHalf, z: fallback.archZ[1], width: fallback.tyreWidth },
+    );
     s.destruction?.board(driven.mesh, size);
     // The new body starts with the mass of its footprint.
     applied.delete(car);

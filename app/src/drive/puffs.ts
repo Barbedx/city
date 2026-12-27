@@ -96,21 +96,29 @@ export function createPuffs(scene: Scene, name: string, count: number): Puffs {
       const at = next * ring * 4;
       for (let c = at; c < at + ring * 4; c += 4) colors.set(look.color, c);
       const puff = (puffs[next] ??= { look, x, y, z, vx, vz, alpha, age: 0, live: true });
-      Object.assign(puff, { look, x, y, z, vx, vz, alpha, age: 0, live: true });
+      puff.look = look;
+      puff.x = x;
+      puff.y = y;
+      puff.z = z;
+      puff.vx = vx;
+      puff.vz = vz;
+      puff.alpha = alpha;
+      puff.age = 0;
+      puff.live = true;
       next = (next + 1) % count;
     },
     update(dt) {
       let alive = false;
       const camera = scene.activeCamera;
-      if (camera) {
-        camera.getDirectionToRef(Vector3.RightReadOnly, right);
-        camera.getDirectionToRef(Vector3.UpReadOnly, up);
-      }
       for (let i = 0; i < count; i++) {
         const puff = puffs[i];
         if (!puff?.live) continue;
         puff.age += dt;
         puff.live = puff.age < puff.look.lifeS;
+        if (puff.live && !alive && camera) {
+          camera.getDirectionToRef(Vector3.RightReadOnly, right);
+          camera.getDirectionToRef(Vector3.UpReadOnly, up);
+        }
         alive ||= puff.live;
         puff.x += puff.vx * dt;
         puff.y += puff.look.riseMps * dt;

@@ -106,10 +106,12 @@ describe('placing the car on a bridge', () => {
     car.setFloat(() => 12);
     car.place(0.5, 2, 0);
     expect(car.pose().y).toBeCloseTo(14.2, 5);
+    expect(car.motion().grounded).toBe(true);
     const broken = city.breakRails(-1, 2, 1.35, 12, 0);
     expect(broken).toHaveLength(1);
     car.place(0.5, 2, 0);
     expect(car.pose().y).toBeCloseTo(12 - FLOAT_DRAFT_M, 5);
+    expect(car.motion().grounded).toBe(false);
     car.setFloat(null);
     car.place(0.5, 2, 0);
     expect(car.pose().y).toBeCloseTo(10.2, 5);
