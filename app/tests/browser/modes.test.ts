@@ -5,6 +5,7 @@ import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import type { Browser, Page } from 'playwright-core';
+import { checkLandmark } from './landmark';
 import { checkDrivingMirrors } from './driving-mirrors';
 import { checkPhoneCanvas } from './phone-canvas';
 import type { CityMode } from '../../src/app/params';
@@ -350,3 +351,18 @@ test(
 test('settings honour launch parameters until the player chooses a replacement', () =>
   checkLaunchSettings(browser));
 test('settings keyboard, filtered tabs and a narrow phone', () => checkMenuControls(browser));
+
+test(
+  'landmarks stay visible through both model changes and the material preview draws',
+  () =>
+    inMode(
+      {
+        // Explicit pages on SwiftShader too. The classic renderer has a different fade.
+        query: 'city=pages&quality=high&gov=0&frozen=1&debug=swatches&freecam=874,46,466,0,-0.06',
+        width: 512,
+        height: 288,
+      },
+      checkLandmark,
+    ),
+  180_000,
+);

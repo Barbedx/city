@@ -5,6 +5,7 @@ import { WALL_FRAGMENT } from '../shaders/wall-fragment';
 import { createLateProgram, type CityContext } from '../city-layer';
 import type { GlProgram } from '../gl-program';
 import type { StoredPage } from '../page-store';
+import { bindStreet, STREET_UNITS } from '../street-sampling';
 
 /** `uFade`: share of the pixels that show it, from the front of the pattern; below 0 from its back. */
 const FADE_HEAD = `
@@ -33,6 +34,7 @@ export function createHeroFade(context: CityContext): HeroFade {
     name: 'hero-fade',
     vertex: PAGE_VERTEX,
     fragment: fadeFragment(),
+    units: STREET_UNITS,
     defines: ['SUN_MAP'],
   });
   const depth = createLateProgram(context, {
@@ -70,6 +72,7 @@ export function createHeroFade(context: CityContext): HeroFade {
     ready: () => [colour.ready(), depth.ready()].every(Boolean),
     draw(page, id, share, eye) {
       gl.useProgram(colour.program);
+      if (context.street) bindStreet(gl, colour, context.street);
       gl.uniform1f(colour.uniform('uFade'), share);
       run(colour, page, id, eye);
     },

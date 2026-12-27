@@ -9,6 +9,7 @@ import { GROUND_FRAGMENT } from './shaders/ground-fragment';
 import { varyings } from './shaders/page-vertex';
 import { WALL_FRAGMENT } from './shaders/wall-fragment';
 import { LOOK_KIND } from './look-kinds';
+import { bindStreet, STREET_UNITS } from './street-sampling';
 
 const REPEATS = 8;
 /** Middle of the first board, distance between boards and rows, m. */
@@ -52,10 +53,20 @@ export function createSurfaceSwatches(
 ): CityLayer {
   const { gl } = context;
   const defines = ['SUN_MAP'];
-  const make = (name: string, fragment: string) =>
-    createCityProgram(context, { name, vertex: VERTEX, fragment, defines });
-  const lying = make('lying swatches', GROUND_FRAGMENT);
-  const standing = make('standing swatches', WALL_FRAGMENT);
+  const lying = createCityProgram(context, {
+    name: 'lying swatches',
+    vertex: VERTEX,
+    fragment: GROUND_FRAGMENT,
+    defines,
+  });
+  // Samplers must occupy different units even on a board without glazing.
+  const standing = createCityProgram(context, {
+    name: 'standing swatches',
+    vertex: VERTEX,
+    fragment: WALL_FRAGMENT,
+    defines,
+    units: STREET_UNITS,
+  });
   const vertices = gl.createVertexArray();
   const boards = names.map(surface);
   return {
@@ -65,6 +76,7 @@ export function createSurfaceSwatches(
       for (const program of [lying, standing]) {
         const stands = program === standing;
         gl.useProgram(program.program);
+        if (stands && context.street) bindStreet(gl, program, context.street);
         gl.uniform3f(program.uniform('uNormalOf'), 0, stands ? 0 : 1, stands ? 1 : 0);
         boards.forEach(({ layer, sizeM, rough }, i) => {
           const row = Math.floor(i / COLUMNS);
