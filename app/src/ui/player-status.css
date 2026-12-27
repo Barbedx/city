@@ -1,0 +1,201 @@
+/* One card keeps the street and both resources together. Empty rows collapse
+   on foot, during loading and when hunger is switched off. */
+.bell-status {
+  display: grid;
+  box-sizing: border-box;
+  width: min(268px, 100%);
+  container-type: inline-size;
+  grid-template:
+    'street street street' auto
+    'health money bag' auto
+    'food money bag' auto/minmax(0, 1fr) auto auto;
+  align-items: center;
+  column-gap: 10px;
+  padding: 10px 11px 9px 13px;
+  border: 1px solid var(--hud-edge);
+  border-radius: 15px;
+  background: var(--hud-glass);
+  box-shadow: var(--hud-shadow);
+  color: var(--hud-text);
+  font:
+    650 13px/1.2 system-ui,
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+.bell-status:not(:has(> :not([hidden]))),
+.bell-status [hidden],
+.bell-editor .bell-status {
+  display: none;
+}
+.bell-place {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 15px;
+  letter-spacing: -0.018em;
+}
+.bell-place .bell-symbol {
+  flex: none;
+  color: var(--hud-mint);
+  width: 17px;
+  height: 19px;
+}
+.bell-place span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bell-place b {
+  margin-left: auto;
+  color: var(--hud-sub);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+}
+.bell-status:has(:is(.bell-health, .bell-economy):not([hidden])) .bell-place {
+  padding-bottom: 9px;
+  margin-bottom: 6px;
+  border-bottom: 1px solid var(--hud-edge);
+}
+.bell-health,
+.bell-economy__food {
+  --level: var(--hud-mint);
+  display: grid;
+  grid-template-columns: 16px minmax(23px, 1fr) 24px;
+  align-items: center;
+  min-height: 20px;
+  gap: 7px;
+  font-size: 12px;
+  text-align: right;
+  font-weight: 650;
+}
+.bell-health {
+  grid-area: health;
+}
+.bell-economy__food {
+  grid-area: food;
+  --level: var(--hud-gold);
+}
+.bell-status :is(.bell-health, .bell-economy__food) svg {
+  color: var(--level);
+  width: 15px;
+  height: 15px;
+}
+.bell-health__track,
+.bell-economy__track {
+  height: 5px;
+  border-radius: 4px;
+  background: rgb(219 236 255 / 17%);
+  overflow: hidden;
+}
+.bell-health__fill,
+.bell-economy__fill {
+  height: 100%;
+  transform-origin: left;
+  background: var(--level);
+  border-radius: inherit;
+  transition: transform 0.23s ease-out;
+}
+.bell-health[data-low],
+.bell-economy[data-low] .bell-economy__food {
+  --level: #ff785d;
+  color: #ffb6a7;
+}
+.bell-economy {
+  display: contents;
+}
+.bell-economy__money {
+  grid-area: money;
+  margin-left: 3px;
+  padding: 5px 0 5px 12px;
+  color: #fff;
+  font-size: 14px;
+  letter-spacing: -0.015em;
+  border-left: 1px solid var(--hud-edge);
+  white-space: nowrap;
+}
+.bell-economy__bag {
+  grid-area: bag;
+  display: flex;
+  position: relative;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border: 1px solid var(--hud-edge);
+  border-radius: 11px;
+  background: rgb(206 235 255 / 7%);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  pointer-events: auto;
+  touch-action: manipulation;
+}
+.bell-economy__bag:hover,
+.bell-economy__bag:focus-visible {
+  color: var(--hud-mint);
+  border-color: currentColor;
+}
+.bell-economy__bag span {
+  position: absolute;
+  right: -4px;
+  top: -3px;
+  padding: 2px 4px;
+  min-width: 8px;
+  background: var(--hud-gold);
+  color: #141c25;
+  border-radius: 7px;
+  font:
+    800 10px/1.2 system-ui,
+    sans-serif;
+}
+.bell-economy__bag span:empty {
+  display: none;
+}
+body.bell--touch .bell-economy__bag {
+  width: 44px;
+  height: 44px;
+}
+@media (max-width: 760px), (max-height: 490px) {
+  .bell-status {
+    width: min(235px, 100%);
+    padding: 7px 8px;
+    column-gap: 7px;
+    border-radius: 12px;
+  }
+  .bell-place {
+    font-size: 13px;
+    gap: 6px;
+  }
+  .bell-place .bell-symbol {
+    width: 15px;
+    height: 16px;
+  }
+  .bell-economy__money {
+    font-size: 12px;
+    padding-left: 9px;
+  }
+  .bell-status:has(:is(.bell-health, .bell-economy):not([hidden])) .bell-place {
+    padding-bottom: 6px;
+    margin-bottom: 4px;
+  }
+}
+
+@container (max-width: 199px) {
+  .bell-health,
+  .bell-economy__food {
+    grid-template-columns: 14px minmax(12px, 1fr);
+    gap: 5px;
+  }
+  .bell-health span,
+  .bell-economy__food span {
+    display: none;
+  }
+  .bell-economy__money {
+    margin: 0;
+    padding-left: 5px;
+    font-size: 11px;
+  }
+}

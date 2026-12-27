@@ -1,4 +1,4 @@
-// The shared round pad button: 56 px target, dark fill that reads over any sky (no live
+// The shared pad button: 56 px target, dark fill that reads over any sky (no live
 // backdrop blur — expensive on weak phone GPUs and invisible at this opacity), long-press
 // callout/highlight suppressed.
 

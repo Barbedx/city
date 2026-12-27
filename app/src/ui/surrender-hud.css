@@ -21,8 +21,11 @@
 
 #bell-surrender button {
   padding: 8px 16px;
-  border: 0;
-  border-radius: 8px;
+  min-height: 44px;
+  border: 1px solid var(--hud-mint);
+  border-radius: 11px;
+  background: var(--hud-glass);
+  color: var(--hud-text);
   font:
     700 14px system-ui,
     sans-serif;

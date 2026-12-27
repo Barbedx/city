@@ -5,7 +5,21 @@ import { DIAL_LIMIT_KMH, GEAR_IDLE_MPS } from '../drive/engine-speed';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 export const MAX_KMH = DIAL_LIMIT_KMH;
-const ARC_PATH = 'M 10 64 A 50 50 0 0 1 110 64';
+const ARC_PATH = 'M 29.21 113.57 A 62 62 0 1 1 130.79 113.57';
+const START_DEG = 145;
+const SWEEP_DEG = 250;
+const TICKS = 40;
+function dialTicks(major: boolean) {
+  const d = [];
+  for (let i = 0; i <= TICKS; i++) {
+    if ((i % 5 === 0) !== major) continue;
+    const a = ((START_DEG + (SWEEP_DEG * i) / TICKS) * Math.PI) / 180;
+    const point = (r: number) =>
+      [(80 + Math.cos(a) * r).toFixed(2), (78 + Math.sin(a) * r).toFixed(2)].join(' ');
+    d.push('M' + point(70) + 'L' + point(major ? 65 : 67));
+  }
+  return d.join('');
+}
 
 export interface Speedometer {
   element: HTMLDivElement;
@@ -26,11 +40,11 @@ export function createSpeedometer(initialVisible = true): Speedometer {
   root.hidden = true;
 
   const svg = document.createElementNS(SVG_NS, 'svg');
-  svg.setAttribute('viewBox', '0 0 120 86');
+  svg.setAttribute('viewBox', '0 0 160 147');
   svg.setAttribute('class', 'bell-speed__svg');
   svg.setAttribute('aria-hidden', 'true');
-  svg.setAttribute('width', '112');
-  svg.setAttribute('height', '80');
+  svg.setAttribute('width', '160');
+  svg.setAttribute('height', '147');
 
   const track = document.createElementNS(SVG_NS, 'path');
   track.setAttribute('d', ARC_PATH);
@@ -46,29 +60,45 @@ export function createSpeedometer(initialVisible = true): Speedometer {
 
   const valueText = document.createElementNS(SVG_NS, 'text');
   valueText.setAttribute('class', 'bell-speed__value');
-  valueText.setAttribute('x', '60');
-  valueText.setAttribute('y', '61');
+  valueText.setAttribute('x', '80');
+  valueText.setAttribute('y', '88');
   valueText.setAttribute('text-anchor', 'middle');
   valueText.textContent = '0';
 
   const unitText = document.createElementNS(SVG_NS, 'text');
   unitText.setAttribute('class', 'bell-speed__label');
-  unitText.setAttribute('x', '60');
-  unitText.setAttribute('y', '77');
+  unitText.setAttribute('x', '80');
+  unitText.setAttribute('y', '110');
   unitText.setAttribute('text-anchor', 'middle');
-  unitText.textContent = 'км/год';
+  unitText.textContent = 'КМ/ГОД';
 
   const ticks = document.createElementNS(SVG_NS, 'path');
-  ticks.setAttribute('d', 'M 4 64 A 56 56 0 0 1 116 64');
-  ticks.setAttribute('class', 'bell-speed__ticks');
-  ticks.setAttribute('pathLength', '100');
-  ticks.setAttribute('stroke-dasharray', '1 4');
+  ticks.setAttribute('d', dialTicks(false));
+  const indices = document.createElementNS(SVG_NS, 'path');
+  indices.setAttribute('class', 'bell-speed__major');
+  indices.setAttribute('d', dialTicks(true));
+  const ends = [0, MAX_KMH].map((n, i) => {
+    const text = document.createElementNS(SVG_NS, 'text');
+    text.setAttribute('class', 'bell-speed__end');
+    text.setAttribute('x', i ? '122' : '38');
+    text.setAttribute('y', '129');
+    text.setAttribute('text-anchor', 'middle');
+    text.textContent = String(n);
+    return text;
+  });
+  const badge = document.createElementNS(SVG_NS, 'rect');
+  badge.setAttribute('class', 'bell-speed__badge');
+  badge.setAttribute('x', '65');
+  badge.setAttribute('y', '29');
+  badge.setAttribute('width', '30');
+  badge.setAttribute('height', '21');
+  badge.setAttribute('rx', '6');
   const direction = document.createElementNS(SVG_NS, 'text');
   direction.setAttribute('class', 'bell-speed__direction');
-  direction.setAttribute('x', '60');
-  direction.setAttribute('y', '32');
+  direction.setAttribute('x', '80');
+  direction.setAttribute('y', '45');
   direction.setAttribute('text-anchor', 'middle');
-  svg.append(ticks, track, progress, direction, valueText, unitText);
+  svg.append(ticks, indices, track, progress, badge, direction, valueText, unitText, ...ends);
   const altitude = document.createElement('div');
   altitude.className = 'bell-speed__alt';
   altitude.hidden = true;

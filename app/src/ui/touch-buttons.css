@@ -2,9 +2,9 @@
   box-sizing: border-box;
   width: 56px;
   height: 56px;
-  border-radius: 28px;
-  border: 1.5px solid rgb(226 245 255 / 68%);
-  background: linear-gradient(155deg, rgb(29 48 73 / 91%), rgb(9 20 38 / 89%));
+  border-radius: 18px;
+  border: 1px solid rgb(214 240 255 / 37%);
+  background: var(--hud-glass);
   color: #fff;
   padding: 3px 1px;
   pointer-events: auto;
@@ -37,7 +37,7 @@
   height: 21px;
   pointer-events: none;
   fill: none;
-  stroke: #b6e8ff;
+  stroke: var(--hud-mint);
   stroke-width: 1.9;
   stroke-linecap: round;
   stroke-linejoin: round;
@@ -48,7 +48,48 @@
 }
 .bell-touch-button[aria-pressed='true'],
 .bell-touch-button:not([aria-pressed]):active {
-  border-color: #9cecff;
-  background: #085576;
-  box-shadow: inset 0 0 0 2px #0e7495;
+  border-color: var(--hud-mint);
+  background: #0c524b;
+  box-shadow: inset 0 0 0 2px #208d7d;
+}
+
+.bell-stick-guide {
+  display: none;
+  margin: auto 0 16px 16px;
+  pointer-events: none;
+  user-select: none;
+  color: #fff;
+  text-shadow: 0 1px 5px #03101a;
+  font:
+    650 12px/1.3 system-ui,
+    sans-serif;
+  text-align: center;
+}
+.bell-stick-guide svg {
+  display: block;
+  width: 72px;
+  height: 72px;
+  padding: 6px;
+  margin: 0 auto 4px;
+  border-radius: 50%;
+  border: 1px dashed rgb(255 255 255 / 64%);
+  background: rgb(9 26 41 / 52%);
+  box-shadow: var(--hud-shadow);
+  stroke-width: 1.1;
+}
+@media (min-height: 340px) {
+  body.bell--touch:not(.bell-editor, .bell--look, .bell--minimal)
+    .bell-hud__region--left:not(:has(> .bell-hud-panel:not([hidden])))
+    > .bell-stick-guide:not([hidden]) {
+    display: block;
+  }
+}
+@media (max-height: 430px) {
+  .bell-stick-guide {
+    margin: auto 0 8px 8px;
+  }
+  .bell-stick-guide svg {
+    width: 52px;
+    height: 52px;
+  }
 }

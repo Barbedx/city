@@ -1,5 +1,6 @@
 // The dashboard inside the game: the ☰ button, Escape, `?` and F11, and the tabs only a running
 // game has.
+import { symbol } from '../ui/hud-symbol';
 import { audioControlsShown } from '../audio/settings';
 import { watchPointerEscape } from '../input/pointer-lock';
 import { actionRow } from '../ui/dashboard/controls';
@@ -95,7 +96,7 @@ export function createGameDashboard(s: Session, options: GameDashboardOptions): 
   button.type = 'button';
   button.id = 'bell-settings-open';
   button.className = 'bell-hud-button';
-  button.textContent = '☰';
+  button.append(symbol('menu'));
   button.title = 'Меню (Esc)';
   button.setAttribute('aria-label', 'Меню й налаштування');
   button.addEventListener('click', () => dashboard.open());

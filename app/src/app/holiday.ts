@@ -8,7 +8,7 @@ import { formatDistanceKm } from '../drive/city-places';
 import { isPrint } from '../render/holiday-prints';
 import { setSnow } from '../render/snow';
 import { createHolidayThings, type HolidayThings, type Placed } from '../render/holiday-mesh';
-import { createCard, createHolidayUi, type Card } from '../ui/holiday-ui';
+import { createCard, createHolidayUi, type Card, type QuestLine } from '../ui/holiday-ui';
 import { wayArrow } from '../ui/way-arrow';
 import type { Session } from './session';
 
@@ -97,9 +97,9 @@ export function createHoliday(s: Session, storage: Storage | null): Holiday {
   };
 
   /** «📅 name · 2/5 · ↗ 120 м»: the way to the nearest open thing from where the camera looks. */
-  const line = (): string => {
-    const head = `📅 ${day.name} · ${progress.done.length}/${all.length}`;
-    if (complete(day, progress)) return `📅 ${day.name} · виконано ✓`;
+  const line = (): QuestLine => {
+    if (complete(day, progress)) return { progress: 'Виконано ✓' };
+    const head = { progress: `${progress.done.length}/${all.length}` };
     const camera = s.scene.activeCamera;
     if (!camera || !spots) return head;
     const eye = camera.globalPosition;
@@ -111,7 +111,7 @@ export function createHoliday(s: Session, storage: Storage | null): Holiday {
     });
     if (!at) return head;
     const { area } = at as PoolSpot;
-    return `${head} · ${wayArrow(eye, camera.getForwardRay().direction, at)} · ${area}`;
+    return { ...head, direction: wayArrow(eye, camera.getForwardRay().direction, at), area };
   };
 
   const draw = (): void => {

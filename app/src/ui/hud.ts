@@ -90,7 +90,11 @@ export function createHud(options: HudOptions): Hud {
   flyHintLine.hidden = true;
   let flyHintShown = false;
   flyHintLine.setAttribute('role', 'status');
-  mountHud(speed.element, 'bottom-right', { touch: 'left' });
+  const narrow = window.matchMedia('(max-width:640px)');
+  const placeSpeed = () =>
+    mountHud(speed.element, 'bottom-right', { touch: narrow.matches ? 'top-left' : 'left' });
+  placeSpeed();
+  narrow.addEventListener('change', placeSpeed);
   mountHud(flyHintLine, 'bottom');
 
   const toggleMinimal = (force?: boolean): void => {
@@ -150,6 +154,7 @@ export function createHud(options: HudOptions): Hud {
     dispose() {
       removeEventListener('keydown', keydown);
       document.body.classList.remove('bell--minimal', 'bell--hud-hidden');
+      narrow.removeEventListener('change', placeSpeed);
       unmountHud(speed.element);
       unmountHud(flyHintLine);
     },

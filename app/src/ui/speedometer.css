@@ -1,0 +1,93 @@
+.bell-speed {
+  width: clamp(128px, 19vh, 166px);
+  box-sizing: border-box;
+  color: var(--hud-text);
+}
+.bell-speed[hidden],
+.bell-speed__alt[hidden] {
+  display: none;
+}
+.bell-speed__svg {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  height: auto;
+  border-radius: 50% 50% 30% 30%;
+  border: 1px solid var(--hud-edge);
+  background: radial-gradient(ellipse at 50% 85%, rgb(26 49 67 / 89%), rgb(9 20 33 / 93%) 78%);
+  box-shadow:
+    inset 0 0 0 4px rgb(167 217 239 / 5%),
+    var(--hud-shadow);
+  font-family: system-ui, sans-serif;
+}
+.bell-speed__ticks,
+.bell-speed__major {
+  fill: none;
+  stroke: #8095a8;
+  stroke-width: 1.55;
+}
+.bell-speed__major {
+  stroke: #dbe8f2;
+  stroke-width: 2.4;
+}
+.bell-speed__end {
+  fill: #b6cadd;
+  font-size: 10px;
+  font-weight: 650;
+}
+.bell-speed__track,
+.bell-speed__progress {
+  fill: none;
+  stroke: #31465a;
+  stroke-width: 4;
+  stroke-linecap: round;
+}
+.bell-speed__progress {
+  stroke: var(--hud-mint);
+  stroke-width: 5;
+}
+.bell-speed__badge {
+  fill: #274456;
+}
+.bell-speed__svg:has(.bell-speed__direction:empty) .bell-speed__badge {
+  display: none;
+}
+.bell-speed__direction {
+  fill: var(--hud-mint);
+  font-size: 15px;
+  font-weight: 780;
+}
+.bell-speed__value {
+  fill: #fff;
+  font-size: 45px;
+  font-weight: 750;
+  letter-spacing: -0.043em;
+  font-variant-numeric: tabular-nums;
+}
+.bell-speed__label {
+  fill: #b5c9db;
+  font-weight: 690;
+  font-size: 11px;
+  letter-spacing: 0.11em;
+}
+.bell-speed__alt {
+  margin-top: 4px;
+  padding: 4px 8px;
+  background: var(--hud-glass);
+  border-radius: 9px;
+  font:
+    650 12px system-ui,
+    sans-serif;
+}
+body.bell--touch .bell-speed {
+  width: 102px;
+}
+@media (max-height: 500px) {
+  .bell-speed,
+  body.bell--touch .bell-speed {
+    width: 88px;
+  }
+  .bell-speed__end {
+    display: none;
+  }
+}

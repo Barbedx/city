@@ -1,6 +1,7 @@
 // The health bar of the player, in the top left corner of the HUD.
-import './health-hud.css';
-import { mountHud, unmountHud } from './hud-regions';
+
+import { mountStatus } from './player-status';
+import { symbol } from './hud-symbol';
 
 const LOW_SHARE = 0.35;
 
@@ -15,29 +16,30 @@ export function createHealthHud(): HealthHud {
   root.className = 'bell-health';
   root.setAttribute('role', 'meter');
   root.setAttribute('aria-label', 'Здоров’я');
-  const label = document.createElement('span');
-  label.textContent = 'Здоров’я';
+  root.title = 'Здоров’я';
+  const value = document.createElement('span');
   const track = document.createElement('div');
   track.className = 'bell-health__track';
   const fill = document.createElement('div');
   fill.className = 'bell-health__fill';
   track.append(fill);
-  root.append(label, track);
+  root.append(symbol('heart'), track, value);
   root.hidden = true;
-  mountHud(root, 'top-left', { order: 2 });
+  const remove = mountStatus(root);
   let shown = -1;
   return {
     show(share, visible) {
-      root.hidden = !visible;
+      if (root.hidden === visible) root.hidden = !visible;
       const percent = Math.round(share * 100);
       if (percent === shown) return;
       shown = percent;
-      fill.style.width = `${percent}%`;
+      fill.style.transform = `scaleX(${percent / 100})`;
+      value.textContent = String(percent);
       root.toggleAttribute('data-low', share < LOW_SHARE);
       root.setAttribute('aria-valuenow', String(percent));
     },
     dispose() {
-      unmountHud(root);
+      remove();
     },
   };
 }

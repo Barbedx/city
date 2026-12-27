@@ -7,6 +7,7 @@ import { artPicture } from './holiday-art';
 import { createHolidayDialog, type DialogHooks } from './holiday-dialog';
 import { button, make } from './holiday-dom';
 import './holiday.css';
+import { symbol } from './hud-symbol';
 import { mountHud, unmountHud } from './hud-regions';
 import { readingGate, type Gate } from './reading-gate';
 
@@ -59,10 +60,16 @@ export function createCard(day: Day | null, facts: CardFacts): Card {
   return { element, sync };
 }
 
+export interface QuestLine {
+  progress: string;
+  direction?: string;
+  area?: string;
+}
+
 export interface HolidayUi {
   greet(): void;
   /** The quest line; null hides it. */
-  track(text: string | null): void;
+  track(line: QuestLine | null): void;
   say(text: string): void;
   /** The window of a thing; `solved` follows the reading and the answers. */
   show(step: Step, solved: () => void): void;
@@ -75,6 +82,9 @@ export interface HolidayUi {
 export function createHolidayUi(day: Day, hooks: DialogHooks & { openCard(): void }): HolidayUi {
   const chip = button('', hooks.openCard, 'bell-holiday__track');
   chip.id = 'bell-holiday';
+  const progress = make('strong', '');
+  const direction = make('span', '');
+  chip.append(symbol('calendar'), make('b', '', 'Завдання дня'), progress, direction);
   chip.hidden = true;
   const note = make('div', 'bell-holiday__note');
   note.setAttribute('role', 'status');
@@ -121,9 +131,17 @@ export function createHolidayUi(day: Day, hooks: DialogHooks & { openCard(): voi
       );
       greeting.hidden = false;
     },
-    track(text) {
-      chip.hidden = text === null;
-      if (text !== null && chip.textContent !== text) chip.textContent = text;
+    track(line) {
+      if (chip.hidden === !!line) chip.hidden = !line;
+      if (!line) return;
+      const label = [day.name, line.progress, line.direction, line.area]
+        .filter(Boolean)
+        .join(' · ');
+      if (chip.title === label) return;
+      chip.title = label;
+      chip.setAttribute('aria-label', 'Завдання дня · ' + label);
+      progress.textContent = line.progress;
+      direction.textContent = line.direction ?? '';
     },
     say(text) {
       note.textContent = text;
