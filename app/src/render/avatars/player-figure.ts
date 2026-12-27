@@ -1,5 +1,5 @@
 // The own body: one figure of the crowd renderer in a finer cut, with its soft shadow. The file of a
-// body (public/people/player) is fetched when the body is first seen: a driver never pays for it.
+// body (public/people/player) is fetched on first use and shared with the seated driver pose.
 import { createWheelFigure } from './wheel-figure';
 import { Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
