@@ -77,12 +77,12 @@ export class Fittings {
     a: Point,
     b: Point,
     c: Point,
-    d: Point,
+    d?: Point,
     normals?: Corners,
   ) {
     const from = this.positions.length / 3;
     this.face('column', rgb, a, b, c, d, normals);
-    for (let i = 0; i < 4; i++)
+    for (let i = 0; i < (d ? 4 : 3); i++)
       this.extraUvs.push(from + i, -1.5 - pivotX * 0.25, -1 - pivotU / COLUMN_RANGE_M);
   }
 

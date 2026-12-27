@@ -1,89 +1,13 @@
 import { cluster } from './cabin-cluster';
-import {
-  COLUMN_TILT_RAD,
-  RIM_M,
-  WHEEL_BELOW_EYE_M,
-  WHEEL_FORWARD_M,
-  type CarCabin,
-} from '../../traffic/car-cabin';
-import type { Fittings, Point } from './car-fittings';
+import { wheel } from './cabin-wheel';
+import type { CarCabin } from '../../traffic/car-cabin';
+import type { Fittings } from './car-fittings';
 import { WINDSCREENS } from './car-windscreens';
 
 const TOP = 0x32393e;
 const FASCIA = 0x494e51;
 const BLACK = 0x171a1c;
 const SATIN = 0xb3b6b5;
-
-function wheel(mesh: Fittings, cab: CarCabin, lean: boolean) {
-  const classic = cab.style === 'classic';
-  const x = -cab.x,
-    y = cab.eye - WHEEL_BELOW_EYE_M,
-    z = cab.z - WHEEL_FORWARD_M;
-  const up = Math.cos(COLUMN_TILT_RAD),
-    tilt = Math.sin(COLUMN_TILT_RAD),
-    u = y * up - z * tilt;
-  const at = (rx: number, h: number, d: number): Point => [
-    x + rx,
-    y + up * h + tilt * d,
-    z - tilt * h + up * d,
-  ];
-  const steps = lean ? 16 : 28;
-  const sections = lean ? 4 : 6;
-  const tube = classic ? 0.014 : 0.018;
-  const rim = (i: number, j: number): Point => {
-    const a = (i / steps) * Math.PI * 2,
-      b = (j / sections) * Math.PI * 2;
-    const r = RIM_M + tube * Math.cos(b);
-    return at(r * Math.cos(a), r * Math.sin(a), tube * Math.sin(b));
-  };
-  const normal = (i: number, j: number): Point => {
-    const a = (2 * Math.PI * i) / steps,
-      b = (2 * Math.PI * j) / sections;
-    const radial = Math.sin(a) * Math.cos(b),
-      axis = Math.sin(b);
-    return [Math.cos(a) * Math.cos(b), up * radial + tilt * axis, -tilt * radial + up * axis];
-  };
-  for (let i = 0; i < steps; i++) {
-    for (let j = 0; j < sections; j++) {
-      mesh.column(
-        j < 2 ? 0x26282a : BLACK,
-        x,
-        u,
-        rim(i, j),
-        rim(i + 1, j),
-        rim(i + 1, j + 1),
-        rim(i, j + 1),
-        [normal(i, j), normal(i + 1, j), normal(i + 1, j + 1), normal(i, j + 1)],
-      );
-    }
-  }
-  const bar = (w: number, h: number, t: number, d: number, colour: number) => {
-    const p = (s: number, f: number, k: number) => at(s * w, t + f * h, d + k * 0.009);
-    mesh.column(colour, x, u, p(-1, -1, 1), p(1, -1, 1), p(1, 1, 1), p(-1, 1, 1));
-    for (const s of [-1, 1]) {
-      mesh.column(BLACK, x, u, p(-s, s, 1), p(s, s, 1), p(s, s, -1), p(-s, s, -1));
-      mesh.column(BLACK, x, u, p(s, s, 1), p(s, -s, 1), p(s, -s, -1), p(s, s, -1));
-    }
-  };
-  bar(RIM_M, classic ? 0.014 : 0.023, 0, -0.004, TOP);
-  if (!classic) bar(0.018, 0.081, -0.089, -0.005, FASCIA);
-  bar(classic ? 0.043 : 0.064, classic ? 0.034 : 0.051, 0, 0.013, 0x353639);
-  bar(0.017, 0.007, 0, 0.023, SATIN);
-  if (!lean)
-    for (const s of [-1, 1]) {
-      const atX = s * 0.099;
-      mesh.column(
-        SATIN,
-        x,
-        u,
-        at(atX - 0.029, -0.011, 0.007),
-        at(atX + 0.029, -0.011, 0.007),
-        at(atX + 0.029, -0.006, 0.007),
-        at(atX - 0.029, -0.006, 0.007),
-      );
-    }
-  mesh.box('interior', BLACK, x, y - 0.027, z - 0.091, 0.082, 0.084, 0.173);
-}
 
 export function dashboard(mesh: Fittings, c: CarCabin, model: string, lean: boolean) {
   const { x, top, edge, half, style } = c;

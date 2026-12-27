@@ -3,13 +3,14 @@ import { resolve } from 'node:path';
 import {
   CAR_CABINS,
   COLUMN_TILT_RAD,
+  RIM_M,
   WHEEL_BELOW_EYE_M,
   WHEEL_FORWARD_M,
 } from '../../src/traffic/car-cabin';
 import { parseCarManifest } from '../../src/traffic/car-catalog';
 import { PART_CLASS } from '../../src/traffic/car-parts';
 import { carCabin } from '../../src/render/cars/cabin-shell';
-import { CAR_VERTEX_BYTES, COLUMN_RANGE_M } from '../../src/render/cars/car-format';
+import { CAR_VERTEX_BYTES, COLUMN_RANGE_M, PLACE_STEPS } from '../../src/render/cars/car-format';
 import { packCar } from '../../src/render/cars/car-pack';
 import { createCarRows, indexLevel } from '../../src/render/cars/car-rows';
 
@@ -45,16 +46,25 @@ describe('car cockpit', () => {
           wheelRadius: () => 0.33,
         });
         const data = new DataView(packed.vertices.buffer);
-        let largest = 0,
-          rim = 0;
+        let largest = 0;
+        const octants = new Set<number>();
+        const outer = RIM_M + (cab.style === 'classic' ? 0.014 : 0.018);
         for (let i = 0; i < packed.vertices.length; i += CAR_VERTEX_BYTES) {
           if ((data.getUint8(i + 6) & 15) !== PART_CLASS.column) continue;
-          rim++;
+          const across = data.getInt16(i, true) / PLACE_STEPS + cab.x;
+          const up =
+            (data.getInt16(i + 2, true) / PLACE_STEPS) * Math.cos(COLUMN_TILT_RAD) -
+            (data.getInt16(i + 4, true) / PLACE_STEPS) * Math.sin(COLUMN_TILT_RAD) -
+            u;
+          // The hands grip a continuous ring. Require the rim
+          // to reach its reference radius in every octant after packing.
+          if (Math.abs(Math.hypot(across, up) - outer) < 0.0006)
+            octants.add(Math.round((4 * Math.atan2(up, across)) / Math.PI) & 7);
           const x = (data.getUint16(i + 12, true) / 65535 - 0.5) * 4;
           const h = (data.getUint16(i + 14, true) / 65535) * COLUMN_RANGE_M;
           largest = Math.max(largest, Math.abs(x + cab.x), Math.abs(u - h));
         }
-        expect(rim).toBeGreaterThan(0);
+        expect(octants.size).toBe(8);
         expect(largest).toBeLessThan(0.00005);
       }
     },
