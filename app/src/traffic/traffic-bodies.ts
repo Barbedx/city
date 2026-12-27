@@ -120,16 +120,9 @@ export class BodyTable {
 
   /**
    * The nearest body in the way of car `self`, whose nose is `nose` metres along its ribbon and
-   * which drives `shift` metres to the right of it. `ignored` is a slot the driver squeezes past.
+   * which drives `shift` metres to the right of it.
    */
-  ahead(
-    self: number,
-    ribbon: Ribbon,
-    nose: number,
-    shift: number,
-    ignored: number,
-    out: BodyAhead,
-  ): void {
+  ahead(self: number, ribbon: Ribbon, nose: number, shift: number, out: BodyAhead): void {
     out.slot = -1;
     out.gap = Number.POSITIVE_INFINITY;
     out.speed = 0;
@@ -137,7 +130,7 @@ export class BodyTable {
     const ownX = this.x[self]!;
     const ownZ = this.z[self]!;
     for (let slot = 0; slot < this.count; slot++) {
-      if (slot === self || slot === ignored) continue;
+      if (slot === self) continue;
       const dx = this.x[slot]! - ownX;
       const dz = this.z[slot]! - ownZ;
       const near = LOOK_AHEAD_M + this.halfLength[slot]!;

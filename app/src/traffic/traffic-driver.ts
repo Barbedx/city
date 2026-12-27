@@ -33,12 +33,8 @@ const REST_ROOM_M = 0.05;
 const SIGNAL_AHEAD_M = 38;
 /** Slowing down harder than the engine alone would lights the brake lamps, m/s². */
 const BRAKE_LAMP_MPS2 = 0.9;
-/** In a circle of waiting cars the one at a stop line goes after this long; without such a car
- * one squeezes past the other, s. */
+/** A stopped driver may break a circular wait at the line after this long, s. */
 const KNOT_TURN_S = 2;
-const KNOT_PATIENCE_S = 4;
-const SQUEEZE_S = 5;
-const SQUEEZE_MPS = 2;
 /** Driving round something in the middle of the street, m/s. */
 const PASS_BY_MPS = 9;
 /** The same while the car still has to move over by more than this, m. */
@@ -73,7 +69,7 @@ function inKnot(cars: readonly TrafficCar[], index: number): boolean {
   for (let hop = 0; hop < KNOT_HOPS; hop++) {
     if (at === index) return true;
     const car = at >= 0 ? cars[at] : undefined;
-    if (!car || car.wrecked || car.currentSpeed > STANDING_MPS) return false;
+    if (!car?.active || car.wrecked || car.currentSpeed > STANDING_MPS) return false;
     at = car.blocker;
   }
   return false;
@@ -122,21 +118,6 @@ export function createDriver() {
     return 0;
   };
 
-  /** Unties cars that wait for each other in a circle. */
-  const untie = (cars: readonly TrafficCar[], index: number): void => {
-    const car = cars[index]!;
-    if (car.blocker < 0 || car.wait < (car.yielding ? KNOT_TURN_S : KNOT_PATIENCE_S)) return;
-    if (!inKnot(cars, index)) return;
-    if (car.yielding) car.promised++;
-    else {
-      car.passing = car.blocker;
-      car.passingFor = SQUEEZE_S;
-    }
-    // The circle is open now: nobody else may leave it in the same step.
-    car.blocker = NO_BLOCKER;
-    car.wait = 0;
-  };
-
   /** Chooses the speed of car `index` and returns the metres it moves in `dt` seconds. */
   return (world: DriverWorld, index: number, dt: number): number => {
     const { cars, bodies, walker } = world;
@@ -160,11 +141,7 @@ export function createDriver() {
     }
     let contact = Number.POSITIVE_INFINITY;
 
-    if (car.passingFor > 0) {
-      car.passingFor -= dt;
-      limit = Math.min(limit, SQUEEZE_MPS);
-    } else car.passing = NO_BLOCKER;
-    bodies.ahead(index, car.ribbon, nose, car.shift, car.passing, ahead);
+    bodies.ahead(index, car.ribbon, nose, car.shift, ahead);
     car.shiftWanted = ahead.shift;
     if (ahead.shift > car.shift + ASIDE_M) limit = Math.min(limit, MOVE_OVER_MPS);
     else if (ahead.shift > 0) limit = Math.min(limit, PASS_BY_MPS);
@@ -204,6 +181,7 @@ export function createDriver() {
         standing ? ahead.slot : NO_BLOCKER,
         nose + ahead.gap,
         junction,
+        car.yielding && car.wait >= KNOT_TURN_S && inKnot(cars, index),
       );
     contact = Math.min(contact, give.room, junction.room);
     const turn = stopWithin(junction.room, JUNCTION_BRAKE_MPS2);
@@ -218,11 +196,8 @@ export function createDriver() {
     const brake = blocker >= 0 && !yielding ? PANIC_BRAKE_MPS2 : BRAKE_MPS2 * 2;
     car.currentSpeed =
       limit >= before ? Math.min(limit, before + accel * dt) : Math.max(limit, before - brake * dt);
-    if (car.currentSpeed < STANDING_MPS && limit < STANDING_MPS) {
-      stand(car, dt, blocker, yielding);
-      untie(cars, index);
-      return 0;
-    }
+    if (car.currentSpeed < STANDING_MPS && limit < STANDING_MPS)
+      return stand(car, dt, blocker, yielding);
     car.wait = car.currentSpeed > 1 ? 0 : car.wait;
     car.blocker = blocker;
     car.yielding = yielding;
