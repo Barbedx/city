@@ -1,0 +1,4 @@
+{
+  "format": "bell-okhtyrka.edits", "version": 2, "base": {"worldHash": "pilot-1"},
+  "roads": [{"id":"r/1","kind":"residential","pts":[[650,900],[800,855],[950,900]]}]
+}

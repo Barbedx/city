@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "bounds": [600, 800, 1000, 1000],
+  "seamX": 800,
+  "margin": 15,
+  "west": {"editors": ["west-editor", "roads-team"], "reviewers": ["west-owner"]},
+  "east": {"editors": ["east-editor", "roads-team"], "reviewers": ["east-owner"]}
+}
