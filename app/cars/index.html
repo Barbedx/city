@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <link rel="icon" href="/favicon.svg" />
+  <title>Cars · 3D Car Studio</title>
+  <link rel="stylesheet" href="/src/car-studio/style.css" />
+  <header>
+    <strong><i>///</i> CARS</strong><span data-i18n="studio">3D STUDIO</span
+    ><a href="https://github.com/vovche/cars">GitHub ↗</a>
+    <button id="lang" type="button" lang="uk">Українська</button>
+  </header>
+  <main>
+    <section>
+      <div id="stage">
+        <div class="caption">
+          <small id="number"></small>
+          <h1 id="title"></h1>
+        </div>
+        <canvas aria-label="3D car model" data-i18n-label="canvas"></canvas>
+        <p id="message" role="status" data-i18n="loading">Loading…</p>
+        <div class="toolbar">
+          <button id="spin" aria-pressed="false" data-i18n="spin">↻ Rotate</button
+          ><button id="reset" data-i18n="reset">Reset view</button>
+        </div>
+      </div>
+      <div
+        id="openings"
+        role="group"
+        aria-label="Doors, hood and trunk"
+        data-i18n-label="openings"
+      ></div>
+      <div class="scene-controls">
+        <div class="surface">
+          <label for="surface" data-i18n="surface">Surface</label>
+          <select id="surface">
+            <option value="asphalt" data-i18n="asphalt">Asphalt</option>
+            <option value="pavers" data-i18n="pavers">Paving stones</option>
+            <option value="dirt" data-i18n="dirt">Dirt</option>
+            <option value="grass" data-i18n="grass">Grass</option>
+            <option value="snow" data-i18n="snow">Snow</option>
+          </select>
+        </div>
+        <fieldset>
+          <legend data-i18n="time">Time of day</legend>
+          <div id="time">
+            <button value="dawn" aria-pressed="false" data-i18n="dawn">Dawn</button>
+            <button value="day" aria-pressed="true" data-i18n="day">Day</button>
+            <button value="dusk" aria-pressed="false" data-i18n="dusk">Evening</button>
+            <button value="night" aria-pressed="false" data-i18n="night">Night</button>
+          </div>
+        </fieldset>
+      </div>
+      <footer>
+        <span data-i18n="orbit">Drag to orbit · Scroll to zoom</span
+        ><a href="models/CARS-CREDITS.txt" data-i18n="credits">Model credits ↗</a>
+      </footer>
+    </section>
+    <aside>
+      <label for="model" data-i18n="model">Model</label>
+      <div class="row">
+        <button id="prev" aria-label="Previous model" data-i18n-label="prev">←</button
+        ><select id="model"></select
+        ><button id="next" aria-label="Next model" data-i18n-label="next">→</button>
+      </div>
+      <div class="paint-label">
+        <label for="color" data-i18n="paint">Body paint</label
+        ><button id="factory" disabled data-i18n="factory">Factory colour</button>
+      </div>
+      <div class="row" id="paints">
+        <input type="color" id="color" title="Custom colour" data-i18n-title="custom" />
+      </div>
+      <label for="lod" data-i18n="lod">Body level of detail</label>
+      <div class="row">
+        <select id="lod"></select
+        ><span id="tri"></span>
+      </div>
+      <div class="toggles">
+        <label
+          ><input type="checkbox" id="box" /> <span data-i18n="bounds">Bounding box</span></label
+        >
+      </div>
+      <hr />
+      <small data-i18n="specs">SPECIFICATIONS</small>
+      <dl id="data"></dl>
+      <a id="download" download data-i18n="download">Download GLB ↓</a>
+      <p id="spec-note" data-i18n="note">
+        Game specifications include estimates. The studio adds wheels separately.
+      </p>
+    </aside>
+  </main>
+  <script type="module" src="/src/car-studio/studio.ts"></script>
+</html>

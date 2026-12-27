@@ -52,6 +52,7 @@ type Visit = (
   data: ArrayLike<number>,
   at: number,
   lean: ArrayLike<number> | null,
+  detailLevel?: number,
 ) => void;
 
 /** The marks on the ground end here, m. */
@@ -136,7 +137,7 @@ export function createCarLayer(context: CityContext, options: CarLayerOptions): 
     stats.triangles += count / 3;
   }
 
-  const see: Visit = (model, size, data, at, lean) => {
+  const see: Visit = (model, size, data, at, lean, detailLevel) => {
     extra.clearsAtlas = false;
     const { eye } = view;
     const x = data[at + 12]!;
@@ -199,7 +200,9 @@ export function createCarLayer(context: CityContext, options: CarLayerOptions): 
       return;
     }
     chooseLevel(model.starts, looks / stats.detail, choice);
-    const { level, next } = choice;
+    const level =
+      detailLevel === undefined ? choice.level : Math.min(detailLevel, model.levels.length - 1);
+    const next = detailLevel === undefined ? choice.next : 0;
     const now = model.levels[level]!;
     if (next > 0) {
       push(fading, model, now, 1 - next, size, data, at, lean);
@@ -234,13 +237,13 @@ export function createCarLayer(context: CityContext, options: CarLayerOptions): 
       const model = stock.find(spec.id);
       if (model) for (let i = 0; i < count; i++) visit(model, spec, data, i * CAR_FLOATS, null);
     }
-    for (const { mesh, look, dent, lean, size, model: id } of lists.bodies) {
+    for (const { mesh, look, dent, lean, size, model: id, detailLevel } of lists.bodies) {
       const model = stock.find(id);
       if (!model || !mesh.isEnabled()) continue;
       bodyData.set(mesh.computeWorldMatrix().m);
       bodyData.set(look, LOOK_OFFSET);
       bodyData.set(dent, DENT_OFFSET);
-      visit(model, size, bodyData, 0, lean);
+      visit(model, size, bodyData, 0, lean, detailLevel);
     }
   }
 

@@ -21,6 +21,8 @@ function* walk(dir: string): Generator<string> {
 export function precompress(dir: string, fast = false): { files: number; br: number; raw: number } {
   const total = { files: 0, br: 0, raw: 0 };
   for (const file of walk(dir)) {
+    const playground =
+      file.startsWith(join(dir, 'humans') + '/') || file.startsWith(join(dir, 'cars') + '/');
     const source = readFileSync(file);
     if (source.length < MIN_BYTES) continue;
     const brPath = `${file}.br`;
@@ -34,8 +36,9 @@ export function precompress(dir: string, fast = false): { files: number; br: num
     };
     // Deterministic: same input, same bytes (no timestamps in Brotli; gzip mtime is zeroed by node).
     if (!fresh(brPath)) {
-      // --fast only weakens the big model (42 s at quality 11); code and JSON stay at release quality
-      const quality = fast && source.length > FAST_LIMIT_BYTES ? 4 : constants.BROTLI_MAX_QUALITY;
+      // Large Playground models use faster Brotli settings; code and JSON stay at release quality.
+      const quality =
+        (fast || playground) && source.length > FAST_LIMIT_BYTES ? 4 : constants.BROTLI_MAX_QUALITY;
       writeFileSync(
         brPath,
         brotliCompressSync(source, {
@@ -50,7 +53,9 @@ export function precompress(dir: string, fast = false): { files: number; br: num
     if (!fresh(gzPath))
       writeFileSync(
         gzPath,
-        gzipSync(source, { level: fast && source.length > FAST_LIMIT_BYTES ? 6 : 9 }),
+        gzipSync(source, {
+          level: (fast || playground) && source.length > FAST_LIMIT_BYTES ? 6 : 9,
+        }),
       );
     total.files++;
     total.raw += source.length;

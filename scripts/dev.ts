@@ -25,7 +25,7 @@ try {
   console.error(`city: ${e instanceof Error ? e.message : e}`);
   process.exit(1);
 }
-console.log('\ncity: http://localhost:41060/  (/drive, /fly, /build)');
+console.log('\ncity: http://localhost:41060/  (/drive, /fly, /build, /cars, /humans)');
 if (isOffline) {
   console.log(
     process.env.VITE_STATS_URL

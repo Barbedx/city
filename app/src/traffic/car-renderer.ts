@@ -48,6 +48,8 @@ export interface CarBody {
   readonly look: Float32Array;
   readonly dent: Float32Array;
   readonly lean: Float32Array;
+  /** Optional inspection level for the car studio. */
+  detailLevel?: number;
   /** Somebody drives it: its lamps are on after dusk. */
   lights: boolean;
   /** Model of the library, or `hero/<kind>` for the game's own car. */

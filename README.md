@@ -13,9 +13,13 @@
 
 Продакшн-збірка локально: `bun run build && bun run preview`, далі <http://localhost:41061/>.
 
+3D-студії на тому самому сервері доступні за `/cars` і `/humans`.
+Студія Humans завантажує Babylon.js із CDN, як і її окрема демоверсія.
+
 ## Розробка
 
-Один клон City містить гру, [джерела карт](world/) та [генератори](tools/world-builder/).
+Один клон City містить гру, [джерела карт](world/), [генератори](tools/world-builder/),
+[Cars](packages/cars/) і [Humans](packages/humans/).
 Готові карти завантажуються з релізів за версіями з `map.lock.json`.
 
 ```bash

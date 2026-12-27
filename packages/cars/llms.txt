@@ -1,0 +1,9 @@
+# cars
+
+> Inspect and change the City vehicle catalog and vehicle assets for the City-rendered studio at `/cars`.
+
+- [Agent instructions](AGENTS.md) — invariants and completion checks
+- [Task index](agent.json) — setup, read-only example, source paths by task and generated files
+- [Usage](README.md) — repository scope and examples
+- [Verification](check) — same checks locally and in CI
+- [Licensing](NOTICE) — attribution and license boundaries

@@ -1,0 +1,16 @@
+#!/bin/sh
+set -eu
+cd "$(dirname "$0")"
+bun run typecheck
+bun run test
+bun scripts/inspect.ts vaz2107 >/dev/null
+bun -e '
+const {existsSync} = require("node:fs");
+const meta = require("./agent.json");
+for (const file of [...Object.values(meta.routes).flat(), ...meta.generated, "AGENTS.md", "CLAUDE.md", "llms.txt"]) {
+  if (!existsSync(file)) throw Error("Missing agent reference: " + file);
+}'
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+bun scripts/export-city.ts > "$tmp/catalog.json"
+cmp catalog.json "$tmp/catalog.json" || { echo "Run bun run build with Bun 1.5.0" >&2; exit 1; }

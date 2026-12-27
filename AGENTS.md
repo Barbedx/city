@@ -10,6 +10,7 @@ no real people's names; child characters are never hurt.
 | `map/`     | City map commands and package locks; [map/AGENTS.md](map/AGENTS.md) |
 | `world/` | map inputs, editor edits, references and authored assets |
 | `tools/world-builder/` | generators and build checks for the committed map inputs |
+| `packages/cars/`, `packages/humans/` | standalone playgrounds served at `/cars` and `/humans` |
 | `server/`  | Cloudflare Worker `city-server`: statistics, rooms, chat; runs alone in an emulated runtime ([server/README.md](server/README.md)) |
 | `scripts/` | `dev`, `check`, map download and upload; `offline.ts` is the `--offline` switch          |
 | `deploy/`  | release script and the Caddy site of the VPS; `deploy/fly/`: the copy on Fly.io         |

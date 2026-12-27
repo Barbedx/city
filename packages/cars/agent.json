@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "repository": "cars",
+  "runtime": "Bun 1.5.0",
+  "setup": "bun install --frozen-lockfile",
+  "check": "./check",
+  "example": "bun scripts/inspect.ts vaz2107",
+  "routes": {
+    "model assets, hashes, LOD and credits": [
+      "models/manifest.json",
+      "models/CARS-CREDITS.txt",
+      "src/manifest.ts",
+      "tests/lamp-seams.test.ts",
+      "tests/catalog.test.ts"
+    ],
+    "driving figures and door anchors": [
+      "src/car-specs.ts",
+      "src/car-doors.ts"
+    ],
+    "catalog API and export": [
+      "src/types.ts",
+      "src/index.ts",
+      "scripts/export-city.ts"
+    ],
+    "door geometry inspection and route bus export": [
+      "src/car-doors.ts",
+      "playground/panels.js",
+      "playground/cut.js",
+      "scripts/export-route-buses.js",
+      "models/route-buses.json",
+      "tests/openings.test.js"
+    ]
+  },
+  "generated": [
+    "catalog.json"
+  ]
+}
