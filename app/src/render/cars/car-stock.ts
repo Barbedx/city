@@ -4,7 +4,6 @@ import type { CityContext } from '../city/city-layer';
 import { CAR_ATTRIBUTE, CAR_VERTEX_BYTES, MODEL_ROWS, MODEL_TEXEL, ROW_FLOATS } from './car-format';
 import { levelStart } from './car-levels';
 import type { PackedCar } from './car-pack';
-import type { SheetCell } from './car-sheet';
 
 const INDEX_BYTES = 4;
 
@@ -34,7 +33,7 @@ export interface CarStock {
   find(id: string): StockModel | undefined;
   /** Inside `context.raw`. `coarse`: the silhouette that follows the last level. */
   addMany(cars: readonly PackedCar[], coarse?: (id: string) => StockModel | undefined): void;
-  place(id: string, cell: SheetCell, side: number): void;
+  place(id: string, layer: number, uv: readonly [number, number, number, number]): void;
   dispose(): void;
 }
 
@@ -135,12 +134,12 @@ export function createCarStock({ gl }: CityContext): CarStock {
       }
       gl.bindBuffer(gl.COPY_WRITE_BUFFER, null);
     },
-    place(id, { layer, x, y, width, height }, side) {
+    place(id, layer, uv) {
       const model = models.get(id);
       if (!model) return;
       const at = model.row * ROW_FLOATS;
       rows[at + MODEL_TEXEL.cabinMax * 4 + 3] = layer;
-      rows.set([x / side, y / side, width / side, height / side], at + MODEL_TEXEL.picture * 4);
+      rows.set(uv, at + MODEL_TEXEL.picture * 4);
       this.revision++;
     },
     dispose() {
