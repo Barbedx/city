@@ -86,6 +86,7 @@ lada1500.wav (13.49–16.24)
   https://commons.wikimedia.org/wiki/File:Lada_1500_S,_starten,_stationair_en_stoppen_-_SoundCloud_-_Beeld_en_Geluid.ogg
   Family substitute for both VAZ-2104 and VAZ-2107. This adapted loop is CC BY-SA 3.0.
 
-The Samara, Tavria, Nexia and GAZelle use model-specific synthesised
-motors. Electric cars use a separate motor whine and tyre noise. Models
+The Samara, Tavria and GAZelle use model-specific synthesised motors.
+The Inster, Enyaq, Microlino, Smart and Cybertruck use synthesised electric
+motor, reduction gear and tyre sounds tuned by ear for the game. Models
 with no assigned recording and failed downloads use procedural sound.

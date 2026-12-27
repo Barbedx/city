@@ -22,7 +22,6 @@ import { CYBERTRUCK_SIZE, CYBERTRUCK_REAR_TYRE } from '../drive/hero/cybertruck-
 import { handlingOf, isElectric } from '../drive/handling';
 import { realCarOf, type RealCar } from '../drive/realistic';
 import { createMotorSound, playBump } from '../audio/street';
-import { playEvHum } from '../audio/ev-hum';
 import { CYBERTRUCK_MODEL, floats } from '../drive/water-rules';
 import { raisedCrossings } from './road-rules';
 import { createBoating } from './boating';
@@ -167,7 +166,6 @@ export function stepDrivenCar(
     const { model, kind } = s.drivenCar;
     const { speed } = car.pose();
     const electric = isElectric(model);
-    if (electric) playEvHum(s.audio, dt, speed, model);
     let sound = motors.get(car);
     if (!sound) motors.set(car, (sound = createMotorSound(s.audio)));
     sound(dt, speed, throttle, realCarOf(model, kind).mass, electric, model);

@@ -60,7 +60,7 @@ test('school bumps work in reverse and respect tile and road edges', () => {
   expect(ride.ride.lift).toBe(0);
 });
 
-test('motor note rises under load and falls on a shift, EVs only add tyre sound', () => {
+test('motor note rises under load and falls on a shift, EVs have a separate hum and tyre sound', () => {
   expect(engineHz(8, 1300, 1)).toBeGreaterThan(engineHz(8, 1300, 0));
   expect(engineHz(10, 1300, 1)).toBeLessThan(engineHz(8, 1300, 1));
   const audio = createAudioEngine({ audioContext: null, storage: null, gestureTarget: null });
@@ -69,10 +69,10 @@ test('motor note rises under load and falls on a shift, EVs only add tyre sound'
   motor(0.1, 0, 0, 1300, false);
   motor(0.1, 12, 1, 1300, true);
   playBump(audio, 10);
-  expect(log()).toEqual(['car-engine', 'car-tyres', 'road-bump']);
+  expect(log()).toEqual(['car-engine', 'ev-hum', 'car-tyres', 'road-bump']);
   audio.setMuted(true);
   motor(0.1, 16, 1, 1300, false);
   playBump(audio, 10);
-  expect(log()).toHaveLength(3);
+  expect(log()).toHaveLength(4);
   audio.dispose();
 });
