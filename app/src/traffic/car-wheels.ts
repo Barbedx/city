@@ -1,6 +1,6 @@
 // Real wheels for the licensed cars: the baked ones never turned. A lathed tyre, a stamped steel
 // rim with holes, a brake disc behind it and a hub cap; the vertex shader rolls and steers them.
-import { partClassByte, WHEEL_KIND, type PartClass } from './car-parts';
+import { bodyDropM, partClassByte, WHEEL_KIND, type PartClass } from './car-parts';
 
 export interface WheelSpec {
   /** Middle of the tyre from the car's centre line, m. */
@@ -254,6 +254,8 @@ export function withWheels(
     indices: new Uint32Array(triangles),
   };
   out.positions.set(body.positions);
+  const drop = bodyDropM(model);
+  if (drop) for (let i = 1; i < body.positions.length; i += 3) out.positions[i]! -= drop;
   out.normals.set(body.normals);
   if (body.uvs) out.uvs.set(body.uvs);
   out.colours.set(body.colours);

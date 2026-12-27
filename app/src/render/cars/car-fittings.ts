@@ -1,5 +1,6 @@
 // Fixed fittings are baked once in the car worker, sharing the body's draw and damage transform.
 import { coachwork } from './coachwork';
+import { alignCorollaLamps } from './corolla-trim';
 import { modelTrim } from './model-trim';
 import { partClassByte, type PartClass } from '../../traffic/car-parts';
 import type { CarGeometryData } from '../../traffic/car-wheels';
@@ -212,6 +213,7 @@ export function fitBody(
   if (jetta) jettaTrim(mesh, level === 0);
   if (patrol) patrolBar(mesh, height, lightbarZ(id), level === 0);
   const fitted = mesh.attach(body);
+  if (id === 'police-corolla') alignCorollaLamps(fitted);
   if (id === 'jetta') seatPlates(fitted);
   if (jetta && level === 0) tuckApron(fitted, body.positions.length);
   return fitted;

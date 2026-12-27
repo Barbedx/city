@@ -87,6 +87,29 @@ describe.each(specs.map(spec => [spec.id, spec] as const))('%s', (id, spec) => {
       } else if (id === 'jetta' && i === 1) {
         expect(shell.indices.length - body.indices.length).toBeLessThan(1800);
       } else if (spec.role !== 'police') expect(shell).toBe(body);
+      if (id === 'police-corolla') {
+        // Both triangles of each headlight corner should show the front picture.
+        const { positions: p, colours, indices, uvs } = shell;
+        let corners = 0;
+        for (let k = 0; k < indices.length; k += 3) {
+          const face = indices.subarray(k, k + 3);
+          if (
+            !face.every(
+              v =>
+                colours[4 * v + 3] === partClassByte('body') &&
+                Math.abs(p[3 * v]!) > 0.715 &&
+                Math.abs(p[3 * v]!) < 0.81 &&
+                p[3 * v + 1]! > 0.55 &&
+                p[3 * v + 1]! < 0.7 &&
+                p[3 * v + 2]! < -2,
+            )
+          )
+            continue;
+          corners++;
+          expect(face.every(v => uvs![2 * v + 1]! < 0.5)).toBe(true);
+        }
+        expect(corners).toBeGreaterThan(0);
+      }
       if (id === 'jetta' && i <= 1) {
         // Both the full and mobile starter car keep exactly four corners per
         // registration, with the original atlas coordinates and a 52 cm width.
@@ -113,6 +136,20 @@ describe.each(specs.map(spec => [spec.id, spec] as const))('%s', (id, spec) => {
         expect(shell.positions.some((n, k) => k % 3 === 1 && n > height + 0.1)).toBe(true);
       return wheels ? withWheels(shell, wheels, i, undefined, id, true) : shell;
     });
+    if (id === 'tavria') {
+      expect(height).toBeCloseTo(1.41, 2);
+      for (const { positions, wheels } of levels) {
+        let roof = 0,
+          bottom = Infinity;
+        for (let v = 0; v < positions.length / 3; v++) {
+          if (wheels![4 * v + 3] !== WHEEL_KIND.none) continue;
+          roof = Math.max(roof, positions[3 * v + 1]!);
+          bottom = Math.min(bottom, positions[3 * v + 1]!);
+        }
+        expect(roof).toBeCloseTo(height, 1);
+        expect(bottom).toBeGreaterThan(0.12);
+      }
+    }
     expect(levels[0]!.normals.every(Number.isFinite)).toBe(true);
     const car = packCar(levels, {
       id,

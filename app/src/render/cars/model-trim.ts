@@ -1,5 +1,6 @@
 // Grille and tail sections measured from the catalogue shells, in metres.
 // Keep fittings out of the registration rectangles so their atlas stays legible.
+import { corollaNose } from './corolla-trim';
 import type { Fittings } from './car-fittings';
 import { Fascia, RUBBER, BRIGHT } from './fascia';
 
@@ -178,6 +179,7 @@ export function modelTrim(mesh: Fittings, id: string) {
       );
       break;
     case 'police-corolla': {
+      corollaNose(mesh);
       const nose = new Fascia(mesh, 0.596, -2.272, 0.178, 0.92, 0.076);
       nose.blade(0.492, 0, 0.049, 0.017, 'gloss', RUBBER);
       nose.blade(0.486, 0.023, 0.013, 0.024, 'chrome', BRIGHT);
