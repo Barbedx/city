@@ -22,7 +22,8 @@ test('every combustion model has a profile and every recorded loop ships with cr
     if (clip) clips.add(clip);
   }
   expect(engineProfile('bogdan')?.clip).toBe('isuzu-4hk1');
-  expect(clips.size).toBe(11);
+  expect(engineProfile('nexia')?.clip).toBe('lanos');
+  expect(clips.size).toBe(12);
   for (const clip of clips) {
     const name = `${clip}.wav`;
     expect(credits).toContain(name);

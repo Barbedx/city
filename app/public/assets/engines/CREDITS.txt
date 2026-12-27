@@ -25,6 +25,14 @@ vaz2101.wav (28.63–31.39)
   https://commons.wikimedia.org/wiki/File:Lada_2101_-_engine_and_exhaust_sound_(YouTube_yh69aBgYD30).opus
   VAZ-2101. Low frequencies boosted to bring out the engine pulse.
 
+lanos.wav (3.31–5.61)
+  sonsdebarcelona, "Coche desaparcando.wav", Sons de Barcelona workshop
+  https://freesound.org/people/sonsdebarcelona/sounds/187871/
+  The source tags identify a Daewoo Lanos. Used as a substitute for the Nexia.
+  Some Lanos and Nexia variants share a 1.5 L engine, but neither the engine
+  nor the year of this particular Lanos was specified.
+  https://www.ziptekautoparts.com/Products/Daewoo-1-5-A15SMS-Engine.html
+
 passat.wav (8.52–10.70)
   Loffy, "car_inside_start_idle_diesel_engine.wav"
   https://freesound.org/people/Loffy/sounds/89948/
