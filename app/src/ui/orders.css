@@ -1,0 +1,70 @@
+/* The orders of the driver for hire (orders-hud.ts). */
+.bell-orders:not([hidden]) {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+.bell-orders [hidden],
+body.bell--minimal:not(.bell--touch) .bell-orders:not([data-trip]) .bell-orders__button {
+  display: none;
+}
+.bell-orders__button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 38px;
+  padding: 6px 10px;
+  border: 1px solid var(--hud-edge);
+  border-radius: 12px;
+  background: var(--hud-glass);
+  color: var(--hud-text);
+  box-shadow: var(--hud-shadow);
+  font:
+    600 13px system-ui,
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  pointer-events: auto;
+  touch-action: manipulation;
+}
+.bell-orders__button:is(:hover, :focus-visible) {
+  border-color: var(--hud-gold);
+}
+.bell-orders__pay {
+  color: var(--hud-gold);
+  white-space: nowrap;
+}
+.bell-orders__track {
+  width: 70px;
+  height: 5px;
+  border-radius: 4px;
+  background: rgb(219 236 255 / 17%);
+  overflow: hidden;
+}
+.bell-orders__fill {
+  height: 100%;
+  background: var(--hud-mint);
+  transition: width 0.25s;
+}
+.bell-orders__line {
+  box-sizing: border-box;
+  max-width: min(280px, calc(100vw - 24px));
+  padding: 6px 10px;
+  border-radius: 12px;
+  background: rgb(255 255 255 / 90%);
+  color: #1c2a22;
+  font:
+    600 13px/1.3 system-ui,
+    sans-serif;
+}
+body.bell--touch .bell-orders__button {
+  min-height: 44px;
+}
+/* A phone on its side has room beside the bar and none below. */
+@media (max-height: 500px) {
+  .bell-orders:not([hidden]) {
+    flex-direction: row;
+    align-items: center;
+  }
+}

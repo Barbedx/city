@@ -53,6 +53,8 @@ export function createCompassFeed(s: Session): void {
     const add = (kind: MarkKind, icon: string, spot: { x: number; z: number } | null, id = '') => {
       if (spot) list.push({ id: kind + id, kind, icon, x: spot.x, z: spot.z });
     };
+    // The way of an order stays on the screen during a pursuit too.
+    add('order', s.orders?.icon() ?? '', s.orders?.target() ?? null);
     if (s.law?.stars()) {
       add('police', '🚓', nearest(s.law.policeCars(), at));
       return list;

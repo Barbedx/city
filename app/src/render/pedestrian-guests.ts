@@ -1,7 +1,8 @@
 // People who come from somewhere else than the pavement: the driver pulled out of a car. A scene
 // moves them first; then they are passers-by like all others. Pure.
 import type { ClipName, ClipPlace } from './avatars/people-clips';
-import { PEOPLE_VARIANTS } from './avatars/people-variants';
+import { RIDER_ID } from '../traffic/car-cabin';
+import { PEOPLE_VARIANTS, type PeopleCategory } from './avatars/people-variants';
 import { flee, moveBy, scene, scold } from './pedestrian-deeds';
 import { samplePath, type SidewalkNetwork, type SidewalkPath } from './pedestrian-network';
 import type { SimPed } from './pedestrian-sim';
@@ -47,8 +48,15 @@ const grown = PEOPLE_VARIANTS.flatMap(({ id, category }) =>
   category === 'man' || category === 'woman' ? [id * 2, id * 2 + 1] : [],
 );
 
+/** The number of a rider with this body: the n-th of a category. */
+export function riderId(category: PeopleCategory, n: number): number {
+  const bodies = PEOPLE_VARIANTS.filter(variant => variant.category === category);
+  return RIDER_ID + bodies[n % bodies.length]!.id * 2;
+}
+
 /** The body for a driver; the same `seed` is always the same person. */
 export function driverKey(seed: number, taken?: ReadonlySet<number>): number {
+  if (seed >= RIDER_ID) return seed - RIDER_ID;
   const from = Math.abs(Math.imul(seed + 1, 2654435761)) % grown.length;
   for (let i = 0; i < grown.length; i++) {
     const key = grown[(from + i) % grown.length]!;

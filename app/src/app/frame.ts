@@ -248,6 +248,7 @@ export function createFrame(s: Session, driving: Driving, panels: Panels): Frame
     streetSound(cityDt);
     panels.update();
     s.economy?.update(dt);
+    s.orders?.update(dt);
     s.friends?.frame(dt);
     s.replays?.record(dt);
     s.dayCycle?.update(dt);

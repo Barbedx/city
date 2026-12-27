@@ -53,6 +53,8 @@ export interface CarBody {
   detailLevel?: number;
   /** Somebody drives it: its lamps are on after dusk. */
   lights: boolean;
+  /** Who sits beside the driver: an id from `RIDER_ID` on. */
+  rider?: number;
   /** Adjustment of the seat rails, metres. */
   seatTravel?: number;
   /** Four bits in WHEEL_CODE order for the visual tyre contacts. */

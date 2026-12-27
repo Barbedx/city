@@ -75,6 +75,17 @@ export const trafficDriverId = (index: number): number => 1_000_000 + index;
 
 export const bodyDriverId = (meshId: number): number => 2_000_000 + meshId;
 
+/** Clients of the player: the number says which body it is (pedestrian-guests.ts). */
+export const RIDER_ID = 3_000_000;
+
+const besideSeats = new Map<CarCabin, CarCabin>();
+/** The front seat on the other side, `x` negative; the same object for the same car. */
+export function besideSeat(seat: CarCabin): CarCabin {
+  let beside = besideSeats.get(seat);
+  if (!beside) besideSeats.set(seat, (beside = { ...seat, x: -seat.x }));
+  return beside;
+}
+
 export const carDriverSeat = (c: CarCabin) => ({
   x: -c.x,
   y: c.eye - DRIVER_HIP_M,

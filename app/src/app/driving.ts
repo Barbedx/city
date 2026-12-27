@@ -272,6 +272,8 @@ export function createDriving(s: Session, options: DrivingOptions): Driving {
         holes: roadHoles(s),
         cameraPath: cityCameraPath(s),
         onBump: speed => playBump(s.audio, speed),
+        onHole: blow => s.orders?.shake('hole', blow),
+        onCrash: mps => s.orders?.shake('crash', mps),
         onStuck(what, x, z) {
           if (what !== 'tow') return s.stats?.stuck(x, z, what);
           s.stats?.deed('tow');

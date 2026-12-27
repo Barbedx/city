@@ -30,6 +30,8 @@ import {
 
 export const SEATED = 'carjack_npc_high'; // First frame: two hands on the wheel.
 
+const RIDING = 'sit_bench';
+
 export type Seat = BusKind | CarCabin;
 export interface DriverPose {
   kind: Seat;
@@ -43,7 +45,13 @@ export interface DriverPose {
 export function driverPose(kind: Seat, rig: CrowdRig, pose: CrowdPose): DriverPose {
   const { clips } = rig;
   const car = typeof kind !== 'string';
-  pose.act = car && hasClip(clips, 'carjack_npc_low') ? 'carjack_npc_low' : SEATED;
+  const rides = car && kind.x < 0;
+  pose.act =
+    rides && hasClip(clips, RIDING)
+      ? RIDING
+      : car && hasClip(clips, 'carjack_npc_low')
+        ? 'carjack_npc_low'
+        : SEATED;
   pose.actWeight = 1;
   const hip = clipPlace(clips, pose.act, 0);
   const height = rig.hipM * pose.scale;
@@ -145,5 +153,7 @@ export function steerDriver(
   q.toArray(pose.root);
   pose.lookYaw = -doors * 0.57 + steer * 0.61 + Math.sin(timeS * 0.93 + id) * 0.048;
   pose.lookPitch = 0.051 + Math.sin(timeS * 1.72 + id) * 0.027;
-  grip(driver, kind, steer, distance < GRIP_RANGE_M);
+  // Whoever sits beside the driver has no wheel to hold.
+  const rides = typeof kind !== 'string' && kind.x < 0;
+  grip(driver, kind, steer, !rides && distance < GRIP_RANGE_M);
 }

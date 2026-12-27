@@ -66,7 +66,7 @@ function createPlaceName(s: Session): () => void {
 
 export function createPanels(s: Session, closeRadio: () => void): Panels {
   let map: CityMapUi | null = null;
-  const waypoint = () => map?.waypoint() ?? null;
+  const waypoint = () => s.orders?.target() ?? map?.waypoint() ?? null;
   const getPose = () => cityPose(s);
   const getLook = () => s.scene.activeCamera?.getForwardRay().direction;
   const guide = s.params.mode === 'build' ? null : createWaypointHud(getPose, getLook);
