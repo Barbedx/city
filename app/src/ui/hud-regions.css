@@ -82,7 +82,7 @@
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto minmax(224px, 1fr);
   }
-  .bell-hud__region--top-center {
+  body:not(.bell-editor) .bell-hud__region--top-center {
     max-width: min(52vw, calc(100vw - 460px));
   }
 }
