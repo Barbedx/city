@@ -228,6 +228,7 @@ export function createCarLayer(context: CityContext, options: CarLayerOptions): 
   function forEach(visit: Visit): void {
     cockpit = undefined;
     extra.seatTravel = 0;
+    extra.flatTyres = 0;
     for (const { spec, data, count } of lists.lists) {
       const model = stock.find(spec.id);
       if (model) for (let i = 0; i < count; i++) visit(model, spec, data, i * CAR_FLOATS, null);
@@ -238,6 +239,7 @@ export function createCarLayer(context: CityContext, options: CarLayerOptions): 
       if (!model || !mesh.isEnabled()) continue;
       cockpit = body.cockpit;
       extra.seatTravel = body.seatTravel ?? 0;
+      extra.flatTyres = body.flatTyres ?? 0;
       bodyData.set(mesh.computeWorldMatrix().m);
       bodyData.set(look, LOOK_OFFSET);
       bodyData.set(dent, DENT_OFFSET);

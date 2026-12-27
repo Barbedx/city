@@ -38,7 +38,7 @@ export const PICTURE_TEXEL = { plates: 0, panels: 1, layers: 2 } as const;
  * Texels of a car. `xAxis` … `zAxis`: axes of the car in the world, and its place from the eye
  * in w; `look`: CarBatch look; `dent`: CarBatch dent; `lean`: pitch, roll, heave, and what the
  * drawer wants to say (share of a cross-fade, strength of the box shadow); `who`: seed, somebody
- * drives, row of the model, angle of the door, rad: + the door alone, − the car without it, 0 shut;
+ * drives, row of the model plus tyre bits / 16, angle of the door, rad: + the door alone, − the car without it, 0 shut;
  * `door`: hinge, rear edge, sill and rake of the door (car-doors.ts). When shut, xy are signed km/h and
  * normalised revs or EV load, w is the driver seat adjustment.
  */

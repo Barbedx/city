@@ -76,3 +76,13 @@ export function tractionFor(
   }
   return out;
 }
+
+/** Apply to this substep's fresh road grip. Wet, off-road and winter
+ * penalties still apply. The normal soft speed limiter preserves momentum. */
+export function onFlats(road: Traction, count: number) {
+  const loss = Math.min(1, count / 4);
+  road.accel *= 1 - 0.68 * loss;
+  road.top *= 1 - 0.79 * loss;
+  road.grip *= 1 - 0.45 * loss;
+  road.drag += 0.51 * loss;
+}

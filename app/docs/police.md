@@ -103,6 +103,19 @@ A player whose health is gone falls, the screen says WASTED, and they wake up on
 - No health left = WASTED. Against a small child body the officers only walk up.
 - The setting «Поліція» off removes all of it.
 
+## Spike strips
+
+At two stars or more, police who can see a moving car can close one straight lane.
+A two-note warning and the distance in metres give the driver time to brake or change
+lanes. A failed search for clear asphalt, a cross street or a blocked escape lane skips
+deployment. A strip folds away after the pass, a detour or a timeout. No road kit is
+built during ordinary driving.
+
+Each wheel can lose pressure separately. Less grip, drive and top speed apply to the
+damaged vehicle in both driving modes. A different car keeps its own tyres. Stop for
+six continuous seconds to repair them. Turning police off clears the road and repairs
+the tyres. The city pages also draw the flats on each affected wheel.
+
 ## Beaten people and the ambulance
 
 - The third blow or a heavy one leaves a grown passer-by lying. It counts 30 more than the blow.

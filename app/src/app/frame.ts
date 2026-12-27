@@ -1,4 +1,5 @@
 // One frame of the game, in the order everything reads everything else.
+import { createPoliceSpikes } from './police-spikes';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { shapeFlyStick } from '../camera/fly-touch';
 import { createTickLoop } from '../game/loop';
@@ -44,6 +45,7 @@ export function createFrame(s: Session, driving: Driving, panels: Panels): Frame
   /** The player presses to move, for the statistics. */
   let asks = false;
   const stunts = createStuntMode(s);
+  const spikes = createPoliceSpikes(s);
   const weather = createWeatherDirector(s);
   const nature = createNatureSound(s);
   const streetSound = createStreetSound(s);
@@ -213,6 +215,7 @@ export function createFrame(s: Session, driving: Driving, panels: Panels): Frame
       s.parkedCars?.update(eye);
     }
     s.law?.update(dt);
+    spikes(dt);
     if (eye) updateWalkingVehicles(s, eye);
     const impacts = updateImpacts(s, dt, walkerFrom);
     // Place the drivers against this frame's bus transforms.

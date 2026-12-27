@@ -72,6 +72,7 @@ export interface RowExtra {
   door?: CarDoor | null;
   swing?: number;
   seatTravel?: number;
+  flatTyres?: number;
   /** With doors closed the spare hinge coordinates carry the gauges. */
   speedKmh?: number;
   dial?: number;
@@ -112,7 +113,9 @@ export function pushRow(
   const who = o + CAR_TEXEL.who * 4;
   data[who] = from[at + DENT_OFFSET + 3]!;
   data[who + 1] = Number(extra.driver) + (extra.clearsAtlas ? 2 : 0);
-  data[who + 2] = extra.model;
+  // The integer is the model row. Its four fractional bits are exactly
+  // representable even on the last row, with no extra fetch for other cars.
+  data[who + 2] = extra.model + (extra.flatTyres ?? 0) / 16;
   const { door } = extra;
   data[who + 3] = door ? (extra.swing ?? 0) : 0;
   const edges = o + CAR_TEXEL.door * 4;
