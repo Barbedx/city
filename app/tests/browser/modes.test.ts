@@ -357,11 +357,12 @@ test(
   () =>
     inMode(
       {
-        query: 'quality=high&gov=0&frozen=1&debug=swatches&freecam=874,46,466,0,-0.06',
-        width: 960,
-        height: 540,
+        // Explicit pages on SwiftShader too. The classic renderer has a different fade.
+        query: 'city=pages&quality=high&gov=0&frozen=1&debug=swatches&freecam=874,46,466,0,-0.06',
+        width: 512,
+        height: 288,
       },
       checkLandmark,
     ),
-  MOVE_LIMIT_MS,
+  180_000,
 );

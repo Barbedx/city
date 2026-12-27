@@ -3,9 +3,11 @@
 import { expect } from 'bun:test';
 import type { Page } from 'playwright-core';
 
+// Give software WebGL enough time for the full model and four transition frames.
+const MODEL_LIMIT_MS = 65_000;
+
 export async function checkLandmark(page: Page) {
-  await page.evaluate(() => window.__bell!.worldComplete);
-  const state = await page.evaluate(async () => {
+  const state = await page.evaluate(async limitMs => {
     const game = window.__bell!;
     const gl = document.querySelector('canvas')!.getContext('webgl2')!;
     const block = () => game.heroes?.().find(h => h.id === 'peremohy-11');
@@ -15,7 +17,7 @@ export async function checkLandmark(page: Page) {
       const code = gl.getError();
       if (code !== gl.NO_ERROR) errors.add(code);
     };
-    const deadline = performance.now() + 25_000;
+    const deadline = performance.now() + limitMs;
     while (!block()?.loaded && performance.now() < deadline) await draw();
     const initial = block()?.mode;
     // Inside the preload radius. Both moves face the same block and stay
@@ -28,6 +30,6 @@ export async function checkLandmark(page: Page) {
     game.camera.set({ x: 875, y: 44, z: 448, yaw: 0, pitch: -0.06 });
     await draw();
     return { initial, close, away: block()?.mode, errors: [...errors] };
-  });
+  }, MODEL_LIMIT_MS);
   expect(state).toEqual({ initial: 'lod', close: 'full', away: 'lod', errors: [] });
 }
