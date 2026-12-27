@@ -65,6 +65,8 @@ export function startTraffic(s: Session): void {
         for (const { to, length, width, vx, vz } of s.friends.roadCars())
           add({ x: to.x, z: to.z, yaw: to.yaw, length, width, vx, vz });
       if (s.postArea) add(s.postArea);
+      if (s.patrolArea) add(s.patrolArea);
+      if (s.custodyArea) add(s.custodyArea);
       addStandingCars(
         s.scene.activeCamera?.globalPosition ?? null,
         s.destruction?.forEachDisplaced,
@@ -163,6 +165,7 @@ export function startPedestrians(s: Session): void {
           if (body) body.seatTravel = wheel.travel;
         } else if (id !== s.stage?.driver) visit(id, world, seat, steer, officer);
       });
+      s.vanDriver?.(eye, visit);
       const bus = own && routeBusKind(own.model);
       if (
         own &&

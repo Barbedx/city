@@ -1,92 +1,24 @@
+import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import type { Scene } from '@babylonjs/core/scene';
-import { ARM_M, VAN_LENGTH_M, VAN_WIDTH_M, type Post, type Place } from '../../inspection/roadside';
+import type { Lane } from '../../inspection/lane';
+import { createBarrier, checkpointKit } from './barrier';
+import { VAN_LENGTH_M, VAN_WIDTH_M, type Post, type Place } from '../../inspection/roadside';
 import { BusDetails } from '../bus-details';
 import { detailedMesh, type Colour } from '../bus-parts';
 import { groundShades } from '../light/page-light-state';
-import { panelVan } from './van';
+import { bodyDriverId } from '../../traffic/car-cabin';
+import type { CarDrivers } from '../../traffic/car-renderer';
+import { vanCabin } from './van-cabin';
+import { fieldMaterial } from '../army/field-material';
+import { RADIUS_M, TRACK_M } from './van-fittings';
+import { panelVan, WHEEL_Z } from './van';
 import { BLACK, OLIVE, EDGE, LOW } from './van-fittings';
 
 const WHITE: Colour = [0.951, 0.958, 0.941];
-const RED: Colour = [0.925, 0.081, 0.043];
 const STEEL: Colour = [0.401, 0.432, 0.479];
-const YELLOW: Colour = [0.98, 0.73, 0.12];
 const TURQUOISE: Colour = [0.134, 0.887, 0.727];
-const HINGE_M = 1.04;
-const LIFT_RAD = 1.444;
 const BLINK_S = 1.21;
-
-export function checkpointKit() {
-  const feet = new BusDetails(),
-    arm = new BusDetails();
-  const pivot = ARM_M / 2;
-  feet.boxes.push(
-    [BLACK, 0.42, 0.116, 0.432, pivot, 0.063, 0],
-    [YELLOW, 0.273, 1.005, 0.284, pivot, 0.62, 0],
-    [STEEL, 0.287, 0.124, 0.291, pivot, 1.157, 0],
-    [BLACK, 0.19, 0.17, 0.036, pivot, 0.852, 0.154],
-  );
-  for (let i = 0; i < 3; i++)
-    feet.boxes.push([BLACK, 0.28, 0.069, 0.294, pivot, 0.31 + i * 0.17, 0]);
-  arm.boxes.push(
-    [WHITE, ARM_M, 0.123, 0.065, -pivot, 0, 0],
-    [STEEL, ARM_M, 0.016, 0.077, -pivot, -0.064, 0],
-  );
-  for (let i = 0; i < 8; i++) arm.boxes.push([RED, 0.195, 0.125, 0.07, -0.167 - i * 0.374, 0, 0]);
-  arm.turn(
-    [0, 0, 0],
-    [0, 0, 1],
-    14,
-    [
-      [0.109, -0.066, 0, BLACK],
-      [0.103, 0.051, 0, STEEL],
-      [0.075, 0.064, 1, BLACK],
-      [0.033, 0.074, 1, WHITE],
-    ],
-    true,
-  );
-  // A small octagonal stop sign, with a folded rim and raised letters.
-  feet.tube(STEEL, 0.026, [pivot, 1.12, -0.035], [pivot, 1.753, -0.035], 8);
-  feet.turn(
-    [pivot, 1.69, 0],
-    [0, 0, 1],
-    8,
-    [
-      [0.323, -0.02, 0, STEEL],
-      [0.323, 0.009, 0, WHITE],
-      [0.3, 0.013, 1, WHITE],
-      [0.292, 0.016, 1, RED],
-    ],
-    true,
-  );
-  for (const [i, mask] of [13, 1, 15, 7].entries()) {
-    const x = pivot + (i - 1.5) * 0.111;
-    feet.boxes.push([WHITE, 0.088, 0.019, 0.016, x, 1.75, 0.026]);
-    if (i === 1) feet.boxes.push([WHITE, 0.02, 0.135, 0.016, x, 1.69, 0.026]);
-    if (mask & 2) feet.boxes.push([WHITE, 0.019, 0.137, 0.016, x + 0.035, 1.69, 0.026]);
-    if (mask & 4) feet.boxes.push([WHITE, 0.019, 0.137, 0.016, x - 0.035, 1.69, 0.026]);
-    if (mask & 8) feet.boxes.push([WHITE, 0.088, 0.019, 0.016, x, 1.63, 0.026]);
-  }
-  for (const x of [-pivot, pivot]) {
-    const z = x > 0 ? -0.81 : 0;
-    feet.boxes.push([BLACK, 0.281, 0.055, 0.281, x, 0.034, z]);
-    feet.turn(
-      [x, 0.05, z],
-      [0, 1, 0],
-      9,
-      [
-        [0.108, 0, 0, RED],
-        [0.083, 0.173, 0.1, RED],
-        [0.082, 0.176, 0.1, WHITE],
-        [0.073, 0.258, 0.1, WHITE],
-        [0.073, 0.259, 0.1, RED],
-        [0.041, 0.487, 0.1, RED],
-      ],
-      true,
-    );
-  }
-  return { feet: feet.data(), arm: arm.data() };
-}
 
 function supplyKit() {
   const crate = new BusDetails();
@@ -114,7 +46,22 @@ function supplyKit() {
 export function createPostModel(scene: Scene, site: Post) {
   const { van, stop } = site;
   const kit = panelVan();
+  const staticCount = kit.body.indices!.length;
+  // Closed leaves belong to the same draw as the van. Split them only while loading.
+  kit.body.merge([kit.doorL, kit.doorR], true);
   const body = detailedMesh(scene, 'inspection/van', kit.body);
+  let doors: (typeof body)[] | null = null;
+  body.material = fieldMaterial(scene);
+  const wheels: { mesh: typeof body; side: number; z: number }[] = [];
+  for (const side of [-1, 1]) {
+    const tyre = detailedMesh(scene, 'inspection/tyre', side < 0 ? kit.left : kit.right);
+    for (const z of WHEEL_Z) {
+      const mesh = z < 0 ? tyre : tyre.clone('inspection/tyre');
+      mesh.parent = body;
+      mesh.position.set(side * TRACK_M, RADIUS_M, z);
+      wheels.push({ mesh, side, z });
+    }
+  }
   body.position.set(van.x, van.y, van.z);
   body.rotation.set(van.pitch, van.yaw, van.roll);
   groundShades(scene)?.follow(body, { length: VAN_LENGTH_M, width: VAN_WIDTH_M, height: 1.95 });
@@ -129,29 +76,89 @@ export function createPostModel(scene: Scene, site: Post) {
   amber.material = blinker;
   blinker.backFaceCulling = false;
   detailedMesh(scene, 'inspection/windows', kit.glass, true).parent = body;
-  const desk = site.kind === 'gate' ? checkpointKit() : null;
-  const base = desk && detailedMesh(scene, 'inspection/base', desk.feet);
-  const beam = desk && detailedMesh(scene, 'inspection/arm', desk.arm);
-  if (base && beam) {
-    base.position.set(stop.x, stop.y, stop.z);
-    base.rotation.y = stop.yaw;
-    beam.parent = base;
-    beam.position.set(ARM_M / 2, HINGE_M, 0.219);
-    groundShades(scene)?.follow(base, {
-      width: 0.54,
-      length: 0.57,
-      height: 1,
-      centre: [ARM_M / 2, 0],
-    });
-  }
+  const kitGate = site.opposite && checkpointKit();
+  const front = kitGate && createBarrier(scene, stop, kitGate);
+  const reverse = site.opposite && kitGate && createBarrier(scene, site.opposite.stop, kitGate);
   let supply: typeof body | undefined;
+  let opened = 0;
+  let lastYaw = van.yaw;
+  const cabin = vanCabin(scene, body);
+  const driver: CarDrivers = (eye, visit) => {
+    if (Math.hypot(body.position.x - eye.x, body.position.z - eye.z) > 22 || !body.isEnabled())
+      return;
+    visit(
+      bodyDriverId(body.uniqueId),
+      body.computeWorldMatrix(true),
+      cabin.seat,
+      cabin.angle,
+      'field',
+    );
+  };
+  let gone = false;
+  function withdraw() {
+    if (gone) return;
+    gone = true;
+    body.dispose();
+    front?.dispose();
+    reverse?.dispose();
+    blinker.dispose();
+    bulbs.dispose();
+  }
   return {
-    display(time: number, dark: boolean, raised: number, drop: Place | null) {
-      const blend = dark ? 1 : 0.24;
-      const signal = time % BLINK_S < 0.44 ? 2.4 : 0.08;
-      blinker.emissiveColor.set(signal, signal * 0.55, 0.045);
-      bulbs.emissiveColor.set(blend, blend * 0.98, blend * 0.88);
-      if (beam) beam.rotation.z = -raised * LIFT_RAD;
+    driver,
+    withdraw,
+    load(open: number) {
+      if (!doors && open <= 0) return;
+      doors ??= [-1, 1].map(side => {
+        const mesh = detailedMesh(scene, 'inspection/rear-door', side < 0 ? kit.doorL : kit.doorR);
+        mesh.material = body.material;
+        mesh.setPivotPoint(new Vector3(side * 0.77, 0, 2.431));
+        mesh.parent = body;
+        return mesh;
+      });
+      body.subMeshes[0]!.indexCount = open > 0 ? staticCount : body.getTotalIndices();
+      doors.forEach((mesh, i) => {
+        mesh.setEnabled(open > 0);
+        mesh.rotation.y = (i === 0 ? -1 : 1) * open * 1.86;
+      });
+    },
+    /** Release the street while the officers respond to a refusal. */
+    release(dt: number) {
+      if (!front || !reverse || opened >= 1) return;
+      opened = Math.min(1, opened + dt / 1.15);
+      const light = opened < 1 ? 'amber' : 'green';
+      const lift = opened * opened * (3 - 2 * opened);
+      front.show({ lift, light });
+      reverse.show({ lift, light });
+    },
+    move(at: Place, pitch: number, roll: number, travel: number, steer: number, lean: number) {
+      body.position.set(at.x, at.y, at.z);
+      body.rotation.set(pitch, at.yaw, roll + lean);
+      const turn = Math.atan2(Math.sin(at.yaw - lastYaw), Math.cos(at.yaw - lastYaw));
+      lastYaw = at.yaw;
+      cabin.steer(steer);
+      for (const { mesh, side, z } of wheels) {
+        mesh.rotation.x -= (travel + turn * TRACK_M * side) / RADIUS_M;
+        mesh.rotation.y = z < 0 ? steer : 0;
+        mesh.position.y = RADIUS_M - lean * side * TRACK_M;
+      }
+    },
+    display(
+      time: number,
+      dark: boolean,
+      drop: Place | null,
+      lanes: { outbound: Lane; inbound: Lane } | null,
+    ) {
+      if (!gone) {
+        const blend = dark ? 1 : 0.24;
+        const signal = time % BLINK_S < 0.44 ? 2.4 : 0.08;
+        blinker.emissiveColor.set(signal, signal * 0.55, 0.045);
+        bulbs.emissiveColor.set(blend, blend * 0.98, blend * 0.88);
+        if (lanes) {
+          front?.show(lanes.outbound);
+          reverse?.show(lanes.inbound);
+        }
+      }
       if (drop) {
         if (!supply) {
           supply = detailedMesh(scene, 'inspection/supplies', supplyKit());
@@ -163,11 +170,8 @@ export function createPostModel(scene: Scene, site: Post) {
       } else supply?.setEnabled(false);
     },
     dispose() {
-      body.dispose();
-      base?.dispose();
+      withdraw();
       supply?.dispose();
-      blinker.dispose();
-      bulbs.dispose();
     },
   };
 }

@@ -23,8 +23,9 @@ import { createMemoryLedger } from './memory-ledger';
 import { createPageStore } from './page-store';
 import { createPageView, readCamera } from './page-view';
 import { SHOP_ROOMS } from './shop-sheet';
+import { createRoadSpots } from './ground/road-spots';
 import { createTrimLayer } from './architecture/trim-layer';
-import { createPictureLayers } from './picture-layers';
+import { createPictureLayers, HOME_ROOMS } from './picture-layers';
 import { createRendererHour } from './renderer-hour';
 import { offerSavings, weighMaps } from './renderer-savings';
 import { loadSurfaces } from './surface-library';
@@ -117,7 +118,11 @@ export async function createCityRenderer(options: CityRendererOptions): Promise<
     raw,
     looks,
     lean: options.lean,
-    scans: [...surfaces.defines, ...coatDefines(surfaces)],
+    scans: [
+      ...surfaces.defines,
+      ...coatDefines(surfaces),
+      ...(options.lean ? [] : [`HOME_LAYER ${pictures.layerOf(HOME_ROOMS)}.0`]),
+    ],
     uploads,
     memory,
     features: options.features,
@@ -127,6 +132,8 @@ export async function createCityRenderer(options: CityRendererOptions): Promise<
   const ground = raw(() => createGroundMaps(context, surfaces.surface, options.wet ?? 0));
   const { onProblem, show } = options;
   const pass = createCityPass(context, store, { ground, onProblem, show });
+  const roadSpots = show ? undefined : createRoadSpots(context, pass.stats);
+  if (roadSpots) pass.layers.push(roadSpots);
   await options.heightsReady;
   if (!options.lean && !show) pass.layers.push(createTrimLayer(context, store, pass.stats));
   const field = getHeightfieldState(scene);
@@ -289,6 +296,7 @@ export async function createCityRenderer(options: CityRendererOptions): Promise<
   return {
     context,
     surfaces,
+    roadSpots,
     add(layer) {
       pass.layers.push(layer);
       sunRevision++;

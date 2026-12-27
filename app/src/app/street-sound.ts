@@ -77,6 +77,28 @@ export function createStreetSound(s: Session) {
       if (!wrecked)
         hear(to.x, to.y, to.z, (to.x - from.x) / dt, (to.z - from.z) / dt, length, model);
     });
+    const escort = s.custodyArea;
+    if (escort)
+      hear(
+        escort.x,
+        (s.surfaceIndex.heightAt(escort.x, escort.z) ?? eye.y) + MOTOR_HEIGHT_M,
+        escort.z,
+        escort.vx ?? 0,
+        escort.vz ?? 0,
+        escort.length,
+        escort.model,
+      );
+    const van = s.postArea;
+    if (van?.vx !== undefined && van.vz !== undefined)
+      hear(
+        van.x,
+        (s.surfaceIndex.heightAt(van.x, van.z) ?? eye.y) + MOTOR_HEIGHT_M,
+        van.z,
+        van.vx,
+        van.vz,
+        van.length,
+        'gazelle',
+      );
     for (const car of s.law?.policeCars() ?? []) {
       hear(
         car.x,

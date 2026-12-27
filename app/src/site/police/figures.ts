@@ -45,6 +45,7 @@ export interface Cast {
   worship?: boolean;
   dress?(outfit: CrowdOutfit): void;
   gesture?(pose: CrowdPose, height: number): void;
+  inspector?: boolean;
   /** Picks the body and the colours. */
   seed: number;
 }
@@ -110,7 +111,7 @@ export async function createFigures(
       running: false,
       evening: false,
     };
-    const outfit = officer ? uniform(person, shape) : dress(person, shape);
+    const outfit = officer ? uniform(person, shape, false, role.inspector) : dress(person, shape);
     role.dress?.(outfit);
     renderer.setLook(row, outfit, shape);
     const pose = createCrowdPose();

@@ -5,6 +5,7 @@ import { afterEach, beforeEach, expect, test } from 'bun:test';
 import { RoomLink, createRoom } from '../../src/net/room-link';
 
 const had = {
+  fetch: globalThis.fetch,
   server: process.env.VITE_ROOM_SERVER,
   stun: process.env.VITE_STUN_SERVER,
 };
@@ -22,11 +23,14 @@ afterEach(() => {
 });
 
 const calls: string[] = [];
-globalThis.fetch = (async (input: Request | string | URL) => {
-  calls.push(typeof input === 'string' ? input : input instanceof URL ? input.href : input.url);
-  return new Response('{}');
-}) as typeof fetch;
+beforeEach(() => {
+  globalThis.fetch = (async (input: Request | string | URL) => {
+    calls.push(typeof input === 'string' ? input : input instanceof URL ? input.href : input.url);
+    return new Response('{}');
+  }) as typeof fetch;
+});
 afterEach(() => {
+  globalThis.fetch = had.fetch;
   calls.length = 0;
 });
 

@@ -184,6 +184,9 @@ export class Session {
   rescue: Rescue | null = null;
   policeOn = true;
   tckOn = false;
+  intakeActive = false;
+  inspectorWatching: (() => boolean) | null = null;
+  mockInspector: (() => void) | null = null;
   cancelInspection: (() => void) | null = null;
   patrolAttempt = false;
   localCarPassenger: (() => boolean) | null = null;
@@ -271,11 +274,16 @@ export class Session {
   pedestrians: CityPedestrians | null = null;
   crossings: CrossingDynamics | null = null;
   postArm: PostArm | null = null;
+  returnArm: PostArm | null = null;
+  patrolArea: import('../traffic/traffic-bodies').RoadBody | null = null;
+  custodyArea: (import('../traffic/traffic-bodies').RoadBody & { model: string }) | null = null;
+  vanDriver: import('../traffic/car-renderer').CarDrivers | null = null;
   /** A van and the short length of shoulder behind it left clear by traffic. */
   postArea: import('../traffic/traffic-bodies').RoadBody | null = null;
   roadObstacles() {
     const rail = this.crossings?.obstacles ?? null;
-    return this.postArm?.alongside(rail) ?? rail;
+    const across = this.returnArm?.alongside(rail) ?? rail;
+    return this.postArm?.alongside(across) ?? across;
   }
   /** Bumped when the crossings are replaced, so a late load of the old ones is dropped. */
   crossingGeneration = 0;

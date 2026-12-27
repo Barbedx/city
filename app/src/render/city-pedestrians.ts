@@ -73,6 +73,7 @@ export interface CityPedestrians {
   personAt(id: number): { x: number; y: number; z: number; officer: boolean } | null;
   /** Everybody around, officers too. */
   people(): IterableIterator<SimPed>;
+  walkingSpace: PedestrianSim['walkingSpace'];
   /** Draws nobody until the next update. */
   hide(): void;
   addOfficer: PedestrianSim['addOfficer'];
@@ -346,6 +347,7 @@ export function createCityPedestrians(
     },
     calm: sim.calm,
     people: () => sim.values(),
+    walkingSpace: sim.walkingSpace,
     hide() {
       if (!crowd) return;
       crowd.renderer.beginList();
