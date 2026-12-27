@@ -33,7 +33,7 @@ export interface Design {
   paint: readonly [number, number, number];
   shape: Shape;
   /** Height of the plates' middle. */
-  plates: { front: number; rear: number; bumperDepth?: number };
+  plates: { front: number; rear: number; bumperDepth?: number; frontDepth?: number };
   /** The number of the player's own car; others carry the plates of the game. */
   ownPlate?: string;
   hoodArtwork?: boolean;

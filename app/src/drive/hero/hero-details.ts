@@ -9,7 +9,6 @@ import { Slot } from './hero-slots';
 import type { HeroSurface } from './hero-surface';
 
 const SEAM_HALF_M = 0.0035;
-const GLASS_LIFT_M = 0.002;
 const TRIM_LIFT_M = 0.003;
 const LAMP_LIFT_M = 0.004;
 const SIGNATURE_LIFT_M = 0.007;
@@ -27,31 +26,6 @@ export function addHeroDetails(builder: HeroBuilder, surface: HeroSurface): void
   const patch = (p: Omit<PatchSpec, 'stepsA' | 'stepsB'> & Partial<PatchSpec>): void =>
     bodyPatch(builder, surface, { stepsA: 24, stepsB: 4, ...p });
   const fixed = (value: number) => (): number => value;
-  /** Inverse of the body station: z of a straight-part station a. */
-  const zOf = (a: number): number =>
-    surface.bodyZ[0] + (a - 1) * (surface.bodyZ[1] - surface.bodyZ[0]);
-
-  // Side glass: front door, rear door (top edge dips into the C-pillar kink).
-  const frontGlass = [spec.cowlZ + 0.05, spec.bPillarZ - 0.035] as const;
-  const rearGlass = [spec.bPillarZ + 0.035, spec.cPillarZ - 0.015] as const;
-  patch({
-    slot: Slot.glass,
-    a0: az(frontGlass[0]),
-    a1: az(frontGlass[1]),
-    b0: fixed(2.07),
-    b1: fixed(2.93),
-    offset: GLASS_LIFT_M,
-    stepsA: 30,
-  });
-  patch({
-    slot: Slot.glass,
-    a0: az(rearGlass[0]),
-    a1: az(rearGlass[1]),
-    b0: a => 2.07 + 0.6 * smooth(spec.cPillarZ - 0.3, spec.cPillarZ, zOf(a)),
-    b1: fixed(2.93),
-    offset: GLASS_LIFT_M,
-    stepsA: 30,
-  });
   // Chrome belt and roof-drip lines framing the glasshouse.
   patch({
     slot: Slot.chrome,

@@ -7,6 +7,8 @@ import { boxFromPose, carHalfExtents } from '../drive/city-collision';
 import type { EnterCandidate } from '../drive/city-enter';
 import { createDriftEffects } from '../drive/drift-effects';
 import { createDriveMode, type DriveMode, type DriveMotion } from '../drive/drive';
+import { createCockpit } from '../drive/cockpit';
+import { carRenderer } from '../traffic/car-renderer';
 import { frontWheelAngle } from '../drive/hero/hero-car';
 import type { ImpactPose } from '../drive/impact-geometry';
 import { findExitPlacement } from '../drive/onfoot';
@@ -347,7 +349,8 @@ export function createDriving(s: Session, options: DrivingOptions): Driving {
     car.setActive(true);
     s.fleet!.setPose(driven.mesh, x, car.pose().y, z, yaw);
     s.driveActive = true;
-    car.chase.fit(size);
+    const body = carRenderer(s.scene).bodyOf?.(driven.mesh);
+    car.chase.fit(size, createCockpit(driven.mesh, driven.model, body));
     s.drift?.fit(rearTyre(s, driven.kind, driven.model));
     s.destruction?.board(driven.mesh, size);
     // The new body starts with the mass of its footprint.
@@ -552,8 +555,11 @@ export function createDriving(s: Session, options: DrivingOptions): Driving {
       const mesh = kind
         ? buses.restore(start.key, kind, at.x, at.z).root
         : s.fleet!.createMesh(start.kind, start.paint, start.model);
-      if (s.resume?.car) car.chase.restore(s.resume.car.camera);
       board(car, { ...start, mesh }, at.x, at.z, at.yaw);
+      if (s.resume?.car) {
+        car.chase.restore(s.resume.car.camera);
+        s.touchControls.refreshCamera();
+      }
     });
 
   /** Checks exit placement, parks the driven car where it stopped and puts the hero on foot. */

@@ -10,13 +10,19 @@ interface Model {
   rig: CrowdRig;
   renderer: CrowdRenderer;
 }
-export function createWheelFigure(figure: () => Model | null, scale: () => number) {
+export function createWheelFigure(
+  figure: () => Model | null,
+  scale: () => number,
+  setInside: (inside: boolean) => void,
+) {
+  let inside = false;
   let driver: DriverPose | null = null;
   let shown: CrowdRenderer | null = null;
   return {
-    drive(kind: Seat, world: Matrix, steer: number): boolean {
+    drive(kind: Seat, world: Matrix, steer: number, cockpit = false): boolean {
       const model = figure();
       if (!model || !hasClip(model.rig.clips, SEATED)) return false;
+      if (inside !== cockpit) setInside((inside = cockpit));
       const { rig, renderer } = model;
       const size = scale();
       if (!driver || driver.kind !== kind || driver.rig !== rig || driver.pose.scale !== size) {
@@ -40,6 +46,7 @@ export function createWheelFigure(figure: () => Model | null, scale: () => numbe
     hide() {
       if (!shown) return;
       if (!shown.mesh.isDisposed()) shown.mesh.setEnabled(false);
+      if (inside) setInside((inside = false));
       shown = null;
       driver = null;
     },

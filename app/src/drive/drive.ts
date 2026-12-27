@@ -611,6 +611,7 @@ export function createDriveMode(
       if (hint) hint.style.display = next ? '' : 'none';
       hud?.setActive(next);
       if (next) chase.reset();
+      else chase.leave();
     },
     dispose() {
       hud?.dispose();

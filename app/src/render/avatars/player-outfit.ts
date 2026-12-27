@@ -42,7 +42,11 @@ function hairPart(look: PlayerLook, hat: string): string[] {
   return [LOOSE_HATS.has(hat) ? look.hair : `${look.hair}-hat`];
 }
 
-export function outfitOf(look: PlayerLook, serviceUniform: 'police' | null = null): PlayerOutfit {
+export function outfitOf(
+  look: PlayerLook,
+  serviceUniform: 'police' | null = null,
+  inside = false,
+): PlayerOutfit {
   const issued = serviceUniform === 'police' && PLAYER_BODIES[look.body].adult;
   const wornCoat = look.outer !== 'none';
   const onePiece = ONE_PIECE_TOPS.has(look.top);
@@ -51,9 +55,11 @@ export function outfitOf(look: PlayerLook, serviceUniform: 'police' | null = nul
   const bareWaist =
     PLAYER_BODIES[look.body].adult && (SHORT_TOPS.has(look.top) || look.top === 'none');
   const parts = issued
-    ? ['head', 'hands', ...Object.values(POLICE_PARTS)]
+    ? inside
+      ? ['hands', POLICE_PARTS.top, POLICE_PARTS.bottom, POLICE_PARTS.shoes]
+      : ['head', 'hands', ...Object.values(POLICE_PARTS)]
     : [
-        'head',
+        ...(inside ? [] : ['head']),
         ...(CIVILIAN_GLOVES_HIDE_HANDS.has(look.gloves) ? [] : ['hands']),
         wornCoat ? `${top}-under-outer` : top,
         onePiece
@@ -62,11 +68,11 @@ export function outfitOf(look: PlayerLook, serviceUniform: 'police' | null = nul
             ? `${bottom}-bare-waist`
             : bottom,
         look.shoes === 'none' ? 'bare-feet' : look.shoes,
-        ...hairPart(look, look.hat),
-        ...(look.hat === 'none' ? [] : [look.hat]),
+        ...(inside ? [] : hairPart(look, look.hat)),
+        ...(inside || look.hat === 'none' ? [] : [look.hat]),
         ...(wornCoat ? [wardrobePart('outer', look.outer)] : []),
         ...accessorySlots.flatMap(slot =>
-          look[slot] === 'none'
+          (inside && slot !== 'gloves') || look[slot] === 'none'
             ? []
             : [
                 wardrobePart(slot, look[slot]) +

@@ -55,9 +55,11 @@ test('the chosen player keeps both palms on the steering rim and looks over it',
     const crowd = await parseCrowd(await read('player/' + body), MeshoptDecoder);
     const rest = rigOf(crowd, 0);
     const rig = createCrowdRig(rest, clips, body);
+    const changes: boolean[] = [];
     const driver = createWheelFigure(
       () => ({ renderer, rig }),
       () => 1.6 / 1.8,
+      on => changes.push(on),
     );
     const joint = (bone: number) => {
       const out: number[] = [];
@@ -95,7 +97,11 @@ test('the chosen player keeps both palms on the steering rim and looks over it',
         }
       }
     }
+    for (let frame = 0; frame < 4; frame++)
+      expect(driver.drive('city', Matrix.Identity(), 0, true)).toBe(true);
+    expect(changes).toEqual([true]);
     driver.hide();
+    expect(changes).toEqual([true, false]);
     expect(visible).toBe(false);
   }
 });

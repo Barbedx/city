@@ -119,8 +119,8 @@ export function createFrame(s: Session, driving: Driving, panels: Panels): Frame
       const lost = s.sinking?.step(dt) ?? false;
       if (!lost)
         stepDrivenCar(s, s.drive, dt, sample.forward, sample.strafe, boost, handbrake, nitro);
-      s.drive?.applyCamera(s.playerCamera.camera, dt);
       if (!lost) syncDrivenVisual(s);
+      s.drive?.applyCamera(s.playerCamera.camera, dt);
     } else if (s.walk && s.previous && s.current) {
       const look = s.input.getLook();
       s.pitch = look.pitch;

@@ -19,6 +19,10 @@ export function createCarLists(lean = false): CarLists {
     lists,
     bodies,
     hollowBodies: true,
+    bodyOf(mesh) {
+      for (const b of bodies) if (b.mesh === mesh) return b;
+      return undefined;
+    },
     forEachDriver: carDrivers(lists, bodies, lean, () => passengerCar),
     get passengerCar() {
       return passengerCar;

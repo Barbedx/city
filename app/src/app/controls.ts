@@ -75,7 +75,7 @@ export function installControls(
     getCameraMode: () => playerCamera.shown,
     carOrbit: () => {
       const chase = carCamera();
-      return chase?.view === 'orbit' ? chase : undefined;
+      return chase?.view === 'orbit' || chase?.view === 'cockpit' ? chase : undefined;
     },
     // A driver or a rower in any camera keeps signed throttle and steering.
     getVehicle: () => steers(s),

@@ -142,10 +142,11 @@ export function startPedestrians(s: Session): void {
       const own = s.driveActive && !s.replays?.playing ? s.drivenCar : null;
       const player = own ? bodyDriverId(own.mesh.uniqueId) : -1;
       const { wheel } = s.playerCamera;
+      const inside = s.drive?.chase.view === 'cockpit';
       let shown = false;
       carRenderer(s.scene).forEachDriver?.(eye, (id, world, seat, steer, officer, body) => {
         if (id === player) {
-          shown = wheel.drive(seat, world, steer);
+          shown = wheel.drive(seat, world, steer, inside);
           if (body) body.seatTravel = wheel.travel;
         } else if (id !== s.stage?.driver) visit(id, world, seat, steer, officer);
       });
@@ -157,7 +158,12 @@ export function startPedestrians(s: Session): void {
         own.mesh.isEnabled() &&
         Vector3.Distance(own.mesh.position, eye) < 18
       )
-        shown = wheel.drive(bus, own.mesh.computeWorldMatrix(), frontWheelAngle(s.drive.motion()));
+        shown = wheel.drive(
+          bus,
+          own.mesh.computeWorldMatrix(),
+          frontWheelAngle(s.drive.motion()),
+          inside,
+        );
       if (!shown) wheel.hide();
     },
     onBlow: from => s.brawl?.onBlow(from),

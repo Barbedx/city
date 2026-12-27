@@ -1,6 +1,7 @@
 // Fixed fittings are baked once in the car worker, sharing the body's draw and damage transform.
 import { PANEL_ROWS } from './cabin-instruments';
 import { COLUMN_RANGE_M } from './car-format';
+import { clearWagonCabin } from './clear-cabin';
 import { coachwork } from './coachwork';
 import { alignCorollaLamps } from './corolla-trim';
 import { modelTrim } from './model-trim';
@@ -266,6 +267,7 @@ export function fitBody(
   const jetta = id === 'jetta' && level <= 1;
   const lean = finest === 1 && level === 1;
   if (level > 0 && !patrol && !jetta && !lean) return body;
+  if (id === 'vaz2104') body = clearWagonCabin(body);
   const mesh = new Fittings();
   if (lean || level === 0) addOptics(mesh, id, lean);
   if (level === 0) {

@@ -178,6 +178,13 @@ function liners(mesh: Fittings, wheels: { front: WheelSpec; rear: WheelSpec }) {
   }
 }
 
+// The bumper shell ends at the undertray. A dark inner bulkhead behind
+// the luggage bay keeps the seats out of that join, even at tyre height.
+function bulkhead(mesh: Fittings, half: number, z: number, low: number, high: number) {
+  const x = z > 0 ? half : -half;
+  mesh.face('trim', 0x1a1b1f, [-x, low, z], [x, low, z], [x, high, z], [-x, high, z]);
+}
+
 export type CabinGeometry = CarGeometryData & { seatVertices: number };
 export function carCabin(
   model: string,
@@ -193,6 +200,12 @@ export function carCabin(
   if (cab.rear !== null) for (const side of [-1, 1]) seat(mesh, cab, side, true, lean);
   lowerCabin(mesh, cab);
   if (wheels && model.startsWith('vaz21')) liners(mesh, wheels);
+  if (wheels && cab.rear !== null && cab.rear > 0) {
+    const { z, radius } = wheels.rear;
+    bulkhead(mesh, cab.half, z + radius * 1.28, radius * 0.81, cab.top - 0.05);
+  }
+  if (model === 'nexia') bulkhead(mesh, cab.half, -0.857, 0.477, 0.831);
+  if (model === 'bogdan') bulkhead(mesh, cab.half, -3.56, 1, 1.411);
   dashboard(mesh, cab, model, lean);
   return { ...mesh.geometry(), seatVertices };
 }

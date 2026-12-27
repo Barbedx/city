@@ -61,7 +61,7 @@ function parseCar(raw: unknown): ResumeCar | null {
     return null;
   if (!camera || typeof camera !== 'object') return null;
   const { view, orbit, height } = camera as Record<string, unknown>;
-  if (view !== 'close' && view !== 'orbit' && view !== 'wide') return null;
+  if (view !== 'close' && view !== 'orbit' && view !== 'wide' && view !== 'cockpit') return null;
   if (!isNumber(orbit) || !isNumber(height)) return null;
   return { model, paint, key, source, camera: { view, orbit, height } };
 }

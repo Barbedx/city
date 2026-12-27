@@ -103,8 +103,9 @@ export function createPlayerFigure(scene: Scene, name: string, height: number): 
   let cuffed = false;
   let raised = false;
 
+  let atWheel = false;
   const dress = ({ renderer, shape }: Loaded): void => {
-    const outfit = outfitOf(look, serviceUniform);
+    const outfit = outfitOf(look, serviceUniform, atWheel);
     if (look.art && !serviceUniform) {
       artwork ??= createPlayerArtTexture(scene);
       artwork.update(look.art);
@@ -153,6 +154,10 @@ export function createPlayerFigure(scene: Scene, name: string, height: number): 
       return loaded;
     },
     () => tall / TALLEST,
+    inside => {
+      atWheel = inside;
+      if (loaded) dress(loaded);
+    },
   );
   const show = (): void => {
     const shown = visible && loaded !== null;

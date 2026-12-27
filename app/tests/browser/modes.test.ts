@@ -181,6 +181,30 @@ for (const mode of MODES) {
       expect(first).toBe('me/car');
     }
     await shot(page, `mode-${mode}`);
+    if (mode === 'drive') {
+      // Low keeps a cockpit for the car we occupy, too. Changing camera
+      // must work with the public controls without a scene reload.
+      const distance = () =>
+        page.evaluate(() => {
+          const car = window.__bell!.drive!.pose();
+          const [x, y, z] = window.__bell!.camera.inspect().position;
+          return Math.hypot(x - car.x, y - car.y, z - car.z);
+        });
+      const cycle = async () => {
+        await page.keyboard.press('v');
+        await page.evaluate(() => window.__bell!.renderOnce());
+      };
+      expect(await distance()).toBeGreaterThan(4);
+      await cycle();
+      await cycle();
+      await cycle();
+      const seat = await distance();
+      expect(seat).toBeGreaterThan(0.8);
+      expect(seat).toBeLessThan(2);
+      await shot(page, 'mode-cockpit');
+      await cycle();
+      expect(await distance()).toBeGreaterThan(4);
+    }
     const stats = await page.evaluate(() => window.__bell!.stats());
     // The pages of the town are no meshes; there the tiles in memory say that it stands.
     if (mode === 'build') expect(stats.meshes).toBeGreaterThan(50);

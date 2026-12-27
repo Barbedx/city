@@ -15,7 +15,7 @@ import { mountHud, setHudTouch, unmountHud } from './hud-regions';
 export { FLY_TOUCH_HINT_TEXT } from './touch-fly-hint';
 
 export type TouchMode = 'auto' | 'on' | 'off';
-type CameraMode = 'first' | 'third' | 'orbit' | 'close' | 'wide';
+type CameraMode = 'first' | 'third' | 'orbit' | 'close' | 'wide' | 'cockpit';
 
 export interface TouchControls {
   /** Show/hide the on-screen controls at runtime (auto = only on coarse pointers). */

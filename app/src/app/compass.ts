@@ -150,7 +150,8 @@ export function createCompassFeed(s: Session): void {
     screen.cabin =
       s.playerCamera.shown === 'first' &&
       !!(s.localCarPassenger?.() || s.friends?.passenger?.riding() || s.buses?.aboard());
-    if (s.driveActive && s.drive && s.drivenCar) {
+    if (s.driveActive && s.drive?.chase.view === 'cockpit') screen.cabin = true;
+    else if (s.driveActive && s.drive && s.drivenCar) {
       const model = s.drivenCar.model ?? s.drivenCar.kind;
       if (measured !== model || !size) {
         measured = model;

@@ -5,7 +5,6 @@ import { BRIGHT, RUBBER } from './fascia';
 type Mirror = readonly [halfWidth: number, y: number, z: number, chrome?: boolean];
 const MIRRORS: Record<string, Mirror> = {
   vaz2101: [0.7, 0.848, -0.866, true],
-  vaz2104: [0.87, 1.005, -0.904],
   samara: [0.652, 0.823, -0.712],
   tavria: [0.787, 0.925, -0.726],
   bogdan: [1.145, 1.799, -3.38],

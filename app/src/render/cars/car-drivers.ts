@@ -1,4 +1,5 @@
 // Read the transforms already prepared for the body draw. Traffic has no Mesh of its own.
+import { seatFrame } from '../../drive/seat-frame';
 import { Matrix } from '@babylonjs/core/Maths/math.vector';
 import { CAR_FLOATS, DENT_OFFSET, LOOK_OFFSET } from '../../traffic/car-instances';
 import { CAR_CABINS, trafficDriverId, bodyDriverId } from '../../traffic/car-cabin';
@@ -15,11 +16,10 @@ export function carDrivers(
   lean: boolean,
   aboard: () => { x: number; y: number; z: number } | null,
 ): CarDrivers {
-  const world = new Matrix(),
-    tilt = new Matrix();
+  const world = new Matrix();
   return (eye, visit) => {
     const cabin = aboard();
-    if (lean && !cabin) return;
+    const insideOnly = lean && !cabin;
     const origin = lean && cabin ? cabin : eye;
     const radius = lean ? RIDING_TOLERANCE_M : CABIN_RANGE_M;
     const near = (m: ArrayLike<number>, i = 0) => {
@@ -29,6 +29,7 @@ export function carDrivers(
       return x * x + y * y + z * z < radius * radius;
     };
     for (const list of lists) {
+      if (insideOnly) break;
       const { data, count, spec } = list;
       const seat = CAR_CABINS[spec.id];
       if (!seat) continue;
@@ -46,37 +47,13 @@ export function carDrivers(
     }
     for (const car of bodies) {
       car.seatTravel = 0;
+      if (insideOnly && !car.cockpit) continue;
       const { model, mesh, lights, look, lean: body } = car;
       const seat = CAR_CABINS[model];
       if (!seat || !lights || !mesh.isEnabled() || body[DOOR_AT]) continue;
       const m = mesh.computeWorldMatrix();
-      if (!near(m.m)) continue;
-      // The chassis leans independently of the wheel transform. Match the
-      // vertex shader, including its 35 cm roll centre.
-      const pitch = body[0]!,
-        roll = body[1]!,
-        lift = body[2]!,
-        h = 0.35 - lift;
-      Matrix.FromValuesToRef(
-        1 - roll * roll,
-        roll,
-        -pitch * roll,
-        0,
-        -roll,
-        1,
-        -pitch,
-        0,
-        -pitch * roll,
-        pitch,
-        1 - pitch * pitch,
-        0,
-        h * roll,
-        lift,
-        h * pitch,
-        1,
-        tilt,
-      );
-      tilt.multiplyToRef(m, world);
+      if (!car.cockpit && !near(m.m)) continue;
+      seatFrame(m, body, world);
       visit(bodyDriverId(mesh.uniqueId), world, seat, look[2]!, model.startsWith('police-'), car);
     }
   };

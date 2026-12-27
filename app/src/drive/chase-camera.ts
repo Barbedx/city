@@ -3,6 +3,7 @@
 import type { TargetCamera } from '@babylonjs/core/Cameras/targetCamera';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 
+import type { Cockpit } from './cockpit';
 import type { CameraPath } from './camera-path';
 import { followShare } from '../game/motion';
 
@@ -22,7 +23,7 @@ const SEDAN_HEIGHT_M = 1.46;
 /** Keep the rear bumper clear of the HUD as the eye rises on taller vehicles. */
 const PULLBACK_PER_HEIGHT_M = 1.5;
 const SPEED_PULLBACK_M = 1.65;
-export type CarView = 'close' | 'orbit' | 'wide';
+export type CarView = 'close' | 'orbit' | 'wide' | 'cockpit';
 /** Lift the view at road speed so the roof leaves more of the next junction visible. */
 const ROAD_LIFT_M = 0.85;
 const ROAD_SPEED_MPS = 23;
@@ -57,7 +58,8 @@ export interface ChaseCamera {
   readonly view: CarView;
   cycle(): void;
   look(dx: number, dy: number): void;
-  fit(size: { length: number; height: number }): void;
+  fit(size: { length: number; height: number }, cockpit?: Cockpit): void;
+  leave(): void;
   /** `drift` is the angle from the nose to the travel, rad, + = to the right; 0 while gripping. */
   apply(
     camera: TargetCamera,
@@ -83,6 +85,12 @@ export function createChaseCamera(
   path?: CameraPath,
 ): ChaseCamera {
   let view: CarView = 'close';
+  let cockpit: Cockpit | undefined;
+  const select = (next: CarView) => {
+    view = next === 'cockpit' && !cockpit ? 'close' : next;
+    cockpit?.select(view === 'cockpit');
+    if (view === 'cockpit') ready = false;
+  };
   let orbit = THREE_QUARTER_RAD;
   let height = ORBIT_HEIGHT_M;
   let extraLength = 0;
@@ -109,7 +117,7 @@ export function createChaseCamera(
   return {
     snapshot: () => ({ view, orbit, height }),
     restore(state) {
-      view = state.view;
+      select(state.view);
       orbit = state.orbit;
       height = Math.min(MAX_HEIGHT_M, Math.max(MIN_HEIGHT_M, state.height));
       ready = false;
@@ -118,20 +126,40 @@ export function createChaseCamera(
       return view;
     },
     cycle() {
-      view = view === 'close' ? 'orbit' : view === 'orbit' ? 'wide' : 'close';
+      select(
+        view === 'close'
+          ? 'orbit'
+          : view === 'orbit'
+            ? 'wide'
+            : view === 'wide'
+              ? 'cockpit'
+              : 'close',
+      );
       orbit = THREE_QUARTER_RAD;
       height = ORBIT_HEIGHT_M;
     },
     look(dx, dy) {
+      if (view === 'cockpit') cockpit?.look(dx, dy);
       if (view !== 'orbit') return;
       orbit -= dx * INSPECT_RAD_PER_PX;
       height = Math.min(MAX_HEIGHT_M, Math.max(MIN_HEIGHT_M, height + dy * INSPECT_M_PER_PX));
     },
-    fit(size) {
+    leave() {
+      cockpit?.select(false);
+      cockpit = undefined;
+    },
+    fit(size, next) {
+      cockpit?.select(false);
+      cockpit = next;
+      select(view);
       extraLength = Math.max(0, size.length - SEDAN_LENGTH_M);
       extraHeight = Math.max(0, size.height - SEDAN_HEIGHT_M);
     },
     apply(camera, dt, x, y, z, yaw, drift, speedMps = 0) {
+      if (view === 'cockpit' && cockpit) {
+        cockpit.apply(camera, dt);
+        return;
+      }
       const wantTurn = -drift * DRIFT_VIEW_SHARE;
       turn = ready ? turn + (wantTurn - turn) * (1 - Math.exp(-dt * DRIFT_VIEW_PER_S)) : 0;
       const speed = Math.min(1, Math.max(0, speedMps / ROAD_SPEED_MPS));
