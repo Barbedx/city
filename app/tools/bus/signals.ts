@@ -9,10 +9,10 @@ const SAMPLE_M = 0.5;
 const APPROACH_COS = 0.77;
 
 export function routeSignals(
-  { points, kind, stops }: Pick<BusRoute, 'points' | 'kind' | 'stops'>,
+  { points, kind, stops, reverse }: Pick<BusRoute, 'points' | 'kind' | 'stops' | 'reverse'>,
   gates: readonly Gate[],
 ): RouteSignal[] {
-  const path = createPath(points);
+  const path = createPath(points, reverse);
   const nose = SHAPES[kind].length / 2;
   const lines = gates.filter(g => g.kind === 'stop' && g.signal);
   const result: RouteSignal[] = [];

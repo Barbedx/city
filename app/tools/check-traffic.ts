@@ -1,8 +1,12 @@
 // From app, with the local map installed:
 // bun tools/check-traffic.ts --quality high --hz 24 --seconds 540 [--sweep] [--site 1]
+// Add --transit [--start 1760000039] for bus stops and traffic lights.
 // Exercise the real lane network and fleet without rendering or player interventions.
 // Site 0 is the spawn, 1…N are stop lines. Test all sites when --site is omitted.
 import { parseArgs } from 'node:util';
+import { createDispatch } from '../src/bus/dispatch';
+import { busLines, NETWORK } from '../src/bus/network';
+import { createBusAudit } from './bus/audit';
 import { isQuality } from '../src/render/quality-levels';
 import { movingFleet, parseCarManifest } from '../src/traffic/car-catalog';
 import { createRoadRules, type Gate } from '../src/traffic/road-rules';
@@ -17,10 +21,14 @@ const { values } = parseArgs({
     seconds: { type: 'string', default: '120' },
     hz: { type: 'string', default: '24' },
     sweep: { type: 'boolean' },
+    transit: { type: 'boolean' },
+    start: { type: 'string', default: '0' },
     site: { type: 'string' },
   },
 });
-const { quality, sweep } = values;
+const { quality, sweep, transit } = values;
+const origin = Number(values.start);
+if (!Number.isFinite(origin)) throw new Error('Expected a starting time in seconds');
 const seconds = Number(values.seconds),
   rateHz = Number(values.hz);
 if (
@@ -53,7 +61,7 @@ let time = 0;
 const rules = createRoadRules(source.roads, () => time);
 const stops = rules.gates.filter(g => g.kind === 'stop');
 if (!stops.length) throw new Error('No stop lines found');
-const sites = [source.spawn, ...stops];
+const sites = transit ? [...NETWORK.stops, ...stops] : [source.spawn, ...stops];
 
 /** A drive across the pool boundary: pass through each district from several angles. */
 function viewAt(site: number, centre: TrafficPoint) {
@@ -83,14 +91,16 @@ const APPROACH_COS = 0.77;
 const JUMP_M = 3;
 
 function check(site: number, centre: TrafficPoint) {
-  time = 0;
+  time = origin;
   const view = viewAt(site, centre);
   const path = createTrafficPath(source, TRAFFIC_LIMIT.high);
   path.setLimit(limit);
   path.setRules(rules);
   const { cars } = path;
   if (cars.length !== fleet.length) throw new Error('Missing road graph');
-  const bodies = new BodyTable(cars.length);
+  const dispatch = transit ? createDispatch(busLines(), false) : null;
+  const bodies = new BodyTable(cars.length + (dispatch?.fleet.length ?? 0));
+  const audit = transit ? createBusAudit(site, rules, bodies) : null;
   const old = cars.map((car, i) => {
     const spec = fleet[i]!;
     car.length = spec.length;
@@ -130,10 +140,11 @@ function check(site: number, centre: TrafficPoint) {
       console.error(JSON.stringify({ site, time, stop: stops.indexOf(g), car: describe(i) }));
   };
   for (let tick = 0; tick < seconds * rateHz; tick++) {
-    time = tick * dt;
-    const eye = view(time);
+    time = origin + tick * dt;
+    const eye = view(tick * dt);
     const start = performance.now();
-    path.populate(dt, eye);
+    const coaches = dispatch?.update(time, eye, cars, null, null);
+    path.populate(dt, eye, coaches);
     path.update(dt, eye);
     ms += performance.now() - start;
     for (i = 0; i < cars.length; i++) {
@@ -173,8 +184,10 @@ function check(site: number, centre: TrafficPoint) {
       }
       previous.active = car.active;
     }
+    if (coaches) audit!.sample(time, eye, cars, coaches);
   }
-  if (!active || contacts || crossings.red) process.exitCode = 1;
+  if (!active || contacts || crossings.red || audit?.stats.busRed || audit?.stats.busContacts)
+    process.exitCode = 1;
   const steps = seconds * rateHz;
   console.log(
     JSON.stringify({
@@ -186,6 +199,7 @@ function check(site: number, centre: TrafficPoint) {
       active,
       contacts,
       ...crossings,
+      ...audit?.stats,
       maxWaitS: Math.round(maxWait),
       usPerTick: Math.round((1000 * ms) / steps),
     }),

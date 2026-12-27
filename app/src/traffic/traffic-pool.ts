@@ -1,6 +1,7 @@
 // Keeps the streets round the player busy: cars left behind come back ahead, on main streets first,
 // out of sight or so far away that nobody sees them appear. Pure; no allocation after creation.
 import type { RoadRules } from './road-rules';
+import type { RoadBody } from './traffic-bodies';
 import type { TrafficCar } from './traffic-car';
 import type { TrafficGraph } from './traffic-graph';
 import { nextRandom, sampleRoad, type RoadSample, type Seeded } from './traffic-roads';
@@ -89,7 +90,13 @@ export function seesPoint(viewer: TrafficViewer, x: number, z: number): boolean 
 
 export interface TrafficPool {
   /** Moves cars that are no longer needed to streets round the viewer. */
-  update(viewer: TrafficViewer, limit: number, dt: number, rules: RoadRules | null): void;
+  update(
+    viewer: TrafficViewer,
+    limit: number,
+    dt: number,
+    rules: RoadRules | null,
+    buses?: readonly RoadBody[],
+  ): void;
 }
 
 export function createTrafficPool(
@@ -159,7 +166,24 @@ export function createTrafficPool(
     return near[low]!;
   };
 
+  let transit: readonly RoadBody[] | undefined;
+  const nearBus = (x: number, z: number): boolean => {
+    if (!transit) return false;
+    for (const bus of transit) {
+      const dx = bus.x - x;
+      const dz = bus.z - z;
+      if (dx * dx + dz * dz < SPOT_CLEAR_M * SPOT_CLEAR_M) return true;
+      if (
+        bus.reversingInto &&
+        Math.hypot(bus.reversingInto.x - x, bus.reversingInto.z - z) <
+          SPOT_CLEAR_M + bus.reversingInto.length / 2
+      )
+        return true;
+    }
+    return false;
+  };
   const isFree = (x: number, z: number): boolean => {
+    if (nearBus(x, z)) return false;
     for (const car of cars) {
       if (car.absent) continue;
       const dx = car.x - x;
@@ -210,7 +234,9 @@ export function createTrafficPool(
   };
 
   return {
-    update(viewer, limit, dt, rules) {
+    update(viewer, limit, dt, rules, buses) {
+      const first = !transit && buses;
+      transit = buses;
       if (Math.hypot(viewer.x - lastX, viewer.z - lastZ) > JUMP_M) settling = true;
       lastX = viewer.x;
       lastZ = viewer.z;
@@ -226,7 +252,12 @@ export function createTrafficPool(
         const dx = car.x - viewer.x;
         const dz = car.z - viewer.z;
         const distance2 = dx * dx + dz * dz;
-        if (distance2 <= POOL_RADIUS_M * POOL_RADIUS_M) present++;
+        // The global scatter predates the first timetable sample. Refill any occupied
+        // spots before the first frame, then keep checking every new spot in isFree.
+        if (first && !car.wrecked && nearBus(car.x, car.z)) {
+          car.absent = true;
+          car.absentFor = ABSENT_S;
+        } else if (distance2 <= POOL_RADIUS_M * POOL_RADIUS_M) present++;
         // Recycle cars leaving the simulation instead of freezing a queue
         // there. Keep the fleet intact if the camera leaves the road network.
         else if (nearCount > 0 && distance2 > VISIBLE_RADIUS_M * VISIBLE_RADIUS_M && !car.wrecked) {

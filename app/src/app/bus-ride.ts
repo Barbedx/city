@@ -3,7 +3,7 @@
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { forwardFromYawPitch } from '../camera/pose';
 import { floorHeight } from '../bus/ground';
-import { busLines, busTime, NETWORK } from '../bus/network';
+import { busTime, NETWORK } from '../bus/network';
 import {
   boarding,
   freePlace,
@@ -236,7 +236,7 @@ export function createBusRide(s: Session, world: BusWorld): BusRide {
     model.root.position.set(bus.x, bus.y, bus.z);
     model.root.rotation.set(bus.pitch, bus.yaw, bus.roll);
     const state = ride.line.state(ride.bus, busTime());
-    model.set(state.doors, state.s, bus.twist);
+    model.set(state.doors, ride.line.path.travel(state.s), bus.twist);
     // The view comes round with the bus.
     const look = s.input.getLook();
     const round = yaw - ride.shownYaw;
@@ -264,7 +264,7 @@ export function createBusRide(s: Session, world: BusWorld): BusRide {
     const stop = NETWORK.stops.find(one => Math.hypot(one.x - x, one.z - z) < STOP_REACH_M);
     if (!stop) return null;
     const time = busTime();
-    const due = busLines().flatMap(line =>
+    const due = world.lines.flatMap(line =>
       line.route.stops.flatMap((entry, i) =>
         entry.stop === stop.id && stopName(entry.stop) !== entry.towards
           ? [{ line, entry, ...line.nextAt(i, time) }]

@@ -6,7 +6,7 @@ import type { RoadHeight } from './traffic-height';
 import { RIBBON_STEP_M, type Ribbon, type RibbonSample } from './traffic-ribbon';
 
 /** Distance of an axle from the car centre, share of the length. */
-const AXLE_SHARE = 0.3;
+export const AXLE_SHARE = 0.3;
 /** Left and right wheels stand this far from the lane centre, m. */
 const HALF_TRACK_M = 0.72;
 /** Seconds between two readings of the surface under a car: tiles stream in under it. */

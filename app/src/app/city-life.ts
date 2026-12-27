@@ -49,6 +49,7 @@ export function startTraffic(s: Session): void {
     capacity: TRAFFIC_LIMIT.high,
     limit: TRAFFIC_LIMIT[s.quality.get()],
     collide: (x, z, radius) => s.collision!.collideCircle(x, z, radius),
+    transit: (eye, cars, player, walker) => s.buses?.transit(eye, cars, player, walker),
     parked: add =>
       addStandingCars(
         s.scene.activeCamera?.globalPosition ?? null,
@@ -68,7 +69,7 @@ export function startTraffic(s: Session): void {
   s.traffic?.setObstacles(s.crossings?.obstacles ?? null);
 }
 
-const player: Required<RoadBody> = { x: 0, z: 0, yaw: 0, length: 0, width: 0, vx: 0, vz: 0 };
+const player: RoadBody = { x: 0, z: 0, yaw: 0, length: 0, width: 0, vx: 0, vz: 0 };
 let measured: DrivenCar | null = null;
 
 /** The driven car as the other drivers see it; null on foot. The object is reused. */
@@ -91,7 +92,7 @@ function playerOnRoad(s: Session): RoadBody | null {
 
 /** One step of the traffic round the camera at `eye`. */
 export function updateTraffic(s: Session, dt: number, eye: Vector3): void {
-  s.traffic?.update(dt, eye, s.walkerOnRoad(), playerOnRoad(s) ?? s.buses?.roadBody());
+  s.traffic?.update(dt, eye, s.buses?.aboard() ? null : s.walkerOnRoad(), playerOnRoad(s));
 }
 
 /** People keep to paving and paths, as the maps of the shown tiles tell. */

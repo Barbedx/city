@@ -3,16 +3,11 @@
 import type { SurfaceHeightSource } from '../drive/surface-index';
 import type { ImpactPoint } from '../drive/impact-geometry';
 import type { TrafficObstacles } from './traffic-arms';
-import { BodyTable, LOOK_AHEAD_M, type RoadBody } from './traffic-bodies';
+import { createBusYield } from './bus-yield';
+import { BodyTable, type RoadBody } from './traffic-bodies';
 import { createPeopleGrid, type AddPerson } from './people-grid';
 import type { RoadRules } from './road-rules';
-import {
-  PERSON_BLOCKER,
-  STANDING_MPS,
-  createTrafficCar,
-  resetTrafficCar,
-  type TrafficCar,
-} from './traffic-car';
+import { PERSON_BLOCKER, createTrafficCar, resetTrafficCar, type TrafficCar } from './traffic-car';
 import { createContactStep } from './traffic-contact';
 import { createDriver, startSpeed, type DriverWorld } from './traffic-driver';
 import { buildTrafficGraph, type TrafficGraph } from './traffic-graph';
@@ -50,6 +45,8 @@ const PACE_SPREAD = 0.12;
 const BEHIND_M = 4.5;
 /** Cars left or shoved onto the road by the player that others must see. */
 export const EXTRA_BODIES = 24;
+/** All scheduled buses and space to turn, even if a queue brings them together. */
+const TRANSIT_BODIES = 48;
 /** Tries to find a free place for a car at the start, and the room it wants, m. */
 const START_TRIES = 24;
 const START_CLEAR_M = 9;
@@ -100,7 +97,7 @@ export interface TrafficPath {
     player?: RoadBody | null,
   ): void;
   /** Brings cars left behind back to the streets round the viewer. */
-  populate(dt: number, viewer: TrafficViewer): void;
+  populate(dt: number, viewer: TrafficViewer, buses?: readonly RoadBody[]): void;
   /** Lowered level-crossing arms the cars must stop for; null clears them. */
   setObstacles(obstacles: TrafficObstacles | null): void;
   /** Shooting at `at`: drivers round it stop or speed away; null when it is over. */
@@ -132,8 +129,9 @@ export function createTrafficPath(
   const cars = Array.from({ length: total }, (_, index) =>
     createTrafficCar(SEED + index * 7919, index % TRAFFIC_COLOR_COUNT),
   );
-  const bodies = new BodyTable(total + 1 + EXTRA_BODIES);
+  const bodies = new BodyTable(total + 1 + EXTRA_BODIES + TRANSIT_BODIES);
   const people = createPeopleGrid();
+  const { leaveRoom, reset } = createBusYield(total, bodies, people);
   const world: DriverWorld = {
     cars,
     bodies,
@@ -145,12 +143,13 @@ export function createTrafficPath(
   };
   let visitPeople: ((add: AddPerson) => void) | null = null;
   let limit = total;
+  let transit: readonly RoadBody[] | undefined;
   let visitParked: ((add: (body: RoadBody) => void) => void) | null = null;
-  const addBody = (body: RoadBody): void => bodies.add(body);
 
   const place = (index: number, edge: number, distance: number, direction: 1 | -1 = 1): void => {
     const car = cars[index]!;
     resetTrafficCar(car);
+    reset(index);
     const { route, ribbon } = car;
     route.pace = 1 - nextRandom(route) * PACE_SPREAD;
     car.travel = pen.place(route, ribbon, edge, distance, direction, BEHIND_M);
@@ -216,41 +215,24 @@ export function createTrafficPath(
 
   const stepCar = (car: TrafficCar, index: number, dt: number): void => {
     const before = car.currentSpeed;
-    const moved = drive(world, index, dt);
+    const at = car.travel;
+    let moved = drive(world, index, dt);
+    if (transit?.length && leaveRoom(car, index, dt, world.obstacles)) {
+      moved = car.travel - at;
+      car.currentSpeed = 0;
+      car.brake = 1;
+    }
     if (moved > 0) {
       if (world.walker) driveToContact(car, moved, dt, world.walker);
       else car.travel += moved;
       extend(car);
     }
     settleOnRibbon(car, dt, heightAt);
-    steerAside(car, moved);
+    steerAside(car, Math.max(0, moved));
     moveBody(car, moved, (car.currentSpeed - before) / dt, dt);
     poseOnRibbon(car);
     honk(car, index);
     turnBack(car);
-  };
-
-  const fillBodies = (player: RoadBody | null): void => {
-    bodies.count = cars.length;
-    cars.forEach(setBody);
-    if (player) bodies.add(player);
-    visitParked?.(addBody);
-  };
-  const setBody = (car: TrafficCar, index: number): void => {
-    // A frozen car just beyond the simulation boundary still occupies
-    // its lane. Drivers must see it before the camera wakes it up.
-    if (car.absent || car.cameraDistance > VISIBLE_RADIUS_M + LOOK_AHEAD_M + car.length / 2) {
-      bodies.empty(index);
-      return;
-    }
-    bodies.set(index, car);
-    bodies.loose[index] = car.wrecked && car.active ? 1 : 0;
-    if (!car.active) {
-      bodies.vx[index] = bodies.vz[index] = 0;
-    } else if (!car.wrecked && car.currentSpeed > STANDING_MPS) {
-      bodies.vx[index] = bodies.hx[index]! * car.currentSpeed;
-      bodies.vz[index] = bodies.hz[index]! * car.currentSpeed;
-    }
   };
 
   const stepWreck = (car: TrafficCar, index: number, dt: number): void => {
@@ -293,8 +275,9 @@ export function createTrafficPath(
       const car = cars[index];
       if (car && !car.absent) startWreck(car, hit);
     },
-    populate(dt, viewer) {
-      pool.update(viewer, limit, dt, world.rules);
+    populate(dt, viewer, buses) {
+      transit = buses;
+      pool.update(viewer, limit, dt, world.rules, transit);
     },
     update(dt, viewer, walker = null, player = null) {
       const step = Number.isFinite(dt) && dt > 0 ? dt : 0;
@@ -305,7 +288,7 @@ export function createTrafficPath(
         car.active = !car.absent && car.cameraDistance <= VISIBLE_RADIUS_M;
       }
       if (step === 0) return;
-      fillBodies(player);
+      bodies.fill(cars, VISIBLE_RADIUS_M, player, transit, visitParked);
       people.clear();
       visitPeople?.(people.add);
       if (walker) people.add(walker.x, walker.y, walker.z, WALKER_MARGIN_M);

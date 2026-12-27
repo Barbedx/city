@@ -34,6 +34,12 @@ export interface RouteSignal {
   axis: number;
 }
 
+export interface RailStop {
+  id: string;
+  /** Loop distance when the nose reaches the barrier, m. */
+  s: number;
+}
+
 export interface BusRoute {
   id: string;
   number: string;
@@ -43,9 +49,12 @@ export interface BusRoute {
   fare: number;
   /** A closed loop in the lane driven: [x, z, speed limit m/s]. */
   points: [number, number, number][];
-  /** In the order the bus meets them; the first one is at distance 0. */
+  /** In driving order, starting at the line’s bay at the station. */
   stops: RouteStop[];
   signals: RouteSignal[];
+  rail?: RailStop[];
+  /** A three-point turn after a terminal stop, in loop metres. */
+  reverse?: { from: number; to: number };
 }
 
 export interface BusNetwork {

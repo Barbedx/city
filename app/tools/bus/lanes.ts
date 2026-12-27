@@ -64,7 +64,7 @@ export function createLaneGraph(edges: readonly RoadEdge[]) {
       return best;
     },
     /** Shortest drive between two nodes. */
-    path(from: number, to: number): LanePoint[] {
+    path(from: number, to: number, avoidFirst?: LanePoint, avoidLast?: LanePoint): LanePoint[] {
       const cost = new Float64Array(nodes.length).fill(Infinity);
       const came = new Int32Array(nodes.length).fill(-1);
       const heap: [number, number][] = [[0, from]];
@@ -101,6 +101,8 @@ export function createLaneGraph(edges: readonly RoadEdge[]) {
         if (u === to) break;
         if (c > cost[u]!) continue;
         for (const { to: v, length } of next[u]!) {
+          if ((u === from && nodes[v] === avoidFirst) || (v === to && nodes[u] === avoidLast))
+            continue;
           // Main streets are preferred: by time, not by metres.
           const n = c + length / nodes[v]!.speed;
           if (n < cost[v]!) {
@@ -109,6 +111,9 @@ export function createLaneGraph(edges: readonly RoadEdge[]) {
             push([n, v]);
           }
         }
+      }
+      if (came[to]! < 0 && avoidFirst) {
+        return this.path(from, to, undefined, avoidLast);
       }
       if (came[to]! < 0) throw new Error(`no way from ${from} to ${to}`);
       const way: LanePoint[] = [];

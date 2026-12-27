@@ -104,6 +104,8 @@ export interface TrainDebugState {
 export interface CrossingDynamics {
   /** Lowered arms for the drive car (hinge → tip footprints; down once the arm is ≥ ARM_BLOCK_AT). */
   obstacles: DynamicObstacles;
+  /** Stop from the first warning until the barriers are up again. */
+  isClosed(id: string): boolean;
   update(dt: number): void;
   /**
    * The sweep of every car of every train that moved in the latest update; the bodies are
@@ -757,6 +759,7 @@ export function createCrossingDynamics(
   return {
     obstacles,
     update,
+    isClosed: id => crossings.some(c => c.record.id === id && (c.closed || c.arm > 0)),
     forEachMovingTrain: sweeps.forEach,
     debug,
     dispose() {

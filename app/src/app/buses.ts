@@ -1,25 +1,24 @@
 // The buses in the running game. Their places come from the timetable, so only those near the
 // player are drawn and solid; the one the player is on is always there.
 import { busSupport, stopHeight, type BusSupport } from '../bus/ground';
+import { ACTIVE_M as SHOW_M, KEEP_M, createDispatch } from '../bus/dispatch';
 import { busLines, busTime, NETWORK } from '../bus/network';
 import { SHAPES } from '../bus/seats';
 import type { BusState, Line } from '../bus/timetable';
 import type { BusStop } from '../bus/types';
 import type { NearbyCars } from '../camera/traffic-view';
-import type { MovingBody } from '../drive/impact-geometry';
+import { rectangleGap, type MovingBody } from '../drive/impact-geometry';
 import { shelterInView } from '../drive/shelter-view';
 import { loadDriveData } from '../drive/drive-data';
 import { boxFromPose } from '../drive/city-collision';
 import { createBusModel, type BusModel } from '../render/bus-mesh';
 import { createStopModel, type StopModel } from '../render/bus-stop-mesh';
 import { createRoadHeight, type RoadHeight } from '../traffic/traffic-height';
-import type { RoadBody } from '../traffic/traffic-bodies';
+import type { TrafficOptions } from '../traffic/traffic';
 import { createBusRide, type BusRide } from './bus-ride';
 import type { Session } from './session';
 
 /** Buses and stops this near the player are drawn, m; a little more before they go again. */
-const SHOW_M = 450;
-const KEEP_M = 520;
 /** Buses this near are solid, m. */
 const SOLID_M = 80;
 /** Only nearby shelters can block the view from the driving camera, m. */
@@ -27,8 +26,6 @@ const SIGHT_RANGE_M = 35;
 /** Recheck fixed platforms after streaming ground, once per this many frames. */
 const STOP_INTERVAL_FRAMES = 8;
 const RUNTIME_ID = 700_000;
-/** Buses closer than this would be inside one another, m. */
-const OVERLAP_M = 11;
 
 export interface BusPose extends BusSupport {
   x: number;
@@ -47,11 +44,12 @@ export interface Buses extends BusRide {
   nearestStop(x: number, z: number, within: number): BusStop | null;
   /** All solid buses, including stopped ones, for the two outdoor cameras. */
   forEachNearbyBus: NearbyCars;
-  /** The bus the other drivers have to keep off, or null. */
-  roadBody(): RoadBody | null;
+  /** All scheduled vehicles that drivers have to keep off. */
+  transit: NonNullable<TrafficOptions['transit']>;
 }
 
 export interface BusWorld {
+  lines: readonly Line[];
   /** Where a bus is now; null until the road is known. */
   pose(at: BusAt, time: number): BusPose | null;
   /** Buses drawn now. */
@@ -63,14 +61,21 @@ export interface BusWorld {
 const keyOf = ({ line, bus }: BusAt): string => `${line.route.id}:${bus}`;
 
 export function createBuses(s: Session): Buses {
-  const lines = busLines();
+  const dispatch = createDispatch(busLines(), Boolean(s.friends));
+  const { lines } = dispatch;
+  const services = lines.flatMap(line =>
+    Array.from({ length: line.buses }, (_, bus) => {
+      const at = { line, bus };
+      return { at, key: keyOf(at), shape: SHAPES[line.route.kind] };
+    }),
+  );
+  let observedAt: number | null = null;
   let height: RoadHeight | null = null;
   let asked = false;
-  const models = new Map<string, { model: BusModel; towards: string; metres: number }>();
+  const models = new Map<string, { model: BusModel; towards: string }>();
   const stops = new Map<string, StopModel>();
   let near: BusAt[] = [];
   const solid = new Map<number, MovingBody>();
-  let body: RoadBody | null = null;
   let hidden = false;
   let disposed = false;
 
@@ -97,10 +102,10 @@ export function createBuses(s: Session): Buses {
   };
 
   /** The destination shows the way the bus goes now, so the model is remade at a terminal. */
-  const model = (at: BusAt): BusModel => {
+  const model = (at: BusAt, state = at.line.state(at.bus, busTime())): BusModel => {
     const key = keyOf(at);
     const { route } = at.line;
-    const towards = route.stops[at.line.state(at.bus, busTime()).next]!.towards;
+    const towards = route.stops[state.next]!.towards;
     let made = models.get(key);
     if (made && made.towards !== towards) {
       made.model.dispose();
@@ -109,7 +114,7 @@ export function createBuses(s: Session): Buses {
     if (!made) {
       const next = createBusModel(s.scene, route.kind, route.number, towards);
       if (hidden) next.setShown(false);
-      made = { model: next, towards, metres: 0 };
+      made = { model: next, towards };
       models.set(key, made);
     }
     return made.model;
@@ -161,79 +166,80 @@ export function createBuses(s: Session): Buses {
     }
   };
 
-  const world: BusWorld = { pose, near: () => near, model };
+  const world: BusWorld = { lines, pose, near: () => near, model };
   const ride = createBusRide(s, world);
 
   const frame = (): void => {
+    const observed = observedAt;
+    observedAt = null;
     loadRoad();
     const at = focus();
     if (!height || !at) return;
     showStops(at);
-    const time = busTime();
+    const time = observed ?? busTime();
     const mine = ride.where();
     const own = mine && pose(mine, time);
     const shown = new Set<string>();
     const next: BusAt[] = [];
-    let closest = SOLID_M;
-    body = null;
-    let index = 0;
-    for (const line of lines) {
-      const shape = SHAPES[line.route.kind];
-      for (let bus = 0; bus < line.buses; bus++, index++) {
-        const here = { line, bus };
-        const key = keyOf(here);
-        const ridden = mine !== null && keyOf(mine) === key;
-        const { x, z } = line.path.at(line.state(bus, time).s);
-        const far = Math.hypot(x - at.x, z - at.z);
-        if (!ridden && far > (models.has(key) ? KEEP_M : SHOW_M)) {
-          unsolid(RUNTIME_ID + index);
-          continue;
-        }
-        const place = pose(here, time)!;
-        // Where two routes share a street, another bus is never drawn inside the player's.
-        if (!ridden && own && Math.hypot(place.x - own.x, place.z - own.z) < OVERLAP_M) {
-          unsolid(RUNTIME_ID + index);
-          continue;
-        }
-        shown.add(key);
-        next.push(here);
-        const drawn = model(here);
-        if (far < closest) {
-          closest = far;
-          body = {
-            x: place.x,
-            z: place.z,
-            yaw: place.yaw,
-            length: shape.length,
-            width: shape.width,
-            vx: -Math.sin(place.yaw) * place.state.speed,
-            vz: -Math.cos(place.yaw) * place.state.speed,
-          };
-        }
-        // The ridden bus is placed with the camera (bus-ride.ts).
-        if (ridden) {
-          unsolid(RUNTIME_ID + index);
-          continue;
-        }
-        drawn.root.position.set(place.x, place.y, place.z);
-        drawn.root.rotation.set(place.pitch, place.yaw, place.roll);
-        const entry = models.get(key)!;
-        entry.metres = place.state.s;
-        drawn.set(place.state.doors, entry.metres, place.twist);
-        if (s.collision && far < SOLID_M) {
-          const box = boxFromPose(place.x, place.z, place.yaw, shape.length / 2, shape.width / 2);
-          const id = RUNTIME_ID + index;
-          s.collision.addRuntime(id, box);
-          const moving = solid.get(id);
-          if (moving) {
-            moving.from = moving.to;
-            moving.to = place;
-          } else {
-            const { length, width, height } = shape;
-            solid.set(id, { from: place, to: place, length, width, height });
-          }
-        } else unsolid(RUNTIME_ID + index);
+    const ownKey = mine && keyOf(mine);
+    for (let index = 0; index < services.length; index++) {
+      const { at: here, key, shape } = services[index]!;
+      const { line, bus } = here;
+      const ridden = ownKey === key;
+      // Collision and rendering use one road pose on this frame. Without road
+      // traffic (e.g. while loading), the timetable alone still works.
+      const tracked = observed === null ? null : dispatch.fleet[index]!;
+      const state = tracked?.state ?? line.state(bus, time);
+      const { x, z } = tracked ?? line.path.at(state.s);
+      const far = Math.hypot(x - at.x, z - at.z);
+      if (!ridden && far > (models.has(key) ? KEEP_M : SHOW_M)) {
+        unsolid(RUNTIME_ID + index);
+        continue;
       }
+      const yaw = tracked?.active ? tracked.yaw : line.path.pose(state.s).yaw;
+      const place =
+        ridden && own ? own : { x, z, yaw, ...busSupport({ x, z, yaw }, shape, height), state };
+      // Where two routes share a street, another bus is never drawn inside the player's.
+      if (
+        !ridden &&
+        mine &&
+        own &&
+        rectangleGap(
+          place.x - own.x,
+          place.z - own.z,
+          own.yaw,
+          SHAPES[mine.line.route.kind],
+          place.yaw,
+          shape,
+        ) < 0
+      ) {
+        unsolid(RUNTIME_ID + index);
+        continue;
+      }
+      shown.add(key);
+      next.push(here);
+      const drawn = model(here, state);
+      // The ridden bus is placed with the camera (bus-ride.ts).
+      if (ridden) {
+        unsolid(RUNTIME_ID + index);
+        continue;
+      }
+      drawn.root.position.set(place.x, place.y, place.z);
+      drawn.root.rotation.set(place.pitch, place.yaw, place.roll);
+      drawn.set(place.state.doors, line.path.travel(place.state.s), place.twist);
+      if (s.collision && far < SOLID_M) {
+        const box = boxFromPose(place.x, place.z, place.yaw, shape.length / 2, shape.width / 2);
+        const id = RUNTIME_ID + index;
+        s.collision.addRuntime(id, box);
+        const moving = solid.get(id);
+        if (moving) {
+          moving.from = moving.to;
+          moving.to = place;
+        } else {
+          const { length, width, height } = shape;
+          solid.set(id, { from: place, to: place, length, width, height });
+        }
+      } else unsolid(RUNTIME_ID + index);
     }
     near = next;
     for (const [key, { model: old }] of models) {
@@ -261,7 +267,6 @@ export function createBuses(s: Session): Buses {
     for (const stop of stops.values()) stop.dispose();
     stops.clear();
     near = [];
-    body = null;
   });
 
   return {
@@ -285,6 +290,16 @@ export function createBuses(s: Session): Buses {
         if (Math.abs(bus.to.x - x) <= radius && Math.abs(bus.to.z - z) <= radius) visit(bus);
       }
     },
-    roadBody: () => body,
+    transit(eye, cars, player, walker) {
+      observedAt = busTime();
+      return dispatch.update(
+        observedAt,
+        eye,
+        cars,
+        player,
+        ride.aboard() ? null : walker,
+        s.crossings?.isClosed,
+      );
+    },
   };
 }

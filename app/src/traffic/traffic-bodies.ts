@@ -1,9 +1,15 @@
 // Footprints on the road for one step: every traffic car, the player's car and cars left behind.
 // Answers "how far can I drive along my ribbon before I touch something?". Pure; no allocation.
+import { STANDING_MPS, type TrafficCar } from './traffic-car';
+import { cornerGap, CORNER_REACH_M } from './bus-clearance';
 import { RIBBON_STEP_M, type Ribbon } from './traffic-ribbon';
 
 /** Free room beside the car on either side, m. */
 const SIDE_MARGIN_M = 0.3;
+const BUS_END_MARGIN_M = 1.15;
+const BUS_SIDE_MARGIN_M = 0.1;
+const SAME_APPROACH_COS = 0.55;
+const APPROACH_M = 6;
 /** Steps in which a driver tries to give way towards the kerb, m. */
 const SHIFT_STEP_M = 0.4;
 /** Road a slow car needs for every metre it moves sideways. */
@@ -21,6 +27,12 @@ export interface RoadBody {
   /** Velocity, m/s; absent for a standing body. */
   vx?: number;
   vz?: number;
+  /** Index of a stopped car holding up a bus as it turns. */
+  giveWay?: number;
+  /** Space a bus will back into on a three-point turn. */
+  reversingInto?: RoadBody;
+  /** Only a turning reservation. A driver already in it can clear it. */
+  reservedBy?: RoadBody;
 }
 
 export interface BodyAhead {
@@ -36,6 +48,7 @@ export interface BodyAhead {
 
 export class BodyTable {
   count = 0;
+  readonly scheduled: (RoadBody | undefined)[] = [];
   readonly x: Float64Array;
   readonly z: Float64Array;
   readonly hx: Float64Array;
@@ -46,6 +59,7 @@ export class BodyTable {
   readonly vz: Float64Array;
   /** 1 for what does not follow the lanes (the player, wrecks): drivers steer round it. */
   readonly loose: Uint8Array;
+
   /** Speed along the way of the body `gapTo` found, m/s. */
   private meetingSpeed = 0;
 
@@ -73,6 +87,40 @@ export class BodyTable {
     this.vz[slot] = body.vz ?? 0;
   }
 
+  private addParked = (body: RoadBody) => this.add(body);
+
+  /** Same slot order as dispatch.update. Keep standing and parked cars visible as well. */
+  fill(
+    cars: readonly TrafficCar[],
+    radius: number,
+    player: RoadBody | null,
+    transit: readonly RoadBody[] | undefined,
+    parked: ((add: (body: RoadBody) => void) => void) | null,
+  ) {
+    this.count = cars.length;
+    for (let index = 0; index < cars.length; index++) {
+      const car = cars[index]!;
+      // A frozen car just beyond the simulation boundary still occupies its lane.
+      if (car.absent || car.cameraDistance > radius + LOOK_AHEAD_M + car.length / 2) {
+        this.empty(index);
+        continue;
+      }
+      this.set(index, car);
+      this.loose[index] = car.wrecked && car.active ? 1 : 0;
+      if (!car.active) this.vx[index] = this.vz[index] = 0;
+      else if (!car.wrecked && car.currentSpeed > STANDING_MPS) {
+        this.vx[index] = this.hx[index]! * car.currentSpeed;
+        this.vz[index] = this.hz[index]! * car.currentSpeed;
+      }
+    }
+    if (player) this.add(player);
+    if (transit) {
+      for (const bus of transit) this.add(bus, false);
+      for (const bus of transit) if (bus.reversingInto) this.add(bus.reversingInto, false);
+    }
+    parked?.(this.addParked);
+  }
+
   /** An empty slot touches nothing. */
   empty(slot: number): void {
     this.x[slot] = Number.POSITIVE_INFINITY;
@@ -81,10 +129,16 @@ export class BodyTable {
   }
 
   /** Appends a body after the traffic cars; ignored when the table is full. */
-  add(body: Readonly<RoadBody>): void {
+  add(body: Readonly<RoadBody>, loose = true): void {
     if (this.count >= this.capacity) return;
-    this.loose[this.count] = 1;
+    this.scheduled[this.count] = loose ? undefined : body;
+
+    this.loose[this.count] = loose ? 1 : 0;
     this.set(this.count++, body);
+    if (!loose) {
+      this.halfLength[this.count - 1]! += BUS_END_MARGIN_M;
+      this.halfWidth[this.count - 1]! += BUS_SIDE_MARGIN_M;
+    }
   }
 
   /** Distance from a point to a footprint, m (0 inside). */
@@ -135,7 +189,38 @@ export class BodyTable {
       const dz = this.z[slot]! - ownZ;
       const near = LOOK_AHEAD_M + this.halfLength[slot]!;
       if (!(dx * dx + dz * dz < near * near)) continue;
+      const turn = this.scheduled[slot]?.reservedBy;
+      if (turn) {
+        if (this.overlap(self, slot)) continue;
+        // A driver in the queue ahead of the bus must first be allowed out.
+        const hx = -Math.sin(turn.yaw),
+          hz = -Math.cos(turn.yaw);
+        const x = ownX - turn.x,
+          z = ownZ - turn.z;
+        if (
+          hx * this.hx[self]! + hz * this.hz[self]! > SAME_APPROACH_COS &&
+          x * hx + z * hz > 0 &&
+          Math.abs(x * hz - z * hx) < APPROACH_M
+        )
+          continue;
+      }
       let gap = this.gapTo(self, ribbon, nose, shift, slot, out.gap);
+      const bus = this.scheduled[slot];
+      if (bus && dx * dx + dz * dz < CORNER_REACH_M ** 2) {
+        const room = cornerGap(
+          ribbon,
+          nose,
+          shift,
+          2 * this.halfWidth[self]!,
+          2 * this.halfLength[self]!,
+          bus,
+          dx * dx + dz * dz,
+        );
+        if (room < gap) {
+          gap = room;
+          this.meetingSpeed = 0;
+        }
+      }
       if (this.loose[slot] === 1) {
         const wanted = this.shiftPast(self, ribbon, nose, slot);
         out.shift = Math.max(out.shift, wanted);
