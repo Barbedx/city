@@ -5,6 +5,7 @@ import { ATLAS_SURFACE, PART_CLASS } from '../../../traffic/car-parts';
 import { FRAME_GLSL } from '../../light/frame-block';
 import { LIGHT_GLSL, LIGHT_SAMPLERS_GLSL, NOISE_GLSL, SKY_GLSL } from '../../light/light-glsl';
 import { WHEEL_FINISH_GLSL } from './car-wheel-finish';
+import { CAR_LAMPS_GLSL } from './car-lamps';
 import { CAR_GLASS_GLSL } from './car-glass';
 import { carMirrorGlsl } from './car-mirror';
 import { carVaryings } from './car-vertex';
@@ -141,9 +142,12 @@ void main() {
     // reflection moving across large, almost planar door panels.
     float belt = max(vBoxMin.y, 0.65);
     float panel = smoothstep(0.23,0.55,vLocal.y)*(1.0-smoothstep(belt-0.09,belt+0.07,vLocal.y));
-    N = normalize(N + vec3(0.0,0.16 * panel * (vLocal.y/belt-0.64) * (1.0-abs(N.y)),0.0));
+    // Tighter roll at the shoulder creates a narrow sky highlight above the door scallop.
+    float fold = smoothstep(belt-0.18,belt-0.07,vLocal.y)*(1.0-smoothstep(belt-0.07,belt+0.02,vLocal.y));
+    float roll = 0.31 * panel * (vLocal.y/belt-0.66) + 0.09 * fold;
+    N = normalize(N + vec3(0.0,roll * (1.0-abs(N.y)),0.0));
     float shoulder = smoothstep(-0.15,0.55,N.y);
-    albedo *= mix(0.83,1.0,shoulder) * mix(1.0,0.65+0.23*shoulder,pearl) * (1.0-0.42*graze*graze);
+    albedo *= mix(0.74,1.0,shoulder) * mix(1.0,0.65+0.23*shoulder,pearl) * (1.0-0.42*graze*graze);
     float metal = max(vPaint.a,0.48*pearl);
     f0 = mix(vec3(0.018), albedo * 0.54 + 0.02, metal);
     albedo *= 1.0 - 0.38 * metal;
@@ -173,48 +177,18 @@ void main() {
   float shade = mix(0.35, 1.0, open) * (1.0 - low * (0.35 + 0.45 * max(-N.y, 0.0)));
 
   if (lamp && !painted) {
-    // A bowl of mirrors behind the lens, seen a little sideways as the eye moves.
-    vec2 on = (vLocal.xy - vBoxMin.xy) / vec2(vBoxMin.w, vBoxMax.x);
-    float most = max(albedo.r, 0.002);
-    float orange = smoothstep(0.03, 0.1, albedo.g / most) * (1.0 - smoothstep(0.1, 0.35, albedo.b / most));
-    float red = (1.0 - smoothstep(0.03, 0.1, albedo.g / most)) * step(0.02, albedo.r);
-    float clear = clamp(1.0 - orange - red, 0.0, 1.0) * smoothstep(0.02, 0.15, albedo.g);
-    vec2 slant = vWay.xy / max(abs(vWay.z), 0.3);
-    vec2 inner = on - slant * vec2(0.28, 0.2);
-    float ribs = 0.5 + 0.5 * sin(vLocal.x * 210.0);
-    float cells = (0.5 + 0.5 * sin(vLocal.x * 260.0)) * (0.5 + 0.5 * sin(vLocal.y * 260.0));
-    // Ribs and cells end before they get finer than the pixels.
-    float fine = 1.0 - smoothstep(0.12, 0.35, fwidth(vLocal.x + vLocal.y) * 41.0);
-    ribs = mix(0.5, ribs, fine);
-    cells = mix(0.25, cells, fine);
-    float bulb = exp(-dot(inner, inner) * 3.2);
-    coat = 1.3;
-    vec3 bowl = normalize(N - vec3(0.0, 0.7, 0.0) * inner.y - cross(N, vec3(0.0, 1.0, 0.0)) * inner.x * 0.8);
-    if (${isPart('frontLamp')}) {
-      vec3 mirrored = carMirror(reflect(-V, bowl), P, s, 0.25) * (0.45 + 0.35 * ribs);
-      albedo *= mix(1.0, 0.18, clear);
-      glow += mirrored * clear * 0.75;
-      glow *= mix(1.0, smoothstep(1.35, 0.75, max(abs(on.x), abs(on.y))), 0.5);
-      float lit = vLamps.x * max(night, 0.0);
-      glow += vec3(1.0, 0.9, 0.72) * clear * lit * (0.6 + 9.0 * bulb) * (0.7 + 0.5 * ribs);
-    } else {
-      albedo *= 0.36 + 0.56 * cells;
-      // The unlit red reflector still returns the daylight falling into its housing.
-      glow += vec3(0.21, 0.002, 0.001) * red * (0.4 + cells) * bulb * ambient;
-      float tail = vLamps.x * night;
-      glow += vec3(1.0, 0.035, 0.015) * red * (0.35 + 1.5 * bulb) * (0.6 + 0.8 * cells)
-        * max(tail * 0.8, vLamps.y * (2.2 + night));
-    }
-    float side = vLocal.x > 0.0 ? vLamps.w : vLamps.z;
-    float corner = smoothstep(0.35, 0.7, abs(on.x));
-    glow += vec3(1.0, 0.33, 0.015) * side * max(orange, corner * (1.0 - red * 0.6)) * (1.2 + 3.0 * bulb) * (0.7 + 0.6 * ribs);
+    ${CAR_LAMPS_GLSL}
   }
 
   // Dust of the road: from the sills up, more behind the wheels, less on some cars.
   float dusty = 0.06 + 0.36 * fract(seed * 0.618);
   if (vPlace.w < ${PART_CLASS.tyre - 0.5} || ${isPart('gloss')}) {
-    float splash = noise3(vLocal.xyz * vec3(5.0, 6.0, 3.0) + seed) * 0.6 + noise3(vLocal.xyz * vec3(23.0, 19.0, 11.0)) * 0.4;
-    float dust = dusty * (1.0 - smoothstep(0.08, 0.55, vLocal.y + (splash - 0.5) * 0.32)) * (0.35 + 0.5 * splash);
+    float dust = 0.0;
+    // Above the highest splash the two 3D noise samples cannot affect the finish.
+    if (vLocal.y < 0.71) {
+      float splash = noise3(vLocal.xyz * vec3(5.0, 6.0, 3.0) + seed) * 0.6 + noise3(vLocal.xyz * vec3(23.0, 19.0, 11.0)) * 0.4;
+      dust = dusty * (1.0 - smoothstep(0.08, 0.55, vLocal.y + (splash - 0.5) * 0.32)) * (0.35 + 0.5 * splash);
+    }
     dust += dusty * 0.05 * max(N.y, 0.0);
     albedo = mix(albedo, vec3(0.2, 0.165, 0.12), dust);
     f0 = mix(f0, vec3(0.03), dust);
@@ -278,7 +252,7 @@ void main() {
         carMirror(-V, P, s, 0.2));
     }
 #endif
-    light = inside * mix(vec3(0.62, 0.7, 0.66), vec3(0.3), step(0.8, fract(seed * 0.27)));
+    light = inside * mix(vec3(0.42, 0.53, 0.51), vec3(0.26), step(0.8, fract(seed * 0.27)));
 #endif
     // A graduated sun strip at the top of the windscreen, fine heater wires in rear glass.
     float paneY = (vLocal.y - vBoxMin.y) / max(vBoxMax.y - vBoxMin.y, 0.01);
@@ -296,7 +270,7 @@ void main() {
     light = albedo * (ambient * shade + sun * lit + lampLight(P, N));
     // Only what is smooth enough to show a picture pays for one.
     vec3 around = vAmbient;
-    if (painted) around = mix(finish, vAmbient, 0.58);
+    if (painted) around = mix(finish, vAmbient, 0.42);
     else if (rough < ROUGH_LIMIT) around = mix(carMirror(ways, P, s, rough), vAmbient, rough * rough);
     float a = rough * rough;
     light += around * mirrorShare(f0, rough, facing) * shade + f0 * 0.6 * glint(N, V, a * a) * sun * lit;
@@ -306,7 +280,7 @@ void main() {
     // Clear lacquer, or both faces of a window.
     vec3 bent = dFdx(N) * dFdx(N) + dFdy(N) * dFdy(N);
     float wide = 0.0004 + 0.12 * min(bent.x + bent.y + bent.z, 0.5);
-    float base = painted ? 0.085 : (pane ? 0.062 : 0.045);
+    float base = painted ? 0.104 : (pane ? 0.092 : 0.045);
     float bright = (base + (1.0 - base) * pow(1.0 - facing, 5.0)) * min(coat, 1.0 + 0.6 * facing);
     bright = min(bright, 0.96);
     light *= 1.0 - bright;

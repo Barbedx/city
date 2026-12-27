@@ -122,7 +122,15 @@ function shell(shape: BusShape, paint: Livery): { solid: Box[]; glass: Box[] } {
     glass.push([[0.55, 0.7, 0.8], width - 0.2, HEAD_M - sill, 0.02, 0, f + (HEAD_M + sill) / 2, z]);
     for (const x of [-0.85, 0.85]) {
       const light: Colour = front ? [1, 0.97, 0.82] : [0.85, 0.07, 0.05];
-      solid.push([light, 0.34, 0.16, 0.05, x, f + 0.12, z + (front ? -0.05 : 0.05)]);
+      const d = front ? -1 : 1;
+      const amber: Colour = [1, 0.52, 0.06];
+      solid.push(
+        [DARK, 0.458, 0.218, 0.088, x, f + 0.122, z + d * 0.053],
+        [[0.54, 0.6, 0.66], 0.331, 0.165, 0.04, x, f + 0.12, z + d * 0.097],
+        [light, 0.289, 0.115, 0.033, x, f + 0.12, z + d * 0.119],
+        [amber, 0.056, 0.139, 0.043, x + Math.sign(x) * 0.188, f + 0.124, z + d * 0.105],
+        [front ? amber : light, 0.148, 0.053, 0.032, x, f + HEAD_M + 0.062, z + d * 0.049],
+      );
     }
   }
   // The skirt under the floor in the colour of the stripe (the town bus), mirrors on stalks, and
@@ -139,7 +147,19 @@ function shell(shape: BusShape, paint: Livery): { solid: Box[]; glass: Box[] } {
       [DARK, 0.1, 0.42, 0.18, x, f + 1.72, -end - 0.08],
     );
   }
-  if (paint.grille) solid.push([DARK, 0.9, 0.24, 0.05, 0, f + 0.12, -end - 0.05]);
+  // Louvered engine hatch on the city bus, radiator intake on the coach.
+  const dir = paint.grille ? -1 : 1;
+  const y = paint.grille ? f + 0.15 : f + 0.48;
+  solid.push([DARK, 1.08, 0.305, 0.043, 0, y, dir * (end + 0.054)]);
+  for (let i = -2; i <= 2; i++)
+    solid.push([[0.32, 0.36, 0.4], 1.036, 0.022, 0.035, 0, y + i * 0.053, dir * (end + 0.082)]);
+  for (const s of [-1, 1]) {
+    solid.push(
+      [DARK, width - 0.18, 0.052, 0.1, 0, f + 0.65, s * end],
+      [[0.8, 0.85, 0.89], 0.49, 0.112, 0.027, 0, f - 0.108, s * (end + 0.125)],
+      [DARK, 0.108, 0.188, 1.49, s * width * 0.293, h + 0.126, 0.524],
+    );
+  }
   return { solid, glass };
 }
 

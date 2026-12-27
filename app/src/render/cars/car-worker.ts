@@ -146,7 +146,7 @@ async function make(
   const levels = bodies.slice(first).map((body, index) => {
     const level = index + first;
     const detailed = highDetail && level === 0;
-    const shell = fitBody(detailed ? refinePanels(body) : body, id, size.height, level);
+    const shell = fitBody(detailed ? refinePanels(body) : body, id, size.height, level, finest);
     const wheel = own[Math.min(level, own.length - 1)];
     return wheels ? withWheels(shell, wheels, level, wheel, id, detailed) : shell;
   });

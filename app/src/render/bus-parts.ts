@@ -44,7 +44,7 @@ function coloured(mesh: Mesh, colour: Colour): VertexData {
 
 function joined(scene: Scene, name: string, parts: VertexData[], glass: boolean): Mesh {
   const [first, ...rest] = parts;
-  for (const part of rest) first!.merge(part, true);
+  if (rest.length) first!.merge(rest, true);
   const mesh = new Mesh(name, scene);
   first!.applyToMesh(mesh);
   mesh.material = paint(scene, glass);
@@ -63,18 +63,35 @@ export function boxMesh(scene: Scene, name: string, boxes: Box[], glass = false)
 
 /** A wheel on its axle along x, with a light hub. */
 export function wheelMesh(scene: Scene, name: string, radius: number): Mesh {
-  const disc = (colour: Colour, diameter: number, height: number): VertexData => {
+  const disc = (
+    colour: Colour,
+    diameter: number,
+    height: number,
+    tessellation = 24,
+  ): VertexData => {
     const data = coloured(
-      CreateCylinder('part', { diameter, height, tessellation: 18 }, scene),
+      CreateCylinder('part', { diameter, height, tessellation }, scene),
       colour,
     );
     data.transform(Matrix.RotationZ(Math.PI / 2));
     return data;
   };
-  const hub = disc([0.7, 0.72, 0.74], radius * 1.05, 0.36);
-  const cap = coloured(
-    CreateBox('part', { width: 0.38, height: 0.1, depth: radius }, scene),
-    [0.3, 0.3, 0.32],
-  );
-  return joined(scene, name, [disc([0.06, 0.06, 0.07], radius * 2, 0.32), hub, cap], false);
+  const metal: Colour = [0.66, 0.69, 0.74];
+  const parts = [
+    disc([0.06, 0.06, 0.07], radius * 2, 0.32),
+    disc(metal, radius * 1.22, 0.346),
+    disc([0.29, 0.31, 0.34], radius * 1.03, 0.358),
+    disc(metal, radius * 0.57, 0.373),
+    disc([0.12, 0.13, 0.15], radius * 0.32, 0.391),
+  ];
+  // Offset lugs give a visible rotation cue even at low speed.
+  for (let i = 0; i < 6; i++) {
+    const angle = (Math.PI * i) / 3;
+    const bolt = disc(metal, 0.042, 0.38, 6);
+    bolt.transform(
+      Matrix.Translation(0, radius * 0.39 * Math.sin(angle), radius * 0.39 * Math.cos(angle)),
+    );
+    parts.push(bolt);
+  }
+  return joined(scene, name, parts, false);
 }

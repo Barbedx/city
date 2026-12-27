@@ -10,10 +10,51 @@ import { packCar } from '../../src/render/cars/car-pack';
 import { decodeMeshoptGlb } from '../../src/render/tile-decode';
 import { parseCarManifest } from '../../src/traffic/car-catalog';
 import { partClassByte, WHEEL_KIND } from '../../src/traffic/car-parts';
-import { withWheels } from '../../src/traffic/car-wheels';
+import { withWheels, type CarGeometryData } from '../../src/traffic/car-wheels';
 
 const root = resolve(import.meta.dir, '../../public/assets/cars');
 const specs = parseCarManifest(await Bun.file(`${root}/manifest.json`).json())!;
+
+// Project the added triangles onto a grid just inside the original plate corners.
+// A long bumper can cover the lettering even if all its vertices are outside the plate.
+function checkPlateClearance(shell: CarGeometryData, body: CarGeometryData) {
+  const { positions: p, indices, colours } = shell;
+  for (const sign of [-1, 1]) {
+    const plate: number[] = [];
+    for (let i = 0; i < body.positions.length / 3; i++) {
+      if (colours[i * 4 + 3] === partClassByte('plate') && sign * p[3 * i + 2]! > 0)
+        plate.push(3 * i);
+    }
+    if (!plate.length) continue;
+    const ys = plate.map(i => p[i + 1]!);
+    const y0 = Math.min(...ys),
+      y1 = Math.max(...ys);
+    const depth = Math.max(...plate.map(i => sign * p[i + 2]!));
+    for (let i = body.indices.length; i < indices.length; i += 3) {
+      const a = 3 * indices[i]!,
+        b = 3 * indices[i + 1]!,
+        c = 3 * indices[i + 2]!;
+      if ([a, b, c].every(j => sign * p[j + 2]! <= depth)) continue;
+      const bx = p[b]! - p[a]!,
+        by = p[b + 1]! - p[a + 1]!;
+      const cx = p[c]! - p[a]!,
+        cy = p[c + 1]! - p[a + 1]!;
+      const area = bx * cy - cx * by;
+      if (Math.abs(area) < 1e-8) continue;
+      for (const row of [0.12, 0.5, 0.88]) {
+        const y = y0 + row * (y1 - y0) - p[a + 1]!;
+        for (let col = -6; col <= 6; col++) {
+          const x = col * 0.04 - p[a]!;
+          const u = (x * cy - y * cx) / area,
+            v = (bx * y - by * x) / area;
+          if (u < 0 || v < 0 || u + v > 1) continue;
+          const z = (1 - u - v) * p[a + 2]! + u * p[b + 2]! + v * p[c + 2]!;
+          expect(sign * z).toBeLessThanOrEqual(depth);
+        }
+      }
+    }
+  }
+}
 
 describe.each(specs.map(spec => [spec.id, spec] as const))('%s', (id, spec) => {
   test('packs into levels that stand on the road', async () => {
@@ -25,9 +66,20 @@ describe.each(specs.map(spec => [spec.id, spec] as const))('%s', (id, spec) => {
     expect(refined.indices.length).toBeGreaterThan(finest.indices.length);
     expect(refined.indices.length).toBeLessThanOrEqual(2 * finest.indices.length);
     expect(refined.positions.every(Number.isFinite)).toBe(true);
+    if (bodies[1]) {
+      const lean = fitBody(bodies[1], id, height, 1, 1);
+      expect(lean.indices.length - bodies[1].indices.length).toBeLessThan(1800);
+      expect(lean.normals.every(Number.isFinite)).toBe(true);
+      for (const part of ['frontLamp', 'rearLamp'] as const) {
+        const fittings = lean.colours.subarray(bodies[1].colours.length);
+        expect(fittings.some((n, k) => k % 4 === 3 && n === partClassByte(part))).toBe(true);
+      }
+      checkPlateClearance(lean, bodies[1]);
+    }
     const levels = bodies.map((body, i) => {
       const shell = fitBody(i === 0 ? refined : body, id, height, i);
       if (i === 0) {
+        checkPlateClearance(shell, refined);
         const fittings = shell.colours.subarray(refined.colours.length);
         for (const part of ['frontLamp', 'rearLamp'] as const)
           expect(fittings.some((n, k) => k % 4 === 3 && n === partClassByte(part))).toBe(true);

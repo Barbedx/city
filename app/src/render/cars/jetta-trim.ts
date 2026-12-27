@@ -42,7 +42,7 @@ function ring(
   part: PartClass,
   colour: number,
 ) {
-  const steps = outer > 0.055 ? 24 : 12;
+  const steps = outer > 0.055 ? 20 : 10;
   const point = (i: number, r: number, h: number): Point => {
     const a = (side * i * 2 * Math.PI) / steps;
     return [x + r * Math.cos(a), y + r * Math.sin(a), z + h * side];
@@ -91,7 +91,7 @@ function rearStrip(
   part: PartClass,
   rgb: number,
 ) {
-  const steps = Math.ceil((to - from) / 0.08);
+  const steps = Math.ceil((to - from) / 0.1);
   const at = (i: number, [y, z, sweep]: Point): Point => {
     const x = from + ((to - from) * i) / steps;
     // Feather the stamped creases back into the sheet at the side of the boot.

@@ -67,13 +67,20 @@ vec3 carInside(vec3 p, vec3 d, vec3 low, vec3 high, float rows, float driver, fl
     vec3 seat = vec3(-middle, belt, low.z + 1.04);
     vec3 shirt = 0.08 + 0.34 * vec3(fract(seed * 0.71), fract(seed * 0.43), fract(seed * 0.89));
     t = eggWay(p, d, seat + vec3(0.0, -0.12, 0.0), vec3(0.23, 0.29, 0.13));
-    if (t < way) { way = t; seen = shirt * light; }
+    if (t < way) {
+      way = t;
+      vec3 shoulder = (p + d * t - seat) / vec3(0.23,0.29,0.13);
+      float beltLine = abs(shoulder.x + 0.75 * shoulder.y + 0.13);
+      float strap = 1.0 - smoothstep(0.07,0.13,beltLine);
+      seen = mix(shirt,vec3(0.025),strap) * light * (0.59 + 0.34 * shoulder.y);
+    }
     vec3 head = seat + vec3(0.0, 0.235, -0.03);
     t = eggWay(p, d, head, vec3(0.085, 0.12, 0.1));
     if (t < way) {
       way = t;
       vec3 on = p + d * t - head;
-      seen = mix(vec3(0.55, 0.34, 0.23), vec3(0.05, 0.035, 0.025), smoothstep(-0.01, 0.01, on.z + on.y * 0.9 - 0.035)) * light;
+      float contour = clamp(0.62 + 2.4 * on.y - 2.0 * on.z, 0.28, 1.0);
+      seen = mix(vec3(0.55, 0.34, 0.23) * contour, vec3(0.05, 0.035, 0.025), smoothstep(-0.01, 0.01, on.z + on.y * 0.9 - 0.035)) * light;
     }
   }
   // The rim of the steering wheel.

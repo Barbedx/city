@@ -1,4 +1,6 @@
 // Fixed fittings are baked once in the car worker, sharing the body's draw and damage transform.
+import { coachwork } from './coachwork';
+import { modelTrim } from './model-trim';
 import { partClassByte, type PartClass } from '../../traffic/car-parts';
 import type { CarGeometryData } from '../../traffic/car-wheels';
 import { classicGrille, dusterTrim } from './fleet-trim';
@@ -161,13 +163,17 @@ export function fitBody(
   id: string,
   height: number,
   level: number,
+  finest = 0,
 ): CarGeometryData {
   const patrol = id === 'police-duster' || id === 'police-corolla';
   const jetta = id === 'jetta' && level <= 1;
-  if (level > 0 && !patrol && !jetta) return body;
+  const lean = finest === 1 && level === 1;
+  if (level > 0 && !patrol && !jetta && !lean) return body;
   const mesh = new Fittings();
+  if (lean || level === 0) addOptics(mesh, id, lean);
   if (level === 0) {
-    addOptics(mesh, body, id);
+    modelTrim(mesh, id);
+    coachwork(mesh, id);
     if (id === 'police-duster') dusterTrim(mesh);
     if (id === 'vaz2107') classicGrille(mesh);
     if (jetta) grille(mesh);
