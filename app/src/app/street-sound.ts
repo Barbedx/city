@@ -1,4 +1,5 @@
-import { engineHz, streetLayers } from '../audio/street';
+import { electricNote } from '../audio/ev-hum';
+import { engineHz, streetLayers, type StreetMix } from '../audio/street';
 import { routeBusModel, SHAPES } from '../bus/seats';
 import { CAR_SPECS } from '../drive/car-specs';
 import { isElectric } from '../drive/handling';
@@ -18,7 +19,7 @@ const FULL_TRAFFIC_MPS = 12;
 export function createStreetSound(s: Session) {
   const layers = streetLayers(s.audio);
   let wait = 0;
-  const pass = { hz: 0, level: 0, hiss: 0, pan: 0 };
+  const pass: StreetMix = { hz: 0, level: 0, hiss: 0, pan: 0 };
   return (dt: number) => {
     wait -= dt;
     if (wait > 0 || dt <= 0 || s.editor || s.heliActive || s.audio.muted || s.audio.volume === 0)
@@ -63,8 +64,12 @@ export function createStreetSound(s: Session) {
       const gain = riding ? 0.79 : shelter * (1 - range / reach) ** 2;
       const radial = riding ? 0 : (dx * (vx - earX) + dz * (vz - earZ)) / range;
       const mass = (model && CAR_SPECS[model]?.mass) || (length > 5 ? 2500 : 1300);
-      pass.hz = (engineHz(speed, mass, idle ? 0 : 0.3) * SOUND_MPS) / (SOUND_MPS + radial);
-      pass.level = isElectric(model) ? 0 : 0.064 * gain;
+      const electric = isElectric(model);
+      const note = electric ? electricNote(model, speed, 0.3) : undefined;
+      pass.electric = note;
+      pass.hz =
+        ((note?.hz ?? engineHz(speed, mass, idle ? 0 : 0.3)) * SOUND_MPS) / (SOUND_MPS + radial);
+      pass.level = (electric ? (note?.level ?? 0) : 0.064) * gain;
       pass.hiss = 0.23 * gain * Math.min(1, speed / FULL_TRAFFIC_MPS);
       pass.pan = riding ? 0 : Math.max(-1, Math.min(1, (dx * right[0]! + dz * right[2]!) / range));
     };

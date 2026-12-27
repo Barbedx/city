@@ -1,5 +1,6 @@
 // Continuous voices use the same master, ducking and lifetime tracking as one-shot effects.
 import { engineHz, engineLoad } from '../drive/engine-speed';
+import { electricNote, type ElectricNote } from './ev-hum';
 import type { AudioEngine } from './engine';
 import { engineProfile, recordingFor, recordingRate, type Recording } from './engine-recordings';
 import { noiseBurst, tone, type Voice } from './synth';
@@ -11,19 +12,34 @@ const RELEASE_S = 0.18;
 const STOP_S = 0.42;
 const SMOOTH_S = 0.045;
 
-type Mix = { hz: number; level: number; hiss: number; pan: number };
+export type StreetMix = {
+  hz: number;
+  level: number;
+  hiss: number;
+  pan: number;
+  electric?: ElectricNote | undefined;
+};
+type SourceKind = 'engine' | 'noise' | 'tyres' | 'electric';
+
+function sourceFor(motor: boolean, mix: StreetMix): SourceKind {
+  if (!motor) return 'noise';
+  if (mix.electric) return 'electric';
+  return mix.level > 0 ? 'engine' : 'tyres';
+}
+
 type Output = Pick<AudioEngine, 'play' | 'muted'> & Partial<Pick<AudioEngine, 'volume'>>;
 
 // Extend the stop time while updates arrive. Pausing, leaving a vehicle or hiding the tab
 // lets the sound fade out even if the game never gets another frame.
 function voice(
   { ctx, out, noise, t }: Voice,
-  sourceKind: 'engine' | 'noise' | 'tyres',
+  sourceKind: SourceKind,
+  initial: StreetMix,
   profile?: ReturnType<typeof engineProfile>,
   clip?: Recording,
 ) {
-  const motor = sourceKind === 'engine';
   const pan = ctx.createStereoPanner();
+  pan.pan.value = initial.pan;
   const gate = ctx.createGain();
   gate.gain.value = 0;
   pan.connect(gate).connect(out);
@@ -46,30 +62,49 @@ function voice(
     sources.push(source);
     return filter.frequency;
   };
-  const wash = filtered(air, 900, 0.7);
+  // A driven EV already has its own tyre layer. A passing one shares this wash with its motor.
+  const wash =
+    initial.electric && initial.hiss === 0
+      ? undefined
+      : filtered(air, sourceKind === 'noise' ? initial.hz : 700 + initial.hz * 4, 0.7);
   const pitch = profile?.pitch ?? 1;
   let sample: AudioBufferSourceNode | undefined;
   if (clip?.buffer) {
     sample = ctx.createBufferSource();
     sample.buffer = clip.buffer;
+    sample.playbackRate.value = recordingRate(initial.hz, pitch);
     sample.loop = true;
     sample.connect(rumble);
     sample.start(t);
     sources.push(sample);
   }
-  const harmonics = sample ? [1] : motor ? (profile?.harmonics ?? [1, 2, 3, 5]) : [];
-  const notes = harmonics.map(n => {
+  const notes: { hz: AudioParam; ratio: number }[] = [];
+  function note(order: number, level: number): AudioParam {
     const osc = ctx.createOscillator();
     const amp = ctx.createGain();
-    amp.gain.value = sample ? 0.09 : 1 / n;
+    // Smoothing from the default 440 Hz chirps on a vehicle change or late sample.
+    const ratio = order * pitch;
+    osc.frequency.value = initial.hz * ratio;
+    amp.gain.value = level;
     osc.connect(amp).connect(rumble);
     osc.start(t);
     sources.push(osc);
-    return osc.frequency;
-  });
+    notes.push({ hz: osc.frequency, ratio });
+    return amp.gain;
+  }
+  let carrier: AudioParam | undefined;
+  let gear: AudioParam | undefined;
+  if (initial.electric) {
+    note(1, 1);
+    carrier = note(initial.electric.carrierOrder, initial.electric.carrierGain);
+    gear = note(0.5, initial.electric.gearGain);
+  } else if (sample) note(1, 0.09);
+  else if (sourceKind === 'engine') {
+    for (const order of profile?.harmonics ?? [1, 2, 3, 5]) note(order, 1 / order);
+  }
   if (sourceKind === 'noise') filtered(rumble, 160, 1.2);
   let stop = Infinity;
-  return (mix: Mix | null) => {
+  return (mix: StreetMix | null) => {
     const now = ctx.currentTime;
     if (now >= stop || ctx.state === 'closed') return false;
     // A clip that finished loading takes over on the next live tick, never in the fetch callback.
@@ -84,9 +119,15 @@ function voice(
     ease(pan.pan, mix.pan);
     ease(rumble.gain, mix.level * (sample ? 3.8 : 1));
     if (sample) ease(sample.playbackRate, recordingRate(mix.hz, pitch));
-    ease(air.gain, mix.hiss);
-    ease(wash, sourceKind === 'noise' ? mix.hz : 700 + mix.hz * 4);
-    notes.forEach((note, i) => ease(note, mix.hz * harmonics[i]! * pitch));
+    if (wash) {
+      ease(air.gain, mix.hiss);
+      ease(wash, sourceKind === 'noise' ? mix.hz : 700 + mix.hz * 4);
+    }
+    for (const note of notes) ease(note.hz, mix.hz * note.ratio);
+    if (mix.electric && gear && carrier) {
+      ease(carrier, mix.electric.carrierGain);
+      ease(gear, mix.electric.gearGain);
+    }
     gate.gain.cancelScheduledValues(now);
     ease(gate.gain, 1);
     gate.gain.setTargetAtTime(0, now + RELEASE_S, SMOOTH_S);
@@ -99,16 +140,20 @@ function voice(
 function layer(audio: Output, sound: string, motor = false) {
   let draw: ReturnType<typeof voice> | undefined;
   let active: string | undefined;
-  return (mix: Mix, model?: string) => {
+  let activeKind: SourceKind | undefined;
+  return (mix: StreetMix, model?: string) => {
     if (audio.muted || audio.volume === 0) return;
-    if (model === active && draw?.(mix)) return;
-    if (model !== active) draw?.(null);
-    audio.play({ sound }, v => {
-      const kind = !motor ? 'noise' : mix.level > 0 ? 'engine' : 'tyres';
+    const kind = sourceFor(motor, mix);
+    const same = model === active && kind === activeKind;
+    if (same && draw?.(mix)) return;
+    if (!same) draw?.(null);
+    const name = mix.electric && sound === 'car-engine' ? 'ev-hum' : sound;
+    audio.play({ sound: name }, v => {
       const profile = kind === 'engine' ? engineProfile(model) : undefined;
       const clip = profile?.clip ? recordingFor(audio, v.ctx, profile.clip) : undefined;
       active = model;
-      draw = voice(v, kind, profile, clip);
+      activeKind = kind;
+      draw = voice(v, kind, mix, profile, clip);
       draw(mix);
     });
   };
@@ -126,12 +171,16 @@ export function createMotorSound(audio: Output) {
     electric: boolean,
     model?: string,
   ) => {
+    if (audio.muted || audio.volume === 0 || dt <= 0) return;
     wait -= dt;
     if (wait > 0) return;
     wait = UPDATE_S;
     const pace = Math.abs(speed);
-    const load = engineLoad(speed, throttle);
-    if (!electric)
+    if (electric) {
+      const note = electricNote(model, speed, throttle);
+      if (note) engine({ hz: note.hz, level: note.level, hiss: 0, pan: 0, electric: note }, model);
+    } else {
+      const load = engineLoad(speed, throttle);
       engine(
         {
           hz: engineHz(speed, mass, load),
@@ -141,6 +190,7 @@ export function createMotorSound(audio: Output) {
         },
         model,
       );
+    }
     const roll = Math.min(1, pace / 25);
     if (roll > 0.02)
       tyres({ hz: 480 + 1200 * roll, level: 0.23 * roll, hiss: 0.16 * roll, pan: 0 });
