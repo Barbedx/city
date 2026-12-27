@@ -308,5 +308,12 @@ test('car orbit, portrait: a right-thumb swipe circles the stationary car', asyn
   expect(await page.evaluate(() => window.__bell!.drive!.pose().x)).toBeCloseTo(centre);
   await view('навколо машини').tap();
   await view('здалеку').tap();
-  expect(await view('ззаду').isVisible()).toBe(true);
+  await view('з місця водія').waitFor();
+  await expectClean(page, 'portrait-cockpit', ['bell-touch-pad']);
+  expect(
+    Math.abs((await page.evaluate(() => window.__bell!.camera.get().x)) - centre),
+  ).toBeLessThan(1);
+  await view('з місця водія').tap();
+  await view('ззаду').waitFor();
+  await page.context().close();
 });
