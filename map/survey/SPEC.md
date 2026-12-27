@@ -161,6 +161,22 @@ Quantization (with `SIZE = 1000`, `xy_scale_per_m = 50`, `y_scale_per_m = 100`):
 window centred on the camera tile. Record total raw/gzip bytes and centre/max 3×3 window bytes;
 when `budgets` are set in the target manifest, exceeding any ceiling fails verification.
 
+### Visual layers
+
+The standard build also produces `art/index.json` (version 1). Its `base` digest covers
+`index.json` and the SHA-256 digests of the physical tiles in index order. Each entry in
+`rules` maps a tile key to a content stamp. Load
+`art/<rule>/<key>.<stamp>.bin` on demand. The stamp is the first 16 hex digits of its SHA-256.
+Land may provide visual-only tiles beyond the physical index. They never define driving
+height, collisions or route coverage. The World output locks include the artwork files.
+
+An art blob holds repeated little-endian blocks of a material ID and a vertex count (both
+32-bit unsigned), followed by the same 16-bit quantized XYZ triples as a physical tile.
+Material 13 instead stores tree instances (quantized X, Y, Z, height in centimetres and
+variant from 0 to 1000). World Builder verifies the hashes and record types before exposing
+an index. Its rule-specific rebuild replaces just the selected files and references when
+the base digest matches.
+
 ## 6. Deterministic Verification Invariants
 
 Every target build must pass all gates below before publishing or copying into a viewer:
