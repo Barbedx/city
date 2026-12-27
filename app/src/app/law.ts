@@ -63,6 +63,7 @@ const OWN_CAR_M = 4.5;
 
 export function createLaw(s: Session, driving: () => Driving): Law {
   const wanted = createWanted();
+  if (s.resume?.heat) addHeat(wanted, s.resume.heat);
   const hud = createWantedHud();
   const hold = { seconds: 0 };
   const smashes = createSmashCounter();
@@ -208,11 +209,14 @@ export function createLaw(s: Session, driving: () => Driving): Law {
         forget();
         return;
       }
-      const squad = officers();
-      if (!s.policeOn || !squad || s.editor || !s.walk) {
+      if (!s.policeOn || s.editor || !s.walk) {
         forget();
         return;
       }
+      // The first frames can precede both collision data and pedestrians.
+      // Keep the resumed wanted level until the officers exist.
+      const squad = officers();
+      if (!squad) return;
       const at = player();
       const stars = starsOf(wanted.heat);
       if ((lookIn -= dt) <= 0) {

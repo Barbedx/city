@@ -13,6 +13,7 @@ import { mergeOutdoorBatches } from '../render/outdoor-batches';
 import { warmupMaterials } from '../render/warmup';
 import { loadWorld } from '../render/world';
 import type { Overlay } from '../ui/overlay';
+import { startsDriving } from './resume';
 import { disposeBakedCar, takeBakedCars } from './baked-cars';
 import { startCityDownloads } from './city-downloads';
 import { ensureCityGround } from './city-ground';
@@ -148,7 +149,7 @@ export async function loadCity(s: Session, options: LoadCityOptions): Promise<vo
   s.input.setLook(at.yaw, 0);
   optional('traffic', () => startTraffic(s));
   optional('pedestrians', () => startPedestrians(s));
-  if (params.startInCar && s.resume?.kind !== 'foot') void options.driving.start();
+  if (startsDriving(s.resume, params.startInCar)) void options.driving.start();
   options.panels.open();
   console.info(`world: okhtyrka ${source.hash ?? ''}`);
 

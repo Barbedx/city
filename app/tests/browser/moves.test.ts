@@ -58,5 +58,23 @@ test('a car from the traffic is taken in a scene and driven afterwards', async (
   expect(driven?.source).toBe('traffic');
   // Only the town's Cybertruck waits by the spawn (app/cybertruck.ts).
   expect(parked.map(car => car.kind)).toEqual(['van']);
+  // The pages renderer restarts for a new quality level. Despite drive=0
+  // in the address, this driver should keep the car and the wanted level.
+  if (await page.evaluate(() => '__city' in window)) {
+    const heat = await page.evaluate(() => window.__bell!.law()!.heat);
+    expect(heat).toBeGreaterThan(0);
+    await Promise.all([
+      page.waitForNavigation({ waitUntil: 'domcontentloaded' }),
+      page.evaluate(() => window.__bell!.quality.set('medium')),
+    ]);
+    await page.waitForFunction(() => window.__bell?.city?.().mode === 'driving');
+    const resumed = await page.evaluate(() => {
+      const bell = window.__bell!;
+      return { driven: bell.city!().driven, quality: bell.quality.get(), heat: bell.law()!.heat };
+    });
+    expect(resumed.quality).toBe('medium');
+    expect(resumed.driven).toEqual(driven);
+    expect(resumed.heat).toBeGreaterThan(0);
+  }
   expect(await page.evaluate(() => window.__bell!.errors)).toEqual([]);
 });

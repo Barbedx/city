@@ -16,6 +16,7 @@ import { SKY_HOURS } from '../render/light/sky-model';
 import { applyCityTime } from '../render/okh-art/city-time';
 import type { Quality } from '../render/quality-levels';
 import type { WorldChunk, WorldSource } from '../render/world';
+import { startsDriving } from './resume';
 import { startCityDownloads } from './city-downloads';
 import { ensureCityGround } from './city-ground';
 import { loadCrossings, optional, startPedestrians, startTraffic } from './city-life';
@@ -172,7 +173,7 @@ export async function loadPages(
 
   optional('traffic', () => startTraffic(s));
   optional('pedestrians', () => startPedestrians(s));
-  if (params.startInCar && s.resume?.kind !== 'foot') void options.driving.start();
+  if (startsDriving(s.resume, params.startInCar)) void options.driving.start();
   options.panels.open();
   const complete = options.renderOnce();
   await Promise.race([complete, new Promise(done => setTimeout(done, LIFE_LIMIT_MS))]);

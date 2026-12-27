@@ -36,7 +36,15 @@ const SIGHT_RADIUS_M = 0.5;
 /** The camera leaves the car again at this speed when the house is behind it, m/s. */
 const EASE_BACK_MPS = 7;
 
+export interface ChaseState {
+  view: CarView;
+  orbit: number;
+  height: number;
+}
+
 export interface ChaseCamera {
+  snapshot(): ChaseState;
+  restore(state: ChaseState): void;
   readonly view: CarView;
   cycle(): void;
   look(dx: number, dy: number): void;
@@ -89,6 +97,13 @@ export function createChaseCamera(
   const aim = new Vector3();
 
   return {
+    snapshot: () => ({ view, orbit, height }),
+    restore(state) {
+      view = state.view;
+      orbit = state.orbit;
+      height = Math.min(MAX_HEIGHT_M, Math.max(MIN_HEIGHT_M, state.height));
+      ready = false;
+    },
     get view() {
       return view;
     },

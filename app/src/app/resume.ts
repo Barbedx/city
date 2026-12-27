@@ -1,11 +1,25 @@
 // Starts the page again at the same place: after the browser took the GPU away (normal for a phone
 // in the background), after a choice only a new start can apply, and when the new renderer gives up.
 import type { CameraPose } from '../camera/pose';
+import type { ChaseState } from '../drive/chase-camera';
+import { MAX_HEAT } from '../police/wanted';
+import { CAR_PAINTS } from '../traffic/car-model';
+import type { DrivenCar } from './session';
 import { isQuality, type Quality } from '../render/quality-levels';
 
 export type PageStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> | null;
 
+export interface ResumeCar {
+  model: string;
+  paint: number;
+  key: string;
+  source: DrivenCar['source'];
+  camera: ChaseState;
+}
+
 export interface Resume {
+  car?: ResumeCar;
+  heat?: number;
   at: number;
   /** Why, for the console and the diagnostics. */
   reason: string;
@@ -32,6 +46,26 @@ const STARTS_MS = 3 * 60_000;
 const isNumber = (value: unknown): value is number =>
   typeof value === 'number' && Number.isFinite(value);
 
+/** Once in town the current mode overrides the original drive URL. */
+export function startsDriving(resume: Resume | null, startInCar: boolean): boolean {
+  return resume ? resume.kind === 'car' : startInCar;
+}
+
+function parseCar(raw: unknown): ResumeCar | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const { model, paint, key, source, camera } = raw as Record<string, unknown>;
+  if (typeof model !== 'string' || typeof key !== 'string' || !model || !key) return null;
+  if (!isNumber(paint) || !Number.isInteger(paint) || paint < 0 || paint >= CAR_PAINTS.length)
+    return null;
+  if (source !== 'parked' && source !== 'traffic' && source !== 'runtime' && source !== 'free')
+    return null;
+  if (!camera || typeof camera !== 'object') return null;
+  const { view, orbit, height } = camera as Record<string, unknown>;
+  if (view !== 'close' && view !== 'orbit' && view !== 'wide') return null;
+  if (!isNumber(orbit) || !isNumber(height)) return null;
+  return { model, paint, key, source, camera: { view, orbit, height } };
+}
+
 function parsePose(raw: unknown): CameraPose | null {
   if (typeof raw !== 'object' || raw === null) return null;
   const { x, y, z, yaw, pitch } = raw as Record<string, unknown>;
@@ -49,12 +83,18 @@ export function parseResume(text: string | null, now: number, discarded = false)
     return null;
   }
   if (typeof raw !== 'object' || raw === null) return null;
-  const { at, reason, kind, x, z, yaw, pose, quality, asleep } = raw as Record<string, unknown>;
+  const { at, reason, kind, x, z, yaw, pose, quality, asleep, car, heat } = raw as Record<
+    string,
+    unknown
+  >;
   if (asleep === true && !discarded) return null;
   if (!isNumber(at) || at > now || now - at > FRESH_MS) return null;
   if (!isNumber(x) || !isNumber(z) || !isNumber(yaw)) return null;
   if (kind !== 'car' && kind !== 'foot' && kind !== 'air') return null;
+  const vehicle = kind === 'car' && parseCar(car);
   return {
+    ...(vehicle && { car: vehicle }),
+    ...(isNumber(heat) && heat > 0 && heat <= MAX_HEAT && { heat }),
     at,
     reason: typeof reason === 'string' ? reason : '',
     kind,

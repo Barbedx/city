@@ -22,7 +22,7 @@ import { createCybertruckHint } from './cybertruck-hint';
 import { createSinking } from './sinking';
 import { fallbackParkedPaint } from '../drive/parked-mask';
 import { isOffroadModel } from '../drive/traction';
-import { carModelForFleet, HERO_CAR_MODEL } from '../traffic/car-catalog';
+import { carModelForFleet } from '../traffic/car-catalog';
 import { doorOf } from '../traffic/car-doors';
 import { carDimensions, type CarKind } from '../traffic/car-model';
 import { exitScene } from './car-exit';
@@ -31,7 +31,8 @@ import { ensureCityGround, loadCars } from './city-ground';
 import type { Destruction } from '../destruction/destruction';
 import { createCrashes, effectLight } from './crashes';
 import { mountHud, unmountHud } from '../ui/hud-regions';
-import { START_CAR_KEY, type DrivenCar, type Session } from './session';
+import { carAtStart, restoreParkingSpace } from './car-start';
+import type { DrivenCar, Session } from './session';
 import { createHeliBoarding } from './heli-boarding';
 import { createLadderClimb } from './ladder-climb';
 import { createRides } from './rides';
@@ -40,9 +41,6 @@ import { createSchoolTest } from './school-test';
 import { createVending } from './vending';
 import { createGliderPlay } from './glider-play';
 import { createVitals } from './vitals';
-
-/** Paint index of the red sedan the drive page starts in. */
-const START_PAINT = 3;
 
 /** Smoke puffs alive at once: every one covers a good part of a small screen. */
 const PUFFS = { low: 10, medium: 24, high: 32 } as const;
@@ -337,19 +335,20 @@ export function createDriving(s: Session, options: DrivingOptions): Driving {
     let place: { x: number; z: number; yaw: number; y?: number; speed?: number };
     if (candidate.source === 'parked') {
       const info = candidate.info;
-      kind = info.kind;
-      // The licensed car keeps its colour; a baked box may be all there is before it loads.
+      // The bay's dimensions may suggest a different body than the visible car.
       paint = s.parkedCars?.paintOf(candidate.index) ?? fallbackParkedPaint(info.x, info.z);
-      model =
-        s.parkedCars?.modelOf(candidate.index)?.id ??
-        carModelForFleet(s.carLibrary?.specs ?? [], kind, paint)?.id;
-      if (!model) return null;
+      const spec =
+        s.parkedCars?.modelOf(candidate.index) ??
+        carModelForFleet(s.carLibrary?.specs ?? [], info.kind, paint);
+      if (!spec) return null;
+      kind = spec.kind;
+      model = spec.id;
       collision.takeParked(candidate.index);
       if (s.parkedCars) s.parkedCars.markTaken(candidate.index);
       else paint = parkedMask.hide(candidate.index, info).paint ?? paint;
       place = info;
       // Rows keep their places between visits, indexes only within one map version.
-      key = `parked:${info.x.toFixed(0)},${info.z.toFixed(0)}`;
+      key = parkedKey(info.x, info.z);
     } else {
       const peek = s.traffic?.snapshot().find(car => car.index === candidate.index);
       if (!peek?.model) return null;
@@ -446,27 +445,16 @@ export function createDriving(s: Session, options: DrivingOptions): Driving {
   const start = (): Promise<void> =>
     boardOnce(async () => {
       const car = await ensureDrive();
-      // The player's own car; without the car files the game's plain sedan stands in.
       const library = await loadCars(s).catch(() => null);
-      const model = library?.spec(HERO_CAR_MODEL) ? HERO_CAR_MODEL : undefined;
       // No car appears on a roof.
       if (s.law?.detained() || s.walker?.aloft()) return;
       const at = s.walker!.get();
-      const mesh = s.fleet!.createMesh('sedan', START_PAINT, model);
-      board(
-        car,
-        {
-          kind: 'sedan',
-          paint: START_PAINT,
-          ...(model ? { model } : {}),
-          mesh,
-          source: 'free',
-          key: START_CAR_KEY,
-        },
-        at.x,
-        at.z,
-        at.yaw,
-      );
+      const start = carAtStart(s, library);
+      if (s.friends?.cars && !s.friends.cars.canClaim(start.source, start.key)) return;
+      restoreParkingSpace(s, start.key);
+      const mesh = s.fleet!.createMesh(start.kind, start.paint, start.model);
+      if (s.resume?.car) car.chase.restore(s.resume.car.camera);
+      board(car, { ...start, mesh }, at.x, at.z, at.yaw);
     });
 
   /** Checks exit placement, parks the driven car where it stopped and puts the hero on foot. */
