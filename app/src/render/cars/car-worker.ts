@@ -12,6 +12,8 @@ import { refinePanels } from './car-curves';
 import { fitBody } from './car-fittings';
 import { readCarFile } from './car-file';
 import { packCar, type CarSize, type PackedCar } from './car-pack';
+import { carWipers } from './car-wipers';
+import { withoutFixedWipers } from './car-wiper-mounts';
 import { drawPlates } from './car-plates';
 
 /** A model to load, or the game's own car (`hero`). */
@@ -131,11 +133,15 @@ async function make(
   { id, size, url, hero, wheels }: CarOrder,
   { finest, highDetail, pictureSide }: CarsRequest,
 ): Promise<{ packed: PackedCar; picture: ImageBitmap | null }> {
+  let wipers = finest === 0 ? carWipers(id) : undefined;
   if (hero) {
     const levels = (await heroLevels(hero)).slice(finest).map(compact);
     const wheelRadius =
       hero === 'cybertruck' ? CYBERTRUCK_WHEEL.radius : HERO_SPECS[hero].wheelRadius;
-    return { packed: packCar(levels, { id, size, wheelRadius: () => wheelRadius }), picture: null };
+    return {
+      packed: packCar(levels, { id, size, wipers, wheelRadius: () => wheelRadius }),
+      picture: null,
+    };
   }
   const response = await fetch(url!);
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
@@ -145,6 +151,11 @@ async function make(
   const first = Math.min(finest, bodies.length - 1);
   const levels = bodies.slice(first).map((body, index) => {
     const level = index + first;
+    if (level === 0 && wipers) {
+      const bare = withoutFixedWipers(body, id);
+      if (bare) body = bare;
+      else wipers = undefined;
+    }
     const detailed = highDetail && level === 0;
     const shell = fitBody(detailed ? refinePanels(body) : body, id, size.height, level, finest);
     const wheel = own[Math.min(level, own.length - 1)];
@@ -153,7 +164,7 @@ async function make(
   const radiusOf = (kind: number): number =>
     (kind === WHEEL_KIND.front ? wheels?.front : wheels?.rear)?.radius ?? 0.3;
   return {
-    packed: packCar(levels, { id, size, wheelRadius: radiusOf }),
+    packed: packCar(levels, { id, size, wipers, wheelRadius: radiusOf }),
     picture: file.picture && (await picture(file.picture, pictureSide)),
   };
 }

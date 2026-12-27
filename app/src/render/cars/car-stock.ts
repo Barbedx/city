@@ -1,7 +1,15 @@
 // Everything the shaders read about the models: one vertex and one index buffer for all of them,
 // their rows, their pictures. Grow once per batch, even when the catalogue has dozens of models.
 import type { CityContext } from '../city/city-layer';
-import { CAR_ATTRIBUTE, CAR_VERTEX_BYTES, MODEL_ROWS, MODEL_TEXEL, ROW_FLOATS } from './car-format';
+import { WINDSCREENS } from './car-windscreens';
+import {
+  MAX_CAR_MODELS,
+  CAR_ATTRIBUTE,
+  CAR_VERTEX_BYTES,
+  MODEL_ROWS,
+  MODEL_TEXEL,
+  ROW_FLOATS,
+} from './car-format';
 import { levelStart } from './car-levels';
 import type { PackedCar } from './car-pack';
 
@@ -103,7 +111,7 @@ export function createCarStock({ gl }: CityContext): CarStock {
       for (const car of cars) {
         const coarse = coarseOf?.(car.id);
         const row = models.size;
-        if (row >= MODEL_ROWS) throw new Error('Too many car models');
+        if (row >= MAX_CAR_MODELS) throw new Error('Too many car models');
         const firstVertex = vertexBytes / CAR_VERTEX_BYTES;
         const firstIndex = indexBytes / INDEX_BYTES;
         const { indices } = car;
@@ -124,6 +132,8 @@ export function createCarStock({ gl }: CityContext): CarStock {
         }));
         if (coarse) levels.push(...coarse.levels);
         rows.set(car.row, row * ROW_FLOATS);
+        const glass = WINDSCREENS[car.id];
+        if (glass) rows.set(glass, (row + MAX_CAR_MODELS) * ROW_FLOATS);
         const model: StockModel = {
           id: car.id,
           row,
