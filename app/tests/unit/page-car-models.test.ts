@@ -2,6 +2,7 @@
 import { describe, expect, test } from 'bun:test';
 import { resolve } from 'node:path';
 import { MeshoptDecoder } from 'meshoptimizer/decoder';
+import { refinePanels } from '../../src/render/cars/car-curves';
 import { readCarFile } from '../../src/render/cars/car-file';
 import { CAR_VERTEX_BYTES, MODEL_TEXEL, PLACE_STEPS } from '../../src/render/cars/car-format';
 import { packCar } from '../../src/render/cars/car-pack';
@@ -18,9 +19,15 @@ describe.each(specs.map(spec => [spec.id, spec] as const))('%s', (id, spec) => {
     const { file, wheels, length, width, height } = spec;
     const glb = await Bun.file(`${root}/${file}`).arrayBuffer();
     const { levels: bodies, picture } = readCarFile(await decodeMeshoptGlb(glb, MeshoptDecoder));
-    const levels = bodies.map((body, i) =>
-      wheels ? withWheels(body, wheels, i, undefined, id) : body,
-    );
+    const finest = bodies[0]!;
+    const refined = refinePanels(finest);
+    expect(refined.indices.length).toBeGreaterThan(finest.indices.length);
+    expect(refined.indices.length).toBeLessThanOrEqual(2 * finest.indices.length);
+    expect(refined.positions.every(Number.isFinite)).toBe(true);
+    const levels = bodies.map((body, i) => {
+      const shell = i === 0 ? refined : body;
+      return wheels ? withWheels(shell, wheels, i, undefined, id, true) : shell;
+    });
     expect(levels[0]!.normals.every(Number.isFinite)).toBe(true);
     const car = packCar(levels, {
       id,

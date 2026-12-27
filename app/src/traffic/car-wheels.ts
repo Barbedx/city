@@ -119,9 +119,14 @@ class WheelSoup {
 }
 
 /** One wheel around the origin, outer face towards +x. */
-function wheelSoup({ radius: r, width }: WheelSpec, level: number, model: string): WheelSoup {
+function wheelSoup(
+  { radius: r, width }: WheelSpec,
+  level: number,
+  model: string,
+  detailed: boolean,
+): WheelSoup {
   const soup = new WheelSoup();
-  const around = AROUND[Math.min(level, AROUND.length - 1)]!;
+  const around = detailed ? 60 : AROUND[Math.min(level, AROUND.length - 1)]!;
   const half = width / 2;
   const alloy = /^(jetta|octavia|octavia-combi|enyaq|inster|smart|jimny|police-corolla)$/.test(
     model,
@@ -148,7 +153,14 @@ function wheelSoup({ radius: r, width }: WheelSpec, level: number, model: string
   }
   soup.band(around, [start, r], [half - shoulder, r], 'tyre', TREAD);
   soup.band(around, [half - shoulder, r], [half, r - shoulder], 'tyre', TYRE);
-  soup.band(around, [half, r - shoulder], [half - 0.004, rim], 'tyre', TYRE);
+  if (detailed) {
+    // Rounded sidewall, recessed bead and machined rim lip.
+    const middle = (r - shoulder + rim) / 2;
+    soup.band(around, [half, r - shoulder], [half + 0.004, middle], 'tyre', TYRE);
+    soup.band(around, [half + 0.004, middle], [half, rim + 0.007], 'tyre', TYRE);
+    soup.band(around, [half, rim + 0.007], [half - 0.006, rim + 0.003], 'tyre', INSIDE);
+    soup.band(around, [half - 0.006, rim + 0.003], [half - 0.004, rim], 'chrome', STEEL);
+  } else soup.band(around, [half, r - shoulder], [half - 0.004, rim], 'tyre', TYRE);
   soup.band(around, [half - 0.004, rim], [half - 0.014, rim * 0.93], 'chrome', STEEL);
   if (level === 0 && alloy) {
     soup.band(around, [half - 0.014, rim * 0.93], [half - 0.074, rim * 0.88], 'rim', INSIDE);
@@ -156,7 +168,8 @@ function wheelSoup({ radius: r, width }: WheelSpec, level: number, model: string
     soup.band(around, [half - 0.04, rim * 0.33], [half - 0.013, rim * 0.29], 'rim', STEEL);
   } else {
     soup.band(around, [half - 0.014, rim * 0.93], [half - 0.05, rim * 0.86], 'rim', STEEL);
-    const holes = (segment: number): boolean => level > 0 || segment % 3 !== 0;
+    const holes = (segment: number): boolean =>
+      level > 0 || (detailed ? segment % 5 >= 2 : segment % 3 !== 0);
     soup.band(around, [half - 0.05, rim * 0.86], [half - 0.03, rim * 0.64], 'rim', STEEL, holes);
     soup.band(around, [half - 0.03, rim * 0.64], [half - 0.013, rim * 0.29], 'rim', STEEL);
   }
@@ -195,9 +208,10 @@ export function withWheels(
   level: number,
   own?: Pick<CarGeometryData, 'positions' | 'normals' | 'colours' | 'uvs' | 'indices'>,
   model = '',
+  detailed = false,
 ): CarGeometryData {
   const pieces = [wheels.front, wheels.rear].flatMap((spec, axle) => {
-    const soup: Wheel = own ?? wheelSoup(spec, level, model);
+    const soup: Wheel = own ?? wheelSoup(spec, level, model, detailed && level === 0);
     return [1, -1].map(side => ({ spec, soup, side, front: axle === 0 }));
   });
   const bodyVertices = body.positions.length / 3;
