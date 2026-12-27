@@ -67,29 +67,49 @@ export function walkerRoom(
 }
 
 /**
- * Metres the car's centre may travel along its ribbon until it is level with (x, z), a point of
- * the street running along (hx, hz) within `half` of it; Infinity when its way does not pass
- * there. `oneWay` also wants the car to drive along (hx, hz), not against it.
+ * Distance along the lane to the finite line across the road. On a skewed
+ * approach the nearer bumper corner reaches it before the centre. Signals
+ * only face one way; pedestrians can cross in either direction.
  */
 export function ribbonDistance(
   ribbon: Ribbon,
   travel: number,
   at: { x: number; z: number; hx: number; hz: number; half: number },
   oneWay: boolean,
+  halfWidth = 0,
+  halfLength = 0,
+  shift = 0,
 ): number {
-  for (let k = Math.max(Math.floor(travel / RIBBON_STEP_M), ribbon.first); k < ribbon.end; k++) {
-    const hx = ribbon.hx(k);
-    const hz = ribbon.hz(k);
-    const dx = at.x - ribbon.x(k);
-    const dz = at.z - ribbon.z(k);
-    const along = dx * hx + dz * hz;
-    if (Math.abs(along) > RIBBON_STEP_M / 2 + 0.1 || Math.abs(dz * hx - dx * hz) > at.half)
-      continue;
+  const first = Math.max(Math.floor(travel / RIBBON_STEP_M) - 1, ribbon.first);
+  let before = 0,
+    beforeSide = 0,
+    beforeWay = 0;
+  for (let k = first; k < ribbon.end; k++) {
+    // Follow the bumper, not the centre: a tight turn can carry just
+    // the front of a long vehicle through the line.
+    const hx = ribbon.hx(k),
+      hz = ribbon.hz(k);
+    const dx = at.x - (ribbon.x(k) + halfLength * hx - shift * hz);
+    const dz = at.z - (ribbon.z(k) + halfLength * hz + shift * hx);
     const way = hx * at.hx + hz * at.hz;
-    if ((oneWay ? way : Math.abs(way)) < ACROSS_COS) continue;
-    return k * RIBBON_STEP_M - travel + along;
+    const corner = halfWidth * Math.abs(hx * at.hz - hz * at.hx);
+    const gap = dx * at.hx + dz * at.hz - (way >= 0 ? corner : -corner);
+    const side = dz * at.hx - dx * at.hz;
+    if (k > first && gap * before <= 0 && gap !== before) {
+      const positive = before > gap;
+      const faces = positive ? Math.max(beforeWay, way) : -Math.min(beforeWay, way);
+      if ((positive || !oneWay) && faces >= ACROSS_COS) {
+        const t = before / (before - gap);
+        const across = beforeSide + t * (side - beforeSide);
+        const ahead = (k - 1 + t) * RIBBON_STEP_M - travel;
+        if (ahead >= -RIBBON_STEP_M && Math.abs(across) <= at.half + halfWidth) return ahead;
+      }
+    }
+    before = gap;
+    beforeSide = side;
+    beforeWay = way;
   }
-  return Number.POSITIVE_INFINITY;
+  return Infinity;
 }
 
 /** True while the walker is under the car or just in front of its bumper. */

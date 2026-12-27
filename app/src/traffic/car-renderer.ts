@@ -1,7 +1,8 @@
 // Draws every licensed car of a scene. Traffic, parked cars and whoever else has cars only keep
 // lists (car-batch.ts); once a frame the renderer sorts the visible ones by distance into one mesh
 // per model and level of detail, so all systems together share the draw calls.
-import type { Vector3 } from '@babylonjs/core/Maths/math.vector';
+import type { CarCabin } from './car-cabin';
+import type { Matrix, Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import type { Observer } from '@babylonjs/core/Misc/observable';
 import type { Scene } from '@babylonjs/core/scene';
@@ -52,9 +53,25 @@ export interface CarBody {
   detailLevel?: number;
   /** Somebody drives it: its lamps are on after dusk. */
   lights: boolean;
+  /** Adjustment of the seat rails, metres. */
+  seatTravel?: number;
+  /** Inputs for the active cockpit only. Speed is signed, in m/s. */
+  cockpit?: { speed: number; throttle: number };
   /** Model of the library, or `hero/<kind>` for the game's own car. */
   readonly model: string;
 }
+
+export type CarDrivers = (
+  eye: Vector3,
+  visit: (
+    id: number,
+    world: Matrix,
+    seat: CarCabin,
+    steer: number,
+    police: boolean,
+    body?: CarBody,
+  ) => void,
+) => void;
 
 /** Who draws the cars of a scene. Everybody else only keeps lists and bodies. */
 export interface CarRenderer {
@@ -63,7 +80,9 @@ export interface CarRenderer {
   close(list: CarList): void;
   addBody(body: CarBody): void;
   removeBody(body: CarBody): void;
-  setPassengerCar?(pose: { x: number; y: number; z: number } | null): void;
+  forEachDriver?: CarDrivers;
+  bodyOf?(mesh: Mesh): CarBody | undefined;
+  setPassengerCar?(pose: { x: number; y: number; z: number; speed?: number } | null): void;
   /** It has the geometry itself: the mesh of a body is only its place in the world. */
   readonly hollowBodies?: boolean;
 }

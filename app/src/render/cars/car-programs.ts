@@ -38,12 +38,11 @@ interface MultiDraw {
 export interface CarPrograms {
   ready(): boolean;
   setPictures(texture: WebGLTexture): void;
-  setPlates(layer: number, place: readonly [number, number, number, number]): void;
   /** Sends the used rows of a section. */
   upload(rows: CarRows, section: Section): void;
   drawCars(section: Section, fading: boolean): number;
   /** Cars with an open door: both faces of the sheet, with the program of the cross-fade. */
-  drawDoors(section: Section): number;
+  drawBothSides(section: Section): number;
   drawGlass(section: Section): number;
   drawShadows(section: Section): number;
   drawMarks(section: Section): number;
@@ -85,8 +84,6 @@ export function createCarPrograms(
 
   /** Until the pictures of the models are there: one layer nobody reads. */
   let pictures = gl.createTexture();
-  let plates: readonly number[] = [0, 0, 1, 1];
-  let plateLayer = -1;
   let modelsSent = -1;
   const rowTexture = context.raw(() => {
     const made = gl.createTexture();
@@ -126,8 +123,6 @@ export function createCarPrograms(
   ): number {
     gl.useProgram(program.program);
     gl.uniform1i(program.uniform('uFirst'), first);
-    gl.uniform4f(program.uniform('uPlates'), plates[0]!, plates[1]!, plates[2]!, plates[3]!);
-    gl.uniform1f(program.uniform('uPlateLayer'), plateLayer);
     bindTextures();
     if (context.street && program !== depth) bindStreet(gl, program, context.street);
     gl.bindVertexArray(stock.vertices);
@@ -172,10 +167,6 @@ export function createCarPrograms(
       gl.deleteTexture(pictures);
       pictures = texture;
     },
-    setPlates(layer, place) {
-      plateLayer = layer;
-      plates = place;
-    },
     upload({ data }, { first, used }) {
       if (modelsSent !== stock.revision) {
         modelsSent = stock.revision;
@@ -185,7 +176,7 @@ export function createCarPrograms(
     },
     drawCars: (section, fading) =>
       section.used ? outside(fading ? fade : solid, section, section.counts, section.offsets) : 0,
-    drawDoors(section) {
+    drawBothSides(section) {
       if (!section.used) return 0;
       // The sheets of a car are clockwise; the shader tells their two faces apart.
       gl.frontFace(gl.CW);

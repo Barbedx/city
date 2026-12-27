@@ -8,10 +8,12 @@
 //    Their windows were set out along the same wrong normal, so they lie behind the wall: the
 //    turned wall steps back and they stand proud of it again.
 //  - Domes come with one normal per facet. Their facets get one smooth normal per corner.
+import { CITY_HALF_M } from './city/horizon/land-files';
 import type { TilePart } from './tile-binary';
 
 /** The fields of a mesh part a repair reads; values: translation x, y, z, scale x, y, z. */
 export type RepairPart = Pick<TilePart, 'material' | 'positions' | 'normals'> & {
+  name?: string;
   indices: Uint16Array | Uint32Array;
   values: ArrayLike<number>;
 };
@@ -244,12 +246,39 @@ export function smoothDomes(part: RepairPart): void {
   }
 }
 
-export const needsRepair = (material: string) => BLOCK_WALLS.test(material) || DOMES.test(material);
+// Town edge tiles can own a river kilometres beyond the town DEM. There the
+// region supplies the same river at its own elevation. Collapse only triangles
+// wholly across a boundary, so both rendering and water probes discard them.
+function trimRiver({ positions, values, indices }: RepairPart): void {
+  const packed = positions instanceof Int16Array;
+  const stride = packed ? 4 : 3;
+  const unit = packed ? 1 / 32767 : 1;
+  const code = new Uint8Array(positions.length / stride);
+  const sx = values[3]! * unit,
+    sz = values[5]! * unit;
+  for (let i = 0; i < code.length; i++) {
+    const x = positions[i * stride]! * sx + values[0]!,
+      z = positions[i * stride + 2]! * sz + values[2]!;
+    code[i] =
+      (x < -CITY_HALF_M ? 1 : x > CITY_HALF_M ? 2 : 0) |
+      (z < -CITY_HALF_M ? 4 : z > CITY_HALF_M ? 8 : 0);
+  }
+  for (let t = 0; t < indices.length; t += 3) {
+    const a = indices[t]!,
+      b = indices[t + 1]!,
+      c = indices[t + 2]!;
+    if (code[a]! & code[b]! & code[c]!) indices[t + 1] = indices[t + 2] = a;
+  }
+}
+
+export const needsRepair = (material: string) =>
+  material === 'water' || BLOCK_WALLS.test(material) || DOMES.test(material);
 
 /** Applies every repair to the tile the parts are views of. */
 export function repairTile(parts: readonly RepairPart[]): void {
   for (const part of parts) {
     if (BLOCK_WALLS.test(part.material)) turnInvertedWalls(part);
     else if (DOMES.test(part.material)) smoothDomes(part);
+    else if (part.material === 'water' && part.name === 'static/okhtyrka/water') trimRiver(part);
   }
 }

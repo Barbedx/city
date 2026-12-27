@@ -12,7 +12,7 @@ export const JETTA: Design = {
   role: 'hero',
   paint: [238, 240, 243],
   ownPlate: 'ВМ 6114 ЕО',
-  plates: { front: 0.42, rear: 0.83 },
+  plates: { front: 0.42, rear: 0.83, frontDepth: 0.008 },
   shape: {
     length: 4.643,
     half: [

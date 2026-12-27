@@ -52,7 +52,12 @@ function resolveSeat(
   const dc = p.seat.driver === link.you ? s.drivenCar : driver?.car;
   const kind = (CAR_KINDS.some(k => k === dc?.kind) ? dc!.kind : 'sedan') as CarKind;
   const model = decodeCarModel(dc?.model ?? '');
-  const seat = seatWorldPose(carPose, p.seat.place, carDimensions(kind, model || undefined));
+  const seat = seatWorldPose(
+    carPose,
+    p.seat.place,
+    carDimensions(kind, model || undefined),
+    model || 'hero/sedan',
+  );
   return { ...seat, labelY: carPose.y + WALK_LABEL_M + 0.3 * p.seat.place };
 }
 

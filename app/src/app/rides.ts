@@ -330,7 +330,7 @@ export function createRides(s: Session): Rides {
         text = `G — взяти ${NAMES[closest.vehicle.kind]} · ${unlock} ₴ + ${perMin} ₴/хв`;
       }
       if (!text) return;
-      hint.textContent = text;
+      if (hint.textContent !== text) hint.textContent = text;
       hint.style.display = '';
       s.touchControls.setCanEnter(true);
     },

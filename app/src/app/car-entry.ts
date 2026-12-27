@@ -1,5 +1,8 @@
 // The scene between the G key and the wheel: a moving car is stopped, the player runs round it to
 // the driver's door, opens it, pulls the driver out if there is one, and sits down.
+import { trafficDriverId } from '../traffic/car-cabin';
+import { entrySeat } from './bus-entry';
+import { routeBusKind } from '../bus/seats';
 import { followShare } from '../game/motion';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import {
@@ -29,6 +32,7 @@ import type { Session } from './session';
 
 /** A scene that moves the player: the keys wait until it is over. */
 export interface Stage {
+  driver?: number | null;
   step(dt: number): void;
   /** The player does not want to wait. */
   skip(): void;
@@ -103,6 +107,8 @@ export function playCarEntry(
   const collision = s.collision!;
   const walker = s.walker!;
   const fleet = s.fleet!;
+  const bus = routeBusKind(car.model);
+  const seed = driver === null || bus || patrol ? driver : trafficDriverId(driver);
   const box = carHalfExtents(car.kind, car.model);
   const grown = playsRough(s.look.body);
   body.stop();
@@ -169,7 +175,9 @@ export function playCarEntry(
       const seat = from.placeIn('car_enter', 0);
       if (seat) guestScale = bodyScale(seat.x);
       const place = world(clipOrigin(door, guestScale));
-      from.hold({ ...place, y: car.y, yaw: facing() }, boardingClip(door, clipName), at);
+      const sitting = entrySeat(car, door, from, place, clipName, at);
+      const y = sitting ? car.y + (sitting.y - car.y) * sitting.share : car.y;
+      from.hold({ ...(sitting ?? place), y, yaw: facing() }, boardingClip(door, clipName), at);
     };
     const finishGuest = (from: Guest, seated: boolean): void => {
       let at = Math.max(clock, OUT_OF_CAR_S);
@@ -255,6 +263,8 @@ export function playCarEntry(
       return Math.abs(Math.sin((to - yaw) / 2)) < 0.12;
     };
 
+    const seatGuest = (actor: Guest) =>
+      showGuest(actor, grown ? 'carjack_npc' : 'car_enter', grown ? 0 : 4);
     const setOff = (): void => {
       const scale = heroScale() ?? 1;
       const spot = doorSpot(door, scale);
@@ -265,8 +275,7 @@ export function playCarEntry(
         return;
       }
       watch();
-      if (driver !== null) guest = s.pedestrians?.addDriver(driver, car.x, car.z, !!patrol) ?? null;
-      if (guest) showGuest(guest, grown ? 'carjack_npc' : 'car_enter', grown ? 0 : 4);
+      if (guest) seatGuest(guest);
       else if (driver !== null && !patrol) clip = 'car_enter';
       phase = 'run';
       clock = 0;
@@ -288,6 +297,7 @@ export function playCarEntry(
           car.z -= Math.cos(car.yaw) * way;
           car.y = s.surfaceIndex.heightAt(car.x, car.z) ?? car.y;
           fleet.setPose(car.mesh, car.x, car.y, car.z, car.yaw, 0);
+          if (guest) seatGuest(guest);
           collision.setRuntime(
             car.id,
             boxFromPose(car.x, car.z, car.yaw, box.halfLength, box.halfWidth),
@@ -298,6 +308,7 @@ export function playCarEntry(
         setOff();
       },
       run(dt) {
+        if (guest) seatGuest(guest);
         const there = walkOn(dt, RUN_MPS);
         if (!there || !faceCar(dt)) return;
         clock = 0;
@@ -317,12 +328,14 @@ export function playCarEntry(
       play(dt) {
         clock += dt * PLAY_SPEED[clip];
         const place = world(clipOrigin(door, heroScale() ?? 1));
+        const seat = entrySeat(car, door, body, place, clip, clock);
         body.hold({
+          seat,
           clip: boardingClip(door, clip),
           timeS: clock,
           target: handleTarget(door, heroScale() ?? 1, clip, clock),
         });
-        put(place.x, place.z, facing());
+        put(seat?.x ?? place.x, seat?.z ?? place.z, facing());
         swing(doorAngle(clip, clock));
         if (guest) showGuest(guest, 'carjack_npc', clock);
         if (patrol && clock >= PATROL_PULL_S) {
@@ -385,7 +398,14 @@ export function playCarEntry(
       },
     };
 
+    if (seed !== null) {
+      guest =
+        s.pedestrians?.addDriver(seed, car.x, car.z, patrol ? 'patrol' : bus ? 'bus' : undefined) ??
+        null;
+      if (guest) seatGuest(guest);
+    }
     s.stage = {
+      driver: seed,
       step(dt) {
         if (phase === 'over') return;
         const now = s.current;

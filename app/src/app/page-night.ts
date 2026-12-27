@@ -4,6 +4,7 @@ import { GROUND_KIND } from '../render/city/ground-kinds';
 import type { LitCar } from '../render/city/night/car-lights';
 import { createNight, type Night } from '../render/city/night/night';
 import { HOUR_LOOKS } from '../render/light/hour-look';
+import { nearbyTraffic, vehicleLights } from './nearby-traffic';
 import { drivenSize } from './driving';
 import { pageCars } from './page-cars';
 import type { PageCity } from './page-city';
@@ -26,7 +27,6 @@ export function addPageNight(s: Session, city: PageCity): Night | null {
   const own: LitCar = { x: 0, y: 0, z: 0, yaw: 0, length: 0, width: 0 };
   let body: Session['drivenCar'] = null;
   let library: Session['carLibrary'] = null;
-  const other: LitCar = { x: 0, y: 0, z: 0, yaw: 0, length: 0, width: 0 };
   const night = createNight({
     scene,
     renderer: city.renderer,
@@ -46,10 +46,7 @@ export function addPageNight(s: Session, city: PageCity): Night | null {
       }
       return Object.assign(own, s.drive.pose());
     },
-    forEachCar: (x, z, radius, visit) =>
-      s.traffic?.forEachNearbyCar(x, z, radius, ({ to, length, width, wrecked }) => {
-        if (!wrecked) visit(Object.assign(other, to, { length, width }));
-      }),
+    forEachCar: vehicleLights(nearbyTraffic(s)),
   });
   city.onTile((id, tile) => night.lights.setTile(id, tile?.lamps ?? null));
   s.onDispose(() => night.dispose());

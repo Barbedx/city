@@ -9,7 +9,7 @@ import {
 import { chooseLevel, levelStart, nextDetail } from '../../src/render/cars/car-levels';
 import { packCar } from '../../src/render/cars/car-pack';
 import { createCarRows, pushRow, ROW_COUNT } from '../../src/render/cars/car-rows';
-import { layoutSheet } from '../../src/render/cars/car-sheet';
+import { layoutSheet, sheetBytes, uploadSheet } from '../../src/render/cars/car-sheet';
 import { createStandingCars, placeKey } from '../../src/render/cars/car-standing';
 import { CAR_FLOATS, DENT_OFFSET, LOOK_OFFSET } from '../../src/traffic/car-instances';
 import { PART_CLASS } from '../../src/traffic/car-parts';
@@ -42,14 +42,14 @@ const pack = (...levels: ReturnType<typeof model>[]) =>
   packCar(levels, { id: 'm', size, wheelRadius: () => 0.3 });
 
 describe('packing a car', () => {
-  test('puts the levels one behind the other', () => {
+  test('keeps levels consecutive in the index buffer while sharing exact vertices', () => {
     const { levels, vertices, indices } = pack(model(['body', 'glass', 'trim']), model(['body']));
     expect(levels).toEqual([
       { first: 0, count: 9, solid: 6, interior: false },
       { first: 9, count: 3, solid: 3, interior: false },
     ]);
-    expect(vertices.byteLength).toBe(12 * CAR_VERTEX_BYTES);
-    expect([...indices.slice(9)]).toEqual([9, 10, 11]);
+    expect(vertices.byteLength).toBe(9 * CAR_VERTEX_BYTES);
+    expect([...indices.slice(9)]).toEqual([0, 1, 2]);
   });
 
   test('draws the windows of a model with an inside last', () => {
@@ -164,4 +164,84 @@ describe('cars in the sun map', () => {
     cars.clearCast();
     expect(frame(there)).toBe(false);
   });
+});
+
+test('two full-width half sheets share a layer, including the mipmap gutters', () => {
+  const sizes = [
+    { width: 1024, height: 512 },
+    { width: 1024, height: 512 },
+  ];
+  const short = layoutSheet(sizes, 1024, 4096);
+  expect(short.layers * short.height).toBe(1024);
+  sizes.push({ width: 1024, height: 1024 });
+  const layout = layoutSheet(sizes, 1024, 4096);
+  expect(layout.layers).toBe(2);
+  expect(layout.height).toBe(1056);
+  expect(layout.cells[1]).toMatchObject({ x: 0, y: 544, width: 1024, height: 512 });
+  const capped = layoutSheet(sizes, 1024, 1024);
+  expect(capped.layers).toBe(3);
+  expect(sheetBytes(layout)).toBeLessThan(sheetBytes(capped));
+});
+
+test('the car texture array respects the GPU cap and retains a full coarsest texel on each side', () => {
+  const sizes = Array.from({ length: 41 }, (_, i) => ({
+    width: 33 + ((i * 73) % 478),
+    height: 41 + ((i * 53) % 460),
+  }));
+  const side = 512;
+  const layout = layoutSheet(sizes, side, 2048);
+  expect(layout.height).toBeLessThanOrEqual(2048);
+  expect(layout.height % 16).toBe(0);
+  layout.cells.forEach((a, i) => {
+    expect(a).toMatchObject(sizes[i]!);
+    expect((a.x % 16) + (a.y % 16)).toBe(0);
+    expect(a.x + a.width <= side && a.y + a.height <= layout.height).toBe(true);
+    for (const b of layout.cells.slice(i + 1)) {
+      const apart = a.layer !== b.layer || a.x + a.width + 32 <= b.x || b.x + b.width + 32 <= a.x;
+      expect(apart || a.y + a.height + 32 <= b.y || b.y + b.height + 32 <= a.y).toBe(true);
+    }
+  });
+});
+
+test('upload each picture once and copy only narrow rims without leaking WebGL offsets', async () => {
+  const sizes = [
+    { width: 1056, height: 1024 },
+    ...Array.from({ length: 4 }, () => ({ width: 512, height: 512 })),
+  ];
+  const layout = layoutSheet(sizes, 1056, 2048);
+  let pixels = 0,
+    closed = 0;
+  const unpack = new Map<number, number>();
+  const ignore = () => {};
+  const gl = {
+    UNPACK_SKIP_PIXELS: 1,
+    UNPACK_SKIP_ROWS: 2,
+    getExtension: () => null,
+    createTexture: () => ({}),
+    bindTexture: ignore,
+    texStorage3D: ignore,
+    texParameteri: ignore,
+    generateMipmap: ignore,
+    pixelStorei: (key: number, value: number) => unpack.set(key, value),
+    texSubImage3D(...args: number[]) {
+      pixels += args[5]! * args[6]!;
+    },
+  } as unknown as WebGL2RenderingContext;
+  const pictures = sizes.map(
+    size => ({ ...size, close: () => closed++ }) as unknown as ImageBitmap,
+  );
+  await uploadSheet(
+    gl,
+    work => work(),
+    pictures,
+    layout,
+    async () => {
+      expect(unpack.get(gl.UNPACK_SKIP_PIXELS) ?? 0).toBe(0);
+      expect(unpack.get(gl.UNPACK_SKIP_ROWS) ?? 0).toBe(0);
+    },
+  );
+  expect(closed).toBe(sizes.length);
+  const contents = sizes.reduce((n, size) => n + size.width * size.height, 0);
+  expect(pixels).toBeGreaterThan(contents);
+  expect(pixels).toBeLessThan(contents * 1.1);
 });

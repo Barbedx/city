@@ -25,20 +25,35 @@ export function tabStorage(): PageStorage {
 }
 
 /** Where the player is now. */
-export function placeOf(s: Session): Pick<Resume, 'kind' | 'x' | 'z' | 'yaw' | 'pose'> | null {
+export function placeOf(
+  s: Session,
+): Pick<Resume, 'kind' | 'x' | 'z' | 'yaw' | 'pose' | 'car' | 'heat'> | null {
+  const heat = s.law?.state().heat;
   if (s.driveActive && s.drive) {
     const { x, z, yaw } = s.drive.pose();
-    return { kind: 'car', x, z, yaw, pose: null };
+    const driven = s.drivenCar;
+    const car = driven?.model
+      ? {
+          model: driven.model,
+          key: driven.key,
+          paint: driven.paint,
+          source: driven.source,
+          camera: s.drive.chase.snapshot(),
+        }
+      : undefined;
+    return { kind: 'car', x, z, yaw, pose: null, car, heat };
   }
   if (!s.walk) {
     const pose = s.free.get();
-    return { kind: 'air', x: pose.x, z: pose.z, yaw: pose.yaw, pose };
+    return { kind: 'air', x: pose.x, z: pose.z, yaw: pose.yaw, pose, heat };
   }
   let walker = s.site ? s.site.streetPose() : s.walker?.get();
   // A roof is not kept: the helicopter would not be there. The street beside the house instead.
   if (walker && s.walker?.aloft())
     walker = { ...walker, ...findSafeLandingSpot(walker.x, walker.z, s.collision, 1, walker.yaw) };
-  return walker ? { kind: 'foot', x: walker.x, z: walker.z, yaw: walker.yaw, pose: null } : null;
+  return walker
+    ? { kind: 'foot', x: walker.x, z: walker.z, yaw: walker.yaw, pose: null, heat }
+    : null;
 }
 
 export interface RestartOptions {
@@ -102,7 +117,7 @@ export function followLostContext(s: Session, overlay: Overlay, restart: Restart
         ...place,
         at: Date.now(),
         reason: 'вкладка спала',
-        quality: null,
+        quality: s.quality?.get() ?? null,
         asleep: true,
       });
   };

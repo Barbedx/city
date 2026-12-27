@@ -13,9 +13,11 @@ export interface Puppet {
 
 export interface Stage {
   /** Null: this one cannot be shown here; the replay goes on without it. */
-  puppet(info: string): Puppet | null;
+  puppet(info: string, key?: string): Puppet | null;
   /** After all puppets have been applied. */
   frame?(dt: number): void;
+  /** Clear effects and local clocks when the clip starts over. */
+  reset?(): void;
   dispose(): void;
 }
 

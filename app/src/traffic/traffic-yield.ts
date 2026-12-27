@@ -25,8 +25,12 @@ const ZEBRA_BRAKE_MPS2 = 2;
 /** Braking for a red light, and the threshold for committing on amber, m/s². */
 const RED_BRAKE_MPS2 = 3;
 const AMBER_BRAKE_MPS2 = 2.5;
+/** Leave a margin below the commitment threshold as the car approaches. */
+const AMBER_APPROACH_MPS2 = 2;
 /** A nose this far over the line still stops there instead of driving on, m. */
 const LINE_SLACK_M = 0.5;
+/** Clearance for the front bumper on a curved approach, m. */
+const STOP_GAP_M = 0.25;
 
 export interface YieldView {
   rules: RoadRules | null;
@@ -81,17 +85,28 @@ export function createYieldLook() {
   const seeGate = (next: Gate): void => {
     gate = next;
     const stopLine = gate.kind === 'stop';
-    const distance = ribbonDistance(car.ribbon, car.travel, gate, stopLine);
-    if (distance > LOOK_MAX_M) return;
+    const nose = ribbonDistance(
+      car.ribbon,
+      car.travel,
+      gate,
+      stopLine,
+      car.width / 2,
+      car.length / 2,
+      car.shift,
+    );
+    if (nose > LOOK_MAX_M) return;
     const v = car.currentSpeed;
-    const nose = distance - car.length / 2;
     if (stopLine) {
       const color = view.rules!.color(gate.signal!);
       if (color === 'green' || nose < -LINE_SLACK_M) return;
       if (color === 'amber' && v > 1 && nose < (v * v) / (2 * AMBER_BRAKE_MPS2)) return;
-      found.room = Math.min(found.room, Math.max(0, nose));
+      const room = Math.max(0, nose - STOP_GAP_M);
+      found.room = Math.min(found.room, room);
       found.halted = true;
-      lower(stopWithin(nose, RED_BRAKE_MPS2), SIGNAL_BLOCKER);
+      lower(
+        stopWithin(room, color === 'amber' ? AMBER_APPROACH_MPS2 : RED_BRAKE_MPS2),
+        SIGNAL_BLOCKER,
+      );
       return;
     }
     const room = nose - ZEBRA_HALF_M - ZEBRA_GAP_M;

@@ -144,6 +144,8 @@ void main() {
   if (leaf.a < 0.05) discard;
 #else
   if (leaf.a < ${ALPHA}) discard;
+  // Without alpha-to-coverage the cutout is final. Letting the page show through bleaches leaves.
+  leaf.a = 1.0;
 #endif
   vec3 N = normalize(vNormal);
 #ifdef LEAF_RELIEF

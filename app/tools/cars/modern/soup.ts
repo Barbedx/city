@@ -23,8 +23,8 @@ export const lacquer = (r: number, g: number, b: number): Look => rgb('gloss', r
 export const BLACK = rgb('trim', 0.055, 0.057, 0.06);
 export const PLASTIC = rgb('trim', 0.14, 0.145, 0.15);
 export const GLASS = rgb('glass', 0.055, 0.057, 0.06);
-/** Dark film on side windows: still a mirror, nothing to be seen inside. */
-export const TINT = rgb('gloss', 0.045, 0.06, 0.075);
+/** Cooler tint on the side panes. Use glass so a driver can see cross traffic. */
+export const TINT = rgb('glass', 0.045, 0.06, 0.075);
 export const CHROME = rgb('chrome', 0.66, 0.68, 0.7);
 export const HEADLAMP = rgb('frontLamp', 0.86, 0.9, 0.92);
 export const TAILLAMP = rgb('rearLamp', 0.72, 0.05, 0.04);

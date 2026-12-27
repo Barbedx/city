@@ -7,7 +7,7 @@ import { carDimensions, type CarKind } from '../traffic/car-model';
 import type { CarLibrary } from '../traffic/car-library';
 import { createCarBodies, type CarDamage } from './car-bodies';
 import { createHeroCars } from './hero/hero-car';
-import { placeBoardedBus, swingBoardedBus } from '../render/bus-mesh';
+import { placeBoardedBus, swingBoardedBus } from '../render/boarded-bus';
 import { CYBERTRUCK_MODEL } from './water-rules';
 
 /** A car parked by the player (the one they left) or taken from the package/traffic and left. */
@@ -50,7 +50,15 @@ export interface CarFleet {
   setDoor(mesh: Mesh, angle: number): void;
   /** Applies pose to a car mesh (y is the model's ground contact). */
   /** `wheels`: angle of the front wheels, rad, + = left; without it they follow the path. */
-  setPose(mesh: Mesh, x: number, y: number, z: number, yaw: number, wheels?: number): void;
+  setPose(
+    mesh: Mesh,
+    x: number,
+    y: number,
+    z: number,
+    yaw: number,
+    wheels?: number,
+    elapsedS?: number,
+  ): void;
   dispose(): void;
 }
 
@@ -90,9 +98,9 @@ export function createCarFleet(scene: Scene, options: CarFleetOptions = {}): Car
   let nextId = 1;
   const { setDamage, getDamage, setLights } = bodies;
 
-  const setPose: CarFleet['setPose'] = (mesh, x, y, z, yaw, wheels) => {
-    bodies.setPose(mesh, x, y, z, yaw, wheels);
-    placeBoardedBus(mesh, x, y, z, yaw, wheels);
+  const setPose: CarFleet['setPose'] = (mesh, x, y, z, yaw, wheels, elapsedS) => {
+    if (!placeBoardedBus(mesh, x, y, z, yaw, wheels))
+      bodies.setPose(mesh, x, y, z, yaw, wheels, elapsedS);
   };
 
   return {

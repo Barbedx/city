@@ -136,6 +136,9 @@ export interface SimPed {
   blows: number;
   /** Came out of a car and does not count among the passers-by. */
   guest: boolean;
+  /** Preserve a driver's face and clothes across the handover at the door. */
+  driverSeed?: number;
+  transitDriver?: boolean;
   /** A police officer: moved by police/, not by the pavement. */
   officer: boolean;
   /** An officer in the white of an ambulance. */
@@ -176,7 +179,7 @@ export interface PedestrianSim {
   /** A driver at (x, z) for a scene; null where nobody could ever walk away. */
   /** The player says boo. */
   scare(id: number, from: Spot): void;
-  addDriver(seed: number, x: number, z: number, police?: boolean): Guest | null;
+  addDriver(seed: number, x: number, z: number, role?: 'patrol' | 'bus'): Guest | null;
   /** A police officer on the pavement nearest to (x, z). */
   addOfficer(seed: number, x: number, z: number, role?: 'medic'): Officer | null;
   /** Shooting at `at`: people round it panic; null when it is over. */
@@ -829,17 +832,18 @@ export function createPedestrianSim(
       const ped = peds.get(id);
       if (ped && !ped.officer && !ped.knock && !ped.deed) startle(ped, from);
     },
-    addDriver(seed, x, z, police = false) {
+    addDriver(seed, x, z, role) {
       const lane = nearestLane(network, x, z);
       if (disposed || !lane) return null;
       samplePathAt(lane.path, lane.s, sampleScratch);
       const { tx, tz } = sampleScratch;
       const ped = makePed(seed, mulberry32(seed), lane.path, lane.s, 1, x, z, tx, tz, true, 'man');
-      const used = new Set([...peds.values()].map(other => other.key));
-      ped.key = driverKey(seed, used);
+      ped.key = driverKey(seed);
+      ped.driverSeed = seed;
+      ped.transitDriver = role === 'bus';
       ped.variantId = Math.floor(ped.key / 2);
       ped.look = ped.key % 2 === 1 ? 'b' : 'a';
-      ped.officer = police;
+      ped.officer = role === 'patrol';
       const guest = createGuest(ped, groundDeeds.placeIn);
       return { ...guest, remove: () => void peds.delete(ped.id) };
     },

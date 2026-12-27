@@ -1,6 +1,8 @@
 // Pure shared helpers for naming cars across the room wire, placing seats, and picking a free seat.
 // No Babylon imports so unit tests and server-adjacent logic can reuse them directly.
 
+import { CAR_CABINS, SEATED_EYE_M, REAR_DROP_M } from '../traffic/car-cabin';
+
 export const CYBER_WIRE = 'hero-cybertruck';
 export const CYBER_MODEL = 'hero/cybertruck';
 
@@ -70,8 +72,19 @@ export function seatLocalOffset(
 }
 
 /** Transforms a passenger seat offset into world coordinates using the repo's yaw convention. */
-export function seatWorldPose(car: CarPose3, place: number, dims: CarDims): CarPose3 {
+export function seatWorldPose(
+  car: CarPose3,
+  place: number,
+  dims: CarDims,
+  model?: string,
+): CarPose3 {
   const local = seatLocalOffset(place, dims.length, dims.width);
+  const cabin = model ? CAR_CABINS[model] : undefined;
+  if (cabin) {
+    local.x = (place === 2 ? -1 : 1) * cabin.x;
+    local.z = place === 1 ? cabin.z : (cabin.rear ?? cabin.z);
+    local.y = cabin.eye - (place === 1 ? 0 : REAR_DROP_M) - SEATED_EYE_M;
+  }
   const sin = Math.sin(car.yaw);
   const cos = Math.cos(car.yaw);
   return {
@@ -87,8 +100,10 @@ export function passengerFigurePose(
   car: CarPose3,
   place: number,
   dims: CarDims & { height: number },
-): CarPose3 {
-  const seat = seatWorldPose(car, place, dims);
+  model?: string,
+): CarPose3 & { eyeY?: number } {
+  const seat = seatWorldPose(car, place, dims, model);
+  if (model && CAR_CABINS[model]) return { ...seat, eyeY: seat.y + SEATED_EYE_M };
   return { ...seat, y: car.y + Math.max(0.62, dims.height * 0.45) };
 }
 

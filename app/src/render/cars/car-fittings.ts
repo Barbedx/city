@@ -1,4 +1,7 @@
 // Fixed fittings are baked once in the car worker, sharing the body's draw and damage transform.
+import { PANEL_COLUMNS, PANEL_ROWS } from './cabin-instruments';
+import { COLUMN_RANGE_M, LENS_UV_RADIUS } from './car-format';
+import { clearWagonCabin } from './clear-cabin';
 import { coachwork } from './coachwork';
 import { alignCorollaLamps } from './corolla-trim';
 import { modelTrim } from './model-trim';
@@ -12,11 +15,12 @@ import { lightbarZ } from '../../police/lightbar';
 
 export type Point = readonly [number, number, number];
 
+type Corners = readonly [Point, Point, Point, Point];
 // A lens has its own UVs for the reflector and the projected beam.
 type Aperture = readonly [centreX: number, centreY: number, radiusX: number, radiusY: number];
 
 export class Fittings {
-  private apertures: number[] = [];
+  private extraUvs: number[] = [];
   private positions: number[] = [];
   private normals: number[] = [];
   private colours: number[] = [];
@@ -30,7 +34,7 @@ export class Fittings {
     b: Point,
     c: Point,
     d?: Point,
-    edgeNormals?: readonly [Point, Point],
+    edgeNormals?: readonly [Point, Point] | Corners,
     aperture?: Aperture,
   ): void {
     const base = this.positions.length / 3;
@@ -48,19 +52,92 @@ export class Fittings {
       if (aperture) {
         const [cx, cy, rx, ry] = aperture;
         // Reserve (0,0) for ordinary fittings. Negative UVs skip the model atlas.
-        this.apertures.push(
+        this.extraUvs.push(
           this.positions.length / 3,
-          -1.5 - (0.47 * (point[0] - cx)) / rx,
-          -1.5 - (0.47 * (point[1] - cy)) / ry,
+          -1.5 - (LENS_UV_RADIUS * (point[0] - cx)) / rx,
+          -1.5 - (LENS_UV_RADIUS * (point[1] - cy)) / ry,
         );
       }
       this.positions.push(...point);
-      if (edgeNormals) this.normals.push(...edgeNormals[point === a || point === d ? 0 : 1]);
+      if (edgeNormals?.length === 4)
+        this.normals.push(...edgeNormals[this.positions.length / 3 - base - 1]!);
+      else if (edgeNormals) this.normals.push(...edgeNormals[point === a || point === d ? 0 : 1]);
       else this.normals.push(nx / length, ny / length, nz / length);
       this.colours.push(rgb >> 16, (rgb >> 8) & 255, rgb & 255, partClassByte(part));
     }
     this.indices.push(base, base + 2, base + 1);
     if (d) this.indices.push(base, base + 3, base + 2);
+  }
+
+  /** Use the spare UV pair to encode the pivot in the plane of the steering wheel. */
+  column(
+    rgb: number,
+    pivotX: number,
+    pivotU: number,
+    a: Point,
+    b: Point,
+    c: Point,
+    d?: Point,
+    normals?: Corners,
+  ) {
+    const from = this.positions.length / 3;
+    this.face('column', rgb, a, b, c, d, normals);
+    for (let i = 0; i < (d ? 4 : 3); i++)
+      this.extraUvs.push(from + i, -1.5 - pivotX * 0.25, -1 - pivotU / COLUMN_RANGE_M);
+  }
+
+  /** Across and up a continuous cloth panel between the two side bolsters. */
+  cloth(rgb: number, quad: Corners, normals: Corners, bottom: number, top: number) {
+    const from = this.positions.length / 3;
+    this.face('cloth', rgb, ...quad, normals);
+    for (let i = 0; i < 4; i++) {
+      const v = i === 0 || i === 3 ? bottom : top;
+      this.extraUvs.push(
+        from + i,
+        -2 + (i < 2 ? 0.98 : 0.02) / PANEL_COLUMNS,
+        -2 + (0.04 + v * 0.92) / PANEL_ROWS,
+      );
+    }
+  }
+
+  panel(k: number, x: number, y: number, z: number, w: number, h: number) {
+    const from = this.positions.length / 3;
+    this.face(
+      'panel',
+      0xffffff,
+      [x - w / 2, y - h / 2, z],
+      [x + w / 2, y - h / 2, z],
+      [x + w / 2, y + h / 2, z],
+      [x - w / 2, y + h / 2, z],
+    );
+    for (let i = 0; i < 4; i++)
+      this.extraUvs.push(
+        from + i,
+        ((k % PANEL_COLUMNS) + (i === 1 || i === 2 ? 0.99 : 0.01)) / PANEL_COLUMNS,
+        (Math.floor(k / PANEL_COLUMNS) + (i < 2 ? 0.98 : 0.02)) / PANEL_ROWS,
+      );
+  }
+
+  /** Plain panel parts pivot in the XY plane. U also holds the instrument number. */
+  needle(dial: number, x: number, y: number, quad: Corners) {
+    const from = this.vertexCount;
+    this.face('panel', 0xff582b, ...quad);
+    for (let i = 0; i < 4; i++)
+      this.extraUvs.push(from + i, -1 - (dial + (x + 1) * 0.5) * 0.25, -1 - y * 0.5);
+  }
+  get vertexCount() {
+    return this.positions.length / 3;
+  }
+
+  geometry(): CarGeometryData {
+    return this.attach({
+      positions: new Float32Array(),
+      normals: new Float32Array(),
+      uvs: null,
+      colours: new Uint8Array(),
+      indices: new Uint32Array(),
+      wheels: null,
+    });
   }
 
   box(
@@ -104,10 +181,10 @@ export class Fittings {
     if (body.uvs) uvs.set(body.uvs);
     // Negative UVs tell the packer these faces have their own colour.
     uvs.fill(-1, base * 2);
-    for (let i = 0; i < this.apertures.length; i += 3) {
-      const offset = 2 * (base + this.apertures[i]!);
-      uvs[offset] = this.apertures[i + 1]!;
-      uvs[offset + 1] = this.apertures[i + 2]!;
+    for (let i = 0; i < this.extraUvs.length; i += 3) {
+      const offset = 2 * (base + this.extraUvs[i]!);
+      uvs[offset] = this.extraUvs[i + 1]!;
+      uvs[offset + 1] = this.extraUvs[i + 2]!;
     }
     return { positions, normals, colours, indices, uvs, wheels: null };
   }
@@ -201,6 +278,7 @@ export function fitBody(
   const jetta = id === 'jetta' && level <= 1;
   const lean = finest === 1 && level === 1;
   if (level > 0 && !patrol && !jetta && !lean) return body;
+  if (id === 'vaz2104') body = clearWagonCabin(body);
   const mesh = new Fittings();
   if (lean || level === 0) addOptics(mesh, id, lean);
   if (level === 0) {

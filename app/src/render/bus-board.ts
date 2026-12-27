@@ -42,14 +42,19 @@ export function boardMesh(
   // The scene is right-handed: without this the plane shows its text mirrored.
   texture.uScale = -1;
   texture.uOffset = 1;
-  const material = new StandardMaterial(name, scene);
+  const mesh = CreatePlane(name, { width, height }, scene);
+  boardSurface(mesh, texture);
+  return mesh;
+}
+
+export function boardSurface(mesh: Mesh, texture: DynamicTexture) {
+  const material = new StandardMaterial(mesh.name, mesh.getScene());
   material.diffuseTexture = texture;
   // Lit by day and still readable at night.
   material.emissiveColor = new Color3(0.35, 0.35, 0.35);
   material.specularColor = Color3.Black();
-  const mesh = CreatePlane(name, { width, height }, scene);
   mesh.material = material;
   mesh.isPickable = false;
   mesh.onDisposeObservable.add(() => material.dispose(false, true));
-  return mesh;
+  return material;
 }

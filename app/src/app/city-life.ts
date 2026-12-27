@@ -1,6 +1,6 @@
 // What moves in the city besides the player: traffic, pedestrians, level crossings and the train.
 import { seasonNow } from '../season/state';
-import type { Vector3 } from '@babylonjs/core/Maths/math.vector';
+import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { createCityPedestrians } from '../render/city-pedestrians';
 import { weatherNow } from '../weather/state';
 import { wetAt } from './wet';
@@ -12,6 +12,10 @@ import type { FleetCar } from '../drive/car-fleet';
 import { createStandingCars } from '../traffic/standing-cars';
 import type { RoadBody } from '../traffic/traffic-bodies';
 import { carDimensions } from '../traffic/car-model';
+import { bodyDriverId } from '../traffic/car-cabin';
+import { routeBusKind } from '../bus/seats';
+import { frontWheelAngle } from '../drive/hero/hero-car';
+import { carRenderer } from '../traffic/car-renderer';
 import { createTraffic, TRAFFIC_LIMIT } from '../traffic/traffic';
 import { tone } from '../audio/synth';
 import { loadCars } from './city-ground';
@@ -50,6 +54,7 @@ export function startTraffic(s: Session): void {
     capacity: TRAFFIC_LIMIT.high,
     limit: TRAFFIC_LIMIT[s.quality.get()],
     collide: (x, z, radius) => s.collision!.collideCircle(x, z, radius),
+    transit: (eye, cars, player, walker) => s.buses?.transit(eye, cars, player, walker),
     parked: add =>
       addStandingCars(
         s.scene.activeCamera?.globalPosition ?? null,
@@ -69,7 +74,7 @@ export function startTraffic(s: Session): void {
   s.traffic?.setObstacles(s.crossings?.obstacles ?? null);
 }
 
-const player: Required<RoadBody> = { x: 0, z: 0, yaw: 0, length: 0, width: 0, vx: 0, vz: 0 };
+const player: RoadBody = { x: 0, z: 0, yaw: 0, length: 0, width: 0, vx: 0, vz: 0 };
 let measured: DrivenCar | null = null;
 
 /** The driven car as the other drivers see it; null on foot. The object is reused. */
@@ -92,7 +97,10 @@ function playerOnRoad(s: Session): RoadBody | null {
 
 /** One step of the traffic round the camera at `eye`. */
 export function updateTraffic(s: Session, dt: number, eye: Vector3): void {
-  s.traffic?.update(dt, eye, s.walkerOnRoad(), playerOnRoad(s), s.buses?.roadBodies());
+  const walker = s.buses?.aboard() ? null : s.walkerOnRoad();
+  const driver = playerOnRoad(s);
+  if (s.traffic) s.traffic.update(dt, eye, walker, driver);
+  else s.buses?.transit(eye, [], driver, walker);
 }
 
 /** Snapshot rendered vehicle poses, including traffic waiting at a light. */
@@ -129,6 +137,35 @@ export function startPedestrians(s: Session): void {
     quality: () => s.quality.get(),
     time: s.params.time,
     sun: s.lighting.sun,
+    drivers: visit => s.buses?.forEachDriver(visit),
+    carDrivers: (eye, visit) => {
+      const own = s.driveActive && !s.replays?.playing ? s.drivenCar : null;
+      const player = own ? bodyDriverId(own.mesh.uniqueId) : -1;
+      const { wheel } = s.playerCamera;
+      const inside = s.drive?.chase.view === 'cockpit';
+      let shown = false;
+      carRenderer(s.scene).forEachDriver?.(eye, (id, world, seat, steer, officer, body) => {
+        if (id === player) {
+          shown = wheel.drive(seat, world, steer, inside);
+          if (body) body.seatTravel = wheel.travel;
+        } else if (id !== s.stage?.driver) visit(id, world, seat, steer, officer);
+      });
+      const bus = own && routeBusKind(own.model);
+      if (
+        own &&
+        bus &&
+        s.drive &&
+        own.mesh.isEnabled() &&
+        Vector3.Distance(own.mesh.position, eye) < 18
+      )
+        shown = wheel.drive(
+          bus,
+          own.mesh.computeWorldMatrix(),
+          frontWheelAngle(s.drive.motion()),
+          inside,
+        );
+      if (!shown) wheel.hide();
+    },
     onBlow: from => s.brawl?.onBlow(from),
     onKnock: (at, officer) => s.law?.knocked(at, officer),
     wet: wetAt(s),

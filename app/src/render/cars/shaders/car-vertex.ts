@@ -1,19 +1,34 @@
 // Places a vertex of a car: wheels roll and steer, blows press the sheet in, the body leans on its
 // springs. DEPTH_ONLY leaves it at that, for the sun map.
 import { BRAKE_STEPS, SIGNAL_UNIT } from '../../../traffic/car-instances';
+import {
+  RAIL_RISE,
+  RAIL_REACH,
+  COLUMN_TILT_RAD,
+  WHEEL_TURN_LIMIT,
+  STEER_RATIO,
+} from '../../../traffic/car-cabin';
+import { DIAL_LIMIT_KMH, GEAR_IDLE_MPS } from '../../../drive/engine-speed';
+import { DIAL_START, DIAL_TRAVEL, TICK_M, STRIP_LIMIT_KMH } from '../cabin-instruments';
 import { PART_CLASS } from '../../../traffic/car-parts';
 import { FRAME_GLSL } from '../../light/frame-block';
 import { SKY_GLSL } from '../../light/light-glsl';
 import {
   CAR_ATTRIBUTE,
   CAR_TEXEL,
+  COLUMN_RANGE_M,
   MODEL_TEXEL,
+  MAX_CAR_MODELS,
   PLACE_STEPS,
+  DRIVER_SEAT,
   PLAIN_TINT,
+  PICTURE_ROW,
+  PICTURE_TEXEL,
   WHEEL_SHIFT,
   PLATE_COUNT,
   WHEEL_CODE,
 } from '../car-format';
+import { LIFT_SCALE_M, SPINDLE_M } from '../car-wipers';
 import { PLATE_COLUMNS, PLATE_ROWS } from '../car-plates';
 
 /** Reads the rows of the cars; `carRow()` is the row of the sub-draw. */
@@ -71,8 +86,6 @@ layout(location = ${CAR_ATTRIBUTE.tint}) in vec4 aTint;
 ${MULTI_DRAW_GLSL}
 ${CAR_ROWS_GLSL}
 ${FRAME_GLSL}
-uniform vec4 uPlates;      // place and size of the plates in their layer
-uniform float uPlateLayer;
 #ifndef DEPTH_ONLY
 ${SKY_GLSL}
 ${carVaryings('out')}
@@ -86,6 +99,25 @@ vec2 turned(vec2 v, float angle) {
   float s = sin(angle), c = cos(angle);
   return vec2(c * v.x + s * v.y, c * v.y - s * v.x);
 }
+#if !defined(LEAN) && !defined(SEE_THROUGH) && !defined(DEPTH_ONLY)
+// Rotate along the local pane, then follow its crown. No scene nodes or per-frame CPU uploads.
+void wipe(inout vec3 p, inout vec3 n, int model, float seed) {
+  int slot = model + ${MAX_CAR_MODELS};
+  vec4 glass = rowTexel(slot, 0), shape = rowTexel(slot, 1);
+  vec2 up = glass.zw, outwards = vec2(up.y, -up.x);
+  float phase = uEye.w * 4.82 + 6.283 * fract(0.618 * seed);
+  float angle = -shape.w * 0.5 * (1.0 - cos(phase)) * smoothstep(0.0, 0.45, uHalo.w);
+  vec2 pivot = vec2((aUv.x - 0.5) * 4.0, ${SPINDLE_M});
+  vec2 q = pivot + turned(vec2(p.x, dot(p.yz - glass.xy, up)) - pivot, angle);
+  vec2 cell = clamp(vec2(abs(q.x), q.y) / shape.xy, 0.0, 1.0) * vec2(3.0, 5.0);
+  ivec2 at = min(ivec2(cell), ivec2(2, 4));
+  vec4 depths = mix(rowTexel(slot, 2 + at.y), rowTexel(slot, 3 + at.y), cell.y - float(at.y));
+  float d = mix(depths[at.x], depths[at.x+1], cell.x - float(at.x)) + q.x * shape.z;
+  p = vec3(q.x, glass.xy + q.y * up + (d + ${LIFT_SCALE_M} * aUv.y) * outwards);
+  vec2 along = turned(vec2(n.x, dot(n.yz, up)), angle);
+  n = vec3(along.x, along.y * up + dot(n.yz, outwards) * outwards);
+}
+#endif
 vec3 linear(vec3 c) { return c * (c * (c * 0.305306011 + 0.682171111) + 0.012522878); }
 void main() {
   int row = uFirst + CAR_DRAW;
@@ -105,6 +137,43 @@ void main() {
   if (n.y < 0.0) n.xz = (1.0 - abs(n.zx)) * vec2(n.x < 0.0 ? -1.0 : 1.0, n.z < 0.0 ? -1.0 : 1.0);
   n = normalize(n);
   vec4 blow = vec4(0.0, 0.0, dent.zw);
+#if !defined(LEAN) && !defined(SEE_THROUGH) && !defined(DEPTH_ONLY)
+  if (part == ${PART_CLASS.wiper}) {
+    part = ${PART_CLASS.trim};
+    if (uHalo.w > 0.0 && mod(who.y, 2.0) > 0.5) wipe(p, n, model, who.x);
+  }
+#endif
+#if !defined(SEE_THROUGH) && !defined(DEPTH_ONLY)
+  if ((code & ${DRIVER_SEAT}) != 0 && who.w == 0.0) {
+    p.yz += vec2(${RAIL_RISE}, -${RAIL_REACH}) * rowTexel(row,${CAR_TEXEL.door}).w;
+  }
+  if (part == ${PART_CLASS.panel} && (code & ${PLAIN_TINT}) != 0) {
+    // When the door is shut the hinge slots hold signed km/h and load or revs.
+    vec2 dials = who.w == 0.0 ? rowTexel(row,${CAR_TEXEL.door}).xy : vec2(0.0);
+    float band = aUv.x * 4.0;
+    if (band < 2.0) {
+      vec2 pivot = vec2(fract(band)*2.0-1.0, aUv.y*2.0);
+      float t = band < 1.0 ? dials.y : abs(dials.x) / ${DIAL_LIMIT_KMH}.0;
+      p.xy = pivot + turned(p.xy-pivot, ${DIAL_START} + ${DIAL_TRAVEL}*clamp(t,0.0,1.0));
+    } else if (band < 3.0) {
+      p.x += min(1.0,abs(dials.x)/${STRIP_LIMIT_KMH}.0)*${172 * TICK_M};
+    } else if (abs(dials.x) > ${GEAR_IDLE_MPS * 3.6}) {
+      p.x += sign(dials.x)*${12 * TICK_M};
+    }
+  }
+  if (part == ${PART_CLASS.column}) {
+    // The pivot needs only two coordinates: the rim turns in its own inclined plane.
+    vec2 up = vec2(${Math.cos(COLUMN_TILT_RAD).toFixed(7)}, -${Math.sin(COLUMN_TILT_RAD).toFixed(7)});
+    vec2 axis = vec2(-up.y, up.x);
+    vec2 pivot = vec2((aUv.x-0.5)*4.0, aUv.y*${COLUMN_RANGE_M}.0);
+    float turn = -clamp(look.z * ${STEER_RATIO}, -${WHEEL_TURN_LIMIT}, ${WHEEL_TURN_LIMIT});
+    vec2 q = pivot + turned(vec2(p.x, dot(p.yz, up))-pivot, turn);
+    vec2 dir = turned(vec2(n.x, dot(n.yz, up)), turn);
+    p = vec3(q.x, q.y * up + dot(p.yz, axis) * axis);
+    n = vec3(dir.x, dir.y * up + dot(n.yz, axis) * axis);
+    part = ${PART_CLASS.interior};
+  }
+#endif
   vec3 still = p;
   if (wheel > 0) {
     vec3 centre = wheelCentre(wheel, model);
@@ -117,7 +186,7 @@ void main() {
     }
     p = centre + spoke;
   } else {
-    if (dent.z > 0.0) {
+    if (dent.z > 0.0 && part < ${PART_CLASS.interior}) {
       vec2 away = p.xz - dent.xy;
       blow.x = exp(-dot(away, away) * 1.25) * smoothstep(0.1, 0.4, p.y);
       blow.y = crease(p, dent.w);
@@ -169,8 +238,14 @@ void main() {
     // Every car carries one of the plates of the game.
     int plate = int(mod(who.x, ${PLATE_COUNT}.0));
     vec2 cell = vec2(plate % ${PLATE_COLUMNS}, plate / ${PLATE_COLUMNS});
-    vec4 all = uPlates;
-    vPicture.xyz = vec3(all.xy + (cell + clamp(aUv, 0.01, 0.99)) / vec2(${PLATE_COLUMNS}.0, ${PLATE_ROWS}.0) * all.zw, uPlateLayer);
+    vec4 all = rowTexel(${PICTURE_ROW}, ${PICTURE_TEXEL.plates});
+    vPicture.xyz = vec3(all.xy + (cell + clamp(aUv, 0.01, 0.99)) / vec2(${PLATE_COLUMNS}.0, ${PLATE_ROWS}.0) * all.zw, rowTexel(${PICTURE_ROW}, ${PICTURE_TEXEL.layers}).x);
+  } else if (part == ${PART_CLASS.panel} && plain) {
+    vPicture.z = -1.0;
+  } else if (part == ${PART_CLASS.panel} || part == ${PART_CLASS.cloth}) {
+    if (part == ${PART_CLASS.cloth}) vPlace.w = ${PART_CLASS.interior}.0;
+    vec4 panels = rowTexel(${PICTURE_ROW}, ${PICTURE_TEXEL.panels});
+    vPicture.xyz = vec3(panels.xy + aUv*panels.zw, rowTexel(${PICTURE_ROW}, ${PICTURE_TEXEL.layers}).y);
   } else if (plain) {
     // Coloured fittings have no atlas. The lenses have their own centre and radius.
     if(aUv.x > 0.0) vPicture.z = -2.0;

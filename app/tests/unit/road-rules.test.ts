@@ -7,6 +7,8 @@ import { createRoadRules, type RoadRules } from '../../src/traffic/road-rules';
 import { mayWalk, SIGNAL_CYCLE_S, signalColor } from '../../src/traffic/signal-phase';
 import { LANE_OFFSET_M } from '../../src/traffic/traffic-graph';
 import { ROAD_LIFT_M } from '../../src/traffic/traffic-height';
+import { Ribbon, RIBBON_STEP_M } from '../../src/traffic/traffic-ribbon';
+import { ribbonDistance } from '../../src/traffic/traffic-walker';
 import { createTrafficPath, type TrafficSurface } from '../../src/traffic/traffic-path';
 
 const FRAME_S = 1 / 30;
@@ -130,6 +132,61 @@ describe('drivers', () => {
     expect(zebra.nose()).toBeLessThan(158);
   });
 
+  test('a red line at an angle to the lane holds both bumper corners', () => {
+    let time = 0;
+    const rules = createRoadRules(roads, () => time, { zebras: [], signals: [[200, 0]] }, []);
+    const line = rules.gates.find(g => g.kind === 'stop' && g.hx > 0)!;
+    line.hx = Math.cos(0.35);
+    line.hz = Math.sin(0.35);
+    time = 30 - line.signal!.offsetS;
+    const { car, run, nose } = setup(rules);
+    run(15);
+    expect(car.currentSpeed).toBe(0);
+    const furthest = (nose() - line.x) * line.hx + (car.z + car.width / 2 - line.z) * line.hz;
+    expect(furthest).toBeLessThanOrEqual(0);
+    expect(furthest).toBeGreaterThan(-1);
+    time += SIGNAL_CYCLE_S - 30;
+    run(6);
+    expect(car.x).toBeGreaterThan(line.x);
+  });
+
+  test('crossing distance is measured at the line segment, in either walk direction', () => {
+    const lane = new Ribbon();
+    for (let i = 0; i < 8; i++) lane.push(i * RIBBON_STEP_M, 3, 1, 0, 10, 3);
+    const gate = { x: 7, z: 0, hx: 0.8, hz: 0.6, half: 4 };
+    // At z = 3 the line is at x = 4.75 and its edge is 3.75 m from the centre.
+    expect(ribbonDistance(lane, 1, gate, true)).toBeCloseTo(3.75, 6);
+    expect(ribbonDistance(lane, 1, { ...gate, half: 3.74 }, true)).toBe(Infinity);
+    const opposite = { ...gate, hx: -gate.hx, hz: -gate.hz };
+    expect(ribbonDistance(lane, 1, opposite, true)).toBe(Infinity);
+    expect(ribbonDistance(lane, 1, opposite, false)).toBeCloseTo(3.75, 6);
+  });
+
+  test('the leading bumper reaches a gate even if the centre turns away', () => {
+    const lane = new Ribbon();
+    lane.push(0, 0, 1, 0, 10, 3);
+    lane.push(1.5, 0, 1, 0, 10, 3);
+    lane.push(3, 0, 1, 0, 10, 3);
+    lane.push(3.2, 1.48, 0, 1, 10, 3);
+    const line = { x: 4, z: 0, hx: 1, hz: 0, half: 4 };
+    expect(ribbonDistance(lane, 0, line, true, 1, 2)).toBeCloseTo(2, 6);
+  });
+
+  test('a driver able to stop on amber never accelerates through the crossing', () => {
+    let time = 0;
+    const rules = createRoadRules(roads, () => time, { zebras: [], signals: [[112, 0]] }, []);
+    const line = rules.gates.find(g => g.kind === 'stop' && g.hx > 0)!;
+    time = 22 - line.signal!.offsetS;
+    expect(rules.color(line.signal!)).toBe('amber');
+    const { car, run, nose } = setup(rules);
+    car.currentSpeed = 2;
+    run(2.8);
+    expect(nose()).toBeLessThan(line.x);
+    expect(car.currentSpeed).toBe(0);
+    time += 4;
+    run(3);
+    expect(nose()).toBeLessThan(line.x);
+  });
   test('wait at a red light behind the line and leave on green', () => {
     let time = 0;
     const at = { zebras: [], signals: [[200, 0]] };

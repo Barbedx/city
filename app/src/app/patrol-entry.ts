@@ -1,5 +1,6 @@
 import { boxDistance, boxFromPose } from '../drive/city-collision';
 import type { FleetCar } from '../drive/car-fleet';
+import { bodyDriverId } from '../traffic/car-cabin';
 import { doorOf } from '../traffic/car-doors';
 import { playCarEntry, type createAftermath } from './car-entry';
 import type { Session } from './session';
@@ -53,7 +54,7 @@ export async function attemptPatrol(
       {
         car: target.car,
         door,
-        driver: Math.abs(target.car.id) + 800000,
+        driver: bodyDriverId(target.car.mesh.uniqueId),
         speed: 0,
         patrol: officer => {
           if (!officer) return s.law?.arrest() ?? false;

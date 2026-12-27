@@ -16,7 +16,7 @@ import { createCrowdRenderer, ROW_FLOATS } from '../../render/avatars/crowd-rend
 import { uniform } from '../../render/avatars/crowd-uniform';
 import { dress } from '../../render/avatars/crowd-wardrobe';
 import { readPeopleFile } from '../../render/avatars/people-assets';
-import type { ClipName } from '../../render/avatars/people-clips';
+import { hasClip, type ClipName } from '../../render/avatars/people-clips';
 import { loadClips, loadMoves } from '../../render/avatars/people-motion';
 import { PEOPLE_VARIANTS } from '../../render/avatars/people-variants';
 import * as police from './plan';
@@ -151,10 +151,11 @@ export async function createFigures(
         Quaternion.RotationYawPitchRollToRef(figure.yaw + Math.PI, 0, 0, turn);
         turn.toArray(pose.root);
         pose.x = x;
-        pose.y = floorY + figure.lift;
+        const lift = clip && !hasClip(clips, clip) ? 0 : figure.lift;
+        pose.y = floorY + lift;
         pose.z = z;
         writeCrowdPose(rig, pose, renderer.rows, row * ROW_FLOATS);
-        const radius = figure.lift > 0 ? 0 : shape.heightM * pose.scale * SHADOW_PER_M;
+        const radius = lift > 0 ? 0 : shape.heightM * pose.scale * SHADOW_PER_M;
         renderer.setGround(row, x, floorY + 0.005, z, radius);
       });
       renderer.uploadRows(0, list.length);

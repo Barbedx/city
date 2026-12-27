@@ -45,6 +45,7 @@ export interface SceneView {
 }
 
 interface PassengerSeat {
+  eyeY?: number;
   x: number;
   y: number;
   z: number;
@@ -250,6 +251,7 @@ export function createPlayerCamera(scene: Scene) {
   };
   return {
     camera,
+    wheel: body.wheel,
     get firstPerson() {
       return (borrowed ?? chosen) === 'first';
     },
@@ -317,7 +319,12 @@ export function createPlayerCamera(scene: Scene) {
       passenger = true;
       const visible = !hidden && (borrowed ?? chosen) !== 'first';
       body.setVisible(visible);
-      if (!visible) return;
+      if (!visible) {
+        // Traffic and remote cars have moved since the walker's interpolation step.
+        // Keep the rider's view on this frame's seat, with their own look direction.
+        if (!hidden && seat.eyeY !== undefined) camera.position.set(seat.x, seat.eyeY, seat.z);
+        return;
+      }
       const clip = 'sit_bench';
       const pelvis = body.placeIn(clip, 0);
       if (!pelvis) return;

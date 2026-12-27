@@ -1,14 +1,16 @@
 // What the direction markers point at: the day's quest, police on the player's trail and the
 // useful places round about. Drawn by ui/compass.ts.
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
+import { PERSON_HEIGHT, PERSON_RADIUS } from '../drive/impact-geometry';
 import boatRows from '../drive/boats.json';
 import { extractCityPlaces, type CityPlace } from '../drive/city-places';
 import MACHINES from '../drive/vending-spots.json';
 import { HUNGER } from '../game/economy';
 import { stationDoor } from '../site/police/site';
 import { createCompass, LARGE_SCREEN, type Mark, type MarkKind } from '../ui/compass';
-import { nearest } from '../ui/compass-math';
+import { nearest, projectBounds, type Screen } from '../ui/compass-math';
 import { hungerLevel } from '../ui/hunger-text';
+import { drivenSize } from './driving';
 import { corridorPlaces, corridorSettlement, insideCorridorPlace } from './corridor-navigation';
 import type { Session } from './session';
 
@@ -17,6 +19,7 @@ const PICK_EVERY_S = 0.3;
 /** Places further than this are not worth a marker, m. */
 const WITHIN_M = { food: 1500, bike: 1000, boat: 1000, station: 2000, bus: 600 } as const;
 const CHASERS = 3;
+const WALKER = { length: 2 * PERSON_RADIUS, width: 2 * PERSON_RADIUS, height: PERSON_HEIGHT };
 /** The marker stands this far above the ground of its place, m. */
 const ABOVE_M = 2.5;
 const NEARBY_SETTLEMENTS = 3;
@@ -39,6 +42,8 @@ export function createCompassFeed(s: Session): void {
   let next = 0;
   let localSettlements: CityPlace[] | undefined;
   let minimap: DOMRect | null = null;
+  let measured: string | undefined;
+  let size: ReturnType<typeof drivenSize> | null = null;
 
   const player = (): { x: number; z: number } | null => {
     if (s.heliActive && s.helicopter) return s.helicopter.pose();
@@ -106,7 +111,17 @@ export function createCompassFeed(s: Session): void {
     const camera = s.scene.activeCamera;
     const at = player();
     const playing = !s.editor && !s.site && !s.replays?.playing && !s.keyboardOwned();
-    if (!large.matches || !camera || !at || !playing || document.getElementById('bell-loading')) {
+    if (
+      !large.matches ||
+      !camera ||
+      !at ||
+      !playing ||
+      s.hud.minimal ||
+      s.hud.hudHidden ||
+      s.impacts.kind() ||
+      document.body.classList.contains('bell--touch') ||
+      document.getElementById('bell-loading')
+    ) {
       compass.hide();
       return;
     }
@@ -131,7 +146,22 @@ export function createCompassFeed(s: Session): void {
       const seen = { side: view.x, up: view.y, ahead: view.z * forward };
       return { id, kind, icon, name, seen, far: Math.hypot(x - at.x, z - at.z) };
     });
-    compass.show(marks, { width: innerWidth, height: innerHeight, fov: camera.fov, minimap });
+    const screen: Screen = { width: innerWidth, height: innerHeight, fov: camera.fov, minimap };
+    screen.cabin =
+      s.playerCamera.shown === 'first' &&
+      !!(s.localCarPassenger?.() || s.friends?.passenger?.riding() || s.buses?.aboard());
+    if (s.driveActive && s.drive?.chase.view === 'cockpit') screen.cabin = true;
+    else if (s.driveActive && s.drive && s.drivenCar) {
+      const model = s.drivenCar.model ?? s.drivenCar.kind;
+      if (measured !== model || !size) {
+        measured = model;
+        size = drivenSize(s);
+      }
+      screen.subject = projectBounds(s.drive.pose(), size, screen, matrix.m, forward);
+    } else if (s.current && s.onFoot() && s.playerCamera.shown !== 'first' && !s.buses?.aboard()) {
+      screen.subject = projectBounds(s.current, WALKER, screen, matrix.m, forward);
+    }
+    compass.show(marks, screen);
   };
 
   const observer = s.scene.onBeforeRenderObservable.add(frame);

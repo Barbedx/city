@@ -1,0 +1,54 @@
+.bell-touch-button {
+  box-sizing: border-box;
+  width: 56px;
+  height: 56px;
+  border-radius: 28px;
+  border: 1.5px solid rgb(226 245 255 / 68%);
+  background: linear-gradient(155deg, rgb(29 48 73 / 91%), rgb(9 20 38 / 89%));
+  color: #fff;
+  padding: 3px 1px;
+  pointer-events: auto;
+  touch-action: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  font:
+    650 11.5px/1.1 system-ui,
+    sans-serif;
+  letter-spacing: -0.02em;
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 15%),
+    0 3px 7px rgb(3 14 29 / 30%);
+}
+.bell-touch-button[hidden] {
+  display: none;
+}
+.bell-touch-button[data-action='boost'] {
+  width: 84px;
+  font-size: 11px;
+}
+.bell-touch-button svg {
+  width: 21px;
+  height: 21px;
+  pointer-events: none;
+  fill: none;
+  stroke: #b6e8ff;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.bell-touch-button[data-action='nitro'] svg,
+.bell-touch-button[data-action='turbo'] svg {
+  stroke: #ffd47c;
+}
+.bell-touch-button[aria-pressed='true'],
+.bell-touch-button:not([aria-pressed]):active {
+  border-color: #9cecff;
+  background: #085576;
+  box-shadow: inset 0 0 0 2px #0e7495;
+}

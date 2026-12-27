@@ -1,5 +1,6 @@
 // The cars of the page renderer as everybody else sees them: lists of traffic and parked cars, and
 // the bodies the player drives and leaves. Only data; car-layer.ts draws it.
+import { carDrivers } from './car-drivers';
 import { CAR_FLOATS } from '../../traffic/car-instances';
 import type { CarLibrary } from '../../traffic/car-library';
 import type { CarBody, CarList, CarRenderer } from '../../traffic/car-renderer';
@@ -7,10 +8,10 @@ import type { CarBody, CarList, CarRenderer } from '../../traffic/car-renderer';
 export interface CarLists extends CarRenderer {
   readonly lists: ReadonlySet<CarList>;
   readonly bodies: ReadonlySet<CarBody>;
-  readonly passengerCar: { x: number; y: number; z: number } | null;
+  readonly passengerCar: { x: number; y: number; z: number; speed?: number } | null;
 }
 
-export function createCarLists(): CarLists {
+export function createCarLists(lean = false): CarLists {
   const lists = new Set<CarList>();
   const bodies = new Set<CarBody>();
   let passengerCar: CarLists['passengerCar'] = null;
@@ -18,6 +19,11 @@ export function createCarLists(): CarLists {
     lists,
     bodies,
     hollowBodies: true,
+    bodyOf(mesh) {
+      for (const b of bodies) if (b.mesh === mesh) return b;
+      return undefined;
+    },
+    forEachDriver: carDrivers(lists, bodies, lean, () => passengerCar),
     get passengerCar() {
       return passengerCar;
     },

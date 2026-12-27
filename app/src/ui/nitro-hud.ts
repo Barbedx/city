@@ -43,8 +43,7 @@ export function createNitroHud(onHold: (held: boolean) => void): NitroHud {
   popups.className = 'bell-nitro-popups';
   popups.setAttribute('aria-live', 'polite');
 
-  const button = createTouchButton('Турбо', () => undefined);
-  button.onclick = null;
+  const button = createTouchButton('turbo');
   button.id = 'bell-nitro-button';
   button.classList.add('bell-nitro-button');
   const hold = bindHold(button, onHold, down => paintHoldButton(button, down));

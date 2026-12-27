@@ -4,6 +4,7 @@ import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import type { Browser, Page } from 'playwright-core';
+import { checkPhoneCanvas } from './phone-canvas';
 import type { CityMode } from '../../src/app/params';
 import {
   buildClient,
@@ -167,7 +168,43 @@ for (const mode of MODES) {
     expect(await page.locator('#start-screen').count()).toBe(0);
     expect(await page.locator('#bell-loading').count()).toBe(0);
     if (mode === 'build') await page.waitForFunction(() => window.__bell!.build !== undefined);
+    if (mode === 'drive') {
+      await page.waitForFunction(() => window.__bell!.city!().mode === 'driving');
+      await page.waitForFunction(() => (window.__bell!.replays()?.stats().samples ?? 0) >= 18);
+      const first = await page.evaluate(async () => {
+        const replays = window.__bell!.replays()!;
+        if (!(await replays.saveLast())) return null;
+        const entry = (await replays.library.list())[0]!;
+        const clip = await replays.library.load(entry.meta.id);
+        return clip?.tracks.find(t => t.first === 0 && t.key.startsWith('me/'))?.key;
+      });
+      expect(first).toBe('me/car');
+    }
     await shot(page, `mode-${mode}`);
+    if (mode === 'drive') {
+      // Low keeps a cockpit for the car we occupy, too. Changing camera
+      // must work with the public controls without a scene reload.
+      const distance = () =>
+        page.evaluate(() => {
+          const car = window.__bell!.drive!.pose();
+          const [x, y, z] = window.__bell!.camera.inspect().position;
+          return Math.hypot(x - car.x, y - car.y, z - car.z);
+        });
+      const cycle = async () => {
+        await page.keyboard.press('v');
+        await page.evaluate(() => window.__bell!.renderOnce());
+      };
+      expect(await distance()).toBeGreaterThan(4);
+      await cycle();
+      await cycle();
+      await cycle();
+      const seat = await distance();
+      expect(seat).toBeGreaterThan(0.8);
+      expect(seat).toBeLessThan(2);
+      await shot(page, 'mode-cockpit');
+      await cycle();
+      expect(await distance()).toBeGreaterThan(4);
+    }
     const stats = await page.evaluate(() => window.__bell!.stats());
     // The pages of the town are no meshes; there the tiles in memory say that it stands.
     if (mode === 'build') expect(stats.meshes).toBeGreaterThan(50);
@@ -177,6 +214,8 @@ for (const mode of MODES) {
     await page.close();
   });
 }
+
+test('leaves on dense phone screens keep the canvas opaque', () => checkPhoneCanvas(browser));
 
 test('on foot: walking, tab switch, HUD keys and the appearance editor', async () => {
   await inMode({ query: 'drive=0&quality=low&touch=0&radius=60' }, async page => {

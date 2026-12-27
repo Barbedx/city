@@ -77,9 +77,6 @@ export interface TrafficCar {
   /** The blocker is only let past at a junction, it does not stand in the way. */
   yielding: boolean;
   stopForPassenger?: boolean;
-  /** Body slot the driver squeezes past, and for how long, s. */
-  passing: number;
-  passingFor: number;
   /** Clock time from which this driver may honk again, s. */
   quietUntil: number;
 
@@ -134,8 +131,6 @@ export function createTrafficCar(seed: number, color: number): TrafficCar {
     wait: 0,
     blocker: NO_BLOCKER,
     yielding: false,
-    passing: -1,
-    passingFor: 0,
     quietUntil: 0,
     damage: 0,
     dentX: undefined,
@@ -170,8 +165,6 @@ export function resetTrafficCar(car: TrafficCar): void {
   car.blocker = NO_BLOCKER;
   car.yielding = false;
   car.stopForPassenger = false;
-  car.passing = -1;
-  car.passingFor = 0;
   car.damage = 0;
   car.dentX = undefined;
   car.dentZ = undefined;

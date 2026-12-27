@@ -3,6 +3,8 @@
 import type { TargetCamera } from '@babylonjs/core/Cameras/targetCamera';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 
+import type { Cockpit } from './cockpit';
+import type { CameraPath } from './camera-path';
 import { followShare } from '../game/motion';
 
 const CLOSE_M = 6.25;
@@ -18,13 +20,17 @@ const INSPECT_RAD_PER_PX = 0.009;
 const INSPECT_M_PER_PX = 0.009;
 const SEDAN_LENGTH_M = 4.67;
 const SEDAN_HEIGHT_M = 1.46;
+/** Keep the rear bumper clear of the HUD as the eye rises on taller vehicles. */
+const PULLBACK_PER_HEIGHT_M = 1.5;
 const SPEED_PULLBACK_M = 1.65;
-export type CarView = 'close' | 'orbit' | 'wide';
+export type CarView = 'close' | 'orbit' | 'wide' | 'cockpit';
 /** Lift the view at road speed so the roof leaves more of the next junction visible. */
 const ROAD_LIFT_M = 0.85;
 const ROAD_SPEED_MPS = 23;
 const GROUND_CLEARANCE_M = 0.8;
 const AIM_AHEAD_M = 4;
+/** Give the straight-down camera a heading even when trapped next to a wall. */
+const AIM_MIN_M = 0.06;
 const AIM_UP_M = 1.1;
 const FOLLOW_PER_S = 6.5;
 /** Share of the body angle the view turns by in a drift, and how fast it gets there. */
@@ -32,15 +38,28 @@ const DRIFT_VIEW_SHARE = 0.6;
 const DRIFT_VIEW_PER_S = 4;
 /** The way from the car to the camera is tested for houses in steps, each a circle, m. */
 const SIGHT_STEP_M = 0.8;
+const SIGHT_HEIGHT_M = 0.9;
+/** How far to lift a short camera boom in order to keep the roof inside the frame. */
+const LIFT_PER_LOST_M = 1.04;
+const MIN_CLEAR_RADIUS_M = 3.75;
 const SIGHT_RADIUS_M = 0.5;
 /** The camera leaves the car again at this speed when the house is behind it, m/s. */
 const EASE_BACK_MPS = 7;
 
+export interface ChaseState {
+  view: CarView;
+  orbit: number;
+  height: number;
+}
+
 export interface ChaseCamera {
+  snapshot(): ChaseState;
+  restore(state: ChaseState): void;
   readonly view: CarView;
   cycle(): void;
   look(dx: number, dy: number): void;
-  fit(size: { length: number; height: number }): void;
+  fit(size: { length: number; height: number }, cockpit?: Cockpit): void;
+  leave(): void;
   /** `drift` is the angle from the nose to the travel, rad, + = to the right; 0 while gripping. */
   apply(
     camera: TargetCamera,
@@ -51,6 +70,7 @@ export interface ChaseCamera {
     yaw: number,
     drift: number,
     speedMps?: number,
+    throttle?: number,
   ): void;
   /** The next frame starts behind the car instead of gliding there. */
   reset(): void;
@@ -63,8 +83,15 @@ export interface ChaseCamera {
 export function createChaseCamera(
   heightAt: (x: number, z: number) => number,
   inHouse?: (x: number, z: number, radius: number) => boolean,
+  path?: CameraPath,
 ): ChaseCamera {
   let view: CarView = 'close';
+  let cockpit: Cockpit | undefined;
+  const select = (next: CarView) => {
+    view = next === 'cockpit' && !cockpit ? 'close' : next;
+    cockpit?.select(view === 'cockpit');
+    if (view === 'cockpit') ready = false;
+  };
   let orbit = THREE_QUARTER_RAD;
   let height = ORBIT_HEIGHT_M;
   let extraLength = 0;
@@ -89,24 +116,51 @@ export function createChaseCamera(
   const aim = new Vector3();
 
   return {
+    snapshot: () => ({ view, orbit, height }),
+    restore(state) {
+      select(state.view);
+      orbit = state.orbit;
+      height = Math.min(MAX_HEIGHT_M, Math.max(MIN_HEIGHT_M, state.height));
+      ready = false;
+    },
     get view() {
       return view;
     },
     cycle() {
-      view = view === 'close' ? 'orbit' : view === 'orbit' ? 'wide' : 'close';
+      select(
+        view === 'close'
+          ? 'orbit'
+          : view === 'orbit'
+            ? 'wide'
+            : view === 'wide'
+              ? 'cockpit'
+              : 'close',
+      );
       orbit = THREE_QUARTER_RAD;
       height = ORBIT_HEIGHT_M;
     },
     look(dx, dy) {
+      if (view === 'cockpit') cockpit?.look(dx, dy);
       if (view !== 'orbit') return;
       orbit -= dx * INSPECT_RAD_PER_PX;
       height = Math.min(MAX_HEIGHT_M, Math.max(MIN_HEIGHT_M, height + dy * INSPECT_M_PER_PX));
     },
-    fit(size) {
+    leave() {
+      cockpit?.select(false);
+      cockpit = undefined;
+    },
+    fit(size, next) {
+      cockpit?.select(false);
+      cockpit = next;
+      select(view);
       extraLength = Math.max(0, size.length - SEDAN_LENGTH_M);
       extraHeight = Math.max(0, size.height - SEDAN_HEIGHT_M);
     },
-    apply(camera, dt, x, y, z, yaw, drift, speedMps = 0) {
+    apply(camera, dt, x, y, z, yaw, drift, speedMps = 0, throttle = 0) {
+      if (view === 'cockpit' && cockpit) {
+        cockpit.apply(camera, dt, speedMps, throttle);
+        return;
+      }
       const wantTurn = -drift * DRIFT_VIEW_SHARE;
       turn = ready ? turn + (wantTurn - turn) * (1 - Math.exp(-dt * DRIFT_VIEW_PER_S)) : 0;
       const speed = Math.min(1, Math.max(0, speedMps / ROAD_SPEED_MPS));
@@ -115,7 +169,10 @@ export function createChaseCamera(
       const wide = view === 'wide';
       // Fit the whole broadside even in portrait. The same vertical field of view is
       // used on foot and in the car, so a change of seat never changes the lens.
-      let distance = (wide ? WIDE_M : CLOSE_M + speed * SPEED_PULLBACK_M) + extraLength * 0.5;
+      let distance =
+        (wide ? WIDE_M : CLOSE_M + speed * SPEED_PULLBACK_M) +
+        extraLength * 0.5 +
+        extraHeight * PULLBACK_PER_HEIGHT_M;
       if (looking) {
         const aspect = camera.getEngine().getAspectRatio(camera);
         const halfWidth = 0.5 * (SEDAN_LENGTH_M + extraLength);
@@ -136,15 +193,32 @@ export function createChaseCamera(
       const dx = Math.sin(angle),
         dz = Math.cos(angle);
       const length = radius;
-      const free = Math.max(freeWay(x, z, dx, dz, length), 0);
+      const wall = Math.max(freeWay(x, z, dx, dz, length), 0);
+      const free = path
+        ? path(
+            x,
+            y + SIGHT_HEIGHT_M + extraHeight / 2,
+            z,
+            dx,
+            dz,
+            Math.min(wall, length),
+            y + elevation,
+            dt,
+          )
+        : wall;
       reach = ready ? Math.min(free, Math.min(reach, length) + EASE_BACK_MPS * dt) : free;
       ready = true;
       const back = Math.min(length, reach);
       const cx = x + dx * back,
         cz = z + dz * back;
-      const cy = Math.max(y + elevation, heightAt(cx, cz) + GROUND_CLEARANCE_M);
+      const lost = Math.max(0, MIN_CLEAR_RADIUS_M + extraLength * 0.5 - back);
+      const lift = lost > 0 ? SIGHT_HEIGHT_M + extraHeight + lost * LIFT_PER_LOST_M : 0;
+      const cy = Math.max(y + elevation, y + lift, heightAt(cx, cz) + GROUND_CLEARANCE_M);
       camera.position.set(cx, cy, cz);
-      const ahead = AIM_AHEAD_M * (1 - inspect);
+      // Looking four metres ahead from directly above the roof loses the car below the frame.
+      const behind = back - (SEDAN_LENGTH_M + extraLength) / 2;
+      const road = Math.min(1, Math.max(0, behind / (CLOSE_M - SEDAN_LENGTH_M / 2)));
+      const ahead = Math.max(AIM_MIN_M - back, AIM_AHEAD_M * (1 - inspect) * road);
       aim.set(x - dx * ahead, y + AIM_UP_M + extraHeight * 0.52 - inspect * 0.36, z - dz * ahead);
       camera.setTarget(aim);
     },

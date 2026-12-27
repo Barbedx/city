@@ -1,5 +1,6 @@
 // The rows of the cars of one frame. Every draw call wants its cars in one run, so the texture has
 // a section for each of them; all sections are filled in one walk over the cars.
+import type { StockLevel } from './car-stock';
 import type { CarDoor } from '../../traffic/car-doors';
 import { DENT_OFFSET, LOOK_OFFSET } from '../../traffic/car-instances';
 import { CAR_TEXEL, MODEL_ROWS, ROW_FLOATS } from './car-format';
@@ -9,6 +10,7 @@ import { CAR_TEXEL, MODEL_ROWS, ROW_FLOATS } from './car-format';
 const SECTION_ROWS = {
   solid: 256,
   open: 32,
+  riding: 1, // The local passenger needs both sides of their shell.
   fading: 96,
   doors: 8,
   marks: 128,
@@ -69,6 +71,10 @@ export interface RowExtra {
   /** The door and its angle as CAR_TEXEL.who tells it; absent = shut. */
   door?: CarDoor | null;
   swing?: number;
+  seatTravel?: number;
+  /** With doors closed the spare hinge coordinates carry the gauges. */
+  speedKmh?: number;
+  dial?: number;
 }
 
 /**
@@ -110,8 +116,8 @@ export function pushRow(
   const { door } = extra;
   data[who + 3] = door ? (extra.swing ?? 0) : 0;
   const edges = o + CAR_TEXEL.door * 4;
-  data[edges] = door?.hinge ?? 0;
-  data[edges + 1] = door?.end ?? 0;
+  data[edges] = door?.hinge ?? extra.speedKmh ?? 0;
+  data[edges + 1] = door?.end ?? extra.dial ?? 0;
   data[edges + 2] = door?.sill ?? 0;
   // Encode the hinge axis with the rake so the instance row stays the same size.
   data[edges + 3] =
@@ -119,6 +125,25 @@ export function pushRow(
       ? -2 - door.rake
       : door?.cabin === 'wing'
         ? -1 - door.rake
-        : (door?.rake ?? 0);
+        : (door?.rake ?? extra.seatTravel ?? 0);
   return index;
+}
+
+/** Keep glass at the end and skip the leading cabin triangles behind opaque glass.
+ * On the three atlas bodies both passes read the shell, never the cockpit twice. */
+export function indexLevel(
+  section: Section,
+  i: number,
+  level: StockLevel,
+  glazed: boolean,
+  atlas: boolean,
+): number {
+  const cabin = level.cabin ?? 0;
+  const skip = glazed ? 0 : cabin;
+  section.counts[i] = glazed && !atlas ? level.solid : level.count - skip;
+  section.offsets[i] = level.offset + skip * Uint32Array.BYTES_PER_ELEMENT;
+  const first = atlas ? cabin : level.solid;
+  section.glassCounts[i] = glazed ? level.count - first : 0;
+  section.glassOffsets[i] = level.offset + first * Uint32Array.BYTES_PER_ELEMENT;
+  return (section.counts[i]! + section.glassCounts[i]!) / 3;
 }

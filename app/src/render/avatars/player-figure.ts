@@ -1,5 +1,6 @@
 // The own body: one figure of the crowd renderer in a finer cut, with its soft shadow. The file of a
-// body (public/people/player) is fetched when the body is first seen: a driver never pays for it.
+// body (public/people/player) is fetched on first use and shared with the seated driver pose.
+import { createWheelFigure } from './wheel-figure';
 import { Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import type { Scene } from '@babylonjs/core/scene';
@@ -36,6 +37,7 @@ const TALLEST = Math.max(...Object.values(PLAYER_BODIES).map(b => b.heightM));
 export interface PlayerFigure {
   /** Middle of the body, `height` tall; whoever moves the player places it. */
   readonly root: Mesh;
+  readonly wheel: ReturnType<typeof createWheelFigure>;
   /** Height of the tallest body, m; children are smaller in proportion. */
   setHeight(height: number): void;
   setLook(look: PlayerLook): void;
@@ -59,6 +61,7 @@ export interface PlayerFigure {
     moment: {
       clip: ClipName;
       timeS: number;
+      seat?: { y: number; share: number } | undefined;
       target?: import('./reach').HandTarget | undefined;
     } | null,
   ): void;
@@ -88,6 +91,7 @@ export function createPlayerFigure(scene: Scene, name: string, height: number): 
   let serviceUniform: 'police' | null = null;
   let artwork: ReturnType<typeof createPlayerArtTexture> | null = null;
   let visible = true;
+  let seat: { y: number; share: number } | undefined;
   let disposed = false;
   let loaded: Loaded | null = null;
   let loading: PlayerBody | null = null;
@@ -99,8 +103,9 @@ export function createPlayerFigure(scene: Scene, name: string, height: number): 
   let cuffed = false;
   let raised = false;
 
+  let atWheel = false;
   const dress = ({ renderer, shape }: Loaded): void => {
-    const outfit = outfitOf(look, serviceUniform);
+    const outfit = outfitOf(look, serviceUniform, atWheel);
     if (look.art && !serviceUniform) {
       artwork ??= createPlayerArtTexture(scene);
       artwork.update(look.art);
@@ -127,6 +132,7 @@ export function createPlayerFigure(scene: Scene, name: string, height: number): 
     const lift = pose.y;
     pose.x = root.position.x + down.x;
     pose.y = root.position.y + down.y + lift;
+    if (seat) pose.y += (seat.y - pose.y) * seat.share;
     pose.z = root.position.z + down.z;
     const feetY = root.position.y + down.y;
     turn.multiplyInPlace(TURNED);
@@ -142,6 +148,17 @@ export function createPlayerFigure(scene: Scene, name: string, height: number): 
     if (eye) renderer.shadows.setEye(eye);
   };
 
+  const wheel = createWheelFigure(
+    () => {
+      ensure(true);
+      return loaded;
+    },
+    () => tall / TALLEST,
+    inside => {
+      atWheel = inside;
+      if (loaded) dress(loaded);
+    },
+  );
   const show = (): void => {
     const shown = visible && loaded !== null;
     if (loaded) loaded.renderer.mesh.setEnabled(shown);
@@ -178,6 +195,7 @@ export function createPlayerFigure(scene: Scene, name: string, height: number): 
 
   return {
     root,
+    wheel,
     setHeight(next) {
       tall = next;
     },
@@ -194,6 +212,7 @@ export function createPlayerFigure(scene: Scene, name: string, height: number): 
       return true;
     },
     setVisible(next) {
+      wheel.hide();
       if (visible !== next) {
         visible = next;
         root.setEnabled(next);
@@ -232,6 +251,7 @@ export function createPlayerFigure(scene: Scene, name: string, height: number): 
     stopAct: motion.stop,
     acting: motion.playing,
     hold(moment) {
+      seat = moment?.seat;
       pose.target = moment?.target;
       motion.hold(moment);
     },
@@ -239,7 +259,7 @@ export function createPlayerFigure(scene: Scene, name: string, height: number): 
       if (!loaded || !hasClip(loaded.rig.clips, clip)) return null;
       const { x, y, z, yaw } = clipPlace(loaded.rig.clips, clip, timeS);
       const hipM = loaded.rig.hipM * (tall / TALLEST);
-      return { x: x * hipM, y: y * hipM, z: z * hipM, yaw };
+      return { x: x * hipM, y: y * hipM, z: z * hipM, yaw, hipM };
     },
     hipM: () => (loaded ? loaded.rig.hipM * (tall / TALLEST) : null),
     handAt(hand, out, rotation) {

@@ -3,16 +3,8 @@
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { forwardFromYawPitch } from '../camera/pose';
 import { floorHeight } from '../bus/ground';
-import { busLines, busTime, NETWORK } from '../bus/network';
-import {
-  boarding,
-  freePlace,
-  mayAlight,
-  otherPlace,
-  turnPlace,
-  waitText,
-  type Passenger,
-} from '../bus/ride';
+import { createBusPrompts } from './bus-prompts';
+import { boarding, freePlace, mayAlight, otherPlace, turnPlace, type Passenger } from '../bus/ride';
 import { placesOf, SHAPES } from '../bus/seats';
 import { boardsAsPassenger } from '../drive/boarding-choice';
 import { findExitPlacement, type Ride } from '../drive/onfoot';
@@ -22,8 +14,6 @@ import type { Session } from './session';
 
 /** A door this near the player can be stepped into, m. */
 const DOOR_REACH_M = 3.2;
-/** This near the sign the player reads the timetable, m. */
-const STOP_REACH_M = 9;
 /** The camera's eye over the walker's feet, and over the floor seated or standing, m. */
 const EYE_M = 1.5;
 const SEATED_EYE_M = 1.25;
@@ -53,7 +43,7 @@ export interface BusRide {
   toggle(): boolean;
   frame(dt?: number): void;
   boardPassenger(at: BusAt): void;
-  prompt(hint: HTMLElement | null): void;
+  prompt(hint: HTMLElement | null, target?: BusAt): void;
 }
 
 type Pose = Omit<BusPose, 'state'>;
@@ -75,7 +65,6 @@ interface Riding extends BusAt {
 export function createBusRide(s: Session, world: BusWorld): BusRide {
   let riding: Riding | null = null;
   const say = (text: string): void => s.economy?.say(text);
-  const stopName = (id: string): string => NETWORK.stops.find(stop => stop.id === id)!.name;
 
   /** A point of the bus frame in the world. */
   const inBus = (bus: Pose, x: number, z: number): { x: number; z: number } => ({
@@ -84,31 +73,26 @@ export function createBusRide(s: Session, world: BusWorld): BusRide {
   });
 
   const feetOf = (bus: Pose, at: BusAt, place: number): Tick['feet'] & { y: number } => {
-    const { x, z, seated } = placesOf(at.line.route.kind)[place]!;
+    const { x, z, seated, floor } = placesOf(at.line.route.kind)[place]!;
     const eye = seated ? SEATED_EYE_M : STANDING_EYE_M;
-    const y = floorHeight(bus, SHAPES[at.line.route.kind].floor, x, z) + eye - EYE_M;
+    const y = floorHeight(bus, floor, x, z) + eye - EYE_M;
     return { ...inBus(bus, x, z), y };
   };
 
-  /** The bus with open doors within reach of the walker. */
-  const atDoor = (wanted?: BusAt): { at: BusAt; pose: BusPose } | null => {
+  /** Share the stop, side and door checks with the G action. A long bus
+   * can be within reach even if the nearest open door is metres away. */
+  const atDoor = (at: BusAt): { at: BusAt; pose: BusPose } | null => {
     const { walker } = s;
     if (!walker || !s.onFoot() || walker.aloft() || walker.riding()) return null;
-    const { x, z } = walker.get();
-    let best: { at: BusAt; pose: BusPose } | null = null;
-    let far = DOOR_REACH_M;
-    for (const at of world.near()) {
-      if (wanted && (at.line !== wanted.line || at.bus !== wanted.bus)) continue;
-      const pose = world.pose(at, busTime());
-      if (!pose || pose.state.doors < 0.5 || !boardsAsPassenger(pose, { x, z })) continue;
-      const { doors, width } = SHAPES[at.line.route.kind];
-      for (const door of doors) {
-        const spot = inBus(pose, width / 2 + 0.3, door);
-        const d = Math.hypot(spot.x - x, spot.z - z);
-        if (d < far) [best, far] = [{ at, pose }, d];
-      }
+    const pose = world.pose(at);
+    const player = walker.get();
+    if (!pose || !mayAlight(pose.state) || !boardsAsPassenger(pose, player)) return null;
+    const { doors, width } = SHAPES[at.line.route.kind];
+    for (const door of doors) {
+      const spot = inBus(pose, width / 2 + 0.3, door);
+      if (Math.hypot(spot.x - player.x, spot.z - player.z) < DOOR_REACH_M) return { at, pose };
     }
-    return best;
+    return null;
   };
 
   const tick: Ride = (input, _dt) => {
@@ -126,7 +110,7 @@ export function createBusRide(s: Session, world: BusWorld): BusRide {
       );
     ride.buttons = input.buttons;
     ride.strafe = strafe;
-    const bus = world.pose(ride, busTime())!;
+    const bus = world.pose(ride)!;
     const feet = feetOf(bus, ride, ride.place);
     ride.previous = ride.current;
     ride.current = { bus, feet };
@@ -197,7 +181,7 @@ export function createBusRide(s: Session, world: BusWorld): BusRide {
 
   const getOff = (): void => {
     const ride = riding!;
-    const bus = world.pose(ride, busTime())!;
+    const bus = world.pose(ride)!;
     if (!mayAlight(bus.state)) return say('Двері зачинені — вийти можна лише на зупинці');
     end(kerb(bus, ride));
   };
@@ -239,8 +223,15 @@ export function createBusRide(s: Session, world: BusWorld): BusRide {
     const model = world.model(ride);
     model.root.position.set(bus.x, bus.y, bus.z);
     model.root.rotation.set(bus.pitch, bus.yaw, bus.roll);
-    const state = world.pose(ride, busTime())?.state;
-    if (state) model.set(state.doors, state.s, bus.twist, bus.steer);
+    const state = world.pose(ride)?.state;
+    if (state)
+      model.set(
+        state.doors,
+        ride.line.path.travel(state.s),
+        bus.twist,
+        bus.steer,
+        ride.line.path.reversing(state.s) ? -state.speed : state.speed,
+      );
     // The view comes round with the bus.
     const look = s.input.getLook();
     const round = yaw - ride.shownYaw;
@@ -251,40 +242,7 @@ export function createBusRide(s: Session, world: BusWorld): BusRide {
     ride.outside = outside;
   };
 
-  const onBoardText = (ride: Riding): string => {
-    const state = world.pose(ride, busTime())!.state;
-    const entry = ride.line.route.stops[state.next]!;
-    const head = `№${ride.line.route.number} → ${entry.towards}`;
-    const seated = placesOf(ride.line.route.kind)[ride.place]!.seated;
-    const keys = `Пробіл — ${seated ? 'встати' : 'сісти'} · A / D — інше місце · V — вид`;
-    if (mayAlight(state))
-      return `${head} · «${stopName(entry.stop)}» · G — вийти · відправлення ${waitText(state.left)}`;
-    if (state.stop !== null) return `${head} · «${stopName(entry.stop)}» · ${keys}`;
-    return `${head} · далі «${stopName(entry.stop)}» ${waitText(state.left)} · ${keys}`;
-  };
-
-  /** The buses due at the stop the player stands by. */
-  const timetableText = (x: number, z: number): string | null => {
-    const stop = NETWORK.stops.find(one => Math.hypot(one.x - x, one.z - z) < STOP_REACH_M);
-    if (!stop) return null;
-    const time = busTime();
-    const due = busLines().flatMap(line =>
-      line.route.stops.flatMap((entry, i) =>
-        entry.stop === stop.id && stopName(entry.stop) !== entry.towards
-          ? [{ line, entry, ...line.nextAt(i, time) }]
-          : [],
-      ),
-    );
-    due.sort((a, b) => a.seconds - b.seconds);
-    const list = due
-      .slice(0, 3)
-      .map(
-        ({ line, entry, seconds }) =>
-          `№${line.route.number} → ${entry.towards} ${waitText(seconds)}, ${line.route.fare} ₴`,
-      );
-    return `Зупинка «${stop.name}» · ${list.join(' · ')}`;
-  };
-
+  const show = createBusPrompts(s, world);
   return {
     aboard: () => riding !== null,
     passenger: () =>
@@ -300,16 +258,16 @@ export function createBusRide(s: Session, world: BusWorld): BusRide {
       )
         return null;
       const { kind } = riding.line.route;
-      const { x, z, seated } = placesOf(kind)[riding.place]!;
+      const { x, z, seated, floor } = placesOf(kind)[riding.place]!;
       const { bus } = riding.current;
       return {
         seated,
-        floorY: floorHeight(bus, SHAPES[kind].floor, x, z),
+        floorY: floorHeight(bus, floor, x, z),
         yaw: bus.yaw,
       };
     },
     where: () => riding,
-    sealed: () => riding !== null && !mayAlight(world.pose(riding, busTime())!.state),
+    sealed: () => riding !== null && !mayAlight(world.pose(riding)!.state),
     boardPassenger(at) {
       const door = atDoor(at);
       if (door) board(door);
@@ -323,27 +281,8 @@ export function createBusRide(s: Session, world: BusWorld): BusRide {
       return false;
     },
     frame,
-    prompt(hint) {
-      if (!hint) return;
-      let text: string | null = null;
-      let canAct = false;
-      if (riding) {
-        text = onBoardText(riding);
-        canAct = mayAlight(world.pose(riding, busTime())!.state);
-      } else if (s.onFoot() && s.walker && !s.walker.aloft()) {
-        const door = atDoor();
-        const { x, z } = s.walker.get();
-        if (door) {
-          const { route } = door.at.line;
-          const towards = route.stops[door.pose.state.next]!.towards;
-          text = `G — сісти в №${route.number} → ${towards} · квиток ${route.fare} ₴`;
-          canAct = true;
-        } else text = timetableText(x, z);
-      }
-      if (!text) return;
-      if (hint.textContent !== text) hint.textContent = text;
-      hint.style.display = '';
-      if (canAct) s.touchControls.setCanEnter(true);
+    prompt(hint, target) {
+      if (hint) show(hint, riding, target, target !== undefined && atDoor(target) !== null);
     },
   };
 }

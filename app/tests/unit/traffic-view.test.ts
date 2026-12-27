@@ -118,7 +118,7 @@ async function rig(mode: PlayerCameraMode, size = BUS) {
     traffic.update(FRAME_S, { x: car.x, y: 0, z: car.z } as never);
   };
   /** The camera sees the walker's chest and head past every car, and is outside all of them. */
-  const visible = (player: PlayerState): boolean =>
+  const visible = (player: PlayerState, heights = [1, 1.5]): boolean =>
     traffic.snapshot().every(car => {
       const box = new Mesh('oracle', scene);
       const hx = size.width / 2;
@@ -127,7 +127,7 @@ async function rig(mode: PlayerCameraMode, size = BUS) {
         .multiply(Matrix.Translation(car.x, car.y, car.z))
         .invert();
       const eye = Vector3.TransformCoordinates(cam.camera.position, inverse);
-      const clear = [1, 1.5].every(height => {
+      const clear = heights.every(height => {
         const point = Vector3.TransformCoordinates(
           new Vector3(player.x, player.y + height, player.z),
           inverse,
@@ -182,6 +182,13 @@ describe('camera and traffic', () => {
       expect(r.cam.get().yaw).toBeCloseTo(player.yaw, 3);
     },
   );
+
+  test('a bus behind a waiting walker leaves the feet visible too', async () => {
+    const r = await rig('third');
+    const p = r.at(r.traffic.snapshot()[0]!, BUS.length / 2 + 0.65);
+    r.run(p);
+    expect(r.visible(p, [0.1, 1, 1.5])).toBe(true);
+  });
 
   test('stays clear and moves without jumps while a bus drives up and past', async () => {
     const r = await rig('third');

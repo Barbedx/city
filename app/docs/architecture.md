@@ -130,13 +130,26 @@ card, gets the classic town, and the diagnostics say why (`app/page-support.ts`)
   simple body and cabin shapes for traffic and adds contact shadows under the tires and chassis. What a new
   car file may hold (levels, own wheels, an inside) is at the top of `car-file.ts`. `&cars=meshes` brings the
   Babylon cars back for comparisons.
+- The worker fits each cabin and its wipers to the suspended body. `traffic/car-cabin.ts` defines the
+  seat and steering coordinates that the camera, driver and mesh share. `car-vertices.ts` reuses identical
+  packed vertices. `car-picture.ts` finds the sampled part of each texture and leaves room around it for
+  filtering. Plates and instruments use separate atlas cells. `car-delivery.ts` closes bitmaps and stops the
+  worker on completion, failure or cancellation.
 - Cars the player drives are meshes of their own with the same shader (`drive/car-bodies.ts`);
   `drive/car-motion.ts` turns their poses into rolling wheels, brake lamps and a leaning body, picture only.
 - Traffic is a simulation without Babylon (`traffic/traffic-path.ts`) drawn by `traffic/traffic.ts`.
   `traffic-graph.ts` cuts the `drive.json` ways into streets and junctions; `traffic-pen.ts` draws the way
   of every car 36 m ahead into its ribbon (lane, turning curve, height, speed limit), so a frame only
-  interpolates. `traffic-driver.ts` chooses the speed, `traffic-junction.ts` the right of way: main street,
-  then no left turn, then who came first; a circle of waiting cars is untied after 2–4 s.
+  interpolates. `traffic-driver.ts` chooses the speed. `traffic-junction.ts` checks the stop line at the
+  front bumper, the signal phase and conflicting paths, including oncoming buses on left turns.
+- `bus/dispatch.ts` carries a delay for each scheduled bus. A queue shifts the bus, boarding and the stop
+  display together. `app/bus-traffic.ts` shares the moving bodies with other traffic. `bus/drive-route.ts`
+  follows the route through the driving physics. On takeover the player drives the bus in its place.
+  `render/bus-distance.ts` simplifies the exterior beyond the near range.
+- From `app/`, run `bun tools/check-traffic.ts --transit --quality high --site 1 --hz 24 --seconds 540`
+  with the map installed. Omit `--site` to cover all sites, use `--sweep` to move the viewpoint or omit
+  `--transit` to check cars alone. The audit flags red crossings and overlaps and counts amber separately.
+  It isolates traffic decisions. Check collisions with the player, pedestrians and rail barriers in game.
 - `traffic-pool.ts` keeps 16 / 36 / 60 cars (`TRAFFIC_LIMIT`) within 360 m of the camera: a car left behind
   comes back out of sight or beyond 215 m. One-way and narrow main streets are listed in `street-facts.ts`,
   because `drive.json` has no OSM tags; add ids there when the map changes.
@@ -152,7 +165,8 @@ card, gets the classic town, and the diagnostics say why (`app/page-support.ts`)
 - The player is drawn by the same renderer with one row and a finer cut of the body:
   `render/avatars/player-figure.ts`, moved by `player-motion.ts` and dressed by `player-outfit.ts` from the
   look of the editor (`player-look.ts`, choices in `player-wardrobe.ts`). `public/people/player/<body>.bin` is
-  fetched when the body is first seen, so first person and driving never pay for it. The editor
+  fetched when the body is first seen. `wheel-figure.ts` reuses that model and outfit when driving.
+  `render/driver-pose.ts` keeps both hands on the turning rim. The editor
   offers the Humans wardrobe for each age, including coats, bags, dyes, trim, prints and patterns.
   Civilian looks are validated on load, in replays and when received from friends. Older room
   servers still receive the base look, while a room advertising wardrobe art also gets the dyes and artwork.
@@ -193,10 +207,15 @@ card, gets the classic town, and the diagnostics say why (`app/page-support.ts`)
 
 ## Cameras and touch
 
-`V` cycles first person, third person and orbit. In orbit the view turns freely and movement on foot follows
-the camera; in a car the steering axes never depend on it. Touch: the left zone moves, the right one looks;
-the «Дрифт» button in a car is the handbrake (Space on a keyboard); touches closer than 24 px to the
-screen edge are left to the system. Phones start with low quality.
+On foot, `V` cycles first person, third person and orbit. Walking follows the orbit camera. When driving,
+`V` cycles close chase, orbit, wide chase and cockpit. The camera button on touch screens follows the same
+order. `drive/cockpit.ts` moves the eye with the driver's seat and eases the view forward after a look around.
+Looking around leaves steering unchanged.
+
+On touch screens the left zone moves and the right one looks. The «Дрифт» button in a car is the handbrake
+(Space on a keyboard). On buses with standing room, Space lets a passenger stand up or sit down.
+`input/player-input.ts` keeps short presses between simulation steps. Touches closer than 24 px to the screen
+edge are left to the system. Phones start with low quality.
 
 ## HUD and Escape
 
@@ -212,8 +231,11 @@ screen edge are left to the system. Phones start with low quality.
 
 ## Sound
 
-`audio/engine.ts` creates the `AudioContext` on the first gesture and limits the number of voices. Everything
-is synthesised except the radio streams. Volume and mute live in `localStorage`.
+`audio/engine.ts` creates the `AudioContext` on the first gesture and limits the number of voices. Volume and mute live in `localStorage`. The driver and the closest passing engine share one cache of
+decoded recordings per audio engine. Moving patrols compete for the same passing voice as traffic.
+See [engine credits](../public/assets/engines/CREDITS.txt) for recorded variants and substitutions.
+Until the first audible request and during a failed download, the motor uses its synthetic profile.
+Electric vehicles skip these clips.
 
 `app/car-radio.ts` plays the radio only in a car. Each car remembers its station and whether it was on
 (`audio/radio-store.ts`, `bell-car-radio-v1`); the car the player starts in has the key `start`.

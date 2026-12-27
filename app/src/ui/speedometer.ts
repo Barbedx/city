@@ -1,8 +1,10 @@
 // Compact arc speedometer: inline SVG, shown only while driving or flying.
 // The arc fills from 0 to MAX_KMH; the number in the middle is the current speed.
 
+import { DIAL_LIMIT_KMH, GEAR_IDLE_MPS } from '../drive/engine-speed';
+
 const SVG_NS = 'http://www.w3.org/2000/svg';
-export const MAX_KMH = 200;
+export const MAX_KMH = DIAL_LIMIT_KMH;
 const ARC_PATH = 'M 10 64 A 50 50 0 0 1 110 64';
 
 export interface Speedometer {
@@ -114,7 +116,14 @@ export function createSpeedometer(initialVisible = true): Speedometer {
   return {
     element: root,
     setSpeed(kmh, forwardMps) {
-      gear = forwardMps === undefined ? '' : forwardMps < -0.2 ? 'R' : forwardMps > 0.2 ? 'D' : '–';
+      gear =
+        forwardMps === undefined
+          ? ''
+          : forwardMps < -GEAR_IDLE_MPS
+            ? 'R'
+            : forwardMps > GEAR_IDLE_MPS
+              ? 'D'
+              : '–';
       current = kmh === null || !Number.isFinite(kmh) ? null : Math.max(0, kmh);
       render();
     },

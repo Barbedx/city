@@ -104,7 +104,16 @@ export async function buildDesign(id: string, gamePlate = 'ГЕРОЙ 01') {
   const size = design.ownPlate ? OWN_PLATE_M : PLATE_M;
   const plateTriangles = (['front', 'rear'] as const)
     .flatMap(end =>
-      plate(profile, end, design.plates[end], size.width, size.height, design.plates.bumperDepth),
+      plate(
+        profile,
+        end,
+        design.plates[end],
+        size.width,
+        size.height,
+        end === 'front'
+          ? (design.plates.frontDepth ?? design.plates.bumperDepth)
+          : design.plates.bumperDepth,
+      ),
     )
     // The renderer lays the plates of the game over `plate` parts; the player's own is a picture.
     .map(triangle => (design.ownPlate ? { ...triangle, part: 'gloss' as const } : triangle));

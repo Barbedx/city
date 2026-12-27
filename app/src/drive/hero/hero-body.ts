@@ -1,6 +1,6 @@
 // Body shell of a hero car: the loft grid of hero-surface split at creases and wheel-arch edges
 // (so hard edges keep two normals), mirrored to the left half, with a material slot per quad.
-// `bodyPatch` lays thin surface-following panels (glass, lamps, seams) over the shell.
+// `bodyPatch` lays thin surface-following panels (lamps, trim and seams) over the shell.
 import { HeroBuilder, gridNormals, type V3 } from './hero-builder';
 import { Slot } from './hero-slots';
 import type { HeroSpec } from './hero-spec';
@@ -85,7 +85,13 @@ export function shellSlot(spec: HeroSpec, z: number, seg: number): Slot {
     return z < spec.roofRearZ ? Slot.paint : Slot.glass;
   }
   if (seg === 1) return z < spec.roofFrontZ ? Slot.gloss : Slot.paint;
-  if (seg === 2) return z < spec.cPillarZ ? Slot.gloss : Slot.paint;
+  // Cut the glazing into the shell itself. A separate pane over an unbroken
+  // black backing looks like a window outside but blocks the whole side view.
+  if (seg === 2) {
+    if (z >= spec.cPillarZ) return Slot.paint;
+    if (z <= spec.cowlZ + 0.05 || Math.abs(z - spec.bPillarZ) < 0.035) return Slot.gloss;
+    return Slot.glass;
+  }
   return Slot.paint;
 }
 

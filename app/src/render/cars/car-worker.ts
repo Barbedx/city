@@ -12,6 +12,12 @@ import { refinePanels } from './car-curves';
 import { fitBody } from './car-fittings';
 import { readCarFile } from './car-file';
 import { packCar, type CarSize, type PackedCar } from './car-pack';
+import { carCabin } from './cabin-shell';
+import { carWipers } from './car-wipers';
+import { withoutFixedWipers } from './car-wiper-mounts';
+import { drawInstruments } from './cabin-instruments';
+import { sampledArea } from './car-picture';
+import type { PictureArea } from './car-sheet';
 import { drawPlates } from './car-plates';
 
 /** A model to load, or the game's own car (`hero`). */
@@ -33,9 +39,9 @@ export interface CarsRequest {
 }
 
 export type CarsReply =
-  | { id: string; packed: PackedCar; picture: ImageBitmap | null }
+  | { id: string; packed: PackedCar; picture: ImageBitmap | null; area?: PictureArea }
   | { id: string; error: string }
-  | { plates: ImageBitmap }
+  | { plates: ImageBitmap; panels: ImageBitmap }
   | { done: true };
 
 /** Triangles of the game's own car at each level, and how far its surface may move, m. */
@@ -131,11 +137,16 @@ async function make(
   { id, size, url, hero, wheels }: CarOrder,
   { finest, highDetail, pictureSide }: CarsRequest,
 ): Promise<{ packed: PackedCar; picture: ImageBitmap | null }> {
+  const cabin = carCabin(id, finest !== 0, wheels);
+  let wipers = finest === 0 ? carWipers(id) : undefined;
   if (hero) {
     const levels = (await heroLevels(hero)).slice(finest).map(compact);
     const wheelRadius =
       hero === 'cybertruck' ? CYBERTRUCK_WHEEL.radius : HERO_SPECS[hero].wheelRadius;
-    return { packed: packCar(levels, { id, size, wheelRadius: () => wheelRadius }), picture: null };
+    return {
+      packed: packCar(levels, { id, size, cabin, wipers, wheelRadius: () => wheelRadius }),
+      picture: null,
+    };
   }
   const response = await fetch(url!);
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
@@ -145,6 +156,11 @@ async function make(
   const first = Math.min(finest, bodies.length - 1);
   const levels = bodies.slice(first).map((body, index) => {
     const level = index + first;
+    if (level === 0 && wipers) {
+      const bare = withoutFixedWipers(body, id);
+      if (bare) body = bare;
+      else wipers = undefined;
+    }
     const detailed = highDetail && level === 0;
     const shell = fitBody(detailed ? refinePanels(body) : body, id, size.height, level, finest);
     const wheel = own[Math.min(level, own.length - 1)];
@@ -153,7 +169,7 @@ async function make(
   const radiusOf = (kind: number): number =>
     (kind === WHEEL_KIND.front ? wheels?.front : wheels?.rear)?.radius ?? 0.3;
   return {
-    packed: packCar(levels, { id, size, wheelRadius: radiusOf }),
+    packed: packCar(levels, { id, size, cabin, wipers, wheelRadius: radiusOf }),
     picture: file.picture && (await picture(file.picture, pictureSide)),
   };
 }
@@ -167,12 +183,14 @@ self.onmessage = async ({ data }: MessageEvent<CarsRequest>) => {
     try {
       const { packed, picture } = await make(order, data);
       const buffers = [packed.vertices.buffer, packed.indices.buffer, packed.row.buffer];
-      answer({ id, packed, picture }, picture ? [...buffers, picture] : buffers);
+      const area = picture ? sampledArea(packed.vertices, picture) : undefined;
+      answer({ id, packed, picture, area }, picture ? [...buffers, picture] : buffers);
     } catch (error) {
       answer({ id, error: error instanceof Error ? error.message : String(error) });
     }
   }
   const plates = drawPlates(data.pictureSide);
-  answer({ plates }, [plates]);
+  const panels = drawInstruments(data.pictureSide);
+  answer({ plates, panels }, [plates, panels]);
   answer({ done: true });
 };

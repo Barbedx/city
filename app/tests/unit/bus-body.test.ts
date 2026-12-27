@@ -1,24 +1,13 @@
 import { expect, test } from 'bun:test';
-import { NullEngine } from '@babylonjs/core/Engines/nullEngine';
+import { FreeCamera } from '@babylonjs/core/Cameras/freeCamera';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
-import { Scene } from '@babylonjs/core/scene';
-import { busSupport, floorHeight, stopHeight } from '../../src/bus/ground';
+import { busSupport, floorHeight, stopHeight, BUS_TYRE_WIDTH_M } from '../../src/bus/ground';
 import { createStopModel } from '../../src/render/bus-stop-mesh';
+import { keepBusVisual, placeBoardedBus } from '../../src/render/boarded-bus';
 import { createBusModel } from '../../src/render/bus-mesh';
-import { SHAPES, DOOR_WIDTH_M } from '../../src/bus/seats';
+import { SHAPES, DOOR_WIDTH_M, placesOf } from '../../src/bus/seats';
 
-function fixture() {
-  const engine = new NullEngine();
-  // The route number uses a canvas. This test needs only the physical meshes around it.
-  engine.createCanvas = (width, height) =>
-    ({
-      width,
-      height,
-      getContext: () => ({ fillRect() {}, fillText() {}, measureText: () => ({ width: 90 }) }),
-    }) as unknown as ReturnType<typeof engine.createCanvas>;
-  const scene = new Scene(engine);
-  return { engine, scene };
-}
+import { fixture } from './bus-scene';
 
 for (const kind of ['city', 'intercity'] as const)
   test(kind + ' bus panels clear all tyres and the sliding doorway', () => {
@@ -26,37 +15,40 @@ for (const kind of ['city', 'intercity'] as const)
     try {
       const model = createBusModel(scene, kind, '5', 'Вокзал');
       const list = model.root.getChildMeshes();
-      const body = list.find(m => m.name === 'bus/body')!;
-      const p = body.getVerticesData('position')!;
-      const indices = body.getIndices()!;
       const wheels = list.filter(m => m.name === 'bus/wheel');
       expect(wheels).toHaveLength(4);
-      let through = 0;
-      for (const { position: w } of wheels) {
-        for (let i = 0; i < indices.length; i += 3) {
-          const a = 3 * indices[i]!,
-            b = 3 * indices[i + 1]!,
-            c = 3 * indices[i + 2]!;
-          if ([a, b, c].some(k => p[k]! * Math.sign(w.x) < SHAPES[kind].width / 2 - 0.025))
-            continue;
-          const dy = p[b + 1]! - p[a + 1]!,
-            dz = p[b + 2]! - p[a + 2]!,
-            ex = p[c + 1]! - p[a + 1]!,
-            ey = p[c + 2]! - p[a + 2]!;
-          const det = dy * ey - dz * ex;
-          if (!det) continue;
-          for (let j = -4; j <= 4; j++)
-            for (let k = -4; k <= 4; k++) {
-              if (j * j + k * k > 20) continue;
-              const y = w.y + j * 0.1 - p[a + 1]!,
-                z = w.z + k * 0.1 - p[a + 2]!;
-              const u = (ey * y - ex * z) / det,
-                v = (dy * z - dz * y) / det;
-              if (u >= 0 && v >= 0 && u + v <= 1) through++;
-            }
+      // A floor or a seat plinth just inboard of the rim can still cut through the wheel.
+      for (const name of ['bus/body', 'bus/interior']) {
+        const body = list.find(m => m.name === name)!;
+        const p = body.getVerticesData('position')!;
+        const indices = body.getIndices()!;
+        let through = 0;
+        for (const { position: w } of wheels) {
+          for (let i = 0; i < indices.length; i += 3) {
+            const a = 3 * indices[i]!,
+              b = 3 * indices[i + 1]!,
+              c = 3 * indices[i + 2]!;
+            if ([a, b, c].some(k => p[k]! * Math.sign(w.x) < Math.abs(w.x) - BUS_TYRE_WIDTH_M / 2))
+              continue;
+            const dy = p[b + 1]! - p[a + 1]!,
+              dz = p[b + 2]! - p[a + 2]!,
+              ex = p[c + 1]! - p[a + 1]!,
+              ey = p[c + 2]! - p[a + 2]!;
+            const det = dy * ey - dz * ex;
+            if (!det) continue;
+            for (let j = -4; j <= 4; j++)
+              for (let k = -4; k <= 4; k++) {
+                if (j * j + k * k > 20) continue;
+                const y = w.y + j * 0.1 - p[a + 1]!,
+                  z = w.z + k * 0.1 - p[a + 2]!;
+                const u = (ey * y - ex * z) / det,
+                  v = (dy * z - dz * y) / det;
+                if (u >= 0 && v >= 0 && u + v <= 1) through++;
+              }
+          }
         }
+        expect(through, name).toBe(0);
       }
-      expect(through).toBe(0);
       for (const wheel of wheels)
         for (const door of SHAPES[kind].doors)
           expect(Math.abs(wheel.position.z - door)).toBeGreaterThan(
@@ -125,6 +117,133 @@ test('the actual foundation meets the road under every corner of a rotated stop'
       }
     dispose();
     expect(scene.meshes).toHaveLength(0);
+  } finally {
+    scene.dispose();
+    engine.dispose();
+  }
+});
+
+test('the route changes on the bus without replacing its meshes or allocating a new texture', () => {
+  const { engine, scene, labels } = fixture();
+  try {
+    const model = createBusModel(scene, 'city', '1', 'Вокзал');
+    const before = model.root.getChildMeshes();
+    const signMaps = () => scene.textures.filter(texture => texture.name === 'bus/signs');
+    const textures = signMaps();
+    expect(textures).toHaveLength(1);
+    const signs = before.find(m => m.name === 'bus/signs')!;
+    // Three boards, two plates, two needles, ten reflectors and the paired wet-weather links.
+    expect(signs.getTotalIndices()).toBe(7 * 6 + 10 * 12 * 3 + 2 * (4 * 6 * 6 + 36));
+    expect(signs.subMeshes).toHaveLength(1);
+    for (let n = 0; n < 8; n++) {
+      labels.length = 0;
+      const stop = n % 2 ? 'Вокзал' : 'Центр';
+      model.setDestination(stop);
+      expect(labels).toEqual(['1 ' + stop, '1 ' + stop, '1', 'РЕЙС 1']);
+      expect(model.root.getChildMeshes().every((m, i) => m === before[i])).toBe(true);
+      expect(signMaps()).toHaveLength(1);
+      expect(signMaps()[0]).toBe(textures[0]);
+    }
+    model.dispose();
+    expect(signMaps()).toHaveLength(0);
+    expect(scene.meshes).toHaveLength(0);
+  } finally {
+    scene.dispose();
+    engine.dispose();
+  }
+});
+
+for (const kind of ['city', 'intercity'] as const)
+  test(kind + ' shares passenger fittings and keeps every seat and the aisle clear', () => {
+    const { engine, scene } = fixture();
+    const spawn = () => createBusModel(scene, kind, '1', 'Центр');
+    const cabin = (model: ReturnType<typeof spawn>) =>
+      model.root.getChildMeshes().find(m => m.name === 'bus/interior')!;
+    try {
+      const first = spawn(),
+        second = spawn();
+      const shell = cabin(first),
+        next = cabin(second);
+      const camera = new FreeCamera('cabin-test', new Vector3(0, 2, 70), scene);
+      camera.getViewMatrix(true);
+      expect(shell.getLOD(camera) === shell).toBe(true);
+      camera.position.z = 90;
+      camera.getViewMatrix(true);
+      expect(shell.getLOD(camera)).toBeNull();
+      expect(shell.geometry).toBe(next.geometry);
+      expect(shell.material).toBe(next.material);
+      expect(scene.textures.filter(m => m.name === 'bus/cloth')).toHaveLength(1);
+      const p = shell.getVerticesData('position')!;
+      const uv = shell.getVerticesData('uv')!;
+      const normals = shell.getVerticesData('normal')!;
+      expect(uv.length * 3).toBe(2 * p.length);
+      expect(p.every(Number.isFinite)).toBe(true);
+      expect(normals.every(Number.isFinite)).toBe(true);
+      expect(uv.every(n => n >= 0 && n <= 1)).toBe(true);
+      expect(shell.getTotalIndices() / 3).toBeLessThan(14000);
+      const { floor, length } = SHAPES[kind];
+      const blocked = placesOf(kind).filter(({ x, z, seated, floor: seatFloor }) => {
+        for (let i = 0; i < p.length; i += 3) {
+          const y = p[i + 1]! - seatFloor;
+          if (y < (seated ? 0.59 : 0) || y > (seated ? 1.46 : 1.829)) continue;
+          if (Math.abs(p[i]! - x) < 0.158 && Math.abs(p[i + 2]! - z) < 0.133) return true;
+        }
+        return false;
+      });
+      expect(blocked).toEqual([]);
+      // No posts down the middle of the aisle.
+      for (let i = 0; i < p.length; i += 3) {
+        if (p[i + 2]! < -length / 2 + 1.85 || p[i + 1]! > floor + 1.818 || p[i + 1]! < floor + 0.03)
+          continue;
+        if (Math.abs(p[i]!) < 0.133) throw Error('Part across the aisle at ' + p.slice(i, i + 3));
+      }
+      first.dispose();
+      expect(next.geometry?.isDisposed()).toBe(false);
+      const shared = next.geometry!;
+      second.dispose();
+      expect(shared.isDisposed()).toBe(true);
+      const third = spawn();
+      expect(cabin(third).getTotalVertices()).toBe(p.length / 3);
+      third.dispose();
+    } finally {
+      scene.dispose();
+      engine.dispose();
+    }
+  });
+
+test('taking and parking a bus retain contact on a sloped stop, but an airborne bus stays aloft', () => {
+  const { scene, engine } = fixture();
+  try {
+    const model = createBusModel(scene, 'city', '1', 'Вокзал');
+    let samples = 0;
+    const road = (x: number, z: number) => 10 - 0.045 * z + 0.026 * x + 0.005 * x * z;
+    const ground = (x: number, z: number) => {
+      samples++;
+      return road(x, z);
+    };
+    const at = { x: 3, z: -1, yaw: 0.79 };
+    keepBusVisual(model, 31, at, () => ground);
+    const fit = busSupport(at, SHAPES.city, road);
+    placeBoardedBus(model.root, at.x, fit.y, at.z, at.yaw, 0);
+    expect(model.root.rotation.x).toBeCloseTo(fit.pitch, 5);
+    expect(model.root.rotation.z).toBeCloseTo(fit.roll, 5);
+    expect(samples).toBe(4);
+    placeBoardedBus(model.root, at.x, fit.y, at.z, at.yaw, 0);
+    expect(samples).toBe(4);
+    placeBoardedBus(model.root, at.x, fit.y + 2, at.z, at.yaw, 0, { grounded: false });
+    expect(model.root.position.y).toBeCloseTo(fit.y + 2, 5);
+    expect(model.root.rotation.x).toBeCloseTo(0, 5);
+    model.root.computeWorldMatrix(true);
+    const parked = { x: at.x + 1, z: at.z + 2, yaw: -0.61 };
+    placeBoardedBus(model.root, parked.x, road(parked.x, parked.z), parked.z, parked.yaw);
+    expect(samples).toBe(8);
+    expect(model.root.computeWorldMatrix().m[14]).toBeCloseTo(parked.z, 5);
+    for (const wheel of model.root.getChildMeshes().filter(m => m.name === 'bus/wheel')) {
+      wheel.computeWorldMatrix(true);
+      const { x, y, z } = wheel.absolutePosition;
+      expect(Math.abs(y - 0.48 - road(x, z))).toBeLessThan(0.005);
+    }
+    model.dispose();
   } finally {
     scene.dispose();
     engine.dispose();

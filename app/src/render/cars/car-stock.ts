@@ -1,10 +1,19 @@
 // Everything the shaders read about the models: one vertex and one index buffer for all of them,
 // their rows, their pictures. Grow once per batch, even when the catalogue has dozens of models.
 import type { CityContext } from '../city/city-layer';
-import { CAR_ATTRIBUTE, CAR_VERTEX_BYTES, MODEL_ROWS, MODEL_TEXEL, ROW_FLOATS } from './car-format';
+import { WINDSCREENS } from './car-windscreens';
+import {
+  MAX_CAR_MODELS,
+  PICTURE_ROW,
+  PICTURE_TEXEL,
+  CAR_ATTRIBUTE,
+  CAR_VERTEX_BYTES,
+  MODEL_ROWS,
+  MODEL_TEXEL,
+  ROW_FLOATS,
+} from './car-format';
 import { levelStart } from './car-levels';
 import type { PackedCar } from './car-pack';
-import type { SheetCell } from './car-sheet';
 
 const INDEX_BYTES = 4;
 
@@ -14,6 +23,7 @@ export interface StockLevel {
   count: number;
   solid: number;
   interior?: boolean;
+  cabin?: number;
   row: number;
 }
 
@@ -35,13 +45,21 @@ export interface CarStock {
   find(id: string): StockModel | undefined;
   /** Inside `context.raw`. `coarse`: the silhouette that follows the last level. */
   addMany(cars: readonly PackedCar[], coarse?: (id: string) => StockModel | undefined): void;
-  place(id: string, cell: SheetCell, side: number): void;
+  placeShared(
+    id: 'plates' | 'panels',
+    layer: number,
+    uv: readonly [number, number, number, number],
+  ): void;
+  place(id: string, layer: number, uv: readonly [number, number, number, number]): void;
   dispose(): void;
 }
 
 export function createCarStock({ gl }: CityContext): CarStock {
   const models = new Map<string, StockModel>();
   const rows = new Float32Array(MODEL_ROWS * ROW_FLOATS);
+  const shared = PICTURE_ROW * ROW_FLOATS;
+  const layers = shared + PICTURE_TEXEL.layers * 4;
+  rows[layers] = rows[layers + 1] = -1;
   const vertices = gl.createVertexArray();
   let vertexBuffer: WebGLBuffer | null = null;
   let indexBuffer: WebGLBuffer | null = null;
@@ -104,7 +122,7 @@ export function createCarStock({ gl }: CityContext): CarStock {
       for (const car of cars) {
         const coarse = coarseOf?.(car.id);
         const row = models.size;
-        if (row >= MODEL_ROWS) throw new Error('Too many car models');
+        if (row >= MAX_CAR_MODELS) throw new Error('Too many car models');
         const firstVertex = vertexBytes / CAR_VERTEX_BYTES;
         const firstIndex = indexBytes / INDEX_BYTES;
         const { indices } = car;
@@ -116,15 +134,18 @@ export function createCarStock({ gl }: CityContext): CarStock {
         vertexBytes += car.vertices.byteLength;
         indexBytes += indices.byteLength;
 
-        const levels: StockLevel[] = car.levels.map(({ first, count, solid, interior }) => ({
+        const levels: StockLevel[] = car.levels.map(({ first, count, solid, interior, cabin }) => ({
           offset: (firstIndex + first) * INDEX_BYTES,
           count,
           solid,
           interior,
+          cabin,
           row,
         }));
         if (coarse) levels.push(...coarse.levels);
         rows.set(car.row, row * ROW_FLOATS);
+        const glass = WINDSCREENS[car.id];
+        if (glass) rows.set(glass, (row + MAX_CAR_MODELS) * ROW_FLOATS);
         const model: StockModel = {
           id: car.id,
           row,
@@ -137,12 +158,17 @@ export function createCarStock({ gl }: CityContext): CarStock {
       }
       gl.bindBuffer(gl.COPY_WRITE_BUFFER, null);
     },
-    place(id, { layer, x, y, width, height }, side) {
+    placeShared(id, layer, uv) {
+      rows[layers + PICTURE_TEXEL[id]] = layer;
+      rows.set(uv, shared + PICTURE_TEXEL[id] * 4);
+      this.revision++;
+    },
+    place(id, layer, uv) {
       const model = models.get(id);
       if (!model) return;
       const at = model.row * ROW_FLOATS;
       rows[at + MODEL_TEXEL.cabinMax * 4 + 3] = layer;
-      rows.set([x / side, y / side, width / side, height / side], at + MODEL_TEXEL.picture * 4);
+      rows.set(uv, at + MODEL_TEXEL.picture * 4);
       this.revision++;
     },
     dispose() {

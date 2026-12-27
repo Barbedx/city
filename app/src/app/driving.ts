@@ -1,3 +1,5 @@
+import { vehicleHint } from '../ui/vehicle-hint';
+import { placeBoardedBus } from '../render/boarded-bus';
 import { streamSurvey } from './survey-stream';
 // The drivable car: getting in and out, one driving step, and the hint that a car can be entered.
 import type { Mesh } from '@babylonjs/core/Meshes/mesh';
@@ -5,6 +7,8 @@ import { boxFromPose, carHalfExtents } from '../drive/city-collision';
 import type { EnterCandidate } from '../drive/city-enter';
 import { createDriftEffects } from '../drive/drift-effects';
 import { createDriveMode, type DriveMode, type DriveMotion } from '../drive/drive';
+import { createCockpit } from '../drive/cockpit';
+import { carRenderer } from '../traffic/car-renderer';
 import { frontWheelAngle } from '../drive/hero/hero-car';
 import type { ImpactPose } from '../drive/impact-geometry';
 import { findExitPlacement } from '../drive/onfoot';
@@ -13,7 +17,8 @@ import { resolveCar } from '../friends/cars';
 import type { Car, Spot } from '../net/protocol';
 import { playsRough } from '../render/avatars/player-wardrobe';
 import { parkedKey } from '../friends/car-key';
-import { CYBERTRUCK_SIZE } from '../drive/hero/cybertruck-geometry';
+import { HERO_SPECS } from '../drive/hero/hero-spec';
+import { CYBERTRUCK_SIZE, CYBERTRUCK_REAR_TYRE } from '../drive/hero/cybertruck-geometry';
 import { handlingOf, isElectric } from '../drive/handling';
 import { realCarOf, type RealCar } from '../drive/realistic';
 import { createMotorSound, playBump } from '../audio/street';
@@ -23,10 +28,11 @@ import { raisedCrossings } from './road-rules';
 import { createBoating } from './boating';
 import { createCybertruck } from './cybertruck';
 import { createCybertruckHint } from './cybertruck-hint';
+import { cityCameraPath } from './camera-path';
 import { createSinking } from './sinking';
 import { fallbackParkedPaint } from '../drive/parked-mask';
 import { isOffroadModel } from '../drive/traction';
-import { carModelForFleet, HERO_CAR_MODEL } from '../traffic/car-catalog';
+import { carModelForFleet } from '../traffic/car-catalog';
 import { doorOf } from '../traffic/car-doors';
 import { carDimensions, type CarKind } from '../traffic/car-model';
 import { exitScene } from './car-exit';
@@ -35,23 +41,22 @@ import { ensureCityGround, loadCars } from './city-ground';
 import type { Destruction } from '../destruction/destruction';
 import { createCrashes, effectLight } from './crashes';
 import { mountHud, unmountHud } from '../ui/hud-regions';
-import { START_CAR_KEY, type DrivenCar, type Session } from './session';
+import { carAtStart, restoreParkingSpace } from './car-start';
+import type { DrivenCar, Session } from './session';
 import { createHeliBoarding } from './heli-boarding';
 import { createLadderClimb } from './ladder-climb';
 import { createRides } from './rides';
 import { createBuses, type BusTarget } from './buses';
 import { createCarPassenger } from './car-passenger';
 import type { FleetCar } from '../drive/car-fleet';
-import { routeBusKind, routeBusModel } from '../bus/seats';
+import { busAxles, halfTrack, BUS_TYRE_WIDTH_M } from '../bus/ground';
+import { routeBusKind, routeBusModel, SHAPES } from '../bus/seats';
 import { attemptPatrol } from './patrol-entry';
 import { roadBoardingTarget } from './road-boarding-target';
 import { createSchoolTest } from './school-test';
 import { createVending } from './vending';
 import { createGliderPlay } from './glider-play';
 import { createVitals } from './vitals';
-
-/** The personal car uses its factory finish. Keep the fallback sedan red. */
-const FALLBACK_PAINT = 3;
 
 /** Smoke puffs alive at once: every one covers a good part of a small screen. */
 const PUFFS = { low: 10, medium: 24, high: 32 } as const;
@@ -61,7 +66,13 @@ export function syncDrivenVisual(s: Session): void {
   if (!s.driveActive || !s.drive || !s.drivenCar || !s.fleet) return;
   const pose = s.drive.pose();
   const motion = s.drive.motion();
-  s.fleet.setPose(s.drivenCar.mesh, pose.x, pose.y, pose.z, pose.yaw, frontWheelAngle(motion));
+  const steer = frontWheelAngle(motion);
+  if (
+    routeBusKind(s.drivenCar.model) &&
+    placeBoardedBus(s.drivenCar.mesh, pose.x, pose.y, pose.z, pose.yaw, steer, motion)
+  )
+    return;
+  s.fleet.setPose(s.drivenCar.mesh, pose.x, pose.y, pose.z, pose.yaw, steer);
   s.drivenCar.mesh.rotation.x = -(motion.roadPitch ?? 0);
   s.drivenCar.mesh.rotation.z = motion.roadRoll ?? 0;
 }
@@ -82,7 +93,7 @@ export function updateDriftEffects(s: Session, dt: number): void {
   // The town is complete once it has people: from then on its fences stand in the way.
   if (s.pedestrians) ensureCrashes(s);
   if (s.drive) {
-    const rolling = s.driveActive && !s.impacts.kind();
+    const rolling = s.driveActive && !s.impacts.kind() && !s.sinking?.active();
     s.drift?.update(dt, s.drive.pose(), rolling ? s.drive.motion() : STANDING);
   }
   const at = (!s.driveActive && s.walker?.get()) || s.drive?.pose();
@@ -96,10 +107,24 @@ export function drivenPose(car: DriveMode): ImpactPose {
 
 /** Real model dimensions of the driven car, the generic kind box without a licensed model. */
 export function drivenSize(s: Session): { length: number; width: number; height: number } {
-  const spec = s.carLibrary?.specs.find(known => known.id === s.drivenCar?.model);
-  const { length, width, height } = spec ?? carDimensions(s.drivenCar?.kind ?? 'sedan');
-  if (s.drivenCar?.model === CYBERTRUCK_MODEL) return { ...CYBERTRUCK_SIZE };
+  const model = s.drivenCar?.model;
+  if (model === CYBERTRUCK_MODEL) return { ...CYBERTRUCK_SIZE };
+  const spec = model ? s.carLibrary?.spec(model) : null;
+  const { length, width, height } = spec ?? carDimensions(s.drivenCar?.kind ?? 'sedan', model);
   return { length, width, height };
+}
+
+/** Shared with replays so skids follow the same physical wheels there. */
+export function rearTyre(s: Session, kind: DrivenCar['kind'], model?: string) {
+  if (model === CYBERTRUCK_MODEL) return CYBERTRUCK_REAR_TYRE;
+  const bus = routeBusKind(model);
+  if (bus) {
+    const { length, width } = SHAPES[bus];
+    return { x: halfTrack(width), z: busAxles(length)[1], width: BUS_TYRE_WIDTH_M };
+  }
+  const rear = model && s.carLibrary?.spec(model)?.wheels?.rear;
+  const fallback = HERO_SPECS[kind];
+  return rear || { x: fallback.trackHalf, z: fallback.archZ[1], width: fallback.tyreWidth };
 }
 
 /** The mass the crash physics was last told, per car mode. */
@@ -186,14 +211,10 @@ export function createDriving(s: Session, options: DrivingOptions): Driving {
   mountHud(hint, 'bottom');
   s.onDispose(() => unmountHud(hint));
 
-  const setCandidate = (candidate: EnterCandidate | null): void => {
-    const heli = s.heliCandidate;
-    s.enterCandidate = candidate;
-    const near = candidate !== null || heli !== null;
+  const clearCandidate = (): void => {
+    s.enterCandidate = null;
     hint.classList.remove('bell-chip--ladder');
-    hint.textContent = heli && !candidate ? 'G — сісти в гелікоптер' : 'G — сісти';
-    hint.style.display = near ? '' : 'none';
-    s.touchControls.setCanEnter(near);
+    vehicleHint(hint, s.touchControls, null);
   };
 
   const heliBoarding = createHeliBoarding(s, {
@@ -204,7 +225,7 @@ export function createDriving(s: Session, options: DrivingOptions): Driving {
       }
       options.onCar(null);
       s.heliCandidate = null;
-      setCandidate(null);
+      clearCandidate();
     },
     onStepOut: () => update(0),
   });
@@ -250,6 +271,7 @@ export function createDriving(s: Session, options: DrivingOptions): Driving {
           },
         }),
         tables: raisedCrossings(s),
+        cameraPath: cityCameraPath(s),
         onBump: speed => playBump(s.audio, speed),
         onStuck(what, x, z) {
           if (what !== 'tow') return s.stats?.stuck(x, z, what);
@@ -327,7 +349,9 @@ export function createDriving(s: Session, options: DrivingOptions): Driving {
     car.setActive(true);
     s.fleet!.setPose(driven.mesh, x, car.pose().y, z, yaw);
     s.driveActive = true;
-    car.chase.fit(size);
+    const body = carRenderer(s.scene).bodyOf?.(driven.mesh);
+    car.chase.fit(size, createCockpit(driven.mesh, driven.model, body));
+    s.drift?.fit(rearTyre(s, driven.kind, driven.model));
     s.destruction?.board(driven.mesh, size);
     // The new body starts with the mass of its footprint.
     applied.delete(car);
@@ -339,7 +363,7 @@ export function createDriving(s: Session, options: DrivingOptions): Driving {
     s.hud.setSpeed(0);
     s.pitch = s.input.getLook().pitch;
     s.input.setLook(yaw, s.pitch);
-    setCandidate(null);
+    clearCandidate();
     options.onCar(driven.key);
     if (announce) s.friends?.cars?.onDrive(driven, driven.source, () => abortDrive(driven));
   };
@@ -377,19 +401,20 @@ export function createDriving(s: Session, options: DrivingOptions): Driving {
     let place: { x: number; z: number; yaw: number; y?: number; speed?: number };
     if (candidate.source === 'parked') {
       const info = candidate.info;
-      kind = info.kind;
-      // The licensed car keeps its colour; a baked box may be all there is before it loads.
+      // The bay's dimensions may suggest a different body than the visible car.
       paint = s.parkedCars?.paintOf(candidate.index) ?? fallbackParkedPaint(info.x, info.z);
-      model =
-        s.parkedCars?.modelOf(candidate.index)?.id ??
-        carModelForFleet(s.carLibrary?.specs ?? [], kind, paint)?.id;
-      if (!model) return null;
+      const spec =
+        s.parkedCars?.modelOf(candidate.index) ??
+        carModelForFleet(s.carLibrary?.specs ?? [], info.kind, paint);
+      if (!spec) return null;
+      kind = spec.kind;
+      model = spec.id;
       collision.takeParked(candidate.index);
       if (s.parkedCars) s.parkedCars.markTaken(candidate.index);
       else paint = parkedMask.hide(candidate.index, info).paint ?? paint;
       place = info;
       // Rows keep their places between visits, indexes only within one map version.
-      key = `parked:${info.x.toFixed(0)},${info.z.toFixed(0)}`;
+      key = parkedKey(info.x, info.z);
     } else {
       const peek = s.traffic?.snapshot().find(car => car.index === candidate.index);
       if (!peek?.model) return null;
@@ -520,30 +545,21 @@ export function createDriving(s: Session, options: DrivingOptions): Driving {
     boardOnce(async () => {
       const car = await ensureDrive();
       const library = await loadCars(s).catch(() => null);
-      const soloModel = s.friends ? null : library?.spec(HERO_CAR_MODEL);
-      const { kind, paint, model } = s.friends?.starterCar(s) ?? {
-        kind: 'sedan' as const,
-        paint: soloModel ? 0 : FALLBACK_PAINT,
-        model: soloModel?.id,
-      };
       // No car appears on a roof.
       if (s.law?.detained() || s.walker?.aloft()) return;
       const at = s.walker!.get();
-      const mesh = s.fleet!.createMesh(kind, paint, model);
-      board(
-        car,
-        {
-          kind,
-          paint,
-          ...(model ? { model } : {}),
-          mesh,
-          source: 'free',
-          key: START_CAR_KEY,
-        },
-        at.x,
-        at.z,
-        at.yaw,
-      );
+      const start = carAtStart(s, library);
+      if (s.friends?.cars && !s.friends.cars.canClaim(start.source, start.key)) return;
+      restoreParkingSpace(s, start.key);
+      const kind = routeBusKind(start.model);
+      const mesh = kind
+        ? buses.restore(start.key, kind, at.x, at.z).root
+        : s.fleet!.createMesh(start.kind, start.paint, start.model);
+      board(car, { ...start, mesh }, at.x, at.z, at.yaw);
+      if (s.resume?.car) {
+        car.chase.restore(s.resume.car.camera);
+        s.touchControls.refreshCamera();
+      }
     });
 
   /** Checks exit placement, parks the driven car where it stopped and puts the hero on foot. */
@@ -623,13 +639,12 @@ export function createDriving(s: Session, options: DrivingOptions): Driving {
     boating.frame();
     ladderClimb.animate();
     rides.frame();
-    buses.frame(dt);
     passenger.frame();
     vending.frame();
     s.holiday?.frame();
     if (s.stage || s.impacts.kind() || !s.onFoot() || !collision || !fleet) {
       s.heliCandidate = null;
-      setCandidate(null);
+      clearCandidate();
       if (boating.aboard()) s.touchControls.setCanEnter(true);
       if (s.cinema && s.site === s.cinema) s.touchControls.setCanEnter(s.cinema.canAct());
       schoolTest.prompt(hint);
@@ -637,7 +652,8 @@ export function createDriving(s: Session, options: DrivingOptions): Driving {
     }
     if (s.walker!.riding()) {
       s.heliCandidate = null;
-      setCandidate(null);
+      s.enterCandidate = null;
+      hint.classList.remove('bell-chip--ladder');
       if (passenger.riding()) passenger.prompt(hint);
       else if (rides.riding()) rides.prompt(hint);
       else if (buses.aboard()) buses.prompt(hint);
@@ -656,22 +672,27 @@ export function createDriving(s: Session, options: DrivingOptions): Driving {
     const carDist = target?.dist;
     const near = heliBoarding.near(x, y, z);
     s.heliCandidate = near && !(carDist !== undefined && carDist <= near.dist) ? near : null;
-    setCandidate(!s.heliCandidate && target?.type === 'car' ? target.car : null);
-    if (!s.heliCandidate && target) {
-      if (target.type === 'friend') s.friends!.passenger!.prompt(hint, target.friend);
-      else {
-        hint.textContent =
-          target.type === 'patrol'
-            ? target.passenger
-              ? 'Поліцейська машина замкнена'
-              : 'G — спробувати відібрати патрульну машину'
-            : target.passenger
-              ? 'G — сісти пасажиром'
-              : 'G — сісти за кермо';
-        hint.style.display = '';
-        s.touchControls.setCanEnter(true);
-      }
-    }
+    s.enterCandidate = !s.heliCandidate && target?.type === 'car' ? target.car : null;
+    hint.classList.remove('bell-chip--ladder');
+    if (s.heliCandidate) vehicleHint(hint, s.touchControls, 'G — сісти в гелікоптер');
+    else if (!target) vehicleHint(hint, s.touchControls, null);
+    else if (target.type === 'friend') s.friends!.passenger!.prompt(hint, target.friend);
+    else if (target.type === 'bus' && target.passenger) buses.prompt(hint, target.bus);
+    else if (target.type === 'patrol')
+      vehicleHint(
+        hint,
+        s.touchControls,
+        target.passenger
+          ? 'Поліцейська машина замкнена'
+          : 'G — спробувати відібрати патрульну машину',
+        !target.passenger,
+      );
+    else
+      vehicleHint(
+        hint,
+        s.touchControls,
+        target.passenger ? 'G — сісти пасажиром' : 'G — сісти за кермо',
+      );
     if (!s.heliCandidate) gliderPlay.prompt(hint);
     const bike = rides.reach();
     if (!s.heliCandidate && bike !== null && !(carDist !== undefined && carDist < bike))
