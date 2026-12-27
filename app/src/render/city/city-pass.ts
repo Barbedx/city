@@ -12,6 +12,7 @@ import { createDrawRuns, selectRuns, type CullView } from './page-cull';
 import { BUCKET, type Bucket } from './page-format';
 import type { PageStore, StoredPage } from './page-store';
 import type { PageView } from './page-view';
+import { bindStreet, STREET_UNITS } from './street-sampling';
 import { STREET_REACH_M } from './street-reflection';
 import { ARRAY_MAPS, UNIT, type SharedMap } from './texture-units';
 
@@ -105,7 +106,7 @@ export function createCityPass(
   const wall = make('wall', WALL_FRAGMENT, lit);
   // What covers comes first: asphalt and paving, then soil and lawns.
   const grounds = ['ONLY_SEALED', 'ONLY_SOIL'].map(part =>
-    make(`ground ${part}`, GROUND_FRAGMENT, [...lit, part], GROUND_UNITS),
+    make(`ground ${part}`, GROUND_FRAGMENT, [...lit, part], { ...GROUND_UNITS, ...STREET_UNITS }),
   );
   const water = make('water', WATER_FRAGMENT, lit);
   const cut = make('cut', WALL_FRAGMENT, [...lit, 'CUT']);
@@ -279,6 +280,7 @@ export function createCityPass(
       for (const ground of grounds) {
         gl.useProgram(ground.program);
         groundMaps.bind(ground);
+        if (context.street && ground === grounds[0]) bindStreet(gl, ground, context.street);
         drawPages(ground, GROUND, view);
       }
       drawPages(water, WATER, view);

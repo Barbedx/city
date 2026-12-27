@@ -6,6 +6,7 @@ import { doorOf } from '../../traffic/car-doors';
 import { CAR_DIMENSIONS } from '../../traffic/car-model';
 import type { CarBody } from '../../traffic/car-renderer';
 import type { CityContext, CityLayer, SunView } from '../city/city-layer';
+import { FRAME } from '../light/frame-block';
 import type { CullView } from '../city/page-cull';
 import { chooseLevel, nextDetail, REFERENCE_CAR_HEIGHT_M, type LevelChoice } from './car-levels';
 import type { CarLists } from './car-lists';
@@ -237,7 +238,12 @@ export function createCarLayer(context: CityContext, options: CarLayerOptions): 
       nearest = Infinity;
       standing.begin();
       forEach(see);
-      if (nearest === Infinity) context.street?.focus(NaN, NaN, NaN);
+      if (context.street && nearest === Infinity) {
+        // On foot only a wet road still needs a local reflection.
+        if (context.frame.values[FRAME.halo + 3]! > 0.35)
+          context.street.focus(view.eye[0]!, view.eye[1]!, view.eye[2]!);
+        else context.street.focus(NaN, NaN, NaN);
+      }
       if (standing.end(seconds - lastFrame)) options.refreshSun();
       lastFrame = seconds;
       stats.detail = nextDetail(stats.detail, stats.triangles, options.triangleBudget);

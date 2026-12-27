@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { createMemoryLedger } from '../../src/render/city/memory-ledger';
+import { passTextures } from '../../src/render/city/texture-units';
 import { createPageView } from '../../src/render/city/page-view';
 import {
   createStreetReflection,
@@ -159,4 +160,29 @@ test('the short reflection view leaves the full forest in the next main view', (
   made.draw(view, textures);
   expect(problems).toEqual([]);
   expect(reach).toEqual([1000, 120, 1000]);
+});
+
+test('a reflection between the preview swap and the next main draw sees the new arrays', () => {
+  const bound: WebGLTexture[] = [];
+  const gl = fakeGl({
+    bindTexture(_target: number, texture: WebGLTexture) {
+      if (texture) bound.push(texture);
+    },
+  });
+  const { made, view } = fakePass(gl);
+  const texture = () => ({}) as WebGLTexture;
+  const surfaces = { colours: texture(), reliefs: texture() };
+  const pictures = { texture: texture() };
+  const maps = passTextures(surfaces, pictures, textures);
+  made.draw(view, maps);
+  const preview = [surfaces.colours, surfaces.reliefs, pictures.texture];
+  for (const t of preview) expect(bound.includes(t)).toBe(true);
+  surfaces.colours = texture();
+  surfaces.reliefs = texture();
+  pictures.texture = texture();
+  bound.length = 0;
+  made.drawReflection(view, maps);
+  for (const t of preview) expect(bound.includes(t)).toBe(false);
+  for (const t of [surfaces.colours, surfaces.reliefs, pictures.texture])
+    expect(bound.includes(t)).toBe(true);
 });

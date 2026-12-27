@@ -1,6 +1,6 @@
 // Reflections of the sky, the captured street and the road. Distant cars and the first few
 // frames fall back to a skyline from the height map. Phones use only the openness of the site.
-import { TONE_BEND } from '../../light/tone';
+import { STREET_GLSL } from '../../city/street-sampling';
 
 /** Two rings of the town around the car that are asked for their height, m. */
 const NEAR_RING_M = 12;
@@ -9,25 +9,7 @@ const FAR_RING_M = 30;
 export const carMirrorGlsl = (metresOfRed: number): string => `
 #ifndef LEAN
 uniform highp sampler2D uHeights;
-uniform highp samplerCube uStreetNow;
-uniform highp samplerCube uStreetPrior;
-uniform vec4 uStreetAt, uStreetFrom;
-
-// Keep window frames and branches put across the width of the car. Estimate their
-// distance as one street width. Filter the paint more than the glass.
-vec3 streetMirror(vec3 d, vec3 P, vec3 sky, float rough) {
-  float lod = log2(1.0 + 175.0 * rough * rough);
-  vec4 hit = textureLod(uStreetNow, d + (P-uStreetAt.xyz) / 22.0, lod);
-  if (uStreetFrom.w < 1.0) {
-    vec4 old = textureLod(uStreetPrior, d + (P-uStreetFrom.xyz) / 22.0, lod);
-    hit = mix(old,hit,uStreetFrom.w);
-  }
-  // The scene shaders output sRGB against transparent black. Recover the linear
-  // light of the visible portion before combining it with the unoccluded sky.
-  vec3 c = min(hit.rgb / max(hit.a, 0.001), 1.0);
-  vec3 t = c * (c * (c * 0.305306 + 0.682171) + 0.012523);
-  return mix(sky, t / (1.0 - t * ${TONE_BEND}), hit.a);
-}
+${STREET_GLSL}
 #endif
 /** Light on a wall that looks along n (flat), as a mirror shows it. */
 vec3 wallLight(vec2 n) {
@@ -48,40 +30,40 @@ vec3 carMirror(vec3 d, vec3 P, Site s, float rough) {
   } else
 #endif
   {
-  float trees = 0.05 + 0.13 * noise(way * 5.0 + P.xz * 0.03);
+    float trees = 0.05 + 0.13 * noise(way * 5.0 + P.xz * 0.03);
 #ifdef LEAN
-  float skyline = max(trees, 0.1 + 1.1 * (1.0 - s.open));
-  float house = 1.0 - s.open;
-  float reach = ${NEAR_RING_M}.0;
+    float skyline = max(trees, 0.1 + 1.1 * (1.0 - s.open));
+    float house = 1.0 - s.open;
+    float reach = ${NEAR_RING_M}.0;
 #else
-  vec2 q = (P.xz - uMap.xy) * uMap.z;
-  float near = textureLod(uHeights, q + way * ${NEAR_RING_M}.0 * uMap.z, 0.0).r * ${metresOfRed.toFixed(3)};
-  float far = textureLod(uHeights, q + way * ${FAR_RING_M}.0 * uMap.z, 0.0).r * ${metresOfRed.toFixed(3)};
-  float nearLine = (near - 1.0) / ${NEAR_RING_M}.0;
-  float farLine = (far - 1.0) / ${FAR_RING_M}.0;
-  float reach = nearLine > farLine ? ${NEAR_RING_M}.0 : ${FAR_RING_M}.0;
-  float skyline = max(nearLine, farLine);
-  float house = smoothstep(0.0, 0.06, skyline - trees * 0.6);
-  skyline = max(skyline, trees);
+    vec2 q = (P.xz - uMap.xy) * uMap.z;
+    float near = textureLod(uHeights, q + way * ${NEAR_RING_M}.0 * uMap.z, 0.0).r * ${metresOfRed.toFixed(3)};
+    float far = textureLod(uHeights, q + way * ${FAR_RING_M}.0 * uMap.z, 0.0).r * ${metresOfRed.toFixed(3)};
+    float nearLine = (near - 1.0) / ${NEAR_RING_M}.0;
+    float farLine = (far - 1.0) / ${FAR_RING_M}.0;
+    float reach = nearLine > farLine ? ${NEAR_RING_M}.0 : ${FAR_RING_M}.0;
+    float skyline = max(nearLine, farLine);
+    float house = smoothstep(0.0, 0.06, skyline - trees * 0.6);
+    skyline = max(skyline, trees);
 #endif
-  float hidden = 1.0 - smoothstep(skyline - soft, skyline + soft, up);
-  if (hidden > 0.0) {
-    vec2 hit = P.xz + way * reach;
-    // Walls follow the grid of the world, so the picture stays put while the car moves.
-    float along = abs(way.x) > abs(way.y) ? hit.y : hit.x;
-    vec3 light = wallLight(-way);
-    float block = floor(along / 9.0);
-    vec3 wall = mix(vec3(0.42, 0.37, 0.3), vec3(0.3, 0.27, 0.24), hash21(vec2(block, floor(way.x * 3.0))));
-    // Rows of windows, as long as the mirror is sharp enough to show them.
-    vec2 pane = abs(fract(vec2(along / 2.6, up * reach / 3.0)) - 0.5);
-    float window = (1.0 - smoothstep(0.2, 0.3, max(pane.x, pane.y))) * (1.0 - smoothstep(0.0, 0.3, rough))
-      * (1.0 - smoothstep(0.3, 0.8, fwidth(along) / 2.6));
-    wall *= 1.0 - 0.6 * window;
-    vec3 stands = mix(vec3(0.035, 0.05, 0.02) * (light + 0.25 * uSunLight.rgb), wall * light, house);
-    // Lit rooms after dark.
-    stands += vec3(1.0, 0.62, 0.3) * window * house * uSun.w * step(0.72, hash21(floor(vec2(along / 2.6, up * reach / 3.0)))) * 0.14;
-    seen = mix(sky, stands, hidden);
-  }
+    float hidden = 1.0 - smoothstep(skyline - soft, skyline + soft, up);
+    if (hidden > 0.0) {
+      vec2 hit = P.xz + way * reach;
+      // Walls follow the grid of the world, so the picture stays put while the car moves.
+      float along = abs(way.x) > abs(way.y) ? hit.y : hit.x;
+      vec3 light = wallLight(-way);
+      float block = floor(along / 9.0);
+      vec3 wall = mix(vec3(0.42, 0.37, 0.3), vec3(0.3, 0.27, 0.24), hash21(vec2(block, floor(way.x * 3.0))));
+      // Rows of windows, as long as the mirror is sharp enough to show them.
+      vec2 pane = abs(fract(vec2(along / 2.6, up * reach / 3.0)) - 0.5);
+      float window = (1.0 - smoothstep(0.2, 0.3, max(pane.x, pane.y))) * (1.0 - smoothstep(0.0, 0.3, rough))
+        * (1.0 - smoothstep(0.3, 0.8, fwidth(along) / 2.6));
+      wall *= 1.0 - 0.6 * window;
+      vec3 stands = mix(vec3(0.035, 0.05, 0.02) * (light + 0.25 * uSunLight.rgb), wall * light, house);
+      // Lit rooms after dark.
+      stands += vec3(1.0, 0.62, 0.3) * window * house * uSun.w * step(0.72, hash21(floor(vec2(along / 2.6, up * reach / 3.0)))) * 0.14;
+      seen = mix(sky, stands, hidden);
+    }
   }
   float below = 1.0 - smoothstep(-soft, soft * 0.5, up);
   if (below > 0.0) {

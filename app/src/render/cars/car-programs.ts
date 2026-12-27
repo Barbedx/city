@@ -2,6 +2,7 @@
 import { createCityProgram, type CityContext } from '../city/city-layer';
 import type { GlProgram } from '../city/gl-program';
 import { resetUnpacking } from '../city/gl-program';
+import { bindStreet, STREET_UNITS } from '../city/street-sampling';
 import { FIRST_LAYER_UNIT } from '../city/texture-units';
 import { MODEL_ROWS, ROW_FLOATS, ROW_TEXELS } from './car-format';
 import { ROW_COUNT, type CarRows, type Section } from './car-rows';
@@ -15,10 +16,8 @@ const UNITS = {
   uCars: FIRST_LAYER_UNIT,
   uCarPictures: FIRST_LAYER_UNIT + 1,
   uHeights: FIRST_LAYER_UNIT + 2,
-  uStreetNow: FIRST_LAYER_UNIT + 3,
+  ...STREET_UNITS,
   uFootprint: FIRST_LAYER_UNIT + 7,
-  // Units 16 and 17 hold land and stars.
-  uStreetPrior: FIRST_LAYER_UNIT + 6,
 } as const;
 /** Corners of the four lamps of a car. */
 const GLOW_CORNERS = 24;
@@ -130,18 +129,7 @@ export function createCarPrograms(
     gl.uniform4f(program.uniform('uPlates'), plates[0]!, plates[1]!, plates[2]!, plates[3]!);
     gl.uniform1f(program.uniform('uPlateLayer'), plateLayer);
     bindTextures();
-    const { street } = context;
-    if (street && program !== depth) {
-      const { current, previous } = street;
-      gl.activeTexture(gl.TEXTURE0 + UNITS.uStreetNow);
-      gl.bindTexture(gl.TEXTURE_CUBE_MAP, current.texture);
-      gl.activeTexture(gl.TEXTURE0 + UNITS.uStreetPrior);
-      gl.bindTexture(gl.TEXTURE_CUBE_MAP, previous.texture);
-      const at = current.eye,
-        from = previous.eye;
-      gl.uniform4f(program.uniform('uStreetAt'), at[0]!, at[1]!, at[2]!, +current.ready);
-      gl.uniform4f(program.uniform('uStreetFrom'), from[0]!, from[1]!, from[2]!, street.blend);
-    }
+    if (context.street && program !== depth) bindStreet(gl, program, context.street);
     gl.bindVertexArray(stock.vertices);
     if (multi) {
       multi.multiDrawElementsWEBGL(gl.TRIANGLES, counts, 0, gl.UNSIGNED_INT, offsets, 0, used);

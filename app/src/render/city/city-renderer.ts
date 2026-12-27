@@ -26,7 +26,7 @@ import { createPictureLayers } from './picture-layers';
 import { createRendererHour } from './renderer-hour';
 import { offerSavings, weighMaps } from './renderer-savings';
 import { loadSurfaces } from './surface-library';
-import { ARRAY_MAPS, type OpenMap, type SharedMap } from './texture-units';
+import { ARRAY_MAPS, passTextures, type OpenMap } from './texture-units';
 import { createStreetReflection } from './street-reflection';
 import { createUploadQueue } from './upload-queue';
 import { snowDiscs } from '../snow';
@@ -179,16 +179,13 @@ export async function createCityRenderer(options: CityRendererOptions): Promise<
     uLandMap: emptyMap(gl, 'uLandMap'),
     uStarMap: emptyMap(gl, 'uStarMap'),
   };
-  const textures: Record<SharedMap, WebGLTexture> = {
+  const textures = passTextures(surfaces, pictures, {
     uLightMap: lightMap,
     uSunMap: sunMap.texture,
-    uColours: surfaces.colours,
-    uReliefs: surfaces.reliefs,
-    uPictures: pictures.texture,
     uLooks: looks.texture,
     ...empty,
     ...(ground.noise ? { uNoiseMap: ground.noise } : {}),
-  };
+  });
   weighMaps(memory, {
     pages: store.bytes,
     spare: pool.spareBytes,
@@ -233,9 +230,6 @@ export async function createCityRenderer(options: CityRendererOptions): Promise<
     values.set(snowDiscs, FRAME.snow);
     values[FRAME.season] = seasonNow.winter ? 1 : 0;
     frame.upload();
-    textures.uColours = surfaces.colours;
-    textures.uReliefs = surfaces.reliefs;
-    textures.uPictures = pictures.texture;
     pass.draw(view, textures);
     beforeBabylon();
     engine.wipeCaches(true);
