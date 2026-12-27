@@ -119,13 +119,13 @@ export function createBusModel(
     }
   }
 
-  const { change: setDestination, tail } = busSigns(root, shape, number, towards);
+  const { change: setDestination, update } = busSigns(root, shape, number, towards);
   return {
     root,
     shape,
     setDestination,
     set(doors, metres, twist = 0, steer = 0, speed) {
-      tail(night(), speed);
+      update(night(), speed);
       turnWheel(steer);
       slide(doors);
       for (const [index, wheel] of wheels.entries()) {

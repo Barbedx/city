@@ -12,7 +12,7 @@ export const SILL_M = 0.85;
 export const NOSE_SILL_M = 0.75;
 export const REAR_SILL_M = 1.1;
 export const HEAD_M = 2.05;
-const RAKE = 0.089;
+export const RAKE = 0.089;
 const LOWER: Colour = [0.163, 0.266, 0.284];
 const UPPER: Colour = [0.046, 0.114, 0.141];
 export interface Leaf {

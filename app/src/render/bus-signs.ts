@@ -4,6 +4,8 @@ import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTextur
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import type { BusShape } from '../bus/seats';
+import { weatherNow } from '../weather/state';
+import { wipers } from './bus-wipers';
 import { filaments } from './bus-lamps';
 import { PLATE_OUT_M } from './bus-trim';
 import { rake } from './bus-windows';
@@ -67,8 +69,13 @@ export function busSigns(root: Mesh, shape: BusShape, number: string, towards: s
   const signs = new Mesh('bus/signs', scene);
   signs.parent = root;
   const data = faces(shape);
-  const bulbs = filaments(data, shape, 447 / WIDTH_PX, 1 - 53 / HEIGHT_PX);
-  rake(data, shape).applyToMesh(signs, true);
+  const u = 447 / WIDTH_PX,
+    v = 1 - 53 / HEIGHT_PX;
+  const blades = wipers(data, shape, u, v);
+  const bulbs = filaments(data, shape, u, v);
+  rake(data, shape);
+  blades.park();
+  data.applyToMesh(signs, true);
   bulbs(signs, false);
   const texture = new DynamicTexture(
     signs.name,
@@ -109,5 +116,12 @@ export function busSigns(root: Mesh, shape: BusShape, number: string, towards: s
     texture.update(true);
   }
   change(towards);
-  return { change, tail: (night: boolean, speed?: number) => bulbs(signs, night, speed) };
+  return {
+    change,
+    update(night: boolean, speed?: number) {
+      const rain = weatherNow.kind === 'rain';
+      bulbs(signs, night || rain || weatherNow.kind === 'fog', speed);
+      blades.update(signs, root, rain && speed !== undefined);
+    },
+  };
 }
