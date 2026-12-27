@@ -69,7 +69,7 @@ export function startTraffic(s: Session): void {
   s.traffic?.setObstacles(s.crossings?.obstacles ?? null);
 }
 
-const player: Required<RoadBody> = { x: 0, z: 0, yaw: 0, length: 0, width: 0, vx: 0, vz: 0 };
+const player: RoadBody = { x: 0, z: 0, yaw: 0, length: 0, width: 0, vx: 0, vz: 0 };
 let measured: DrivenCar | null = null;
 
 /** The driven car as the other drivers see it; null on foot. The object is reused. */

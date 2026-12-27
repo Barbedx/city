@@ -124,13 +124,13 @@ export function hitsPerson(
 }
 
 /** Largest separation of two rectangles over their four edge normals; never above the distance. */
-function rectangleGap(
+export function rectangleGap(
   x: number,
   z: number,
   yawA: number,
-  a: MovingBody,
+  a: Pick<MovingBody, 'length' | 'width'>,
   yawB: number,
-  b: MovingBody,
+  b: Pick<MovingBody, 'length' | 'width'>,
 ): number {
   const sa = Math.sin(yawA);
   const ca = Math.cos(yawA);

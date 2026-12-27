@@ -1,5 +1,6 @@
 // Only conflicting paths compete for priority. On equal streets give way to the right,
 // then to oncoming traffic when turning left. The driver resolves circular waits.
+import type { BodyTable } from './traffic-bodies';
 import { NO_BLOCKER, SIGNAL_BLOCKER, STANDING_MPS, type TrafficCar } from './traffic-car';
 import { RIBBON_STEP_M } from './traffic-ribbon';
 import { junctionAt, type JunctionAhead } from './traffic-route';
@@ -49,6 +50,22 @@ function goesFirst(
   return aFirstByIndex;
 }
 
+/** Width to the outer corner on a bend. On a circular arc the chord
+ * divided by the change in unit heading is the turn radius, m. */
+function sweptHalfWidth(car: TrafficCar, start: number, end: number): number {
+  const { ribbon, length, width } = car;
+  if (end <= start) return width / 2;
+  const hx = ribbon.hx(end) - ribbon.hx(start);
+  const hz = ribbon.hz(end) - ribbon.hz(start);
+  const turn2 = hx * hx + hz * hz;
+  if (turn2 === 0) return width / 2;
+  const dx = ribbon.x(end) - ribbon.x(start);
+  const dz = ribbon.z(end) - ribbon.z(start);
+  const radius = Math.sqrt((dx * dx + dz * dz) / turn2);
+  const side = radius + width / 2;
+  return Math.sqrt(side * side + (length * length) / 4) - radius;
+}
+
 /** Whether two ways over one junction come too close; `behind` cuts what `b` has already driven. */
 function waysCross(
   a: TrafficCar,
@@ -61,13 +78,17 @@ function waysCross(
   const bEnd = Math.min(Math.ceil(exitOf(bWay) / RIBBON_STEP_M), b.ribbon.end - 1);
   const bStart = Math.max(Math.floor(behind / RIBBON_STEP_M), b.ribbon.first);
   const aStart = Math.max(Math.floor(aWay.enter / RIBBON_STEP_M), a.ribbon.first);
+  const width = sweptHalfWidth(a, aStart, aEnd) + sweptHalfWidth(b, bStart, bEnd);
+  // Parallel tangents at closest approach can be out of phase by half a
+  // ribbon step. Include that distance along the road in the squared test.
+  const clearance2 = Math.max(WAY_CLEARANCE_M ** 2, width * width + (RIBBON_STEP_M / 2) ** 2);
   for (let i = aStart; i <= aEnd; i++) {
     const x = a.ribbon.x(i);
     const z = a.ribbon.z(i);
     for (let k = bStart; k <= bEnd; k++) {
       const dx = b.ribbon.x(k) - x;
       const dz = b.ribbon.z(k) - z;
-      if (dx * dx + dz * dz < WAY_CLEARANCE_M * WAY_CLEARANCE_M) return true;
+      if (dx * dx + dz * dz < clearance2) return true;
     }
   }
   return false;
@@ -81,6 +102,7 @@ function mustYield(
   clearTime: number,
   other: TrafficCar,
   otherIndex: number,
+  breakTie: boolean,
 ): boolean {
   if (other.blocker === SIGNAL_BLOCKER) return false;
   const { route } = other;
@@ -94,6 +116,9 @@ function mustYield(
     if (k >= other.promised) {
       const distance = theirs.enter - (other.travel + other.length / 2);
       const v = other.currentSpeed;
+      // Break a circle only among waiting drivers. Still check cars already
+      // crossing, approaching at speed and blocking the exit.
+      if (breakTie && v < STANDING_MPS) return false;
       // A fast car that would have to brake hard is let past, whoever has the right of way.
       const canStop = distance > (v * v) / (2 * PLAN_BRAKE_MPS2);
       if (canStop && !goesFirst(other, theirs, car, way, otherIndex < index)) return false;
@@ -105,6 +130,45 @@ function mustYield(
     return waysCross(car, way, other, theirs, Math.max(theirs.enter, tail));
   }
   return false;
+}
+
+const OPPOSING_COS = -0.65;
+const CREEP_MPS = 2.8;
+const FRONT_GAP_M = 2;
+/** Scheduled buses do not have a traffic ribbon. Before a left turn, test
+ * the crossing of the oncoming lane against their current approach. */
+function oncomingBus(
+  car: TrafficCar,
+  way: JunctionAhead,
+  clearTime: number,
+  bodies: BodyTable,
+  first: number,
+) {
+  const r = car.ribbon;
+  const start = Math.max(r.first, Math.floor(way.enter / RIBBON_STEP_M));
+  const stop = Math.min(r.end - 1, Math.ceil(exitOf(way) / RIBBON_STEP_M));
+  for (let i = first; i < bodies.count; i++) {
+    const bus = bodies.scheduled[i];
+    if (!bus || bus.reservedBy) continue;
+    const hx = bodies.hx[i]!,
+      hz = bodies.hz[i]!;
+    if (hx * r.hx(start) + hz * r.hz(start) > OPPOSING_COS) continue;
+    const speed = hx * bodies.vx[i]! + hz * bodies.vz[i]!;
+    if (speed < STANDING_MPS && car.wait > PATIENCE_S) continue;
+    const range = Math.max(speed, CREEP_MPS) * clearTime + FRONT_GAP_M;
+    for (let k = start; k <= stop; k++) {
+      const x = r.x(k) - bus.x,
+        z = r.z(k) - bus.z;
+      const along = x * hx + z * hz - bus.length / 2;
+      if (
+        along >= -bus.length &&
+        along < range &&
+        Math.abs(x * hz - z * hx) < (car.width + bus.width) / 2
+      )
+        return i;
+    }
+  }
+  return NO_BLOCKER;
 }
 
 /** Why a car waits at a junction. */
@@ -126,6 +190,8 @@ export function readJunction(
   standing: number,
   standingAt: number,
   out: JunctionWait,
+  breakTie = false,
+  bodies?: BodyTable,
 ): void {
   out.room = Number.POSITIVE_INFINITY;
   out.yieldTo = NO_BLOCKER;
@@ -137,17 +203,23 @@ export function readJunction(
     car.travel - half > junctionAt(route, route.junctionFirst).exit
   )
     route.junctionFirst++;
-  car.promised = Math.max(car.promised, route.junctionFirst);
+  // A red light lets the other phase enter even if this turn began just
+  // before the signal. On restarting, check who is still clearing it.
+  if (car.blocker === SIGNAL_BLOCKER && car.currentSpeed < STANDING_MPS)
+    car.promised = route.junctionFirst;
+  else car.promised = Math.max(car.promised, route.junctionFirst);
   if (car.promised >= route.junctionEnd) return;
   const way = junctionAt(route, car.promised);
-  const room = way.enter - STOP_GAP_M - (car.travel + half);
+  const toJunction = way.enter - (car.travel + half);
+  const room = toJunction - STOP_GAP_M;
   if (room > APPROACH_M) {
     car.arrival = now;
     return;
   }
   const v = car.currentSpeed;
-  if (room < (v * v) / (2 * HARD_BRAKE_MPS2) && v > 1) {
-    // Too late to stop: everyone else has to respect it.
+  if (toJunction < (v * v) / (2 * HARD_BRAKE_MPS2) && v > 1) {
+    // Use the entry itself. A driver already braking can spend the
+    // clearance before it on a long frame without claiming priority.
     car.promised++;
     return;
   }
@@ -161,10 +233,12 @@ export function readJunction(
     out.yieldTo = standing;
   const clearTime =
     (Math.max(room, 0) + exit - way.enter + car.length) / Math.max(v, ESTIMATE_SPEED_MPS) + GAP_S;
+  if (way.signal < 0 && bodies && out.yieldTo === NO_BLOCKER)
+    out.yieldTo = oncomingBus(car, way, clearTime, bodies, cars.length);
   for (let i = 0; i < cars.length && out.yieldTo === NO_BLOCKER; i++) {
     const other = cars[i]!;
     if (i === index || !other.active || other.wrecked) continue;
-    if (mustYield(car, index, way, clearTime, other, i)) out.yieldTo = i;
+    if (mustYield(car, index, way, clearTime, other, i, breakTie)) out.yieldTo = i;
   }
   if (out.yieldTo !== NO_BLOCKER) out.room = Math.max(room, 0);
   // The promise is given only when braking would have to begin.

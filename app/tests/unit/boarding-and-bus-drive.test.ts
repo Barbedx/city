@@ -139,6 +139,7 @@ test('a route bus stops for a physical obstacle and only opens its doors at the 
       number: '1',
       kind: 'city',
       fare: 10,
+      signals: [],
       points: [
         [0, 0, 9],
         [0, -80, 9],

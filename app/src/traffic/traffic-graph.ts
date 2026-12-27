@@ -1,6 +1,6 @@
 // The street network traffic drives on: `drive.json` ways cut at shared OSM vertices into edges
 // between nodes, with the lane, speed and right-of-way rank of each street class. Pure; built once.
-import { ONE_WAY_IDS, TWO_LANE_IDS } from './street-facts';
+import { ONE_WAY_IDS, TWO_LANE_IDS, STATION_LOOP_IDS } from './street-facts';
 import { buildRoad, readRoadRows, type Road, type TrafficPoint } from './traffic-roads';
 
 /** Right lane centre is this far from the centre line of a main street, m. */
@@ -60,7 +60,7 @@ export interface RoadEdge extends Road, StreetClass {
   /** Driven only from the first point to the last. */
   oneWay: boolean;
   roundabout: boolean;
-  /** Every route through this edge ends in a dead end. */
+  /** Local access and dead ends are unlikely choices for a passing car. */
   quiet: boolean;
   /** The lane is replaced by a turning curve this close to the first and last point, m. */
   trimStart: number;
@@ -96,6 +96,7 @@ interface Way {
   street: StreetClass;
   oneWay: boolean;
   closed: boolean;
+  access: boolean;
 }
 
 const keyOf = (point: TrafficPoint): string =>
@@ -112,7 +113,13 @@ function readWays(roads: unknown, ids: unknown): Way[] {
     const first = road.points[0]!;
     const last = road.points[road.points.length - 1]!;
     const oneWay = ONE_WAY_IDS.has(String(known[index]));
-    ways.push({ road, street, oneWay, closed: keyOf(first) === keyOf(last) });
+    ways.push({
+      road,
+      street,
+      oneWay,
+      access: STATION_LOOP_IDS.has(String(known[index])),
+      closed: keyOf(first) === keyOf(last),
+    });
   });
   return ways;
 }
@@ -213,7 +220,7 @@ export function buildTrafficGraph(source: GraphSource): TrafficGraph {
     }
     return index;
   };
-  for (const { road, street, oneWay, closed } of ways) {
+  for (const { road, street, oneWay, closed, access } of ways) {
     const { points } = road;
     const last = points.length - 1;
     const isolated =
@@ -235,7 +242,7 @@ export function buildTrafficGraph(source: GraphSource): TrafficGraph {
         to,
         oneWay,
         roundabout,
-        quiet: false,
+        quiet: access,
         trimStart: 0,
         trimEnd: 0,
       });

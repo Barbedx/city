@@ -44,6 +44,10 @@ export interface TrafficCarInfo {
   active: boolean;
   /** Ground speed, m/s. */
   speed?: number;
+  /** Slope and steering at capture time, rad. */
+  pitch?: number;
+  roll?: number;
+  wheelSteer?: number;
   /** 0 new … 1 wrecked. */
   damage?: number;
 }
@@ -104,6 +108,13 @@ export interface TrafficOptions {
   limit?: number;
   /** Walls that stop a sliding wreck. */
   collide?: CollideCircle;
+  /** Scheduled buses remain in the lane. Include them alongside the player's own car. */
+  transit?: (
+    viewer: TrafficViewer,
+    cars: readonly TrafficCar[],
+    player: RoadBody | null,
+    walker: ImpactPoint | null,
+  ) => readonly RoadBody[] | undefined;
   /** Standing cars the player left on the road. */
   parked?: (add: (body: RoadBody) => void) => void;
   /** Zebras and traffic lights; their lamps are drawn with the traffic. */
@@ -263,6 +274,9 @@ export function createTraffic(
       dist: 0,
       active: car.active,
       speed: car.currentSpeed,
+      pitch: car.pitch,
+      roll: car.roll,
+      wheelSteer: car.wheelSteer,
       damage: car.damage,
     };
   };
@@ -313,15 +327,15 @@ export function createTraffic(
       }
     },
     crash: path.crash,
-    update(dt, cameraPosition, walker = null, player = null, buses = []) {
+    update(dt, cameraPosition, walker = null, player = null, buses) {
       if (disposed) return;
       moving.fill(0);
       lamps?.update();
       aimViewer(viewer, cameraPosition, scene.activeCamera?.getWorldMatrix().m);
       // Cars change places first: a jump to another street is not a movement.
-      path.populate(dt, viewer);
+      path.populate(dt, viewer, options.transit?.(viewer, cars, player, walker) ?? buses);
       for (let i = 0; i < cars.length; i++) copyPose(cars[i]!, sweeps[i]!.from);
-      path.update(dt, viewer, walker, player, buses);
+      path.update(dt, viewer, walker, player);
       if (batches.length === 0) return;
       if (dt > 0) clock = (clock + dt) % BLINK_S;
       const lit = clock < BLINK_S / 2;
