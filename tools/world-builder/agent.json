@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "repository": "world-builder",
+  "runtime": "Python 3.10+",
+  "setup": null,
+  "check": "./check",
+  "example": "python3 -B suggest.py example.json",
+  "routes": {
+    "placement rules, evidence and stable IDs": [
+      "frontage.py"
+    ],
+    "clearance and geometry": [
+      "footprint_geometry.py"
+    ],
+    "review decisions and City overlay export": [
+      "review.py"
+    ],
+    "read-only JSON preview": [
+      "suggest.py",
+      "example.json"
+    ],
+    "regressions and optional City import": [
+      "test_frontage.py"
+    ]
+  },
+  "generated": []
+}

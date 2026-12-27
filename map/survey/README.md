@@ -4,8 +4,8 @@
 
 Update both language versions in the same change whenever you edit this guide.
 
-[World](https://github.com/vovche/world) owns the input manifests, committed OSM extracts,
-intercity road profile and file hashes. [World Builder](https://github.com/vovche/world-builder)
+[World](../../world) owns the input manifests, committed OSM extracts,
+intercity road profile and file hashes. [World Builder](../../tools/world-builder)
 owns the generator. City loads the resulting packages as static files and pins the expected
 World output manifests in [packages.sha256](packages.sha256). The City wrapper checks those
 pins before rebuilding with `--check`.
@@ -29,7 +29,7 @@ outlines for destination signs and HUD hints wherever the extract has a matching
 
 ## Rebuild and publish
 
-Set `WORLD_BUILDER_ROOT` and `WORLD_ROOT` if the checkouts are in custom locations.
+A City checkout includes both modules. Set `WORLD_BUILDER_ROOT` or `WORLD_ROOT` to override their paths.
 Run the standard map command from City:
 
 ```sh

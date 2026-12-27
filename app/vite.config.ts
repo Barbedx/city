@@ -3,6 +3,7 @@ import { defineConfig, type Connect, type Plugin } from 'vite';
 import { MODE_ROUTE_PATHS } from './src/app/params';
 import { bakePreviewDevPlugin } from './tools/bake-preview-plugin';
 import { buildLabel } from './tools/build-label';
+import { playgroundRoutes } from './tools/playground-routes';
 import { modelVersions, publicHashes } from './tools/public-hashes';
 
 /** `/drive`, `/fly` and `/build` are the same page; production does the same in `deploy/`. */
@@ -25,7 +26,7 @@ const hashes = publicHashes();
 
 export default defineConfig({
   root: fileURLToPath(new URL('.', import.meta.url)),
-  plugins: [modeRoutesPlugin(), bakePreviewDevPlugin()],
+  plugins: [modeRoutesPlugin(), playgroundRoutes(), bakePreviewDevPlugin()],
   define: {
     __BUILD_LABEL__: JSON.stringify(buildLabel()),
     __PUBLIC_HASHES__: JSON.stringify(hashes),
