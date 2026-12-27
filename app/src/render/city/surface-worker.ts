@@ -3,8 +3,11 @@
 // pictures on top of each other (normal x, normal y, open pores), which lossy WebP keeps far better
 // than colour channels.
 
+import { paintShops } from './shop-paint';
+
 export type DecodeRequest = { id: number } & (
   | { kind: 'surface'; colours: string; relief: string; side: number; reliefSide: number }
+  | { kind: 'shops'; side: number }
   | { kind: 'picture'; colours: string; side: number }
   | { kind: 'previews'; colours: string; side: number; count: number }
 );
@@ -49,6 +52,7 @@ function fill(target: Uint8Array, channel: number, grey: Uint8Array, first = 0):
 
 async function decode(request: DecodeRequest): Promise<DecodedLayer[]> {
   const { side } = request;
+  if (request.kind === 'shops') return [{ colours: paintShops(side) }];
   if (request.kind === 'picture') return [{ colours: await open(request.colours, side) }];
   const picture = await open(request.colours);
   if (request.kind === 'previews')

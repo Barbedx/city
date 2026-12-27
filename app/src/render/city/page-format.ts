@@ -95,8 +95,10 @@ export interface PageLook {
   rough: number;
   /** Linear emitted colour, already times its strength. */
   glow: readonly [number, number, number];
-  /** `atlases/<hash>.<ext>` of the map package, or null. */
+  /** `atlases/<hash>.<ext>` of the map package, SHOP_SHEET, or null. */
   image: string | null;
+  /** Some of the glass triangles using this look have a shop behind them. */
+  shopRooms?: boolean;
 }
 
 export interface CityPage {

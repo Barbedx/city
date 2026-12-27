@@ -40,7 +40,9 @@ const NARROWEST_SIDE_M = 4.5;
 const FULL_SHARE = 0.97;
 
 /** One flat side: its right-hand direction, its extent along it and upwards. */
-interface Side {
+export interface Side {
+  /** One vertex on this plane, for placing the centre in world metres. */
+  start: number;
   tx: number;
   tz: number;
   left: number;
@@ -51,7 +53,10 @@ interface Side {
 }
 
 /** The flat side every vertex belongs to; -1 for what lies. */
-function flatSides({ positions, normals, indices }: SourcePart): { of: Int32Array; sides: Side[] } {
+export function flatSides({ positions, normals, indices }: SourcePart): {
+  of: Int32Array;
+  sides: Side[];
+} {
   const count = positions.length / 3;
   const parent = Int32Array.from({ length: count }, (_, i) => i);
   const root = (start: number): number => {
@@ -87,6 +92,7 @@ function flatSides({ positions, normals, indices }: SourcePart): { of: Int32Arra
       number = sides.length;
       numbers.set(r, number);
       sides.push({
+        start: v,
         tx: nz / flat,
         tz: -nx / flat,
         left: Infinity,
@@ -134,16 +140,16 @@ function chance({ left, right, low }: Side, salt: number): number {
 type Place = (along: number, up: number) => readonly [u: number, v: number];
 
 /** Panes: u = number of the window + 0..1 across it, v = row + 0 at its top .. 1 at its foot. */
-function paneOf(side: Side): Place {
+function paneOf(side: Side, shop?: PaneCell): Place {
   const width = Math.max(side.right - side.left, 0.01);
   const height = Math.max(side.high - side.low, 0.01);
   const columns = width > PANE_WIDTH_M ? Math.round(width / SASH_M) : 1;
   const rows = height > PANE_HEIGHT_M ? Math.round(height / FLOOR_M) : 1;
-  const first = Math.floor(chance(side, 1) * 60);
+  const first = shop?.column ?? Math.floor(chance(side, 1) * 60);
   const inside = (t: number): number => INSET + t * (1 - 2 * INSET);
   return (along, up) => [
     first + inside((along - side.left) / width) * columns,
-    inside((side.high - up) / height) * rows,
+    (shop?.row ?? 0) + inside((side.high - up) / height) * rows,
   ];
 }
 
@@ -200,10 +206,18 @@ function withCoordinates(part: SourcePart, placeOf: (side: Side) => Place): Sour
   return { ...part, uv };
 }
 
-export function addWallCoordinates(part: SourcePart): SourcePart {
+export interface PaneCell {
+  column: number;
+  row: number;
+}
+export type MatchPane = (part: SourcePart, side: Side) => PaneCell | undefined;
+
+export function addWallCoordinates(part: SourcePart, match?: MatchPane): SourcePart {
   const material = bareName(part.material);
   if (PANEL_BLOCKS.test(material)) return withCoordinates(part, panelOf);
   if (part.uv) return part;
+  if (material === 'landmark_glass' && match)
+    return withCoordinates(part, side => paneOf(side, match(part, side)));
   if (PANES.test(material)) return withCoordinates(part, paneOf);
   if (blankHouse(material))
     return withCoordinates(part, side => houseOf(side, VILLAGE_WALL.test(material)));
