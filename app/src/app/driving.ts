@@ -190,6 +190,7 @@ export function createDriving(s: Session, options: DrivingOptions): Driving {
     const heli = s.heliCandidate;
     s.enterCandidate = candidate;
     const near = candidate !== null || heli !== null;
+    hint.classList.remove('bell-chip--ladder');
     hint.textContent = heli && !candidate ? 'G — сісти в гелікоптер' : 'G — сісти';
     hint.style.display = near ? '' : 'none';
     s.touchControls.setCanEnter(near);
@@ -643,10 +644,10 @@ export function createDriving(s: Session, options: DrivingOptions): Driving {
       else gliderPlay.prompt(hint);
       return;
     }
-    if (s.walker!.climbing()) {
+    if ((s.walker!.climbing() || !busy) && ladderClimb.prompt(hint)) {
       s.heliCandidate = null;
-      setCandidate(null);
-      ladderClimb.frame(hint);
+      s.enterCandidate = null;
+      hint.classList.add('bell-chip--ladder');
       return;
     }
     const { x, y, z } = s.walker!.get();
@@ -670,7 +671,6 @@ export function createDriving(s: Session, options: DrivingOptions): Driving {
         s.touchControls.setCanEnter(true);
       }
     }
-    ladderClimb.frame(s.heliCandidate ? null : hint);
     if (!s.heliCandidate) gliderPlay.prompt(hint);
     const bike = rides.reach();
     if (!s.heliCandidate && bike !== null && !(carDist !== undefined && carDist < bike))
@@ -731,12 +731,12 @@ export function createDriving(s: Session, options: DrivingOptions): Driving {
       else if (s.driveActive) leave();
       else if (s.heliActive) heliBoarding.leave();
       else {
+        if (s.onFoot() && (s.walker!.climbing() || !busy) && ladderClimb.toggle()) return;
         if (busy) return;
         const target = roadBoardingTarget(s, buses, ownParked);
         const reach = rides.reach();
         if (s.onFoot() && s.heliCandidate) heliBoarding.board();
         else if (s.onFoot() && gliderPlay.toggle()) return;
-        else if (s.onFoot() && ladderClimb.toggle()) return;
         else if (!target && vending.toggle()) return;
         else if (!target && s.holiday?.toggle()) return;
         else if (s.onFoot() && reach !== null && (!target || reach < target.dist)) rides.mount();
