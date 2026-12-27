@@ -22,7 +22,8 @@ city ground is generated from map data and open canopy heights, not from photogr
 
 | What | Source and licence |
 | --- | --- |
-| Cars and buses (`app/public/assets/cars`) | CC BY 4.0, authors and links in `CARS-CREDITS.txt` there |
+| Cars and buses (`app/public/assets/cars`) | Licensed models CC BY 4.0, original models CC BY-NC 4.0. See [authors and sources](app/public/assets/cars/CARS-CREDITS.txt) |
+| Engine loops (`app/public/assets/engines`) | CC BY 3.0, CC BY-SA 3.0 and CC0. See [individual credits, adaptations and licences](app/public/assets/engines/CREDITS.txt) |
 | People, their clothes and motions (`app/public/people`) | Adapted from [Humans](https://github.com/vovche/humans) by the author of this game, used with all rights; for others CC BY-NC 4.0. MakeHuman base (CC0) and CMU motion capture: `CREDITS.md` there |
 | Grass, herbs and bushes (`app/public/assets/plants`) | Drawn from scans of ambientCG and Poly Haven, CC0 1.0; authors in `CREDITS.txt` there |
 | Ground, bark and plaster textures (`app/public/assets/zp-pbr`) | Poly Haven, CC0 1.0; Streets GL, MIT (`STREETS-GL-LICENSE.txt`) |

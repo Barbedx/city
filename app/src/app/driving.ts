@@ -130,10 +130,10 @@ export function stepDrivenCar(
     const { model, kind } = s.drivenCar;
     const { speed } = car.pose();
     const electric = isElectric(model);
-    if (electric) playEvHum(s.audio, dt, speed);
+    if (electric) playEvHum(s.audio, dt, speed, model);
     let sound = motors.get(car);
     if (!sound) motors.set(car, (sound = createMotorSound(s.audio)));
-    sound(dt, speed, throttle, realCarOf(model, kind).mass, electric);
+    sound(dt, speed, throttle, realCarOf(model, kind).mass, electric, model);
   }
   if (s.driveActive) s.impacts.recordDrive(before, drivenPose(car), drivenSize(s), dt);
 }

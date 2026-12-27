@@ -5,7 +5,13 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 
 const PUBLIC = join(import.meta.dirname, '../public');
-const FOLDERS = ['people', 'assets/things', 'assets/horizon', 'assets/school-vysoke'];
+const FOLDERS = [
+  'people',
+  'assets/things',
+  'assets/engines',
+  'assets/horizon',
+  'assets/school-vysoke',
+];
 const HASH_CHARS = 10;
 
 /** `/people/clips.bin` → the start of the hash of its bytes. */

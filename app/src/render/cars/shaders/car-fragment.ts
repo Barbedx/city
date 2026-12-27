@@ -4,6 +4,7 @@
 import { ATLAS_SURFACE, PART_CLASS } from '../../../traffic/car-parts';
 import { FRAME_GLSL } from '../../light/frame-block';
 import { LIGHT_GLSL, LIGHT_SAMPLERS_GLSL, NOISE_GLSL, SKY_GLSL } from '../../light/light-glsl';
+import { WHEEL_FINISH_GLSL } from './car-wheel-finish';
 import { CAR_GLASS_GLSL } from './car-glass';
 import { carMirrorGlsl } from './car-mirror';
 import { carVaryings } from './car-vertex';
@@ -144,8 +145,7 @@ void main() {
   } else if (pane) {
     coat = 1.6;
   } else if (wheel) {
-    if (${isPart('tyre')}) { albedo = min(albedo * 2.0, vec3(0.02)); rough = 0.85; }
-    else { f0 = albedo * 0.62; albedo *= 0.16; rough = ${isPart('rim')} ? 0.42 : 0.34; }
+    ${WHEEL_FINISH_GLSL}
   } else if (${isPart('chrome')}) {
     f0 = mix(vec3(0.58), clamp(albedo * 1.4, 0.0, 0.7), 0.6);
     albedo *= 0.12;

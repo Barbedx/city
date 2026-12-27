@@ -1,0 +1,50 @@
+Engine recordings for the player's car
+=======================================
+
+The files below retain their individual terms. Each excerpt was mixed to mono,
+band-limited, levelled, crossfaded at a correlated loop point and converted to
+24 kHz, 16-bit PCM. Times are approximate seconds in the linked audio or preview.
+Pitch changes with speed and load in the game. A shared badge does not establish
+the same year, engine, exhaust or body style.
+
+Creative Commons Attribution 3.0
+https://creativecommons.org/licenses/by/3.0/
+
+jetta.wav (121.30–123.92)
+  VITO'S GARAGE, "Classic 1990 Volkswagen Jetta Cold Start & Test-Drive After 3 Months!"
+  https://commons.wikimedia.org/wiki/File:Volkswagen_Jetta_-_engine_and_exhaust_sound_(YouTube_ogWVXLrOlRs).opus
+  Earlier generation used for the 2017 Jetta.
+
+jimny.wav (20.69–22.15)
+  FiExhaust, "Fi EXHAUST Suzuki Jimny Sierra 2019 Exhaust Sound"
+  https://commons.wikimedia.org/wiki/File:Suzuki_Jimny_with_Fi_Exhaust_-_engine_and_exhaust_sound_(YouTube_dA0e_tnl2M4).opus
+  Jimny Sierra with aftermarket exhaust.
+
+vaz2101.wav (28.63–31.39)
+  Adrian _ (Adrijen), "Lada 2101 engine"
+  https://commons.wikimedia.org/wiki/File:Lada_2101_-_engine_and_exhaust_sound_(YouTube_yh69aBgYD30).opus
+  VAZ-2101. Low frequencies boosted to bring out the engine pulse.
+
+passat.wav (8.52–10.70)
+  Loffy, "car_inside_start_idle_diesel_engine.wav"
+  https://freesound.org/people/Loffy/sounds/89948/
+  2007 VW Passat diesel interior used for the older Passat B3.
+
+CC0 1.0
+https://creativecommons.org/publicdomain/zero/1.0/
+
+octavia.wav (12.15–14.65)
+  Mihacappy, "skoda_tdi_idle.wav"
+  https://freesound.org/people/Mihacappy/sounds/827862/
+  Early 2000s Octavia TDI, also used for the 2017 Combi.
+
+Creative Commons Attribution-ShareAlike 3.0
+https://creativecommons.org/licenses/by-sa/3.0/
+
+lada1500.wav (13.49–16.24)
+  Beeld en Geluid, "Lada 1500 S, starten, stationair en stoppen", 1977
+  https://commons.wikimedia.org/wiki/File:Lada_1500_S,_starten,_stationair_en_stoppen_-_SoundCloud_-_Beeld_en_Geluid.ogg
+  Family substitute for both VAZ-2104 and VAZ-2107. This adapted loop is CC BY-SA 3.0.
+
+No recordings are used for Samara, Tavria, Nexia, GAZelle, Bogdan or the EVs.
+Their engine tones or motor whine are synthesised. Traffic remains procedural.

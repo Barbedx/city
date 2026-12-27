@@ -172,6 +172,11 @@ void main() {
     vec4 cell = rowTexel(model, ${MODEL_TEXEL.picture});
     vPicture.xy = cell.xy + aUv * cell.zw;
   }
+  // Untextured wheels can use the spare UV pair for a rotating radial pattern.
+  if (vPicture.z < 0.0 && wheel > 0) {
+    vec3 hub = wheelCentre(wheel, model);
+    vPicture.xy = (still.yz - hub.yz) / max(hub.y, 0.01);
+  }
   vTint = vec4(linear(aTint.rgb), who.x);
   vPaint = vec4(linear(vec3(mod(look.x, 256.0), mod(floor(look.x / 256.0), 256.0), floor(look.x / 65536.0)) / 255.0), 0.0);
   // Whites, reds and creams are plain enamel; greys and blues of later years carry flakes.

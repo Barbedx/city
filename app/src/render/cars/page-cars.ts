@@ -26,8 +26,8 @@ import type { CarOrder, CarsReply, CarsRequest } from './car-worker';
 export type CarQuality = 'low' | 'medium' | 'high';
 
 const TRIANGLE_BUDGET: Record<CarQuality, number> = { low: 40_000, medium: 160_000, high: 320_000 };
-/** Side of a layer of the pictures, pixels. */
-const PICTURE_SIDE: Record<CarQuality, number> = { low: 512, medium: 1024, high: 1024 };
+/** On High, fit two 1024 px pictures across with a 16 px rim each. */
+const PICTURE_SIDE: Record<CarQuality, number> = { low: 512, medium: 1024, high: 2080 };
 /** Name of the picture with the number plates among those of the models. */
 const PLATES = 'plates';
 const FAR_WHEEL_M = 0.33;
@@ -87,9 +87,14 @@ function ordersOf(specs: readonly CarModelSpec[]): CarOrder[] {
     // The player's own car before the others.
     ...[...specs]
       .sort((a, b) => Number(b.role === 'hero') - Number(a.role === 'hero'))
-      .map(({ id, file, wheels, length, width, height }): CarOrder => {
+      .map(({ id, file, wheels, length, width, height, sha256 }): CarOrder => {
         const size = { length, width, height };
-        return { id, url: `${root}/${file}`, size, ...(wheels && { wheels }) };
+        return {
+          id,
+          url: `${root}/${file}?c=${sha256.slice(0, 10)}`,
+          size,
+          ...(wheels && { wheels }),
+        };
       }),
   ];
 }
@@ -117,7 +122,11 @@ export function createPageCars(options: PageCarsOptions): PageCars {
   raw(() => CAR_KINDS.forEach(kind => stock.add(silhouette(kind))));
 
   const worker = new Worker(new URL('./car-worker.ts', import.meta.url), { type: 'module' });
-  const side = PICTURE_SIDE[quality];
+  const highDetail =
+    quality === 'high' &&
+    !context.lean &&
+    gl.getParameter(gl.MAX_TEXTURE_SIZE) >= PICTURE_SIDE.high;
+  const side = PICTURE_SIDE[quality === 'high' && !highDetail ? 'medium' : quality];
   let disposed = false;
   let pictureBytes = 0;
 
@@ -139,7 +148,12 @@ export function createPageCars(options: PageCarsOptions): PageCars {
         }
       };
       const finest = context.lean ? 1 : 0;
-      const request: CarsRequest = { orders: ordersOf(specs), finest, pictureSide: side };
+      const request: CarsRequest = {
+        orders: ordersOf(specs),
+        finest,
+        highDetail,
+        pictureSide: side,
+      };
       worker.postMessage(request);
     });
   }

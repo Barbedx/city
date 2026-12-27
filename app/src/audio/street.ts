@@ -1,5 +1,11 @@
 // Continuous voices use the same master, ducking and lifetime tracking as one-shot effects.
 import type { AudioEngine } from './engine';
+import {
+  engineProfile,
+  engineRecordings,
+  recordingRate,
+  type Recording,
+} from './engine-recordings';
 import { noiseBurst, tone, type Voice } from './synth';
 
 const UPDATE_S = 0.06;
@@ -12,7 +18,12 @@ type Output = Pick<AudioEngine, 'play' | 'muted'>;
 
 // Extend the stop time while updates arrive. Pausing, leaving a vehicle or hiding the tab
 // lets the sound fade out even if the game never gets another frame.
-function voice({ ctx, out, noise, t }: Voice, motor: boolean) {
+function voice(
+  { ctx, out, noise, t }: Voice,
+  motor: boolean,
+  profile?: ReturnType<typeof engineProfile>,
+  clip?: Recording,
+) {
   const pan = ctx.createStereoPanner();
   const gate = ctx.createGain();
   gate.gain.value = 0;
@@ -37,11 +48,21 @@ function voice({ ctx, out, noise, t }: Voice, motor: boolean) {
     return filter.frequency;
   };
   const wash = filtered(air, 900, 0.7);
-  const harmonics = motor ? [1, 2, 3, 5] : [];
+  const pitch = profile?.pitch ?? 1;
+  let sample: AudioBufferSourceNode | undefined;
+  if (clip?.buffer) {
+    sample = ctx.createBufferSource();
+    sample.buffer = clip.buffer;
+    sample.loop = true;
+    sample.connect(rumble);
+    sample.start(t);
+    sources.push(sample);
+  }
+  const harmonics = sample ? [1] : motor ? (profile?.harmonics ?? [1, 2, 3, 5]) : [];
   const notes = harmonics.map(n => {
     const osc = ctx.createOscillator();
     const amp = ctx.createGain();
-    amp.gain.value = 1 / n;
+    amp.gain.value = sample ? 0.09 : 1 / n;
     osc.connect(amp).connect(rumble);
     osc.start(t);
     sources.push(osc);
@@ -52,14 +73,21 @@ function voice({ ctx, out, noise, t }: Voice, motor: boolean) {
   return (mix: Mix) => {
     const now = ctx.currentTime;
     if (now >= stop || ctx.state === 'closed') return false;
+    // A clip that finished loading takes over on the next live tick, never in the fetch callback.
+    if (!sample && clip?.buffer) {
+      gate.gain.cancelScheduledValues(now);
+      gate.gain.setTargetAtTime(0, now, SMOOTH_S);
+      return false;
+    }
     const ease = (param: AudioParam, next: number) => {
       param.setTargetAtTime(next, now, SMOOTH_S);
     };
     ease(pan.pan, mix.pan);
-    ease(rumble.gain, mix.level);
+    ease(rumble.gain, mix.level * (sample ? 3.8 : 1));
+    if (sample) ease(sample.playbackRate, recordingRate(mix.hz, pitch));
     ease(air.gain, mix.hiss);
     ease(wash, motor ? 700 + mix.hz * 4 : mix.hz);
-    notes.forEach((note, i) => ease(note, mix.hz * harmonics[i]!));
+    notes.forEach((note, i) => ease(note, mix.hz * harmonics[i]! * pitch));
     gate.gain.cancelScheduledValues(now);
     ease(gate.gain, 1);
     gate.gain.setTargetAtTime(0, now + RELEASE_S, SMOOTH_S);
@@ -69,13 +97,22 @@ function voice({ ctx, out, noise, t }: Voice, motor: boolean) {
   };
 }
 
-function layer(audio: Output, sound: string, motor = false) {
+function layer(
+  audio: Output,
+  sound: string,
+  motor = false,
+  recordings?: ReturnType<typeof engineRecordings>,
+) {
   let draw: ReturnType<typeof voice> | undefined;
-  return (mix: Mix) => {
+  let active: string | undefined;
+  return (mix: Mix, model?: string) => {
     if (audio.muted) return;
-    if (draw?.(mix)) return;
+    if (model === active && draw?.(mix)) return;
     audio.play({ sound }, v => {
-      draw = voice(v, motor);
+      const profile = engineProfile(model);
+      const clip = profile?.clip ? recordings?.(v.ctx, profile.clip) : undefined;
+      active = model;
+      draw = voice(v, motor, profile, clip);
       draw(mix);
     });
   };
@@ -91,22 +128,32 @@ export function engineHz(speed: number, mass: number, load: number): number {
 }
 
 export function createMotorSound(audio: Output) {
-  const engine = layer(audio, 'car-engine', true);
+  const engine = layer(audio, 'car-engine', true, engineRecordings());
   const tyres = layer(audio, 'car-tyres');
   let wait = 0;
-  return (dt: number, speed: number, throttle: number, mass: number, electric: boolean) => {
+  return (
+    dt: number,
+    speed: number,
+    throttle: number,
+    mass: number,
+    electric: boolean,
+    model?: string,
+  ) => {
     wait -= dt;
     if (wait > 0) return;
     wait = UPDATE_S;
     const pace = Math.abs(speed);
     const load = speed * throttle >= 0 ? Math.abs(throttle) : 0;
     if (!electric)
-      engine({
-        hz: engineHz(speed, mass, load),
-        level: 0.046 + 0.065 * load,
-        hiss: 0.023 * load,
-        pan: 0,
-      });
+      engine(
+        {
+          hz: engineHz(speed, mass, load),
+          level: 0.046 + 0.065 * load,
+          hiss: 0.023 * load,
+          pan: 0,
+        },
+        model,
+      );
     const roll = Math.min(1, pace / 25);
     if (roll > 0.02)
       tyres({ hz: 480 + 1200 * roll, level: 0.23 * roll, hiss: 0.16 * roll, pan: 0 });
