@@ -30,6 +30,7 @@ export interface CityPass {
   ready(): boolean;
   draw(view: PageView, textures: PassTextures): void;
   drawReflection(view: PageView, textures: PassTextures): void;
+  drawRear(view: PageView, textures: PassTextures): void;
   /** Depth only, for the near sun map. */
   drawDepth(view: SunView): void;
   /** Kinds of ground from above, for the edge map. */
@@ -179,7 +180,7 @@ export function createCityPass(
     onProblem(`Шар міста вимкнено: ${String(error)}`);
   }
   function runLayers(
-    step: 'prepare' | 'draw' | 'drawLate' | 'drawReflection',
+    step: 'prepare' | 'draw' | 'drawLate' | 'drawReflection' | 'drawRear',
     view: PageView,
   ): void {
     for (let i = 0; i < present.length; i++) {
@@ -251,8 +252,38 @@ export function createCityPass(
     frame.bind();
     gatherLayers();
   }
+  function drawGround(view: PageView) {
+    for (const ground of grounds) {
+      gl.useProgram(ground.program);
+      groundMaps.bind(ground);
+      if (context.street && ground === grounds[0]) bindStreet(gl, ground, context.street);
+      drawPages(ground, GROUND, view);
+    }
+    drawPages(water, WATER, view);
+  }
+
+  function drawSky(view: PageView) {
+    gl.useProgram(sky.program);
+    gl.uniformMatrix4fv(sky.uniform('uFromClip'), false, view.fromClip);
+    gl.bindVertexArray(empty);
+    gl.depthMask(false);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.depthMask(true);
+    gl.bindVertexArray(null);
+    stats.draws++;
+  }
+
   return {
     stats,
+    drawRear(view, textures) {
+      sortPages(view.eye, STREET_REACH_M);
+      bind(textures);
+      drawPages(wall, STANDING, view, true);
+      runLayers('drawReflection', view);
+      drawGround(view);
+      runLayers('drawRear', view);
+      drawSky(view);
+    },
     drawReflection(view, textures) {
       sortPages(view.eye, STREET_REACH_M);
       bind(textures);
@@ -278,13 +309,7 @@ export function createCityPass(
       runLayers('prepare', view);
       drawPages(wall, STANDING, view);
       runLayers('draw', view);
-      for (const ground of grounds) {
-        gl.useProgram(ground.program);
-        groundMaps.bind(ground);
-        if (context.street && ground === grounds[0]) bindStreet(gl, ground, context.street);
-        drawPages(ground, GROUND, view);
-      }
-      drawPages(water, WATER, view);
+      drawGround(view);
       // Holes smaller than a pixel become a share of its samples; the page keeps its own alpha.
       softEdges ??= (gl.getParameter(gl.SAMPLES) as number) > 1;
       gl.useProgram(cut.program);
@@ -295,14 +320,7 @@ export function createCityPass(
       gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE);
       gl.colorMask(true, true, true, true);
       runLayers('drawLate', view);
-      gl.useProgram(sky.program);
-      gl.uniformMatrix4fv(sky.uniform('uFromClip'), false, view.fromClip);
-      gl.bindVertexArray(empty);
-      gl.depthMask(false);
-      gl.drawArrays(gl.TRIANGLES, 0, 3);
-      gl.depthMask(true);
-      gl.bindVertexArray(null);
-      stats.draws++;
+      drawSky(view);
     },
     drawCover(view, looks) {
       frame.bind();

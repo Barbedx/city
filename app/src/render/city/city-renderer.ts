@@ -8,7 +8,7 @@ import { bakeLightMap, LIGHT_MAP_PIXELS } from '../light/light-map';
 import { createNearSunMap } from '../light/near-sun-map';
 import { createBufferPool } from './buffer-pool';
 import { noteEvent } from './city-log';
-import type { CityContext, SunView } from './city-layer';
+import { layerMapUpdates, type CityContext, type SunView } from './city-layer';
 import { createCityPass } from './city-pass';
 import { coatDefines } from './coat-defines';
 import type { CityRenderer, CityRendererOptions } from './city-renderer-api';
@@ -207,10 +207,10 @@ export async function createCityRenderer(options: CityRendererOptions): Promise<
     },
   });
 
-  const updateMap = (layer: (typeof pass.layers)[number]) => layer.updateMap?.();
+  const drawRear = (from: typeof view) => pass.drawRear(from, textures);
   const reflectStreet = (from: typeof view) => pass.drawReflection(from, textures);
   const localMap = localMapUpdates(
-    () => pass.layers.some(updateMap),
+    layerMapUpdates(pass.layers, view, drawRear),
     () => street?.update(changes, reflectStreet) ?? false,
   );
   let paused = false;

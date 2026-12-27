@@ -1,7 +1,8 @@
 // A moving reflection of the static street. Capture a single direction between frames,
 // keeping the previous complete cube visible until its replacement has all five faces.
 // The floor is shaded analytically by the car shader, and empty pixels show the live sky.
-import { FRAME, writeVec4, type FrameBlock } from '../light/frame-block';
+import { createCaptureFrame } from './capture-frame';
+import { FRAME, type FrameBlock } from '../light/frame-block';
 import type { FeatureList } from '../pace/features';
 import { textureBytes, type MemoryLedger } from './memory-ledger';
 import { createPageView, sidePlanes, type PageView } from './page-view';
@@ -115,7 +116,7 @@ export function createStreetReflection(
   const view = createPageView();
   const wanted = new Float64Array(3).fill(NaN);
   const { values } = frame;
-  const saved = new Float32Array(values.length);
+  const capture = createCaptureFrame(frame);
   const clear = new Float32Array(4);
   const far = new Float32Array([1]);
   let face = 0,
@@ -127,21 +128,6 @@ export function createStreetReflection(
     overcast = -1;
   const moved = (eye: Float64Array) =>
     Math.hypot(wanted[0]! - eye[0]!, wanted[1]! - eye[1]!, wanted[2]! - eye[2]!);
-
-  function aim() {
-    saved.set(values);
-    values.set(view.viewProjection, FRAME.viewProjection);
-    writeVec4(values, FRAME.eye, view.eye, values[FRAME.eye + 3]!);
-    writeVec4(values, FRAME.right, view.right, view.depthPerPixel);
-    writeVec4(values, FRAME.up, view.up, values[FRAME.up + 3]!);
-    // sunProjection takes positions relative to the main camera.
-    for (let i = 0; i < 4; i++) {
-      const row = FRAME.sunProjection + i;
-      for (let axis = 0; axis < 3; axis++)
-        values[row + 12]! += saved[row + 4 * axis]! * (view.eye[axis]! - saved[FRAME.eye + axis]!);
-    }
-    frame.upload();
-  }
 
   return {
     get current() {
@@ -211,13 +197,10 @@ export function createStreetReflection(
       gl.colorMask(true, true, true, true);
       gl.clearBufferfv(gl.COLOR, 0, clear);
       gl.clearBufferfv(gl.DEPTH, 0, far);
-      aim();
       try {
-        draw(view);
+        capture(view, draw);
       } finally {
         gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-        values.set(saved);
-        frame.upload();
       }
       if (++face === FACES.length) {
         gl.bindTexture(cube, previous.texture);

@@ -17,6 +17,7 @@ import { getHeightfieldState } from '../city-heightfield';
 import { publicUrl } from '../public-url';
 import type { CityContext } from '../city/city-layer';
 import { createCarLayer, type CarLayer } from './car-layer';
+import { createRearBuses, rearBusModel, type RearBuses } from './rear-buses';
 import { createCarLists } from './car-lists';
 import { packCar, type PackedCar } from './car-pack';
 import { picturePlace } from './car-picture';
@@ -43,6 +44,7 @@ export interface PageCarsOptions {
   context: CityContext;
   quality: CarQuality;
   refreshSun(): void;
+  rearBuses?: RearBuses;
   onProblem(message: string): void;
 }
 
@@ -100,7 +102,9 @@ export function createPageCars(options: PageCarsOptions): PageCars {
   const { texture: heights, meta } = getHeightfieldState(scene)!;
   const lists = createCarLists(context.lean);
   const stock = createCarStock(context);
+  const buses = !context.lean && options.rearBuses;
   const layer = createCarLayer(context, {
+    ...(buses && { rearBuses: createRearBuses(stock, buses) }),
     lists,
     stock,
     triangleBudget: TRIANGLE_BUDGET[quality],
@@ -114,7 +118,9 @@ export function createPageCars(options: PageCarsOptions): PageCars {
   });
   context.memory.add('layers', 'машини', () => stock.bytes + pictureBytes);
   setCarRenderer(scene, lists);
-  raw(() => stock.addMany(CAR_KINDS.map(silhouette)));
+  const shapes = CAR_KINDS.map(silhouette);
+  if (buses) shapes.push(rearBusModel('city'), rearBusModel('intercity'));
+  raw(() => stock.addMany(shapes));
 
   const controller = new AbortController();
   const { signal } = controller;
