@@ -1,11 +1,13 @@
-// Who orders a ride, and what they say on the way. Invented people; lines for players of 14+.
+// Who orders a ride or a dinner, and what is said on the way. Invented people; lines for players of 14+.
 import type { PeopleCategory } from '../render/avatars/people-variants';
 
 export interface Client {
   name: string;
   /** Which body: the category and the number within it. */
   look: readonly [PeopleCategory, number];
-  /** Getting in. */
+  /** What a courier brings them: an id of `FOODS`. */
+  food?: string;
+  /** Getting in; for food, the note on the order. */
   hello: string;
   /** After a hard blow. */
   ouch: string;
@@ -78,5 +80,53 @@ export const RIDERS: readonly Client[] = [
     ouch: 'Тримайся, Фікусе!',
     happy: 'Фікус навіть новий листок пустив.',
     sour: 'Він був із листям, коли ми сідали.',
+  },
+];
+
+export const EATERS: readonly Client[] = [
+  {
+    name: 'Дядько Василь',
+    look: ['man', 1],
+    food: 'borscht',
+    hello: 'Примітка: «Борщ везти, як немовля».',
+    ouch: 'Борщ вийшов подивитися, що там за яма.',
+    happy: 'Гарячий, і сметана на місці! Золоті руки.',
+    sour: 'А борщ де? А, на килимку.',
+  },
+  {
+    name: 'Пані Рая',
+    look: ['oldWoman', 2],
+    food: 'borscht',
+    hello: 'Примітка: «Мій смачніший, але втомилась».',
+    ouch: 'Буряк змінив берег.',
+    happy: 'Ну, майже як мій. Візьми на бензин.',
+    sour: 'Ложку не треба, дайте ганчірку.',
+  },
+  {
+    name: 'Програміст Денис',
+    look: ['man', 4],
+    food: 'borscht',
+    hello: 'Примітка: «Не дзвоніть, я на нараді вже третій день».',
+    ouch: 'Борщ оновився до версії «без бульйону».',
+    happy: 'Борщ без багів. П’ять зірок!',
+    sour: 'Половина борщу загубилась у дорозі.',
+  },
+  {
+    name: 'Наречена Соломія',
+    look: ['woman', 0],
+    food: 'varenyky',
+    hello: 'Примітка: «Гості вже сидять. Рятуйте!»',
+    ouch: 'Вареники злиплися. Обіймаються.',
+    happy: 'Весілля врятовано!',
+    sour: 'Скажу гостям, що це один великий вареник.',
+  },
+  {
+    name: 'Сторож Микола',
+    look: ['oldMan', 1],
+    food: 'porridge',
+    hello: 'Примітка: «Каша для кота. Кіт суворий».',
+    ouch: 'Каша тепер скрізь рівним шаром.',
+    happy: 'Кіт кивнув. Це найвища оцінка.',
+    sour: 'Кіт сказав, що запам’ятав номер машини.',
   },
 ];

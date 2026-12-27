@@ -9,7 +9,7 @@ import {
   type Economy,
 } from '../game/economy';
 import { formatDistanceKm } from '../drive/city-places';
-import { orderLength, TARIFFS, type Order, type Trip } from '../game/orders';
+import { COURIER_NAME, orderLength, TARIFFS, type Order, type Trip } from '../game/orders';
 import './economy.css';
 import { pushEscapeLayer } from './escape';
 import { mountHud, unmountHud } from './hud-regions';
@@ -172,6 +172,9 @@ export const createBagPanel = (hooks: Hooks & { onEat(slot: number): void }): Fo
     }),
   });
 
+const titleOf = ({ kind, client, to }: Order): string =>
+  `${kind === 'courier' ? `«${COURIER_NAME}»: ` : ''}${client.name} → ${to.name}`;
+
 export interface OrderBoard {
   trip: Trip | null;
   offers: readonly Order[];
@@ -187,15 +190,15 @@ export const createOrdersPanel = (
     key: 'KeyJ',
     items: ({ trip, offers }) => ({
       heading: trip
-        ? `${trip.order.client.name} → ${trip.order.to.name}`
+        ? titleOf(trip.order)
         : offers.length
           ? 'Замовлення'
           : 'Поруч ніхто не замовляє',
       items: trip
         ? [{ icon: '✕', name: 'Відмовитися', note: '', choose: hooks.onDrop }]
         : offers.map(order => ({
-            icon: TARIFFS[order.kind].icon,
-            name: `${order.client.name} → ${order.to.name}`,
+            icon: foodById(order.client.food ?? '')?.icon ?? TARIFFS[order.kind].icon,
+            name: titleOf(order),
             note: `${formatDistanceKm(orderLength(order))} · ${order.fare} + ${order.tip} ₴`,
             choose: () => hooks.onTake(order),
           })),

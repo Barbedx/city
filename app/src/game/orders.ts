@@ -1,6 +1,6 @@
 // Orders of the driver for hire: who goes where, what it pays and how the tip melts on a rough
 // ride. Pure: the running game (app/orders.ts) says where the car is and what shook it.
-import { RIDERS, type Client } from './order-clients';
+import { EATERS, RIDERS, type Client } from './order-clients';
 
 /** A place at the kerb where a car can stop, and the pavement beside it. */
 export interface Stop {
@@ -11,7 +11,7 @@ export interface Stop {
   waitZ: number;
 }
 
-export type OrderKind = 'taxi';
+export type OrderKind = 'taxi' | 'courier';
 
 export interface Tariff {
   icon: string;
@@ -27,6 +27,8 @@ export interface Tariff {
 
 export const TARIFFS: Readonly<Record<OrderKind, Tariff>> = {
   taxi: { icon: '🚕', base: 20, perKm: 25, tip: 0.4, hole: 0.01, crash: 0.25 },
+  // Food pays little by itself: the money is in what has not been spilled.
+  courier: { icon: '🍲', base: 15, perKm: 15, tip: 1.2, hole: 0.03, crash: 0.5 },
 };
 const CRASH_FULL_MPS = 8;
 
@@ -49,10 +51,14 @@ export interface Trip {
   mood: number;
 }
 
+/** The invented service the courier works for. */
+export const COURIER_NAME = 'Гоп-Борщ';
+
 /** The start is this far from the car and the end this far from the start, m. */
 const FETCH_M = [120, 900] as const;
 const CARRY_M = [700, 3000] as const;
-export const OFFERS = 3;
+/** What the dispatcher shows at once. */
+export const OFFERS: readonly OrderKind[] = ['taxi', 'taxi', 'courier', 'courier'];
 
 const between = (a: { x: number; z: number }, b: { x: number; z: number }): number =>
   Math.hypot(a.x - b.x, a.z - b.z);
@@ -75,22 +81,22 @@ const ring = (
   [near, far]: readonly [number, number],
 ): Stop[] => stops.filter(stop => between(stop, at) >= near && between(stop, at) <= far);
 
-/** What the dispatcher offers to a car at `at`; empty far from the town. */
+/** What the dispatcher offers to a car at `at`; empty far from the town. Food comes from `kitchens`. */
 export function offerOrders(
   stops: readonly Stop[],
+  kitchens: readonly Stop[],
   at: { x: number; z: number },
   random: () => number,
 ): Order[] {
-  const starts = ring(stops, at, FETCH_M);
-  const clients = [...RIDERS];
-  const offers: Order[] = [];
-  while (offers.length < OFFERS && starts.length) {
-    const from = draw(starts, random)!;
+  const starts = { taxi: ring(stops, at, FETCH_M), courier: ring(kitchens, at, FETCH_M) };
+  const clients = { taxi: [...RIDERS], courier: [...EATERS] };
+  return OFFERS.flatMap(kind => {
+    const from = draw(starts[kind], random);
+    if (!from) return [];
     const ends = ring(stops, from, CARRY_M).filter(stop => stop.name !== from.name);
     const to = draw(ends, random);
-    if (to) offers.push(makeOrder('taxi', draw(clients, random)!, from, to));
-  }
-  return offers;
+    return to ? [makeOrder(kind, draw(clients[kind], random)!, from, to)] : [];
+  });
 }
 
 export const takeOrder = (order: Order): Trip => ({ order, stage: 'fetch', mood: 1 });

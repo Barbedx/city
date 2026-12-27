@@ -1,8 +1,8 @@
 import { describe, expect, test } from 'bun:test';
 import { Matrix, Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { orderStops } from '../../src/drive/order-stops';
-import { MONEY } from '../../src/game/economy';
-import { RIDERS } from '../../src/game/order-clients';
+import { foodById, MONEY } from '../../src/game/economy';
+import { EATERS, RIDERS } from '../../src/game/order-clients';
 import {
   makeOrder,
   offerOrders,
@@ -21,6 +21,8 @@ import type { CarBody } from '../../src/traffic/car-renderer';
 
 const stop = (x: number, name = `s${x}`): Stop => ({ name, x, z: 0, waitX: x, waitZ: 5 });
 const town = Array.from({ length: 60 }, (_, i) => stop(i * 100));
+/** Every third stop has a food machine. */
+const kitchens = town.filter((_, i) => i % 3 === 0);
 const ride = (metres: number) => makeOrder('taxi', RIDERS[0]!, stop(0), stop(metres));
 
 describe('orders', () => {
@@ -29,17 +31,19 @@ describe('orders', () => {
       let n = seed;
       const offers = offerOrders(
         town,
+        kitchens,
         stop(3000),
         () => (n = (n * 16807 + 11) % 2147483647) / 2147483647,
       );
-      expect(offers).toHaveLength(OFFERS);
-      expect(new Set(offers.map(({ client }) => client.name)).size).toBe(OFFERS);
+      expect(offers).toHaveLength(OFFERS.length);
+      expect(new Set(offers.map(({ client }) => client.name)).size).toBe(OFFERS.length);
       for (const order of offers) {
         expect(Math.abs(order.from.x - 3000)).toBeWithin(120, 901);
         expect(orderLength(order)).toBeWithin(700, 3001);
+        if (order.kind === 'courier') expect(kitchens).toContain(order.from);
       }
     }
-    expect(offerOrders(town, { x: 50_000, z: 0 }, Math.random)).toEqual([]);
+    expect(offerOrders(town, kitchens, { x: 50_000, z: 0 }, Math.random)).toEqual([]);
   });
 
   test('a longer ride pays more, and none beats the English test', () => {
@@ -64,8 +68,23 @@ describe('orders', () => {
     expect(tipNow(trip)).toBe(0);
   });
 
+  test('a careful courier earns as much as a taxi, one who spills the food much less', () => {
+    const dinner = makeOrder('courier', EATERS[0]!, stop(0), stop(1500));
+    const taxi = ride(1500);
+    expect(Math.abs(dinner.fare + dinner.tip - taxi.fare - taxi.tip)).toBeLessThan(10);
+    expect(dinner.fare).toBeLessThan(taxi.fare * 0.75);
+    const trips = [takeOrder(dinner), takeOrder(taxi)];
+    for (const trip of trips) {
+      trip.stage = 'carry';
+      for (let i = 0; i < 30; i++) shakeTrip(trip, 'hole', 0.5);
+    }
+    expect(trips[0]!.mood).toBeLessThan(0.6);
+    expect(trips[1]!.mood).toBeGreaterThan(0.8);
+  });
+
   test('every client has a grown body and all the lines', () => {
-    for (const client of RIDERS) {
+    for (const client of EATERS) expect(foodById(client.food!)).toBeDefined();
+    for (const client of [...RIDERS, ...EATERS]) {
       const { category } = PEOPLE_VARIANTS[driverKey(riderId(...client.look)) >> 1]!;
       expect(category).toBe(client.look[0]);
       expect(['man', 'woman', 'oldMan', 'oldWoman']).toContain(category);

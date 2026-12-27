@@ -12,6 +12,7 @@ hunger, bag, tests of the day) is one `localStorage` record, `bell.economy`.
 | Small help   | 25 ₴ per 5 min of play, so nobody is stuck                                                                                                                                                |
 | English test | mark 12: 300 ₴, 10–11: 220 ₴, 7–9: 120 ₴, lower: nothing; the same topic the same day pays 100, 50, 25, then 0 %                                                                          |
 | Taxi         | 20 ₴ + 25 ₴ per km as the crow flies, and a tip of up to 40 % of that                                                                                                                     |
+| Courier      | 15 ₴ + 15 ₴ per km, and a tip of up to 120 % of that                                                                                                                                      |
 | Food         | `FOODS` in `economy.ts`; 8 slots in the bag (I)                                                                                                                                           |
 
 ## Vending machines
@@ -22,12 +23,14 @@ They are drawn within 150 m as thin instances and are not solid.
 
 ## Work for hire
 
-J in a car, or the 🚕 button, opens three orders (`src/game/orders.ts`): somebody 120–900 m away who
-goes 0.7–3 km. The client gets in once the car stands within 16 m of the stop and pays at the end. An
-order brings 50–130 ₴ in 3–6 minutes, about 20 ₴ a minute: less than the first English test of a day,
-more than the small help. A pothole takes up to 1 % of the tip, a crash up to 25 %; the fare stays. A
-jump over the map, another car or a driver who walks away ends the order without pay. The stops
-(`src/drive/order-stops.ts`) follow from the streets and need nothing after a map rebuild.
+J in a car, or the 🚕 button, opens four orders (`src/game/orders.ts`): somebody 120–900 m away who
+goes 0.7–3 km, or food of the invented service «Гоп-Борщ» from a vending machine to a client. The client
+gets in once the car stands within 16 m of the stop and pays at the end. An order brings 50–130 ₴ in 3–6
+minutes, about 20 ₴ a minute: less than the first English test of a day, more than the small help. A
+pothole takes up to 1 % of the tip, a crash up to 25 %; the fare stays. Food spills faster, 3 % and 50 %:
+over 1.5 km without going round a single hole about 75 % of the tip is left at 25 km/h, 55 % at 40 km/h
+and 25 % at 60 km/h. A jump over the map, another car or a driver who walks away ends the order without
+pay. The stops (`src/drive/order-stops.ts`) follow from the streets and need nothing after a map rebuild.
 Clients and money are the player's own: friends in a room do not see them.
 
 ## Test

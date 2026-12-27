@@ -1,10 +1,12 @@
 // Work for hire in the running game: the player takes an order (J), fetches the client, carries
 // them to their street and is paid. The rules and the prices are in game/orders.ts.
+import { foodById } from '../game/economy';
 import { extractCityPlaces } from '../drive/city-places';
 import { toCar, toWorld } from '../drive/car-entry';
 import { orderStops } from '../drive/order-stops';
 import { createStreetLocator } from '../drive/street-locator';
 import {
+  COURIER_NAME,
   offerOrders,
   shakeTrip,
   takeOrder,
@@ -22,6 +24,7 @@ import { createOrdersPanel } from '../ui/food-panels';
 import { createOrdersHud } from '../ui/orders-hud';
 import type { Waypoint } from '../ui/waypoint';
 import { drivenSize } from './driving';
+import { MACHINES } from './vending';
 import type { Session } from './session';
 
 /** The client comes to a car that stands this near the stop, m, slower than this, m/s. */
@@ -35,13 +38,16 @@ const DOOR_M = 0.45;
 /** The doors behind the driver and the front passenger, m back from the middle. */
 const REAR_DOOR_M = 0.6;
 const REACH_M = 0.3;
-/** A blow worth a word, share of the tip it took, and the silence between two words, s. */
-const OUCH = 0.012;
+/** A pothole worth a word, 0…1, and the silence between two words, s. */
+const OUCH = 0.35;
 const QUIET_S = 9;
 /** From here on the client pays with a smile. */
 const HAPPY = 0.6;
 /** Farther in one frame is a jump over the map, m. */
 const JUMP_M = 40;
+/** The courier's food comes from a machine this near the stop, m, and is loaded for so long, s. */
+const KITCHEN_M = 40;
+const LOADING_S = 1.5;
 /** A client left in the car waits while the driver is no farther than this, m. */
 const PATIENCE_M = 60;
 
@@ -66,12 +72,15 @@ interface Walker {
 
 export function createOrders(s: Session): Orders {
   let stops: Stop[] | null = null;
+  /** The stops beside a food machine. */
+  let kitchens: Stop[] = [];
   let trip: Trip | null = null;
   /** The client on the pavement. */
   let walker: Walker | null = null;
   /** The car with the client, and where it was a frame ago. */
   let car: { mesh: NonNullable<Session['drivenCar']>['mesh']; x: number; z: number } | null = null;
   let quietS = 0;
+  let loadedS = 0;
 
   const findStops = (): Stop[] => {
     if (stops) return stops;
@@ -85,9 +94,14 @@ export function createOrders(s: Session): Orders {
         ? extractCityPlaces(worldSource.json).filter(place => place.category === 'landmark')
         : [],
     });
+    kitchens = stops.filter(stop =>
+      MACHINES.some(m => Math.hypot(m.x - stop.x, m.z - stop.z) < KITCHEN_M),
+    );
     return stops;
   };
 
+  const iconOf = ({ kind, client }: Order): string =>
+    foodById(client.food ?? '')?.icon ?? TARIFFS[kind].icon;
   const riderOf = ({ client }: Order): number => riderId(...client.look);
   const seat = (rider?: number): void => {
     const body = car && carRenderer(s.scene).bodyOf?.(car.mesh);
@@ -100,6 +114,7 @@ export function createOrders(s: Session): Orders {
     walker?.body?.release(null, false);
     seat();
     walker = car = trip = null;
+    loadedS = 0;
     hud.show(null);
     if (line) hud.say(line);
   };
@@ -121,7 +136,8 @@ export function createOrders(s: Session): Orders {
     if (panel.isOpen) return panel.close();
     if (!s.driveActive || !s.drive || s.editor || s.keyboardOwned() || s.law?.detained()) return;
     panel.open();
-    panel.show({ trip, offers: trip ? [] : offerOrders(findStops(), s.drive.pose(), Math.random) });
+    const offers = trip ? [] : offerOrders(findStops(), kitchens, s.drive.pose(), Math.random);
+    panel.show({ trip, offers });
   };
   const onKeyDown = (event: KeyboardEvent): void => {
     if (event.code !== 'KeyJ' || event.repeat || isTextField(event.target)) return;
@@ -156,17 +172,16 @@ export function createOrders(s: Session): Orders {
   };
 
   /** The client waits, waves, and walks to the car when it stands; true = at the door. */
-  const fetch = (order: Order, dt: number): boolean => {
-    const { from } = order;
+  const meet = (order: Order, stop: Stop, dt: number): boolean => {
     const pose = s.driveActive ? s.drive!.pose() : null;
     if (!walker) {
-      if (!pose || Math.hypot(pose.x - from.x, pose.z - from.z) > APPEAR_M) return false;
-      const yaw = Math.atan2(from.waitX - from.x, from.waitZ - from.z);
-      const body = s.pedestrians?.addDriver(riderOf(order), from.waitX, from.waitZ) ?? null;
-      walker = { x: from.waitX, z: from.waitZ, yaw, timeS: 0, body };
+      if (!pose || Math.hypot(pose.x - stop.x, pose.z - stop.z) > APPEAR_M) return false;
+      const yaw = Math.atan2(stop.waitX - stop.x, stop.waitZ - stop.z);
+      const body = s.pedestrians?.addDriver(riderOf(order), stop.waitX, stop.waitZ) ?? null;
+      walker = { x: stop.waitX, z: stop.waitZ, yaw, timeS: 0, body };
     }
-    const called = standing(from);
-    const goal = called ? doorAt(from) : { x: from.waitX, z: from.waitZ };
+    const called = standing(stop);
+    const goal = called ? doorAt(stop) : { x: stop.waitX, z: stop.waitZ };
     const dx = goal.x - walker.x;
     const dz = goal.z - walker.z;
     const far = Math.hypot(dx, dz);
@@ -190,12 +205,18 @@ export function createOrders(s: Session): Orders {
     const { x, z } = s.drive!.pose();
     car = { mesh: s.drivenCar!.mesh, x, z };
     current.stage = 'carry';
-    seat(riderOf(current.order));
+    if (current.order.kind === 'taxi') seat(riderOf(current.order));
     hud.say(current.order.client.hello);
     quietS = QUIET_S;
   };
 
-  /** Why the client is not in the car any more; null while they are. */
+  /** The food is handed into the car that stands at the machine. */
+  const load = (stop: Stop, dt: number): boolean => {
+    loadedS = standing(stop) ? loadedS + dt : 0;
+    return loadedS >= LOADING_S;
+  };
+
+  /** Why the client or the food is not in the car any more; null while they are. */
   const lost = (): string | null => {
     if (!car) return null;
     if (s.sinking?.active() || s.impacts.kind() || s.law?.detained())
@@ -213,33 +234,38 @@ export function createOrders(s: Session): Orders {
     return jumped ? 'Телепорт клієнт не замовляв.' : null;
   };
 
-  const pay = (current: Trip): void => {
-    const { order, mood } = current;
-    const sum = order.fare + tipNow(current);
+  /** The client is on the pavement again and goes their way. */
+  const stepOut = (order: Order): void => {
     const at = doorAt(order.to);
     const yaw = Math.atan2(at.x - order.to.waitX, at.z - order.to.waitZ);
     const body = s.pedestrians?.addDriver(riderOf(order), at.x, at.z);
     const y = s.surfaceIndex.heightAt(at.x, at.z) ?? s.collision!.walkHeight(at.x, at.z);
     body?.hold({ ...at, y, yaw }, 'idle', 0);
     body?.release(null, false);
+  };
+
+  const pay = (current: Trip): void => {
+    const { order, mood } = current;
+    const sum = order.fare + tipNow(current);
+    if (order.kind === 'taxi') stepOut(order);
     s.economy?.earn(sum);
     const { happy, sour } = order.client;
     finish(`+${sum} ₴ · ${mood >= HAPPY ? happy : sour}`);
   };
 
   return {
-    icon: () => TARIFFS[trip?.order.kind ?? 'taxi'].icon,
+    icon: () => (trip ? iconOf(trip.order) : TARIFFS.taxi.icon),
     target() {
       const stop = place();
       if (!trip || !stop) return null;
-      const label = trip.stage === 'fetch' ? trip.order.client.name : stop.name;
+      const start = trip.order.kind === 'taxi' ? trip.order.client.name : COURIER_NAME;
+      const label = trip.stage === 'fetch' ? start : stop.name;
       return { x: stop.x, z: stop.z, label };
     },
     shake(what, force) {
-      if (!trip) return;
-      const before = trip.mood;
+      if (trip?.stage !== 'carry') return;
       shakeTrip(trip, what, force);
-      if (quietS > 0 || before - trip.mood < OUCH) return;
+      if (quietS > 0 || (what === 'hole' && force < OUCH)) return;
       hud.say(trip.order.client.ouch);
       quietS = QUIET_S;
     },
@@ -248,12 +274,13 @@ export function createOrders(s: Session): Orders {
       hud.setVisible(s.walk && !s.editor && (s.driveActive || trip !== null));
       if (!trip) return hud.show(null);
       const reason = lost();
-      if (reason) return finish(reason);
-      if (trip.stage === 'fetch') {
-        if (fetch(trip.order, dt)) board(trip);
-      } else if (standing(trip.order.to)) return pay(trip);
       const { order, mood } = trip;
-      hud.show({ icon: TARIFFS[order.kind].icon, fare: order.fare, tip: tipNow(trip), mood });
+      const taxi = order.kind === 'taxi';
+      if (reason) return finish(taxi ? reason : 'Замовлення не доїхало.');
+      if (trip.stage === 'fetch') {
+        if (taxi ? meet(order, order.from, dt) : load(order.from, dt)) board(trip);
+      } else if (taxi ? standing(order.to) : meet(order, order.to, dt)) return pay(trip);
+      hud.show({ icon: iconOf(order), fare: order.fare, tip: tipNow(trip), mood });
     },
   };
 }
