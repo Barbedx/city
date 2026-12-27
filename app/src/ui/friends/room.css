@@ -71,11 +71,5 @@
   font: bold 14px/1.4 system-ui;
 }
 .dash .room-card strong {
-  color: #8a4800;
-}
-.dash:has(#bell-tab-friends) .dash__tabs {
-  flex-wrap: wrap;
-}
-.dash:has(#bell-tab-friends) .dash__tab {
-  min-width: max-content;
+  color: var(--menu-gold);
 }

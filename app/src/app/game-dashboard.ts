@@ -35,7 +35,7 @@ function restartCity(): void {
 
 export function createGameDashboard(s: Session, options: GameDashboardOptions): Dashboard {
   const { port } = options;
-  const appearance = actionRow('bell-settings-appearance', 'Зовнішність героя', () => {
+  const appearance = actionRow('bell-settings-appearance', 'Зовнішність і вік героя', () => {
     dashboard.close();
     options.openAppearance();
   });
@@ -44,7 +44,7 @@ export function createGameDashboard(s: Session, options: GameDashboardOptions): 
     options.openCoordinates();
   });
   coordinates.sync = () => void (coordinates.element.hidden = !options.hasCoordinates());
-  const replays = actionRow('bell-settings-replays', '🎬 Реплеї', () => {
+  const replays = actionRow('bell-settings-replays', 'Реплеї', () => {
     dashboard.close();
     s.replays?.open();
   });
@@ -61,7 +61,8 @@ export function createGameDashboard(s: Session, options: GameDashboardOptions): 
         : []),
       ...createSections(port, {
         room: !!s.friends,
-        game: s.params.mode === 'drive' ? [replays, appearance, coordinates] : [coordinates],
+        hero: s.params.mode === 'drive' ? appearance : undefined,
+        game: s.params.mode === 'drive' ? [replays, coordinates] : [coordinates],
         sound: audioControlsShown(location.search),
         restart: {
           // The classic town and the editor take another time of day only at a new start.
@@ -83,7 +84,7 @@ export function createGameDashboard(s: Session, options: GameDashboardOptions): 
       },
     ],
     onOpenChange(open) {
-      if (open) releaseEscape = pushEscapeLayer(() => dashboard.close(), true);
+      if (open) releaseEscape = pushEscapeLayer(dashboard.back, true);
       else {
         releaseEscape?.();
         releaseEscape = null;
