@@ -1,5 +1,9 @@
 # Poltava and Sumy survey packages in City
 
+[Українська версія](README.uk.md)
+
+Update both language versions in the same change whenever you edit this guide.
+
 [World](https://github.com/vovche/world) owns the input manifests, committed OSM extracts,
 intercity road profile and file hashes. [World Builder](https://github.com/vovche/world-builder)
 owns the generator. City loads the resulting packages as static files and pins the expected
