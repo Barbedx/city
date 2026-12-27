@@ -14,6 +14,7 @@ import {
   type OpenOptions,
 } from '../../tools/shots';
 import { readHudLayout } from './layout';
+import { checkPedals, checkWalkAndRun } from './touch-drive';
 
 const SCREENS = [
   { name: 'desktop', width: 1920, height: 1080, touch: false },
@@ -358,5 +359,39 @@ test('thumb hint takes no touches, steers the car and stays gone on rotation', a
       44,
     );
   }
+  await page.context().close();
+});
+
+test('two-thumb drive: brake slide, stationary hold, reverse, cancel and rotate', async () => {
+  const page = await open(SCREENS[1], {
+    mode: 'drive',
+    query: 'quality=low&radius=60&audio=0&minimal=0',
+  });
+  await checkPedals(page);
+  await expectClean(page, 'pedals-landscape', ['bell-speed', 'bell-touch-pad']);
+  for (const [width, height] of [
+    [568, 320],
+    [667, 375],
+    [844, 390],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    await expectClean(page, 'orders-' + width, ['bell-orders', 'bell-touch-pad']);
+    const job = page.getByRole('button', { name: 'Замовлення', exact: true });
+    const box = await job.boundingBox();
+    expect(Math.min(box!.width, box!.height)).toBeGreaterThanOrEqual(44);
+    if (width === 568) {
+      const line = page.locator('.bell-orders__line');
+      await line.evaluate(e => {
+        e.removeAttribute('hidden');
+        e.textContent = 'Дякую! Прошу не поспішати на поворотах, щоб обід доїхав теплим.';
+      });
+      const bounds = await line.boundingBox();
+      expect(bounds!.x + bounds!.width).toBeLessThan(width * 0.42);
+      await line.evaluate(e => {
+        e.setAttribute('hidden', '');
+      });
+    }
+  }
+  await checkWalkAndRun(page);
   await page.context().close();
 });
