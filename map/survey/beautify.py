@@ -12,12 +12,14 @@ import numpy as np
 
 from art_surface import SCALE, TILE, backdrop, dem, read_tile
 import art_rules
+import art_railways
 
-RULES = ("land", "roads", "buildings", "vegetation", "fields", "street")
+RULES = ("land", "roads", "buildings", "vegetation", "fields", "street", "railways")
 VERSION = 1
 TILE_KEY = re.compile(r"-?(?:0|[1-9][0-9]*)_-?(?:0|[1-9][0-9]*)$")
 MATERIALS = {"land": {12, 31}, "roads": {9, 10, 11}, "buildings": set(range(14, 19)),
-             "vegetation": {13}, "fields": {24, 25, 26, 27}, "street": {28, 29, 30}}
+             "vegetation": {13}, "fields": {24, 25, 26, 27}, "street": {28, 29, 30},
+             "railways": {32, 33}}
 
 
 def digest(blob):
@@ -38,7 +40,7 @@ def base_version(package, raw):
     return seed.hexdigest()
 
 
-def vertices_for(name, layers, origin, terrain, streets, objects, land, key):
+def vertices_for(name, layers, origin, terrain, streets, objects, land, railway, key):
     if name == "land":
         underlay = []
         return {12: backdrop(layers, origin, terrain, underlay), 31: underlay}
@@ -48,6 +50,8 @@ def vertices_for(name, layers, origin, terrain, streets, objects, land, key):
         return art_rules.buildings(layers, origin)
     if name == "fields":
         return art_rules.fields(layers, origin, land)
+    if name == "railways":
+        return art_railways.geometry(layers, origin, railway, terrain)
     if name == "street":
         return art_rules.street(layers, origin, objects.get(key, ()))
     return {13: art_rules.vegetation(layers, origin)}
@@ -108,9 +112,11 @@ def build(package, data, rules):
         for di in (-1, 0, 1)
         for dj in (-1, 0, 1)
     }
-    terrain = dem(data) if "land" in rules else None
+    terrain = dem(data) if {"land", "railways"} & set(rules) else None
     streets, objects = art_rules.road_inputs(data / "local.osm.pbf") if {"roads", "street"} & set(rules) else ({}, {})
     land = art_rules.land_use(data / "local.osm.pbf") if "fields" in rules else None
+    railway, crossings = (art_railways.inputs(data / "local.osm.pbf", keys)
+                          if "railways" in rules else (None, None))
     made = {name: {} for name in rules}
     with tempfile.TemporaryDirectory(prefix=".art-", dir=package.parent) as work:
         staged = Path(work)
@@ -121,7 +127,7 @@ def build(package, data, rules):
             for rule in rules:
                 if rule != "land" and key not in keys:
                     continue
-                blob = pack(rule, vertices_for(rule, layers, origin, terrain, streets, objects, land, key))
+                blob = pack(rule, vertices_for(rule, layers, origin, terrain, streets, objects, land, railway, key))
                 if blob:
                     stamp = digest(blob)[:16]
                     made[rule][key] = stamp
@@ -139,6 +145,10 @@ def build(package, data, rules):
                 (staged / rule / name).replace(destination / name)
             manifest["rules"][rule] = tiles
             print(f"Artwork {rule}: {len(tiles)} tiles", flush=True)
+        if crossings is not None:
+            report = staged / "rail-crossings.json"
+            report.write_text(json.dumps(crossings, ensure_ascii=False, separators=(",", ":")) + "\n")
+            report.replace(package / "rail-crossings.json")
         # The index is the commit point. Unselected outputs retain their exact bytes.
         tmp = staged / "index.json"
         tmp.write_text(json.dumps(manifest, separators=(",", ":"), sort_keys=True) + "\n")

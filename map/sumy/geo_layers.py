@@ -10,13 +10,13 @@ import osmium
 import shapely as s
 
 from intercity import clip_to_square
+from road_clearance import LAYERS, open_asphalt
 
 # Shared Okhtyrka world frame (must match map/poltava/build.py and build_region.py).
 LAT0, LON0 = 50.3115386, 34.8868923
 DX = 111320.0 * math.cos(math.radians(LAT0))
 DZ = 110574.0
 SIZE, STEP = 1000, 25
-LAYERS = ("ground", "wood", "channel", "water", "path", "road", "bridge", "house", "bed")
 LAYER_OFFSETS = {
     "ground": 0.0,
     "wood": 0.04,
@@ -284,6 +284,13 @@ def build_tile(x, z, mask, rows, sample, out_dir, counts, solids=None):
     for name, arrays in [("house", buildings), ("bed", depths)]:
         if arrays:
             result[name] = np.concatenate(arrays)
+
+    # Snap the horizontal coordinates to the output lattice before cutting. The
+    # clearance must match the encoded decks, even at nearly coincident joins.
+    origin = np.array([x, z])
+    for points in result.values():
+        points[:, :2] = np.rint((points[:, :2] - origin) * 50) / 50 + origin
+    result = open_asphalt(result)
 
     # Each layer stores vertex count followed by XYZ triples: 2 cm XY local, 1 cm Y absolute.
     tile_path = out_dir / f"{x // SIZE}_{z // SIZE}.bin"

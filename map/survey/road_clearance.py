@@ -13,7 +13,13 @@ def deck_area(layers):
     if not len(faces):
         return s.Polygon()
     polygons = s.polygons(faces[:, :, :2])
-    return s.union_all(polygons[s.area(polygons) > 0])
+    polygons = polygons[s.area(polygons) > 0]
+    try:
+        return s.union_all(polygons)
+    except s.GEOSException:
+        # Resolve nearly coincident edges at micrometre precision, below the
+        # encoded resolution and far smaller than the clearance margin.
+        return s.union_all(polygons, grid_size=1e-6)
 
 
 def open_asphalt(layers):

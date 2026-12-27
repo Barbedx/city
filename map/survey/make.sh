@@ -57,9 +57,7 @@ else
   # Shared lock: the build is heavy (Blender-free, but GB of memory and CPU).
   SURVEY_OUTPUT="$PACKAGE" $RUN -u "$BUILDER" > "$DATA/build.log" 2>&1
   python3 -B "$WORLD_SURVEY/check.py" verify-package "$WORLD_SURVEY/targets/$TARGET.json" "$PACKAGE"
-  if [[ $TARGET == poltava ]]; then
-    $RUN -B "$MAP_SURVEY/check_road.py" "$PACKAGE"
-  fi
+  $RUN -B "$MAP_SURVEY/check_road.py" "$PACKAGE"
   $RUN -B "$MAP_SURVEY/beautify.py" "$PACKAGE" --data "$DATA"
 fi
 
