@@ -1,4 +1,5 @@
 // The zebras and traffic lights of the shown town, built once from its streets.
+import { busTime } from '../bus/network';
 import { crossingTables, type Bump } from '../drive/speed-bumps';
 import { createRoadRules, type RoadRules } from '../traffic/road-rules';
 import type { Session } from './session';
@@ -17,6 +18,6 @@ export function raisedCrossings(s: Session): Bump[] {
 export function roadRules(s: Session): RoadRules {
   const surface = s.surface!;
   let rules = built.get(surface);
-  if (!rules) built.set(surface, (rules = createRoadRules(surface.roads)));
+  if (!rules) built.set(surface, (rules = createRoadRules(surface.roads, busTime)));
   return rules;
 }

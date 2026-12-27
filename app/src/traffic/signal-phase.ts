@@ -23,6 +23,13 @@ export function signalColor(timeS: number, offsetS: number, axis: number): Signa
   return t < green ? 'green' : t < green + AMBER_S ? 'amber' : 'red';
 }
 
+/** Delay until there is enough green left for a vehicle starting from rest. */
+export function greenDelay(timeS: number, offsetS: number, axis: number, needS: number): number {
+  const t = phaseAt(timeS, offsetS) - greenFrom(axis);
+  if (t < 0) return -t;
+  return t + needS < GREEN_S[axis as 0 | 1] ? 0 : SIGNAL_CYCLE_S - t;
+}
+
 /** May somebody step onto the street of `axis` now? */
 export function mayWalk(timeS: number, offsetS: number, axis: number): boolean {
   const other = 1 - axis;

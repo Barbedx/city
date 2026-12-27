@@ -477,6 +477,10 @@
         { "stop": "centre", "s": 1007.6, "terminal": false, "towards": "Залізничний вокзал" },
         { "stop": "rail", "s": 3212.2, "terminal": true, "towards": "Автостанція" },
         { "stop": "centre", "s": 5520.7, "terminal": false, "towards": "Автостанція" }
+      ],
+      "signals": [
+        { "s": 1250.52, "offsetS": 44, "axis": 1 },
+        { "s": 5128.33, "offsetS": 44, "axis": 1 }
       ]
     },
     {
@@ -1902,7 +1906,8 @@
         { "stop": "vysoke", "s": 23086, "terminal": false, "towards": "Автостанція" },
         { "stop": "vysokeTurn", "s": 25484.2, "terminal": false, "towards": "Автостанція" },
         { "stop": "verbove", "s": 28122.1, "terminal": false, "towards": "Автостанція" }
-      ]
+      ],
+      "signals": []
     },
     {
       "id": "r102",
@@ -2491,6 +2496,10 @@
       "stops": [
         { "stop": "station", "s": 26, "terminal": true, "towards": "Чернеччина" },
         { "stop": "chern", "s": 7561.8, "terminal": true, "towards": "Автостанція" }
+      ],
+      "signals": [
+        { "s": 1968.07, "offsetS": 23, "axis": 1 },
+        { "s": 13087.67, "offsetS": 23, "axis": 1 }
       ]
     },
     {
@@ -3123,7 +3132,8 @@
       "stops": [
         { "stop": "station", "s": 39, "terminal": true, "towards": "Буймерівка" },
         { "stop": "buimer", "s": 7251.9, "terminal": true, "towards": "Автостанція" }
-      ]
+      ],
+      "signals": []
     }
   ]
 }

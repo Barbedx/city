@@ -1,7 +1,8 @@
 // Where every bus is at any moment: a pure function of the time, so that all who ask at the same
 // time see the same buses, and a bus nobody sees costs nothing.
+import { greenDelay, SIGNAL_CYCLE_S } from '../traffic/signal-phase';
 import { createPath, type Path } from './path';
-import type { BusKind, BusRoute, RouteStop } from './types';
+import type { BusKind, BusRoute, RouteSignal, RouteStop } from './types';
 
 export const DWELL_S = 16;
 export const TERMINAL_DWELL_S = 40;
@@ -14,6 +15,10 @@ const ACCEL_MPS2 = 1;
 const BRAKE_MPS2 = 1.2;
 const LATERAL_MPS2 = 1.3;
 const SAMPLE_M = 5;
+/** Clearance before the stop line, reaction time and margin for the bus to enter. */
+const STOP_BACK_M = 2;
+const RESPONSE_S = 0.6;
+const ENTRY_S = 3;
 /** Nothing is driven slower than this, m/s. */
 const CRAWL_MPS = 2;
 
@@ -45,6 +50,7 @@ export interface Line {
   path: Path;
   cycle: number;
   buses: number;
+  /** Average gap in seconds. A signalled line dispatches on whole signal cycles. */
   headway: number;
   state(bus: number, time: number): BusState;
   /** Seconds until some bus next stands at stop entry `index`; 0 while one is there. */
@@ -74,6 +80,38 @@ function buildLeg(path: Path, from: number, to: number): Leg {
   return { from, length, times, speeds, step };
 }
 
+/** Seconds from a departure to a given point, with the same acceleration as state(). */
+function timeAt(leg: Leg, s: number): number {
+  const distance = s - leg.from;
+  const i = Math.floor(distance / leg.step);
+  const fraction = distance / leg.step - i;
+  const v0 = leg.speeds[i]!;
+  const v1 = leg.speeds[i + 1]!;
+  const v = Math.sqrt(v0 * v0 * (1 - fraction) + v1 * v1 * fraction);
+  return leg.times[i]! + (2 * fraction * leg.step) / Math.max(0.1, v0 + v);
+}
+
+/** Plan between passenger stops once. A signal hold never becomes a boarding stop. */
+function journey(path: Path, from: number, to: number, departure: number, signals: RouteSignal[]) {
+  const runs: { start: number; leg: Leg }[] = [];
+  let start = 0;
+  let leg = buildLeg(path, from, to);
+  for (const light of signals) {
+    if (light.s <= leg.from || light.s >= to) continue;
+    const pass = departure + start + timeAt(leg, light.s);
+    if (!greenDelay(pass, light.offsetS, light.axis, ENTRY_S)) continue;
+    const halt = light.s - STOP_BACK_M;
+    const approach = buildLeg(path, leg.from, halt);
+    runs.push({ start, leg: approach });
+    const arrival = start + approach.times.at(-1)!;
+    const wait = greenDelay(departure + arrival, light.offsetS, light.axis, ENTRY_S + RESPONSE_S);
+    start = arrival + wait + RESPONSE_S;
+    leg = buildLeg(path, halt, to);
+  }
+  runs.push({ start, leg });
+  return { runs, duration: start + leg.times.at(-1)! };
+}
+
 const dwellOf = (stop: RouteStop): number => (stop.terminal ? TERMINAL_DWELL_S : DWELL_S);
 
 const doorsAt = (since: number, dwell: number): number => {
@@ -85,39 +123,56 @@ const doorsAt = (since: number, dwell: number): number => {
 export function createLine(route: BusRoute): Line {
   const path = createPath(route.points);
   const { stops } = route;
-  const legs = stops.map((stop, i) => {
-    const to = i + 1 < stops.length ? stops[i + 1]!.s : path.length + stops[0]!.s;
-    return buildLeg(path, stop.s, to);
-  });
-  /** When a bus of phase 0 arrives at each stop. */
+  const dwell = stops.map(dwellOf);
   const arrivals: number[] = [];
-  let cycle = 0;
-  stops.forEach((stop, i) => {
-    arrivals.push(cycle);
-    cycle += dwellOf(stop) + legs[i]!.times.at(-1)!;
+  let elapsed = 0;
+  const trips = stops.map((stop, i) => {
+    const to = i + 1 < stops.length ? stops[i + 1]!.s : path.length + stops[0]!.s;
+    arrivals.push(elapsed);
+    elapsed += dwell[i]!;
+    const trip = journey(path, stop.s, to, elapsed, route.signals);
+    elapsed += trip.duration;
+    return trip;
   });
+
+  // Preserve the phase used to plan every crossing, even on the next lap and on other
+  // clients. Take up the spare seconds at the first terminal, before the first departure.
+  const signals = route.signals.length > 0;
+  const cycle = signals ? Math.ceil(elapsed / SIGNAL_CYCLE_S) * SIGNAL_CYCLE_S : elapsed;
+  const spare = cycle - elapsed;
+  dwell[0]! += spare;
+  for (let i = 1; i < arrivals.length; i++) arrivals[i]! += spare;
   const buses = Math.max(1, Math.ceil(cycle / HEADWAY_S[route.kind]));
   const headway = cycle / buses;
+  const offsets = Array.from({ length: buses }, (_, bus) => {
+    const gap = bus * headway;
+    return signals ? Math.round(gap / SIGNAL_CYCLE_S) * SIGNAL_CYCLE_S : gap;
+  });
   const mod = (value: number): number => ((value % cycle) + cycle) % cycle;
-  const phaseOf = (bus: number, time: number): number => mod(time + bus * headway);
+  const phaseOf = (bus: number, time: number): number => mod(time + offsets[bus]! + spare);
 
   const state = (bus: number, time: number): BusState => {
     const phase = phaseOf(bus, time);
     let i = stops.length - 1;
     while (i > 0 && arrivals[i]! > phase) i--;
     const since = phase - arrivals[i]!;
-    const dwell = dwellOf(stops[i]!);
-    if (since < dwell)
+    const stay = dwell[i]!;
+    if (since < stay)
       return {
         s: stops[i]!.s,
         speed: 0,
         stop: i,
         next: i,
-        doors: doorsAt(since, dwell),
-        left: dwell - since,
+        doors: doorsAt(since, stay),
+        left: stay - since,
       };
-    const leg = legs[i]!;
-    const t = since - dwell;
+    const trip = trips[i]!;
+    const travelling = since - stay;
+    let run = trip.runs.length - 1;
+    while (run > 0 && trip.runs[run]!.start > travelling) run--;
+    const { leg, start } = trip.runs[run]!;
+    // The sample below clamps to the end of the approach while waiting for green.
+    const t = travelling - start;
     let low = 0;
     let high = leg.times.length - 2;
     while (low < high) {
@@ -137,7 +192,7 @@ export function createLine(route: BusRoute): Line {
       stop: null,
       next: (i + 1) % stops.length,
       doors: 0,
-      left: leg.times.at(-1)! - t,
+      left: trip.duration - travelling,
     };
   };
 
@@ -152,7 +207,7 @@ export function createLine(route: BusRoute): Line {
       let best = { bus: 0, seconds: Infinity };
       for (let bus = 0; bus < buses; bus++) {
         const since = mod(phaseOf(bus, time) - arrivals[index]!);
-        const seconds = since < dwellOf(stops[index]!) ? 0 : cycle - since;
+        const seconds = since < dwell[index]! ? 0 : cycle - since;
         if (seconds < best.seconds) best = { bus, seconds };
       }
       return best;

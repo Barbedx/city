@@ -27,6 +27,13 @@ export interface RouteStop {
   towards: string;
 }
 
+export interface RouteSignal {
+  /** Loop distance when the nose reaches the line, unwrapped after the first stop, m. */
+  s: number;
+  offsetS: number;
+  axis: number;
+}
+
 export interface BusRoute {
   id: string;
   number: string;
@@ -38,6 +45,7 @@ export interface BusRoute {
   points: [number, number, number][];
   /** In the order the bus meets them; the first one is at distance 0. */
   stops: RouteStop[];
+  signals: RouteSignal[];
 }
 
 export interface BusNetwork {

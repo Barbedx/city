@@ -3,14 +3,18 @@
 // Each route goes out and back along the right-hand lane, one-way streets respected.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { format, resolveConfig } from 'prettier';
 import { stopLimitProblems } from '../../src/bus/limits';
 import type { BusNetwork, BusRoute, BusStop, RouteStop } from '../../src/bus/types';
+import { createRoadRules } from '../../src/traffic/road-rules';
+import { routeSignals } from './signals';
 import { buildTrafficGraph } from '../../src/traffic/traffic-graph';
 import { ROUTES, STOPS } from './plan';
 import { createLaneGraph, smoothLoop, type LanePoint } from './lanes';
 
 const ROOT = resolve(import.meta.dirname, '../..');
 const data = JSON.parse(readFileSync(resolve(ROOT, 'public/okhtyrka/drive.json'), 'utf8'));
+const { gates } = createRoadRules(data.roads);
 const graph = createLaneGraph(buildTrafficGraph(data).edges);
 /** Cruising speed of each kind of route, m/s. */
 const CRUISE = { city: 11, intercity: 18 } as const;
@@ -48,6 +52,7 @@ for (const plan of ROUTES) {
     fare: plan.fare,
     points,
     stops: list,
+    signals: routeSignals({ points, stops: list, kind: plan.kind }, gates),
   });
   plan.stops.forEach((id, i) => {
     if (stops.has(id)) return;
@@ -78,4 +83,6 @@ for (const plan of ROUTES) {
 const network: BusNetwork = { stops: [...stops.values()], routes };
 const problems = stopLimitProblems(network);
 if (problems.length) throw new Error(problems.join('; '));
-writeFileSync(resolve(ROOT, 'src/bus/routes.json'), `${JSON.stringify(network)}\n`);
+const path = resolve(ROOT, 'src/bus/routes.json');
+const options = await resolveConfig(path);
+writeFileSync(path, await format(JSON.stringify(network), { ...options, filepath: path }));
