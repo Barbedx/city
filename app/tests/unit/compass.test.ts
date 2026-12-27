@@ -153,3 +153,20 @@ test('bottom markers share the space on either side of the walker', () => {
     expect(x <= subject.left - MARGIN.side || x >= subject.right + MARGIN.side).toBe(true);
   }
 });
+
+test('in a passenger seat the forward, side and rear bearings stay off the cabin', () => {
+  const cabin = { ...screen, width: 1280, height: 720, cabin: true };
+  const views = [0.1, 0.13, -1.3, 2.4, 2.68, -2.9];
+  const pins = spread(
+    views.map(yaw =>
+      placeMarker({ side: Math.sin(yaw) * 90, ahead: Math.cos(yaw) * 90, up: 0 }, cabin),
+    ),
+    cabin,
+  );
+  expect(pins).toHaveLength(views.length);
+  for (const { x, y, edge, angle } of pins) {
+    expect(edge).toBe(true);
+    expect(y === MARGIN.top || x === MARGIN.side || x === cabin.width - MARGIN.side).toBe(true);
+    expect(views.some(yaw => Math.abs(angle - yaw) < 1e-6)).toBe(true);
+  }
+});

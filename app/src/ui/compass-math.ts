@@ -5,6 +5,8 @@ export interface Screen {
   height: number;
   /** Vertical field of view, rad. */
   fov: number;
+  /** A passenger needs the whole windscreen and the driver clear. */
+  cabin?: boolean;
   subject?: ScreenBounds;
   minimap?: Pick<DOMRect, 'left' | 'top' | 'bottom' | 'width'> | null;
 }
@@ -80,7 +82,7 @@ export function placeMarker(seen: Seen, screen: Screen): Placed {
   const right = width - MARGIN.side;
   const top = MARGIN.top;
   const bottom = height - MARGIN.bottom;
-  if (seen.ahead > 0.1) {
+  if (!screen.cabin && seen.ahead > 0.1) {
     const half = Math.tan(screen.fov / 2) * seen.ahead;
     const x = (width / 2) * (1 + seen.side / (half * (width / height)));
     const y = (height / 2) * (1 - seen.up / half);
@@ -97,8 +99,15 @@ export function placeMarker(seen: Seen, screen: Screen): Placed {
     (right - cx) / Math.max(1e-6, Math.abs(dx)),
     (bottom - cy) / Math.max(1e-6, Math.abs(dy)),
   );
-  const x = cx + dx * reach;
-  return { x, y: clearOfPanels(x, cy + dy * reach, screen), edge: true, angle };
+  let x = cx + dx * reach;
+  const y = cy + dy * reach;
+  if (screen.cabin) {
+    // Use side rails for rear bearings; preserve the arrow towards the target.
+    const overhead = y <= top + 1 && x > PANELS.left.width;
+    if (!overhead) x = dx >= 0 ? right : left;
+    return { x, y: overhead ? top : clearOfPanels(x, y, screen), edge: true, angle };
+  }
+  return { x, y: clearOfPanels(x, y, screen), edge: true, angle };
 }
 
 /** The HUD's panels: health and money top-left, speed and the map bottom-right, px. */

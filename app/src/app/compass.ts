@@ -147,6 +147,9 @@ export function createCompassFeed(s: Session): void {
       return { id, kind, icon, name, seen, far: Math.hypot(x - at.x, z - at.z) };
     });
     const screen: Screen = { width: innerWidth, height: innerHeight, fov: camera.fov, minimap };
+    screen.cabin =
+      s.playerCamera.shown === 'first' &&
+      !!(s.localCarPassenger?.() || s.friends?.passenger?.riding() || s.buses?.aboard());
     if (s.driveActive && s.drive && s.drivenCar) {
       const model = s.drivenCar.model ?? s.drivenCar.kind;
       if (measured !== model || !size) {
