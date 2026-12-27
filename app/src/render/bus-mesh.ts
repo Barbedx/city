@@ -3,13 +3,13 @@
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import type { Mesh } from '@babylonjs/core/Meshes/mesh';
 import type { Scene } from '@babylonjs/core/scene';
+import { busAxles, halfTrack } from '../bus/ground';
 import { DOOR_WIDTH_M, placesOf, SHAPES, type BusShape } from '../bus/seats';
 import type { BusKind } from '../bus/types';
 import { groundShades } from './light/page-light-state';
 import { boardMesh } from './bus-board';
 import { boxMesh, wheelMesh, type Box, type Colour } from './bus-parts';
-
-import { busAxles, busPanels, WHEEL_M } from './bus-panels';
+import { busPanels, WHEEL_M } from './bus-panels';
 
 const WINDOW: Colour = [0.106, 0.18, 0.205];
 const WALL_M = 0.07;
@@ -47,7 +47,7 @@ const RAIL: Colour = [0.95, 0.78, 0.1];
 export interface BusModel {
   readonly root: TransformNode;
   /** `doors` 0 shut … 1 open; `metres` rolled so far. */
-  set(doors: number, metres: number): void;
+  set(doors: number, metres: number, twist?: number): void;
   setShown(on: boolean): void;
   dispose(): void;
 }
@@ -252,7 +252,7 @@ export function createBusModel(
 
   const wheels: Mesh[] = [];
   for (const z of busAxles(length)) {
-    for (const wx of [-width / 2 + 0.164, width / 2 - 0.164]) {
+    for (const wx of [-halfTrack(width), halfTrack(width)]) {
       const wheel = add(
         wheels[0]?.clone('bus/wheel', root, true) ?? wheelMesh(scene, 'bus/wheel', WHEEL_M),
       );
@@ -273,13 +273,16 @@ export function createBusModel(
 
   return {
     root,
-    set(doors, metres) {
+    set(doors, metres, twist = 0) {
       // A leaf steps out of the wall, then slides along it.
       for (const { mesh, z, way } of leaves) {
         mesh.position.x = x + Math.min(1, doors * 3) * 0.1;
         mesh.position.z = z + way * doors * (DOOR_WIDTH_M / 2 - 0.04);
       }
-      for (const wheel of wheels) wheel.rotation.x = -metres / WHEEL_M;
+      for (const wheel of wheels) {
+        wheel.rotation.x = -metres / WHEEL_M;
+        wheel.position.y = WHEEL_M + (wheel.position.x * wheel.position.z > 0 ? twist : -twist);
+      }
     },
     setShown: on => root.setEnabled(on),
     dispose() {

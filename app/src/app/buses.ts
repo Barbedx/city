@@ -1,5 +1,6 @@
 // The buses in the running game. Their places come from the timetable, so only those near the
 // player are drawn and solid; the one the player is on is always there.
+import { busSupport, stopHeight, type BusSupport } from '../bus/ground';
 import { busLines, busTime, NETWORK } from '../bus/network';
 import { SHAPES } from '../bus/seats';
 import type { BusState, Line } from '../bus/timetable';
@@ -21,17 +22,16 @@ const KEEP_M = 520;
 const SOLID_M = 80;
 /** Only nearby shelters can block the view from the driving camera, m. */
 const SIGHT_RANGE_M = 35;
+/** Recheck fixed platforms after streaming ground, once per this many frames. */
+const STOP_INTERVAL_FRAMES = 8;
 const RUNTIME_ID = 700_000;
 /** Buses closer than this would be inside one another, m. */
 const OVERLAP_M = 11;
 
-export interface BusPose {
+export interface BusPose extends BusSupport {
   x: number;
-  y: number;
   z: number;
   yaw: number;
-  /** Nose up, rad. */
-  pitch: number;
   state: BusState;
 }
 
@@ -88,19 +88,8 @@ export function createBuses(s: Session): Buses {
   const pose = ({ line, bus }: BusAt, time: number): BusPose | null => {
     if (!height) return null;
     const state = line.state(bus, time);
-    const { x, z, yaw } = line.path.pose(state.s);
-    const half = SHAPES[line.route.kind].length / 2 - 1.5;
-    const front = line.path.at(state.s + half);
-    const back = line.path.at(state.s - half);
-    const rise = height(front.x, front.z) - height(back.x, back.z);
-    return {
-      x,
-      y: (height(front.x, front.z) + height(back.x, back.z)) / 2,
-      z,
-      yaw,
-      pitch: Math.atan2(rise, half * 2),
-      state,
-    };
+    const at = line.path.pose(state.s);
+    return { ...at, ...busSupport(at, SHAPES[line.route.kind], height), state };
   };
 
   /** The destination shows the way the bus goes now, so the model is remade at a terminal. */
@@ -132,10 +121,15 @@ export function createBuses(s: Session): Buses {
     if (solid.delete(id)) s.collision?.removeRuntime(id);
   };
 
+  let stopFrame = 0;
   const showStops = (at: { x: number; z: number }): void => {
+    const refresh = ++stopFrame % STOP_INTERVAL_FRAMES;
+    let index = 0;
     for (const stop of NETWORK.stops) {
+      const probe = index++ % STOP_INTERVAL_FRAMES === refresh;
       const far = Math.hypot(stop.x - at.x, stop.z - at.z);
       let made = stops.get(stop.id);
+      const recheck = !made || probe;
       if (!made && far < SHOW_M) {
         const numbers = NETWORK.routes
           .filter(route => route.stops.some(entry => entry.stop === stop.id))
@@ -153,7 +147,7 @@ export function createBuses(s: Session): Buses {
       }
       // The drawn ground arrives later than the sign.
       if (made) {
-        made.root.position.y = height!(stop.x, stop.z) - 0.1;
+        if (recheck) made.root.position.y = stopHeight(stop, height!);
         if (stop.shelter && !hidden) {
           const eye = s.playerCamera.camera.position;
           const blocked = s.driveActive && far < SIGHT_RANGE_M && shelterInView(stop, at, eye);
@@ -218,10 +212,10 @@ export function createBuses(s: Session): Buses {
           continue;
         }
         drawn.root.position.set(place.x, place.y, place.z);
-        drawn.root.rotation.set(place.pitch, place.yaw, 0);
+        drawn.root.rotation.set(place.pitch, place.yaw, place.roll);
         const entry = models.get(key)!;
         entry.metres = place.state.s;
-        drawn.set(place.state.doors, entry.metres);
+        drawn.set(place.state.doors, entry.metres, place.twist);
         if (s.collision && far < SOLID_M) {
           const box = boxFromPose(place.x, place.z, place.yaw, shape.length / 2, shape.width / 2);
           s.collision.addRuntime(RUNTIME_ID + index, box);

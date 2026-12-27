@@ -1,5 +1,6 @@
 // The continuous skirt and its wheel openings, in the same mesh as the windows and cabin.
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
+import { busAxles } from '../bus/ground';
 import type { BusShape } from '../bus/seats';
 import type { Colour } from './bus-parts';
 
@@ -8,12 +9,6 @@ const ARCH_M = WHEEL_M + 0.075;
 const ARCH_STEPS = 10;
 const RUBBER: Colour = [0.048, 0.052, 0.061];
 const RETURN_M = 0.11;
-
-/** Both models have a front passenger door ahead of the axle. */
-export const busAxles = (length: number): readonly number[] => [
-  -length / 2 + 3.12,
-  length / 2 - 2.4,
-];
 
 type Point = readonly [number, number, number];
 type Span = readonly [number, number];
