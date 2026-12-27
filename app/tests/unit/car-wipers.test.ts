@@ -1,4 +1,7 @@
 import { describe, expect, test } from 'bun:test';
+import { Ray } from '@babylonjs/core/Culling/ray';
+import { Vector3 } from '@babylonjs/core/Maths/math.vector';
+import { withWheels, type CarGeometryData } from '../../src/traffic/car-wheels';
 import { resolve } from 'node:path';
 import { MeshoptDecoder } from 'meshoptimizer/decoder';
 import { readCarFile } from '../../src/render/cars/car-file';
@@ -19,13 +22,40 @@ import { PART_CLASS } from '../../src/traffic/car-parts';
 const root = resolve(import.meta.dir, '../../public/assets/cars');
 const specs = parseCarManifest(await Bun.file(`${root}/manifest.json`).json())!;
 
+// The screen must stay with the suspended body when it is lowered onto the wheels.
+function paneGap(id: string, { positions, indices }: CarGeometryData) {
+  const r = WINDSCREENS[id]!,
+    u = 0.31 * r[5]!,
+    x = 0.4 * r[4]!;
+  const normal = new Vector3(0, r[3]!, -r[2]!);
+  const pane = new Vector3(x, r[0]! + r[2]! * u, r[1]! + r[3]! * u);
+  const startM = 0.18;
+  const ray = new Ray(pane.add(normal.scale(startM + windscreenDepth(r, x, u))), normal.negate());
+  const point = (k: number, to: Vector3) => Vector3.FromArrayToRef(positions, indices[k]! * 3, to);
+  const a = new Vector3(),
+    b = new Vector3(),
+    c = new Vector3();
+  let nearest = Infinity;
+  for (let k = 0; k < indices.length; k += 3) {
+    point(k, a);
+    point(k + 1, b);
+    point(k + 2, c);
+    const t = ray.intersectsTriangle(a, b, c)?.distance;
+    if (t !== undefined && t >= 0) nearest = Math.min(nearest, t);
+  }
+  return nearest - startM;
+}
+
 describe('wipers on the nearest car level', () => {
   test('the original fixed islands still match the catalog, with no change to lower levels', async () => {
-    for (const { id, file, length, width, height } of specs) {
+    for (const { id, file, length, width, height, wheels } of specs) {
       const glb = await Bun.file(`${root}/${file}`).arrayBuffer();
       const { levels } = readCarFile(await decodeMeshoptGlb(glb, MeshoptDecoder));
       const shell = withoutFixedWipers(levels[0]!, id);
       expect(shell, id).not.toBeNull();
+      const gap = paneGap(id, wheels ? withWheels(shell!, wheels, 0, undefined, id) : shell!);
+      expect(gap, id).toBeGreaterThan(-0.0005);
+      expect(gap, id).toBeLessThan(0.02);
       const options = { id, size: { length, width, height }, wheelRadius: () => 0.3 };
       const wipers = carWipers(id)!;
       const near = [shell!, levels[1]!];

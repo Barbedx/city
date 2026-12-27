@@ -1,3 +1,5 @@
+import { bodyDropM } from '../../traffic/car-parts';
+
 // Measured against each nearest body with its fixed blades removed. The tangent in YZ
 // follows the centre of the glass, from cowl to roof. Depth samples are the outer envelope
 // of both levels of panel smoothing, six heights by four distances from the centreline.
@@ -36,7 +38,7 @@ export const WINDSCREENS: Readonly<Record<string,Float32Array>> = {
     3, -5, -15, -40, 3, -3, -15, -39, 3, -2, -15, -38, 3, -2, -16, -37, 3, -3, -16, -37, 3, -4, -17, -37),
   'samara': pane(0.9221, -0.7390, 0.57691, 0.81681, 442, 455, 0, 1.37,
     2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2),
-  'tavria': pane(1.0870, -0.6679, 0.61067, 0.79189, 489, 463, 28, 2.86,
+  'tavria': pane(1.0870 - bodyDropM('tavria'), -0.6679, 0.61067, 0.79189, 489, 463, 28, 2.86,
     5, -4, -19, -51, 5, -4, -19, -62, 5, 0, -24, -69, 4, 7, -35, -61, 12, -5, -38, -47, 12, -9, -21, -30),
   'nexia': pane(0.9867, -0.9204, 0.49989, 0.86609, 575, 638, 0, 1.37,
     3, -11, -27, -56, 3, -10, -26, -56, 3, -9, -31, -54, 3, -7, -31, -55, 2, -6, -30, -57, 2, -5, -27, -50),
