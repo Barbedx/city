@@ -173,7 +173,9 @@ export async function loadPages(
 
   optional('traffic', () => startTraffic(s));
   optional('pedestrians', () => startPedestrians(s));
-  if (startsDriving(s.resume, params.startInCar)) void options.driving.start();
+  const seated = startsDriving(s.resume, params.startInCar)
+    ? options.driving.start()
+    : Promise.resolve();
   options.panels.open();
   const complete = options.renderOnce();
   await Promise.race([complete, new Promise(done => setTimeout(done, LIFE_LIMIT_MS))]);
@@ -181,6 +183,8 @@ export async function loadPages(
   renderer.startPlay();
   setTimeout(() => endTrial(tabStorage()), TRIAL_MS);
   overlay.hideLoading();
+  // Never record the temporary walker under the overlay or while the starting car streams in.
+  void seated.then(() => s.replays?.begin());
   void complete.then(() => {
     markStart('cars and people');
     options.onReady();

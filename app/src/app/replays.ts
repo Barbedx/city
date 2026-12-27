@@ -17,6 +17,8 @@ export interface Replays {
   readonly playing: boolean;
   /** One frame of the game. */
   record(dt: number): void;
+  /** The starting vehicle (if any) and the first visible frame are ready. */
+  begin(): void;
   /** One frame of the replay. */
   play(dt: number): void;
   open(): void;
@@ -35,8 +37,7 @@ export function createReplays(s: Session): Replays {
   let player: ReplayPlayer | null = null;
   let bar: ReplayBar | null = null;
   let starting = false;
-  /** Recording has failed once: the game goes on without it. */
-  let broken = false;
+  let recording = false;
   let releaseEscape: (() => void) | null = null;
 
   /** Scenes, knockouts and indoor places own the picture: no replay over them. */
@@ -118,13 +119,16 @@ export function createReplays(s: Session): Replays {
     get playing() {
       return player !== null;
     },
+    begin() {
+      recording = true;
+    },
     record(dt) {
-      if (broken) return;
+      if (!recording) return;
       try {
         const cut = recorder.update(dt);
         if (cut) void save(cut, true);
       } catch (error) {
-        broken = true;
+        recording = false;
         console.warn(`replay recording stopped: ${String(error)}`);
       }
     },

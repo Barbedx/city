@@ -167,6 +167,18 @@ for (const mode of MODES) {
     expect(await page.locator('#start-screen').count()).toBe(0);
     expect(await page.locator('#bell-loading').count()).toBe(0);
     if (mode === 'build') await page.waitForFunction(() => window.__bell!.build !== undefined);
+    if (mode === 'drive') {
+      await page.waitForFunction(() => window.__bell!.city!().mode === 'driving');
+      await page.waitForFunction(() => (window.__bell!.replays()?.stats().samples ?? 0) >= 18);
+      const first = await page.evaluate(async () => {
+        const replays = window.__bell!.replays()!;
+        if (!(await replays.saveLast())) return null;
+        const entry = (await replays.library.list())[0]!;
+        const clip = await replays.library.load(entry.meta.id);
+        return clip?.tracks.find(t => t.first === 0 && t.key.startsWith('me/'))?.key;
+      });
+      expect(first).toBe('me/car');
+    }
     await shot(page, `mode-${mode}`);
     const stats = await page.evaluate(() => window.__bell!.stats());
     // The pages of the town are no meshes; there the tiles in memory say that it stands.
