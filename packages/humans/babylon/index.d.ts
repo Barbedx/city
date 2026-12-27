@@ -1,4 +1,16 @@
 import type { Scene, Vector3, TransformNode, AbstractMesh } from '@babylonjs/core';
+export type AvatarQuality = 'standard' | 'high' | 'ultra';
+export type GeneratedLevel = 'mid' | 'low' | 'crowd';
+export const DEFAULT_QUALITY: AvatarQuality;
+export const QUALITY_PROFILES: Readonly<
+  Record<AvatarQuality, Readonly<{ bands: number; vertical: boolean; stepHz: number }>>
+>;
+export const GENERATED_LEVELS: Readonly<
+  Record<
+    GeneratedLevel,
+    Readonly<{ triangles: number; rig: string; fps: number; motionAxes: readonly string[]; clips: string }>
+  >
+>;
 export type Character = 'man' | 'woman' | 'girl' | 'boy';
 /** bikini, bandeau, croptop, camisole and swimsuit exist only for the woman */
 export type TopId =
@@ -64,6 +76,9 @@ export class Avatar {
   readonly clips: string[];
   readonly meshes: AbstractMesh[];
   readonly options: Record<string, any>;
+  readonly quality: AvatarQuality;
+  setQuality(quality: AvatarQuality): this;
+  setWind(wind: Pick<Vector3, 'x' | 'y' | 'z'> | null): this;
   set(change: Look): Promise<this>;
   setExpression(e?: Record<string, number>, seconds?: number): this;
   play(
@@ -85,7 +100,7 @@ export class AvatarLibrary {
   create(
     c?: Character,
     look?: Look,
-    o?: { clip?: string; position?: Vector3; heading?: number; fade?: number },
+    o?: { clip?: string; position?: Vector3; heading?: number; fade?: number; quality?: AvatarQuality },
   ): Promise<Avatar>;
   spawn(model: string, o?: object): Promise<any>;
   crowd(people: object[], o?: { model?: string; fps?: number; clips?: string[] }): Promise<any>;

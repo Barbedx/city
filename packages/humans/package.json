@@ -14,6 +14,7 @@
     "start": "npx --yes http-server -p 8080 -c600 -o /",
     "test": "node --test tools/check.test.mjs",
     "catalog": "node tools/catalog.mjs",
+    "models:lod": "sh tools/light_models.sh",
     "format": "npx --yes prettier@3 --write babylon demo index.html"
   },
   "engines": { "node": ">=20" },

@@ -4,6 +4,13 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { CHARACTERS, ADULTS, ADULT_ONLY_ITEMS, ADULT_ONLY_CLIPS, glb, info, root } from './lib.mjs';
+import {
+  createSecondaryMotion,
+  motionField,
+  motionTargets,
+  QUALITY_PROFILES,
+  GENERATED_LEVELS,
+} from '../babylon/secondary-motion.js';
 import { DEFAULTS } from '../babylon/avatar-babylon.js';
 import { TEXT, NAMES, detectLang } from '../demo/i18n.js';
 
@@ -114,7 +121,7 @@ test('Ukrainian is chosen for people who list Ukrainian or Russian', () => {
 });
 
 test('generated files are up to date', () => {
-  const files = ['catalog.json', 'schema/look.schema.json'],
+  const files = ['catalog.json', 'schema/look.schema.json', 'babylon/quality.generated.js'],
     before = files.map((f) => readFileSync(root + f, 'utf8'));
   execFileSync(process.execPath, [root + 'tools/catalog.mjs']);
   files.forEach((f, i) =>
@@ -136,5 +143,66 @@ test('links between the documents work', () => {
     const dir = f.includes('/') ? 'docs/' : '';
     for (const [, u] of readFileSync(root + f, 'utf8').matchAll(/\]\((?!https?:|#)([^)#]+)[^)]*\)/g))
       assert.ok(existsSync(root + dir + u), `${f} -> ${u}`);
+  }
+});
+
+test('quality pins attachments, restrains excursions and settles after a gust', () => {
+  const zero = { cloth: [0, 0, 0], hair: [0, 0, 0] };
+  const ultra = createSecondaryMotion('ultra');
+  const high = createSecondaryMotion('high');
+  for (let i = 0; i < 120; i++) {
+    ultra.step(1 / 120, zero, [3, 2, 0]);
+    high.step(1 / 120, zero, [3, 2, 0]);
+  }
+  assert.notEqual(ultra.state.hair.pose[0], ultra.state.hair.pose[3]);
+  assert.notEqual(ultra.state.cloth.pose[1], 0);
+  assert.equal(high.state.cloth.pose[1], 0);
+  for (let i = 0; i < 480; i++) ultra.step(1 / 120, zero);
+  assert.ok([...ultra.state.cloth.pose, ...ultra.state.hair.pose].every((x) => Math.abs(x) < 0.001));
+  ultra.reset();
+  assert.ok([...ultra.state.cloth.pose, ...ultra.state.hair.pose].every((x) => x === 0));
+  const points = new Float32Array([0, 1.6, 0, 0, 0.82, 0]);
+  const cloth = motionField('back', 'cape', 'back_a', points, null, 1.75);
+  const hair = motionField('hair', 'ponytail', 'hair', points, [0.1, 1, 0.1, 0], 1.75);
+  for (const field of [cloth, hair]) {
+    const targets = motionTargets(field, points, QUALITY_PROFILES.ultra);
+    assert.equal(targets.length, 6);
+    for (const { positions } of targets) {
+      assert.deepEqual([...positions.slice(0, 3)], [...points.slice(0, 3)]);
+      assert.ok(positions.every((x, i) => Math.abs(x - points[i]) < 0.2));
+    }
+    assert.ok(targets.some((target) => target.positions[5] > 0.05));
+  }
+  assert.equal(motionField('hair', 'ponytail', 'hair_tie', points, [0, 1, 1, 0], 1.75), null);
+});
+
+test('generated quality levels preserve bounded secondary-motion channels and the clip budgets', () => {
+  assert.deepEqual(catalog.quality.avatar, QUALITY_PROFILES);
+  assert.deepEqual(catalog.quality.generated, GENERATED_LEVELS);
+  for (const c of CHARACTERS) {
+    for (const [level, profile] of Object.entries(GENERATED_LEVELS)) {
+      const model = `${c}_${level}`;
+      const gltf = glb(`models/human_${model}.glb`);
+      const metadata = info(model);
+      assert.equal(metadata.quality, level);
+      assert.ok(metadata.triangles <= profile.triangles * 1.2);
+      const targets = gltf.meshes[0].extras?.targetNames ?? [];
+      assert.deepEqual(targets, metadata.secondaryMotion);
+      assert.equal(targets.length > 0, profile.motionAxes.length > 0);
+      const clip = gltf.animations.find((clip) => clip.name === 'walk');
+      const channel = clip.channels.find((channel) => channel.target.path === 'weights');
+      if (!targets.length) {
+        assert.equal(channel, undefined);
+        continue;
+      }
+      for (const axis of profile.motionAxes) {
+        assert.ok(targets.includes('cloth_' + axis), model);
+        assert.ok(targets.includes('hair_' + axis), model);
+      }
+      const sampler = clip.samplers[channel.sampler];
+      assert.equal(gltf.accessors[sampler.output].count, gltf.accessors[sampler.input].count * targets.length);
+      assert.equal(gltf.nodes[channel.target.node].mesh, 0);
+      assert.equal(metadata.clips.walk.fps, profile.fps);
+    }
   }
 });

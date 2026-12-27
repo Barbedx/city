@@ -10,7 +10,7 @@ const lib = new AvatarLibrary(BABYLON, scene, { models: './models/', textures: '
 
 | Method | Result |
 | --- | --- |
-| `create(character, look?, { clip, position, heading, fade }?)` | A customisable `Avatar`. `look` is merged over the default look |
+| `create(character, look?, { clip, position, heading, fade, quality }?)` | A customisable `Avatar`. `look` is merged over the default look. Quality defaults to `standard` |
 | `spawn(model, { clip, position, heading, fade }?)` | A fixed model, for example `'woman_low'` or `'man_skeleton'` |
 | `crowd(people, { model, fps, clips }?)` | Instanced crowd; `people` is `[{ position, heading?, clip?, speed?, phase?, scale? }]` |
 | `dispose()` | Frees loaded files |
@@ -27,6 +27,8 @@ A model is downloaded once and shared by every character made from it.
 | `setExpression({ smile: 0.8 }, seconds?)` | Blends to an expression; names left out return to 0 |
 | `play(clip, { fade, speed, loop, restart, onEnd, then }?)` | Plays a clip; `then` names the clip that follows |
 | `setVelocity(vector \| null)` | Walks or runs at that speed in m/s and turns to face the way; `null` stops |
+| `quality`, `setQuality('standard' \| 'high' \| 'ultra')` | Reads or changes live cloth and hair detail. The current look and clip keep playing |
+| `setWind({ x, y, z } \| null)` | Sets the world-space wind velocity in m/s for live cloth and hair motion. Pass `null` to clear it |
 | `heading` | Rotation in radians, 0 faces +Z |
 | `root` | `TransformNode` to position the character |
 | `clip`, `clips`, `meshes` | Current clip, all clips, all meshes |
@@ -42,12 +44,15 @@ A model is downloaded once and shared by every character made from it.
   bottom: { id: 'shorts', color: '#2f4468' },   // null: base shorts, or nothing extra under a swimsuit
   back: { id: 'cape', color: '#c33a2a', print: 'hero67' }, bag: { id: 'shopper', print: { text: 'Milk, eggs' } },
   gloves: { id: 'fingerless' }, neck: { id: 'scarf' }, mask: null,
-  outer: null, shoes: null, hat: null, glasses: { id: 'round' },
+  outer: null, shoes: null, hat: null,
+  glasses: { id: 'round', color: '#87334e', lens: '#407da5', opacity: 0.45 },
   face: { noseWidth: -0.4 },                    // -1..1; african, asian, age: 0..1
   body: { weight: 0.3 },                        // -1..1
   lips: { color: '#b4483f', amount: 0.75 },
 }
 ```
+
+Eyewear saves the frame color in `glasses.color` and the lens tint in `glasses.lens`. Set the lens tint to `null` for untinted lenses. Opacity runs from 0 (invisible) to 1 (opaque).
 
 ### Prints and patterns
 

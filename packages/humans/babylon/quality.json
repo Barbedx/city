@@ -1,0 +1,43 @@
+{
+  "defaultAvatar": "standard",
+  "avatars": {
+    "ultra": { "bands": 2, "vertical": true, "stepHz": 120 },
+    "high": { "bands": 1, "vertical": false, "stepHz": 90 },
+    "standard": { "bands": 0, "vertical": false, "stepHz": 0 }
+  },
+  "presets": {
+    "mid": { "triangles": 6000, "rig": "full", "fps": 30, "motionAxes": ["x", "z"], "clips": "all" },
+    "low": { "triangles": 2500, "rig": "humanoid", "fps": 24, "motionAxes": ["z"], "clips": "play" },
+    "crowd": { "triangles": 1500, "rig": "simple", "fps": 15, "motionAxes": [], "clips": "crowd" }
+  },
+  "physics": {
+    "cloth": { "stiffness": 48, "damping": 7.2, "coupling": 11, "accel": 0.14, "drag": 0.64 },
+    "hair": { "stiffness": 78, "damping": 8.4, "coupling": 13, "accel": 0.24, "drag": 0.28 }
+  },
+  "flex": {
+    "cape": { "pin": 0.855, "end": 0.49, "excursion": 0.19 },
+    "wings": { "pin": 0.84, "end": 0.59, "excursion": 0.085 },
+    "scarf": { "pin": 0.83, "end": 0.65, "excursion": 0.105 },
+    "tie": { "pin": 0.84, "end": 0.65, "excursion": 0.052 },
+    "haori": { "pin": 0.67, "end": 0.47, "excursion": 0.065 },
+    "jacket": { "pin": 0.67, "end": 0.52, "excursion": 0.042 },
+    "field_jacket": { "pin": 0.67, "end": 0.5, "excursion": 0.047 },
+    "skirt": { "pin": 0.58, "end": 0.42, "excursion": 0.054 },
+    "oversize": { "pin": 0.67, "end": 0.49, "excursion": 0.06 },
+    "hoodie": { "pin": 0.69, "end": 0.52, "excursion": 0.035 },
+    "shirt": { "pin": 0.64, "end": 0.52, "excursion": 0.023 },
+    "tee": { "pin": 0.64, "end": 0.51, "excursion": 0.018 },
+    "long": { "excursion": 0.105 },
+    "wavy": { "excursion": 0.095 },
+    "ponytail": { "excursion": 0.14 },
+    "pigtails": { "excursion": 0.12 },
+    "bob": { "excursion": 0.055 },
+    "curly": { "excursion": 0.045 },
+    "afro": { "excursion": 0.037 },
+    "messy": { "excursion": 0.039 },
+    "spiky": { "excursion": 0.047 },
+    "sidepart": { "excursion": 0.029 },
+    "crop": { "excursion": 0.018 },
+    "bun": { "excursion": 0.027 }
+  }
+}

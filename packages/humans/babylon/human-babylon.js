@@ -259,7 +259,12 @@ export class Human {
   dispose() {
     this._disposed = true;
     this.lib.scene.onBeforeAnimationsObservable.remove(this._obs);
-    for (const v of this._variants.values()) v.inst.dispose();
+    for (const v of this._variants.values()) {
+      // The asset container clones morph managers when it instantiates meshes.
+      const managers = new Set(v.meshes.map((mesh) => mesh.morphTargetManager).filter(Boolean));
+      v.inst.dispose();
+      for (const manager of managers) manager.dispose();
+    }
     this.root.dispose();
   }
 }

@@ -8,6 +8,8 @@
  *   JSON.stringify(eva.config)                                           // save and restore a look
  */
 import { HumanLibrary, Human } from './human-babylon.js';
+import { AvatarDynamics } from './avatar-dynamics.js';
+import { DEFAULT_QUALITY, motionQuality } from './secondary-motion.js';
 import { drawPrint, drawPattern, PRINTS, PATTERNS } from './prints.js';
 
 export const DEFAULTS = {
@@ -150,8 +152,12 @@ export class AvatarLibrary extends HumanLibrary {
     }
     return this._tex.get(n);
   }
-  async create(character = 'woman', config = {}, { clip = 'idle', position, heading = 0, fade = 0.25 } = {}) {
-    const a = new Avatar(this, character, fade);
+  async create(
+    character = 'woman',
+    config = {},
+    { clip = 'idle', position, heading = 0, fade = 0.25, quality = DEFAULT_QUALITY } = {},
+  ) {
+    const a = new Avatar(this, character, fade, quality);
     if (position) a.root.position.copyFrom(position);
     a.heading = heading;
     await a.setModel(character);
@@ -163,8 +169,10 @@ export class AvatarLibrary extends HumanLibrary {
 }
 
 export class Avatar extends Human {
-  constructor(lib, character, fade) {
+  constructor(lib, character, fade, quality = DEFAULT_QUALITY) {
+    motionQuality(quality);
     super(lib, fade);
+    this._quality = quality;
     this.character = character;
     this.config = {};
     this._morph = {};
@@ -187,8 +195,31 @@ export class Avatar extends Human {
     };
   }
 
+  get quality() {
+    return this._quality;
+  }
+  /** Live quality changes preserve the selected clothes, clip and its current phase. */
+  setQuality(quality) {
+    const profile = motionQuality(quality);
+    if (this._quality === quality) return this;
+    this._quality = quality;
+    if (profile.bands) this._setMorph('flow', 0);
+    if (this._dynamics) this._dynamics.setQuality(quality);
+    else if (profile.bands && this.parts) this._dynamics = new AvatarDynamics(this);
+    return this;
+  }
+  /** World-space wind velocity, m/s. Null clears it. */
+  setWind(wind) {
+    if (!this._dynamics && this.parts) this._dynamics = new AvatarDynamics(this);
+    this._dynamics?.setWind(wind);
+    return this;
+  }
+
   _setup() {
-    this._hangObs ??= this.lib.scene.onAfterAnimationsObservable.add(() => this._hang());
+    this._hangObs ??= this.lib.scene.onAfterAnimationsObservable.add(() => {
+      this._hang();
+      this._dynamics?.step(this.lib.scene.getEngine().getDeltaTime() / 1000);
+    });
     const B = this.lib.B,
       v = this._active;
     this.parts = {};
@@ -200,7 +231,6 @@ export class Avatar extends Human {
       if (!x) continue;
       ((this.parts[x.slot] ??= {})[x.item] ??= { x, meshes: [] }).meshes.push(m);
       if (m.morphTargetManager) {
-        m.morphTargetManager = m.morphTargetManager.clone();
         const mt = m.morphTargetManager;
         mt.enableTextureStorage = true;
         for (let i = 0; i < mt.numTargets; i++) {
@@ -397,10 +427,14 @@ export class Avatar extends Human {
                       ? 0.6
                       : 0
                   : k === 'flow'
-                    ? (this._flow ?? 0)
+                    ? this._quality === 'standard'
+                      ? (this._flow ?? 0)
+                      : 0
                     : (w[k] ?? 0),
         );
     for (const e of this._active.info.expressions) this._setMorph(e, c.expression?.[e] ?? 0);
+    if (this._dynamics) this._dynamics.configure(c);
+    else if (motionQuality(this._quality).bands) this._dynamics = new AvatarDynamics(this);
     await this._paint();
     return this;
   }
@@ -459,7 +493,7 @@ export class Avatar extends Human {
     last.copyFrom(p);
     this._pace = (this._pace ?? 0) + (moved - (this._pace ?? 0)) * Math.min(1, dt * 4);
     this._clock = (this._clock ?? 0) + dt;
-    if (this._targets.flow && (c.back || c.neck)) {
+    if (this._quality === 'standard' && this._targets.flow && (c.back || c.neck)) {
       const f = Math.min(1, this._pace / 4.2);
       this._flow = f * (0.92 + 0.12 * Math.sin(this._clock * 9)) + 0.035 * (1 + Math.sin(this._clock * 1.7));
       this._setMorph('flow', this._flow);
@@ -592,6 +626,7 @@ export class Avatar extends Human {
   dispose() {
     this._ver++;
     this.lib.scene.onAfterAnimationsObservable.remove(this._hangObs);
+    this._dynamics = null;
     for (const t of this._textures ?? []) t.dispose();
     for (const m of Object.values(this._mat ?? {})) m.dispose(false, false);
     this._canvas?.dispose();

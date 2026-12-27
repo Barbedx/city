@@ -45,7 +45,8 @@ import { AvatarLibrary, Car } from './babylon/index.js';
 const lib = new AvatarLibrary(BABYLON, scene, { models: '/models/', textures: '/textures/' });
 const eva = await lib.create('woman', { hair: { id: 'bob', color: '#3a2417' }, top: { id: 'hoodie', color: '#c33a2a' } });
 
-await eva.set({ skin: '#96603f', glasses: { id: 'aviator', lens: '#16181c' }, face: { noseWidth: -0.4 } });
+await eva.set({ skin: '#96603f', glasses: { id: 'aviator', color: '#87532b', lens: '#526d9b', opacity: 0.45 }, face: { noseWidth: -0.4 } });
+eva.setQuality('high');
 eva.setExpression({ smile: 1 });
 eva.play('dance_salsa');
 eva.setVelocity(new BABYLON.Vector3(0, 0, 1.3)); // walks or runs, feet match the speed
@@ -60,7 +61,7 @@ The repository is laid out so that a coding agent can work in it without guessin
 ## Limits
 
 - A full character is 22–30 MB because it carries its whole wardrobe. Use `_mid`, `_low` or `_crowd` models, or make one with [`simplify.py`](docs/RECIPES.md#make-a-light-model).
-- Clothes follow the skeleton without real-time cloth simulation, so fabric can clip slightly in extreme poses.
+- `high` and `ultra` add spring motion to loose clothing and hair. Extreme poses can still cause clipping. The [quality pipeline](docs/PIPELINE.md#quality-levels) also bakes simplified motion into `_mid` and `_low`.
 - The muscles and skeletons of the woman and the children are reconstructed from the scan of one adult man. They are not suitable for medical teaching.
 - Tested with Babylon.js 9.38.1 and WebGL2.
 

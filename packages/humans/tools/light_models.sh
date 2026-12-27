@@ -1,14 +1,14 @@
 #!/bin/sh
-# Rebuild every ready-made light model from the full ones: sh tools/light_models.sh
-set -e
+# Rebuild the ready-made light models from the full models using the shared quality profiles.
+set -eu
 cd "$(dirname "$0")/.."
-RIDES=mount,dismount,ride_wait,bike_ride,scooter_start,scooter_stop,scooter_ride,ladder_climb,eat_bite,eat_bowl,drink,sit_bench,sit_eat,lie_bunk,rub_wrists,swim_idle,swim,swim_fast,fall_back,fall_front,get_up_back,get_up_front
-for c in man woman girl boy; do
-  r=$RIDES
-  case $c in man | woman) r=$r,moto_ride ;; esac # the motorcycle is for adults
-  python3 simplify.py $c --tris 6000 --rig full --fps 30 -o models/human_${c}_mid.glb
-  python3 simplify.py $c --tris 2500 --rig humanoid --fps 24 -o models/human_${c}_low.glb \
-    --clips idle,walk,run,jumping_jacks,wave,dance_salsa,dance_chicken,clap,cheer,talk,six_seven,$r
-  python3 simplify.py $c --tris 1500 --rig simple --fps 15 -o models/human_${c}_crowd.glb \
-    --clips idle,walk,run,jumping_jacks,wave,wave_both,dance_chicken,clap,cheer,talk,six_seven
+python=${PYTHON:-python3}
+if [ "$#" -eq 0 ]; then set -- man woman girl boy; fi
+for character in "$@"; do
+  case "$character" in man|woman|girl|boy) ;; *) echo "Unknown character: $character" >&2; exit 1;; esac
+done
+for character in "$@"; do
+  for level in mid low crowd; do
+    "$python" simplify.py "$character" --quality "$level" -o "models/human_${character}_${level}.glb"
+  done
 done

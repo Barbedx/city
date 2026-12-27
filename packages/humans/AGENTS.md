@@ -10,7 +10,7 @@ Animated, customisable people for Babylon.js. Plain ES modules and static files:
 | Regenerate `catalog.json` and `schema/look.schema.json` | `npm run catalog` |
 | Serve the demo | `NO_BROWSER=1 sh start.sh` (prints the URL) |
 | Format JavaScript / Python | `npm run format` / `ruff format .` |
-| Rebuild the ready-made light models | `sh tools/light_models.sh` |
+| Rebuild the ready-made light models | `npm run models:lod` |
 | Push and publish the demo on GitHub Pages (only when the owner asks) | `sh tools/publish.sh` |
 | Make a light model | `python3 simplify.py woman --config look.json --tris 3000 -o models/human_eva.glb` |
 

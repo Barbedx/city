@@ -22,10 +22,22 @@ python3 clips.py                           # motion for the four skeletons
 python3 pack.py                            # man, woman, girl, boy; or name some of them
 python3 car.py ../models/car.glb
 python3 ride.py                            # motorcycle, bicycle, scooter, vehicles.json
-cd .. && npm run catalog && npm test
+cd .. && npm run catalog && npm run models:lod && npm test
 ```
 
 `pack.py` takes one to two minutes per character. It caches simulated cloth in `.work/sims.pkl`: delete that file after you change the cut or the looseness of a garment. The order matters: `pack.py` and `car.py` read what `clips.py` writes. Light models come from `simplify.py`.
+
+## Quality levels
+
+Full avatars share the same models and clips across live quality levels. `standard` uses skinning and the existing flow morphs. `high` simulates one spring band per movable layer with front-to-back and lateral motion. `ultra` adds a second coupled band and vertical motion. The springs respond to body movement, changes in direction, and optional wind. Motion masks keep attachment points fixed. The solver does not resolve fabric or hair collisions.
+
+After rebuilding the full models, run `npm run models:lod` to regenerate `_mid`, `_low` and `_crowd` for all bodies. Pass a body name with `npm run models:lod -- woman`, or use `python3 simplify.py woman --config look.json --quality low -o models/human_eva.glb` for a particular outfit. Set `PYTHON` to use an interpreter from a virtual environment.
+
+- `_mid` targets 6,000 triangles, retains the full rig, and bakes two directions of secondary motion into the clips at 30 fps.
+- `_low` targets 2,500 triangles, uses a reduced rig, and bakes one direction at 24 fps.
+- `_crowd` targets 1,500 triangles, uses a simple rig and 15 fps skeletal clips, and keeps the model compatible with instanced crowds.
+
+The triangle counts are targets. The generators keep critical mesh boundaries and visible accessories. Edit the profiles and masks in [`babylon/quality.json`](../babylon/quality.json), then run `npm run catalog` before regenerating the light models.
 
 ## Scripts
 

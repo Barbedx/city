@@ -16,6 +16,7 @@ import fast_simplification as fs
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE + "/build")
 from glb import GLB
+import secondary
 
 CT = {5126: "<f4", 5123: "<u2", 5121: "u1", 5125: "<u4", 5120: "i1", 5122: "<i2"}
 NC = dict(SCALAR=1, VEC2=2, VEC3=3, VEC4=4, MAT4=16)
@@ -178,6 +179,7 @@ def main(a):
         "underOuter": float(bool(c.get("outer"))),
     }
     P = []
+    motion_axes = secondary.QUALITY["presets"][a.quality]["motionAxes"] if a.quality else []
 
     def color(mat, uv, vc):
         x = lambda k, d="#888888": lin((c.get(k) or {}).get("color") or d)
@@ -237,7 +239,8 @@ def main(a):
             uv = s.acc(A["TEXCOORD_0"]) if "TEXCOORD_0" in A else None
             W = np.zeros((len(v), nj))
             np.add.at(W, (np.arange(len(v))[:, None], s.acc(A["JOINTS_0"]).astype(int)), s.acc(A["WEIGHTS_0"]))
-            if mat == "glasses_lens" and not (c.get("glasses") or {}).get("lens"):
+            glasses = c.get("glasses") or {}
+            if mat == "glasses_lens" and (not glasses.get("lens") or glasses.get("opacity") == 0):
                 continue
             if mat == "eye":
                 r = np.linalg.norm((uv - 0.5), axis=1)
@@ -248,12 +251,15 @@ def main(a):
                 )
             else:
                 col = np.broadcast_to(color(mat, uv, None), (len(v), 3))
+            motion = secondary.field(k, it, mat, v, uv, info["height"]) if motion_axes else None
             if k == "hair" and mat == "hair" and a.tris < 15000:
                 V, F = shell(v, f, info["height"] / 1.75)
                 T = cKDTree(v)
                 i = T.query(V)[1]
                 v, f, W, col = V, F, W[i], np.broadcast_to(lin(c["hair"].get("color", "#3a2618")) * 0.8, (len(V), 3))
-            P.append((k, v, f, W, np.array(col)))
+                if motion is not None:
+                    motion = motion[i]
+            P.append((k, v, f, W, np.array(col), motion))
     # drop what a garment already covers: decimated layers would otherwise poke through each other
     from trimesh import Trimesh, sample
 
@@ -265,7 +271,7 @@ def main(a):
     ]
     KD = [(r, cKDTree(q), q) for r, q in cl]
     h_ = info["height"] / 1.75
-    for z, (k, v, f, W, col) in enumerate(P):
+    for z, (k, v, f, W, col, motion) in enumerate(P):
         r0 = rank.get(k, 0)
         if k in ("eyes", "glasses", "hair", "hat", "outer"):
             continue
@@ -287,7 +293,7 @@ def main(a):
         for _ in range(1 if len(f) < 900 else 2):
             vis[f[vis[f].any(1)].ravel()] = 1
         g_ = vis[f].any(1) if k not in ("arms", "forearms", "thighs", "shins", "base") else ~hide
-        P[z] = (k, v, f[g_], W, col)
+        P[z] = (k, v, f[g_], W, col, motion)
     P = [p for p in P if len(p[2])]
     # budget by slot, then decimate and copy colours / weights back from the dense mesh
     wt = {
@@ -325,8 +331,9 @@ def main(a):
     F = []
     WW = []
     CC = []
+    SS = []
     o = 0
-    for (k, v, f, W, col), t in zip(P, b):
+    for (k, v, f, W, col, motion), t in zip(P, b):
         m = trimesh.Trimesh(v, f, process=False)
         m.merge_vertices(merge_tex=True, merge_norm=True)
         v2, f2 = np.asarray(m.vertices), np.asarray(m.faces)
@@ -343,6 +350,8 @@ def main(a):
         o += len(v2)
         WW.append(np.einsum("nk,nkj->nj", q, W[i]))
         CC.append(np.einsum("nk,nkj->nj", q, col[i]))
+        if motion is not None:
+            SS.append(np.einsum("nk,nkj->nj", q, motion[i]))
     V, F, WW, CC = np.concatenate(V).astype(float), np.concatenate(F), np.concatenate(WW), np.concatenate(CC)
     FN = ("Thumb", "Index", "Middle", "Ring", "Pinky")
     keep = [n for n in names if a.rig == "full" or not any(q in n for q in FN)]
@@ -386,8 +395,11 @@ def main(a):
         np.add.at(n, F[:, q], fn)
     n /= np.linalg.norm(n, axis=1, keepdims=True) + 1e-12
     lift = info["items"]["shoes"][sel["shoes"]]["lift"] if sel["shoes"] else 0
+    modes = dict(secondary.deltas(np.concatenate(SS), motion_axes)) if SS else {}
+    morphs = {f"{group}_{axis}": positions for (group, axis), positions in modes.items()}
     mi = G.mesh(
-        "body", V, F, n, None, i4, w4, np.zeros(len(F), int), {0: G.material("Human", rough=0.7, double=True)}, color=CC
+        "body", V, F, n, None, i4, w4, np.zeros(len(F), int), {0: G.material("Human", rough=0.7, double=True)},
+        morphs=morphs, color=CC,
     )
     clips = list(info["clips"]) if a.clips == "all" else a.clips.split(",")
     meta = {}
@@ -446,6 +458,10 @@ def main(a):
                     )
                 )
                 C.append(dict(sampler=len(S) - 1, target=dict(node=q, path=path)))
+        if modes:
+            weights = secondary.weights(Pp, D, names, I, a.fps, modes)
+            S.append(dict(input=ti, output=G.acc(weights.ravel(), "SCALAR"), interpolation="LINEAR"))
+            C.append(dict(sampler=len(S) - 1, target=dict(node=mi, path="weights")))
         G.g["animations"].append(dict(name=an["name"], samplers=S, channels=C))
         du = (N - 1) / a.fps
         meta[an["name"]] = dict(
@@ -460,7 +476,10 @@ def main(a):
     os.makedirs(os.path.dirname(os.path.abspath(a.out)), exist_ok=True)
     G.save(a.out)
     json.dump(
-        dict(character=a.character, triangles=len(F), joints=len(KI), height=info["height"], clips=meta, config=c),
+        dict(
+            character=a.character, triangles=len(F), joints=len(KI), height=info["height"], clips=meta, config=c,
+            **(dict(quality=a.quality, secondaryMotion=list(morphs)) if a.quality else {}),
+        ),
         open(a.out[:-4] + ".json", "w"),
     )
     print(
@@ -480,9 +499,16 @@ if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("character", choices=["man", "woman", "girl", "boy"])
     p.add_argument("--config")
-    p.add_argument("--tris", type=int, default=4000)
-    p.add_argument("--rig", choices=["full", "humanoid", "simple"], default="humanoid")
-    p.add_argument("--clips", default="all")
-    p.add_argument("--fps", type=int, default=24)
+    p.add_argument("--quality", choices=secondary.QUALITY["presets"])
+    p.add_argument("--tris", type=int)
+    p.add_argument("--rig", choices=["full", "humanoid", "simple"], )
+    p.add_argument("--clips")
+    p.add_argument("--fps", type=int)
     p.add_argument("-o", "--out", required=True)
-    main(p.parse_args())
+    args = p.parse_args()
+    profile = secondary.QUALITY["presets"].get(args.quality, {})
+    args.tris = args.tris or profile.get("triangles", 4000)
+    args.rig = args.rig or profile.get("rig", "humanoid")
+    args.fps = args.fps or profile.get("fps", 24)
+    args.clips = args.clips or secondary.profile_clips(profile.get("clips"), args.character)
+    main(args)

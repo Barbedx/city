@@ -251,6 +251,7 @@ let who = 'woman',
   target = null,
   busy = true,
   look = {},
+  quality = 'high',
   focus = null;
 let said = 'loading';
 const say = (k) => {
@@ -280,6 +281,10 @@ const guard =
   };
 const set = guard(async (c) => {
   await man.set(c);
+  if (c.glasses && Object.hasOwn(c.glasses, 'lens') && !Object.hasOwn(c.glasses, 'opacity')) {
+    const slider = $('lens-opacity');
+    if (slider && man.config.glasses.opacity === undefined) slider.value = man.config.glasses.lens ? 0.8 : 0.14;
+  }
   look[who] = man.config;
   shadows();
 });
@@ -440,6 +445,19 @@ function draw() {
     K = [],
     child = who === 'girl' || who === 'boy';
   if (tab === 'move') {
+    K.push(
+      ...sec(
+        t('motionQuality'),
+        ...['standard', 'high', 'ultra'].map((level) =>
+          btn(t('motion.' + level), quality === level, () => {
+            quality = level;
+            man.setQuality(level);
+            npc?.setQuality(level);
+            draw();
+          }),
+        ),
+      ),
+    );
     for (const [g, L] of GROUPS) {
       const a = L.filter((k) => man.clips.includes(k));
       if (a.length)
@@ -498,12 +516,24 @@ function draw() {
           ...items(s, noNone ? null : t('none')),
           ...(c[s]
             ? [
-                color(
-                  s + '1',
-                  c[s].color ?? '#15120f',
-                  (v) => soon(() => set({ [s]: { color: v } })),
-                  t('slot.' + s) + ': ' + t('colorOf'),
-                ),
+                s === 'glasses'
+                  ? el(
+                      'label',
+                      { htmlFor: 'glasses1' },
+                      t('frameColor'),
+                      color(
+                        'glasses1',
+                        c.glasses.color ?? '#15120f',
+                        (v) => soon(() => set({ glasses: { color: v } })),
+                        t('frameColor'),
+                      ),
+                    )
+                  : color(
+                      s + '1',
+                      c[s].color ?? '#15120f',
+                      (v) => soon(() => set({ [s]: { color: v } })),
+                      t('slot.' + s) + ': ' + t('colorOf'),
+                    ),
                 ...(s !== 'glasses' && s !== 'bottom'
                   ? [
                       color(
@@ -516,8 +546,26 @@ function draw() {
                   : []),
                 ...(s === 'glasses'
                   ? [
-                      btn(t('darkLenses'), !!c.glasses.lens, () =>
-                        set({ glasses: { lens: c.glasses.lens ? null : '#16181c' } }).then(draw),
+                      el(
+                        'label',
+                        { htmlFor: 'lens-color' },
+                        t('lensColor'),
+                        color(
+                          'lens-color',
+                          c.glasses.lens ?? '#dfe8ee',
+                          (v) => soon(() => set({ glasses: { lens: v } })),
+                          t('lensColor'),
+                        ),
+                      ),
+                      range(
+                        'lens-opacity',
+                        t('lensOpacity'),
+                        c.glasses.opacity ?? (c.glasses.lens ? 0.8 : 0.14),
+                        0,
+                        (v) => soon(() => set({ glasses: { opacity: v } })),
+                      ),
+                      btn(t('clearLenses'), !c.glasses.lens, () =>
+                        set({ glasses: { lens: null, opacity: 0.14 } }).then(draw),
                       ),
                     ]
                   : []),
@@ -704,7 +752,7 @@ const switchTo = guard(async (k) => {
   dropCar();
   dropRide();
   await fetchBar(k);
-  man = await lib.create(k, look[k] ?? {}, { heading: 0.2 });
+  man = await lib.create(k, look[k] ?? {}, { heading: 0.2, quality });
   busy = false;
   shadows();
   say('tapGround');
@@ -839,10 +887,14 @@ const act = guard(async (m) => {
       const o = who === 'man' ? 'woman' : 'man';
       say('driverLoading');
       await fetchBar(o);
-      npc = await lib.create(o, {
-        hair: { id: o === 'man' ? 'crop' : 'ponytail' },
-        top: { id: 'hoodie', color: PAL[(Math.random() * PAL.length) | 0] },
-      });
+      npc = await lib.create(
+        o,
+        {
+          hair: { id: o === 'man' ? 'crop' : 'ponytail' },
+          top: { id: 'hoodie', color: PAL[(Math.random() * PAL.length) | 0] },
+        },
+        { quality },
+      );
       car.seat(npc);
     }
   }
