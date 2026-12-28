@@ -35,7 +35,7 @@ city.lyshenko.com {
 	header /release.json Cache-Control "no-store"
 
 	# One page: start screen at /, the modes at their own addresses.
-	@page path / /index.html /drive /drive/ /fly /fly/ /build /build/
+	@page path / /index.html /drive /drive/ /fly /fly/ /build /build/ /benchmark /benchmark/
 	handle @page {
 		header Cache-Control "no-cache"
 		rewrite * /index.html

@@ -1,0 +1,130 @@
+body.benchmark > :not(#scene, #benchmark) {
+  display: none !important;
+}
+#benchmark {
+  position: fixed;
+  inset: 0;
+  z-index: 3000;
+  font:
+    500 clamp(13px, 1.6vw, 16px)/1.4 system-ui,
+    sans-serif;
+  color: #f2f5ef;
+  background: #080e16f5;
+  overflow: auto;
+  display: grid;
+  place-items: safe center;
+  touch-action: pan-y;
+  font-variant-numeric: tabular-nums;
+}
+#benchmark[data-state='playing'] {
+  background: linear-gradient(black 5%, transparent 5%, transparent 95%, black 95%);
+}
+#benchmark header {
+  text-align: center;
+  animation: bench-title 0.55s ease-out;
+}
+#benchmark:not([data-state='loading']) header,
+#benchmark:is([data-state='loading'], [data-state='playing']) article,
+#benchmark:not([data-state='playing']) footer {
+  display: none;
+}
+#benchmark small {
+  color: #f4be67;
+  font-weight: 700;
+  letter-spacing: 0.19em;
+}
+#benchmark h1 {
+  font-size: clamp(2em, 6vw, 4em);
+  line-height: 1.1;
+  margin: 0.2em 0;
+  font-weight: 800;
+  letter-spacing: -0.045em;
+}
+#benchmark article {
+  width: min(92vw, 720px);
+  padding: max(36px, env(safe-area-inset-top)) 0;
+}
+#benchmark table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: right;
+  font-size: clamp(11px, 2.9vw, 15px);
+}
+#benchmark td,
+#benchmark th {
+  border-bottom: 1px solid #ffffff21;
+  padding: 0.31em 0 0.31em 0.2em;
+}
+#benchmark tr > :first-child {
+  text-align: left;
+}
+#benchmark p,
+#benchmark th {
+  color: #aebccd;
+}
+#benchmark tr:last-child,
+#benchmark strong {
+  color: #f4be67;
+}
+#benchmark nav {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 1.3em;
+}
+#benchmark a {
+  color: white;
+  text-decoration: none;
+  padding: 9px 13px;
+  background: #ffffff1a;
+  border-radius: 8px;
+}
+#benchmark nav a:first-child {
+  background: #f4be67;
+  color: #080e16;
+  font-weight: 700;
+}
+#benchmark > a {
+  position: fixed;
+  right: max(8px, env(safe-area-inset-right));
+  top: env(safe-area-inset-top);
+  background: none;
+  color: #ddd;
+  font-size: 11px;
+  text-shadow: 0 1px 3px #000;
+}
+#benchmark footer {
+  height: 2px;
+  background: #fff2;
+  position: fixed;
+  bottom: 0;
+  width: 100%;
+}
+#benchmark footer div {
+  height: 100%;
+  background: #f4be67;
+  transform-origin: left;
+}
+@keyframes bench-title {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+
+#benchmark > button {
+  position: fixed;
+  left: max(8px, env(safe-area-inset-left));
+  top: env(safe-area-inset-top);
+  color: #ddd;
+  font: inherit;
+  font-size: 11px;
+  padding: 9px 13px;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  text-shadow: 0 1px 3px #000;
+}
+#benchmark:is([data-state='done'], [data-state='error']) > button {
+  display: none;
+}

@@ -1,4 +1,4 @@
-import { isStartPage, parseModePath } from './app/params';
+import { isBenchmarkPage, isStartPage, parseModePath } from './app/params';
 import { STATS_URL } from './stats/address';
 
 // An invitation asks for a nickname before loading the city.
@@ -34,7 +34,7 @@ if (location.pathname === '/fly' && params.has('corridor')) {
 }
 
 // After the page is on its way; without a server this code is not even loaded.
-if (STATS_URL) {
+if (STATS_URL && !isBenchmarkPage(location.pathname)) {
   const page = isStartPage(location.pathname) ? 'start' : parseModePath(location.pathname);
   void import('./stats/browser').then(stats => stats.reportPage(page)).catch(() => undefined);
 }

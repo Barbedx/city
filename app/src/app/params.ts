@@ -18,7 +18,11 @@ export const wantsPages = (choice: string | null, byDefault = PAGES_BY_DEFAULT):
 export type CityMode = 'drive' | 'fly' | 'build';
 
 /** Mode pages, all served by index.html; `/` is the start screen. */
-export const MODE_ROUTE_PATHS = ['/drive', '/fly', '/build'] as const;
+export const MODE_ROUTE_PATHS = ['/drive', '/fly', '/build', '/benchmark'] as const;
+
+export function isBenchmarkPage(pathname: string): boolean {
+  return /^\/benchmark\/*$/i.test(pathname);
+}
 
 /** The start screen lives at the bare address only. */
 export function isStartPage(pathname: string): boolean {
@@ -28,6 +32,7 @@ export function isStartPage(pathname: string): boolean {
 /** Mode of a page path such as `/fly` or `/build/`; everything unknown drives. */
 export function parseModePath(pathname: string): CityMode {
   switch (pathname.replace(/\/+$/, '').toLowerCase()) {
+    case '/benchmark':
     case '/fly':
       return 'fly';
     case '/build':
@@ -39,6 +44,7 @@ export function parseModePath(pathname: string): CityMode {
 
 export interface AppParams {
   mode: CityMode;
+  benchmark?: 'full' | 'chase';
   /** `?route=sumy`: start at a registered exit inside the city package. */
   surveyRoute?: string;
   /** `?drive=0` on the drive page: start on foot (G still enters a car) */
@@ -110,6 +116,26 @@ export type SavedParams = Partial<Pick<AppParams, 'quality' | 'camera' | 'weathe
 export function parseParams(search: string, pathname = '/', saved: SavedParams = {}): AppParams {
   const q = new URLSearchParams(search);
   const mode = parseModePath(pathname);
+  if (isBenchmarkPage(pathname)) {
+    const chase = q.get('scene') === 'chase';
+    const base = parseParams(search, '/fly');
+    const time = chase ? 'dusk' : 'day';
+    return {
+      ...base,
+      benchmark: chase ? 'chase' : 'full',
+      governor: false,
+      touch: 'off',
+      time,
+      timeChoice: time,
+      weather: 'clear',
+      season: 'summer',
+      date: '06-15',
+      freecam: { x: chase ? 509 : 565, y: 145, z: chase ? 224 : 397, yaw: 0, pitch: -0.5 },
+      frozen: false,
+      minimal: true,
+      at: null,
+    };
+  }
   const freecam = parseCam(q.get('freecam'));
   const quality = q.get('quality');
   const radius = parseRadiusOverride(q.get('radius'));

@@ -4,7 +4,7 @@ import { DEFAULT_TUNING } from '../../src/app/stream-policy';
 
 describe('mode', () => {
   test('the path picks one of exactly three modes and unknown paths drive', () => {
-    expect(MODE_ROUTE_PATHS.map(parseModePath)).toEqual(['drive', 'fly', 'build']);
+    expect(MODE_ROUTE_PATHS.map(parseModePath)).toEqual(['drive', 'fly', 'build', 'fly']);
     expect(['/', '/FLY/', '/build//', '/garage', '/office'].map(parseModePath)).toEqual([
       'drive',
       'fly',

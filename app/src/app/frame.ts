@@ -54,7 +54,8 @@ export function createFrame(s: Session, driving: Driving, panels: Panels): Frame
   const footprints = createFootprints(s);
   const nature = createNatureSound(s);
   const cathedralSound = createCathedralSound(s);
-  const remembrance = s.params.mode === 'build' ? null : createRemembrance(s.audio);
+  const remembrance =
+    s.params.mode === 'build' || s.params.benchmark ? null : createRemembrance(s.audio);
   if (remembrance) s.onDispose(remembrance.dispose);
   let observing = false;
   const inspection = createInspection(s);
@@ -154,7 +155,7 @@ export function createFrame(s: Session, driving: Driving, panels: Panels): Frame
       s.playerCamera.update(s.previous, s.current, alpha, look.pitch, look.yaw);
     } else if (!s.walk && s.editor) s.editor.update(dt);
     else if (!s.walk) {
-      if (!s.keyboardOwned()) s.free.update(dt);
+      if (!s.params.benchmark && !s.keyboardOwned()) s.free.update(dt);
       streamFlightGround(s.free.get());
     }
   };

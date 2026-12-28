@@ -48,12 +48,14 @@ function honk(s: Session, x: number, z: number): void {
 
 const NO_CARS: readonly FleetCar[] = [];
 
+const BENCHMARK_SEED = 62891;
+
 export function startTraffic(s: Session): void {
   const addStandingCars = createStandingCars<FleetCar>(car => carDimensions(car.kind, car.model));
   s.traffic = createTraffic(s.scene, s.surface!, {
     library: loadCars(s),
     surface: s.surfaceIndex,
-    roomSeed: s.friends?.clock.seed,
+    roomSeed: s.params.benchmark ? BENCHMARK_SEED : s.friends?.clock.seed,
     following: () => !!s.friends?.following(),
     capacity: s.friends ? STREET_CARS : TRAFFIC_LIMIT.high,
     limit: s.friends ? STREET_CARS : TRAFFIC_LIMIT[s.quality.get()],
@@ -147,7 +149,7 @@ function pageGround(s: Session, city: PageCity): GroundProbe {
 
 export function startPedestrians(s: Session): void {
   s.pedestrians = createCityPedestrians(s.scene, s.collision!, s.surface as PedestrianSurface, {
-    roomSeed: s.friends?.clock.seed,
+    roomSeed: s.params.benchmark ? BENCHMARK_SEED : s.friends?.clock.seed,
     following: () => !!s.friends?.following(),
     quality: () => s.quality.get(),
     time: s.params.time,

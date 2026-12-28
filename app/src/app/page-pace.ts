@@ -17,7 +17,7 @@ export function startPace(s: Session, touch: boolean): void {
   const { params, engine } = s;
   const storage = tabStorage();
   const { wasDiscarded } = document as Document & { wasDiscarded?: boolean };
-  s.resume = takeResume(storage, Date.now(), wasDiscarded === true);
+  s.resume = params.benchmark ? null : takeResume(storage, Date.now(), wasDiscarded === true);
   s.autoQuality = resolveDefaultQuality(null, touch);
   if (!params.pages) return;
   const { _gl: gl } = engine as unknown as { _gl: WebGL2RenderingContext };

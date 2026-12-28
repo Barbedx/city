@@ -30,7 +30,7 @@ import { installDebugApi } from './debug-api';
 import { createFrame, type Frame } from './frame';
 import { createLayerControls } from './layer-controls';
 import { loadCity } from './load-city';
-import { parseParams } from './params';
+import { isBenchmarkPage, parseParams } from './params';
 import { createPlayStats } from './play-stats';
 import { startPace, townRows } from './page-pace';
 import { createRestart, followLostContext } from './restart';
@@ -76,10 +76,10 @@ function deferred(): Deferred {
 
 export async function startApp(canvas: HTMLCanvasElement): Promise<void> {
   const storage = browserStorage();
-  const operations = await loadOperations(storage);
+  const operations = isBenchmarkPage(location.pathname) ? null : await loadOperations(storage);
   const params = parseParams(location.search, location.pathname, {
     ...loadPreferences(storage),
-    ...operations.settings,
+    ...operations?.settings,
   });
   const friends =
     params.mode === 'drive' && location.hash.startsWith('#play=')
@@ -94,8 +94,10 @@ export async function startApp(canvas: HTMLCanvasElement): Promise<void> {
   if (surveyRoute && params.freecam === null) params.at ??= surveyPackages[surveyRoute]!.start;
   const s = new Session(canvas, params);
   s.friends = friends;
-  s.operations = operations.config;
-  s.managedSettings = operations.settings;
+  if (operations) {
+    s.operations = operations.config;
+    s.managedSettings = operations.settings;
+  }
   if (friends) s.onDispose(friends.close);
   captureErrors(s.errors);
   addEventListener('pagehide', () => s.dispose());
@@ -136,7 +138,7 @@ export async function startApp(canvas: HTMLCanvasElement): Promise<void> {
   s.audio = getAudioEngine();
   s.restart = createRestart(s, overlay);
   startPace(s, hasCoarsePointer());
-  if (s.pace) followLostContext(s, overlay, s.restart);
+  if (s.pace && !params.benchmark) followLostContext(s, overlay, s.restart);
 
   // Cameras
   s.walk = params.mode === 'drive' && params.freecam === null && s.resume?.kind !== 'air';
@@ -247,7 +249,7 @@ export async function startApp(canvas: HTMLCanvasElement): Promise<void> {
   });
   locate.setEnabled(diag.locate);
 
-  s.stats = createPlayStats(s);
+  if (!params.benchmark) s.stats = createPlayStats(s);
   const frame = createFrame(s, driving, panels);
   const ready = deferred();
   const worldComplete = deferred();
@@ -275,7 +277,7 @@ export async function startApp(canvas: HTMLCanvasElement): Promise<void> {
     headlights?.dispose();
   });
   followWindowSize(s);
-  if (!params.frozen) runLoop(s, frame);
+  if (!params.frozen && !params.benchmark) runLoop(s, frame);
 
   try {
     await loadCity(s, {
@@ -286,12 +288,17 @@ export async function startApp(canvas: HTMLCanvasElement): Promise<void> {
       renderOnce: () => frame.renderOnce(),
       onReady() {
         void friends?.start(s, driving);
-        carRadio.begin();
+        if (!params.benchmark) carRadio.begin();
         s.stats?.ready();
         ready.resolve();
       },
       onComplete: worldComplete.resolve,
     });
+    if (params.benchmark) {
+      const { runBenchmark } = await import('../benchmark/run');
+      await ready.promise;
+      await runBenchmark(s, frame, params.benchmark);
+    }
   } catch (error) {
     s.problem(`Не вдалося завантажити місто: ${error instanceof Error ? error.message : error}`);
     s.stats?.error('load');
