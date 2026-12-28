@@ -8,6 +8,10 @@ import {
   type RoomName,
 } from '../../app/src/net/room-names';
 import { readChoice, type RoomChoice, type RoomInfo } from '../../app/src/net/protocol';
+import { gameSettings, handleAdmin } from './admin-api';
+import type { AdminStorage } from './admin-object';
+import { ADMIN_PAGE } from './admin-page';
+import { ADMIN_SCRIPT } from './admin-client';
 import { CHAT_INPUT_MAX, parseChatPost, type ChatSource, type GlobalMessage } from './chat';
 import { createLimiter } from './limiter';
 import { STATS_PAGE } from './page';
@@ -21,6 +25,7 @@ import {
   type TgEnv,
 } from './tg-bridge';
 
+export { Admin } from './admin-object';
 export { GlobalChat } from './chat-object';
 export { Room } from './room-object';
 export { Stats } from './stats-object';
@@ -55,6 +60,8 @@ export interface Env extends TgEnv {
   STATS: Namespace<StatsStub>;
   ROOMS: Namespace<RoomStub>;
   CHAT?: Namespace<ChatStub>;
+  ADMIN?: Namespace<AdminStorage>;
+  ADMIN_KEY?: string;
   /** Addresses of the game, separated by commas. */
   ORIGINS?: string;
   /** Secret that opens the report; without it the report is closed. */
@@ -207,6 +214,33 @@ async function handleTgWebhook(request: Request, env: Env): Promise<Response> {
 export default {
   async fetch(request: Request, env: Env, ctx?: WaitUntilCtx): Promise<Response> {
     const url = new URL(request.url);
+    const admin = () => env.ADMIN?.get(env.ADMIN.idFromName('admin'));
+    if (url.pathname.startsWith('/api/admin/'))
+      return handleAdmin(request, url, {
+        secret: env.ADMIN_KEY,
+        storage: admin(),
+        report: (from, to) => stats(env).report(from, to),
+        chat: () => (env.CHAT ? chat(env).history() : undefined),
+      });
+    if (url.pathname === '/api/game/config') {
+      const origin = gameOrigin(request, env);
+      return origin ? gameSettings(request, origin, admin()) : answer(403);
+    }
+    if (url.pathname === '/admin' || url.pathname === '/admin.js') {
+      if (request.method !== 'GET') return answer(405);
+      const script = url.pathname.endsWith('.js');
+      return new Response(script ? ADMIN_SCRIPT : ADMIN_PAGE, {
+        headers: {
+          'content-type': script ? 'text/javascript; charset=utf-8' : 'text/html; charset=utf-8',
+          'cache-control': 'no-store',
+          'x-content-type-options': 'nosniff',
+          'x-robots-tag': 'noindex, nofollow',
+          'referrer-policy': 'no-referrer',
+          'content-security-policy':
+            "default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+        },
+      });
+    }
     // Match /ws/chat before /ws/:slug so "chat" is not treated as a room name.
     if (url.pathname === '/ws/chat') return enterChat(request, env);
     const slug = /^\/ws\/([a-z-]{3,60})$/.exec(url.pathname)?.[1];

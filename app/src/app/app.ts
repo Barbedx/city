@@ -22,6 +22,7 @@ import { createLocate } from '../ui/diag-locate';
 import { loadDiagSettings, saveDiagSettings } from '../ui/diag-settings';
 import { LOAD_FAILED_TEXT } from '../ui/load-progress';
 import { createOverlay } from '../ui/overlay';
+import { loadOperations } from '../operations/client';
 import { loadPreferences } from '../ui/preferences';
 import { nearbyTraffic } from './nearby-traffic';
 import { installControls } from './controls';
@@ -75,7 +76,11 @@ function deferred(): Deferred {
 
 export async function startApp(canvas: HTMLCanvasElement): Promise<void> {
   const storage = browserStorage();
-  const params = parseParams(location.search, location.pathname, loadPreferences(storage));
+  const operations = await loadOperations(storage);
+  const params = parseParams(location.search, location.pathname, {
+    ...loadPreferences(storage),
+    ...operations.settings,
+  });
   const friends =
     params.mode === 'drive' && location.hash.startsWith('#play=')
       ? await import('../friends/game').then(module => module.enter(params)).catch(() => null)
@@ -89,6 +94,8 @@ export async function startApp(canvas: HTMLCanvasElement): Promise<void> {
   if (surveyRoute && params.freecam === null) params.at ??= surveyPackages[surveyRoute]!.start;
   const s = new Session(canvas, params);
   s.friends = friends;
+  s.operations = operations.config;
+  s.managedSettings = operations.settings;
   if (friends) s.onDispose(friends.close);
   captureErrors(s.errors);
   addEventListener('pagehide', () => s.dispose());

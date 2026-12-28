@@ -7,6 +7,7 @@ import type { PhysicsChoice } from '../../drive/realistic';
 import type { WeatherChoice } from '../../weather/state';
 import type { SeasonChoice } from '../../season/state';
 import { actionRow, choiceRow, element, PERCENT, sliderRow, switchRow, type Row } from './controls';
+import { changeSupportCode, operationsEndpoint, supportCode } from '../../operations/client';
 import { STATS_URL } from '../../stats/address';
 import { createHelp, createTouchHelp } from './help';
 import type { SettingsPort, TouchChoice } from './settings-port';
@@ -66,6 +67,48 @@ const statsRows = (port: SettingsPort): Row[] =>
         { element: element('p', 'dash__note', STATS_NOTE), sync: () => undefined },
       ]
     : [];
+
+function supportRows(): Row[] {
+  if (!operationsEndpoint()) return [];
+  let storage: Storage;
+  try {
+    storage = localStorage;
+  } catch {
+    return [];
+  }
+  const container = element('div', 'dash__note dash__support');
+  const label = element('label', '', 'Код для підтримки');
+  const code = element('input', 'dash__support-code');
+  code.spellcheck = false;
+  code.readOnly = true;
+  code.setAttribute('aria-label', 'Код пристрою');
+  code.addEventListener('focus', () => code.select());
+  const button = element('button', 'dash__choice', '');
+  button.type = 'button';
+  const feedback = element(
+    'p',
+    '',
+    'Поділіться кодом із адміністратором, щоб отримати налаштування для цього браузера.',
+  );
+  const sync = () => {
+    const current = supportCode(storage);
+    code.value = current ?? '';
+    label.hidden = !current;
+    button.textContent = current ? 'Від’єднати пристрій' : 'Створити код пристрою';
+  };
+  button.onclick = () => {
+    try {
+      changeSupportCode(storage, !supportCode(storage));
+      sync();
+      if (!label.hidden) code.focus();
+    } catch {
+      feedback.textContent = 'Браузер не дозволив зберегти код.';
+    }
+  };
+  label.append(code);
+  container.append(label, button, feedback);
+  return [{ element: container, sync }];
+}
 
 const FULLSCREEN_NOTE =
   'Щоб грати на iPhone без панелі Safari, оберіть «Поділитися → На головний екран».';
@@ -135,6 +178,7 @@ export function createSections(port: SettingsPort, extra: SharedRows): Section[]
         switchRow('bell-settings-minimal', 'Менше підказок', port.minimal),
         ...(extra.game ?? []),
         ...statsRows(port),
+        ...supportRows(),
       ],
     },
     {

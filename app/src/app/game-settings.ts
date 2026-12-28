@@ -38,6 +38,18 @@ export function dropLaunchOption(
 
 export function createGameSettings(s: Session, deps: GameSettingsDeps): SettingsPort {
   const stored = createStoredSettings(deps.storage);
+  const managed = { ...s.managedSettings };
+  const displaySetting = <T>(
+    binding: Binding<T>,
+    current: () => T | undefined,
+    clear: () => void,
+  ): Binding<T> => ({
+    get: () => current() ?? binding.get(),
+    set(value) {
+      clear();
+      binding.set(value);
+    },
+  });
   const live = <T>(binding: Binding<T>, apply: (value: T) => void): Binding<T> => ({
     get: binding.get,
     set(value) {
@@ -50,9 +62,10 @@ export function createGameSettings(s: Session, deps: GameSettingsDeps): Settings
     set: value => deps.setDiag(key, value),
   });
   const applyDisplay = (): void => {
-    const { minimap, mouseSpeed, invertY, stunts, police, tck, hunger, physics } = loadPreferences(
-      deps.storage,
-    );
+    const { minimap, mouseSpeed, invertY, stunts, police, tck, hunger, physics } = {
+      ...loadPreferences(deps.storage),
+      ...managed,
+    };
     s.stuntsOn = stunts;
     s.policeOn = police;
     s.tckOn = tck && police;
@@ -117,7 +130,14 @@ export function createGameSettings(s: Session, deps: GameSettingsDeps): Settings
       },
     },
     minimal: { get: () => s.hud.minimal, set: value => s.hud.toggleMinimal(value) },
-    minimap: live(stored.minimap, applyDisplay),
+    minimap: live(
+      displaySetting(
+        stored.minimap,
+        () => managed.minimap,
+        () => delete managed.minimap,
+      ),
+      applyDisplay,
+    ),
     speed: diag('speed'),
     fps: diag('fps'),
     sound: { get: () => !s.audio.muted, set: on => s.audio.setMuted(!on) },
@@ -139,7 +159,14 @@ export function createGameSettings(s: Session, deps: GameSettingsDeps): Settings
     police: live(stored.police, applyDisplay),
     tck: live(stored.tck, applyDisplay),
     hunger: live(stored.hunger, applyDisplay),
-    physics: live(stored.physics, applyDisplay),
+    physics: live(
+      displaySetting(
+        stored.physics,
+        () => managed.physics,
+        () => delete managed.physics,
+      ),
+      applyDisplay,
+    ),
     stats: live(stored.stats, on => s.stats?.setOn(on)),
   };
 }

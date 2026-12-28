@@ -24,6 +24,7 @@ const runtime = new LocalRuntime({
   vars: {
     ORIGINS: process.env.ORIGINS ?? 'http://localhost:41060,http://localhost:41061',
     STATS_KEY: process.env.STATS_KEY,
+    ADMIN_KEY: process.env.ADMIN_KEY,
     TG_BOT_TOKEN: process.env.TG_BOT_TOKEN,
     TG_CHAT_ID: process.env.TG_CHAT_ID,
     TG_WEBHOOK_SECRET: process.env.TG_WEBHOOK_SECRET,

@@ -1,5 +1,6 @@
 // The street side of «Кнєжа»: the glass door in the town's model and two billboards with the
 // announcement of the show. The name board is the town's own.
+import type { CinemaShow } from '../../operations/config';
 import '@babylonjs/core/Engines/Extensions/engine.dynamicTexture';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTexture';
@@ -32,6 +33,7 @@ export function createOutdoor(
   scene: Scene,
   groundAt: (x: number, z: number) => number,
   groundY: number,
+  show: CinemaShow,
 ) {
   const materials: StandardMaterial[] = [];
   const textures: DynamicTexture[] = [];
@@ -109,9 +111,9 @@ export function createOutdoor(
     box(u, middle, v, BOARD.width + 0.16, BOARD.height + 0.16, 0.08, iron);
     return card(u, middle, v - 0.05, BOARD.width, BOARD.height);
   });
-  for (const draw of boards) draw(announcement(null));
-  void loadStill().then(still => {
-    if (still && !gone) for (const draw of boards) draw(announcement(still));
+  for (const draw of boards) draw(announcement(null, show));
+  void loadStill(show).then(still => {
+    if (still && !gone) for (const draw of boards) draw(announcement(still, show));
   });
   return {
     dispose() {

@@ -84,8 +84,10 @@ What runs on Cloudflare is the bundle of `build.ts` (`bun run build` here is not
 server/build.ts`), checked with `cf deploy --prebuilt --dry-run` before the owner deploys. The
 local runtime is for development and tests; a deploy is the owner's word (AGENTS.md).
 
+[City administration](admin.md) · [Адміністрування «Міста-героя»](admin.uk.md)
+
 ## Deploy
 
 Unchanged: `bun server/build.ts` writes `.cloudflare/output/v0`, `cf deploy --prebuilt --dry-run`
 checks it. `ORIGINS` of the bundle comes from the environment of the build (default: the production
-site). Secrets (`STATS_KEY`, `TG_*`) live in Cloudflare, never here.
+site). Secrets (`STATS_KEY`, `ADMIN_KEY`, `TG_*`) live in Cloudflare, never here.

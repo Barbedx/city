@@ -40,8 +40,13 @@ export interface QuestPin extends Spot {
 }
 
 export function createHoliday(s: Session, storage: Storage | null): Holiday {
-  const now = today(new Date(), s.params.date);
   const book = parseBook(storage?.getItem(KEY) ?? null);
+  const started = Object.fromEntries(
+    Object.entries(book)
+      .filter(([, progress]) => progress.done.length > 0 || progress.paid)
+      .map(([key, progress]) => [key, progress.template ?? key.slice(5)]),
+  );
+  const now = today(new Date(), s.params.date, s.operations.quests, started);
   const progress = now ? progressOf(book, now.key) : { done: [], paid: false };
   let spots: PoolSpot[] | null = null;
   let bonus = 0;
@@ -142,6 +147,7 @@ export function createHoliday(s: Session, storage: Storage | null): Holiday {
   const done = (index: number, answer: number | undefined): void => {
     const paid = solve(day, progress, index, answer);
     if (paid === null) return;
+    progress.template = day.day;
     if (paid) {
       s.economy?.earn(paid + bonus);
       ui.say(`Завдання дня виконано! +${paid + bonus} ₴`);

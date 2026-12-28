@@ -1,5 +1,7 @@
 // The cinema's ties to the running game: its sound, the snack bar's money and the player's body.
 import type { CityCollision } from '../drive/city-collision';
+import { screeningAt } from '../operations/config';
+import { SHOW } from '../site/cinema/show';
 import { createCinemaSite } from '../site/cinema/site';
 import type { Session } from './session';
 
@@ -13,6 +15,7 @@ export function createCinema(s: Session, collision: CityCollision): void {
   let seated = false;
   const cinema = createCinemaSite({
     scene: s.scene,
+    show: screeningAt(s.operations, new Date()) ?? SHOW,
     groundAt: (x, z) => collision.heightAt(x, z),
     isActive: () => s.site !== null && s.site === s.cinema,
     quality: () => s.quality.get(),

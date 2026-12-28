@@ -1,4 +1,5 @@
 // «Кнєжа» as a place to walk into: foyer, corridor and hall, seats to sit in and the show.
+import type { CinemaShow } from '../../operations/config';
 import type { GroundBox } from '../../drive/city-collision';
 import { createIndoorSite, type IndoorSite, type IndoorSiteOptions } from '../indoor/site';
 import { clipCameraBy } from '../indoor/view';
@@ -35,6 +36,7 @@ export interface CinemaSite extends IndoorSite<CinemaWalker> {
 export interface CinemaOptions extends IndoorSiteOptions {
   addSolid(box: GroundBox): void;
   sound: ScreenSound;
+  show: CinemaShow;
   /** A panel of the game is open over the picture. */
   covered(): boolean;
   openShop(): void;
@@ -77,6 +79,7 @@ export function createCinemaSite(options: CinemaOptions): CinemaSite {
         module => (scene, groundY, small) =>
           module.buildInterior(scene, groundY, small, {
             sound: options.sound,
+            show: options.show,
             view: () => {
               const state = site.walker?.get();
               return {
@@ -103,7 +106,7 @@ export function createCinemaSite(options: CinemaOptions): CinemaSite {
     firstDoor: 'main',
     outdoor: {
       withinM: 220,
-      create: (scene, groundY) => createOutdoor(scene, options.groundAt, groundY),
+      create: (scene, groundY) => createOutdoor(scene, options.groundAt, groundY, options.show),
     },
     hint(x, z, state) {
       if (state) {

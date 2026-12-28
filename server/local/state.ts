@@ -52,9 +52,10 @@ export class LocalStorage {
     this.db.close();
   }
   readonly sql = {
-    exec: (query: string, ...bindings: (string | number)[]) => ({
-      toArray: (): Row[] => this.db.prepare(query).all(...bindings) as Row[],
-    }),
+    exec: (query: string, ...bindings: (string | number)[]) => {
+      const rows = this.db.prepare(query).all(...bindings) as Row[];
+      return { toArray: (): Row[] => rows.slice() };
+    },
   };
   transactionSync<T>(run: () => T): T {
     return this.db.transaction(run)();

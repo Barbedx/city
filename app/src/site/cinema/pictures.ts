@@ -1,13 +1,13 @@
 // Posters and signs on one canvas. The only picture that is not painted here is the official still
 // of the video; without it the poster is lettering alone.
+import type { CinemaShow } from '../../operations/config';
 import { createAtlas, type Painter, type Region } from '../cathedral/atlas';
-import { SHOW, THUMBNAIL_URL } from './show';
 
 const FONT = 'system-ui, sans-serif';
 const STILL_WITHIN_MS = 4000;
 
 /** Null when offline or blocked. */
-export function loadStill(): Promise<HTMLImageElement | null> {
+export function loadStill(show: CinemaShow): Promise<HTMLImageElement | null> {
   return new Promise(resolve => {
     const image = new Image();
     const timer = setTimeout(() => {
@@ -23,7 +23,7 @@ export function loadStill(): Promise<HTMLImageElement | null> {
     image.crossOrigin = 'anonymous';
     image.onload = () => done(image);
     image.onerror = () => done(null);
-    image.src = THUMBNAIL_URL;
+    image.src = `https://i.ytimg.com/vi/${show.videoId}/maxresdefault.jpg`;
   });
 }
 
@@ -56,15 +56,15 @@ export const sign =
 
 /** The announcement of the show; landscape. */
 export const announcement =
-  (still: CanvasImageSource | null): Painter =>
+  (still: CanvasImageSource | null, show: CinemaShow): Painter =>
   (c, w, h) => {
     c.fillStyle = '#10234d';
     c.fillRect(0, 0, w, h);
     text(c, 'Кінотеатр «Кнєжа»', w / 2, h * 0.09, h * 0.09, '#f8d45c', w * 0.94);
     if (still) c.drawImage(still, w * 0.14, h * 0.17, w * 0.72, h * 0.6);
-    else text(c, `«${SHOW.title}»`, w / 2, h * 0.47, h * 0.2, '#ffffff', w * 0.9);
-    text(c, `Мультфільм «${SHOW.title}»`, w / 2, h * 0.84, h * 0.085, '#ffffff', w * 0.94);
-    text(c, `${SHOW.note} · вхід вільний`, w / 2, h * 0.94, h * 0.065, '#bcd0ff', w * 0.94);
+    else text(c, `«${show.title}»`, w / 2, h * 0.47, h * 0.2, '#ffffff', w * 0.9);
+    text(c, `«${show.title}»`, w / 2, h * 0.84, h * 0.085, '#ffffff', w * 0.94);
+    text(c, `${show.note} · вхід вільний`, w / 2, h * 0.94, h * 0.065, '#bcd0ff', w * 0.94);
   };
 
 export interface Pictures {
@@ -83,6 +83,7 @@ export function paintPictures(
   ctx: CanvasRenderingContext2D,
   pixels: number,
   still: CanvasImageSource | null,
+  show: CinemaShow,
 ): Pictures {
   const atlas = createAtlas(ctx, pixels);
   return {
@@ -90,7 +91,7 @@ export function paintPictures(
       c.fillStyle = '#ffffff';
       c.fillRect(0, 0, w, h);
     }),
-    poster: atlas.add(1024, 704, announcement(still)),
+    poster: atlas.add(1024, 704, announcement(still, show)),
     name: atlas.add(1536, 256, sign('КІНОТЕАТР «КНЄЖА»')),
     tickets: atlas.add(768, 192, sign('КАСА')),
     snacks: atlas.add(768, 192, sign('БУФЕТ')),

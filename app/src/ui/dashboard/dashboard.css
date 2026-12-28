@@ -108,6 +108,26 @@
   line-height: 1.5;
   margin: 12px 0;
 }
+.dash__support label {
+  display: block;
+  margin-bottom: 8px;
+}
+.dash__support label[hidden] {
+  display: none;
+}
+.dash__support-code {
+  display: block;
+  width: min(100%, 35ch);
+  margin-top: 4px;
+  padding: 6px;
+  font: 14px monospace;
+  background: #fff;
+  color: #141414;
+  border: 1px solid #777;
+}
+.dash__support p {
+  margin: 8px 0 0;
+}
 .dash__help {
   margin: 20px 0 0;
   border-radius: 13px;

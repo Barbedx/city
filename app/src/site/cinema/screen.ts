@@ -1,5 +1,6 @@
 // The screen of the hall: a lit card in the world, and over it the video while the player is in
 // the hall. Without the video the card says why.
+import type { CinemaShow } from '../../operations/config';
 import '@babylonjs/core/Engines/Extensions/engine.dynamicTexture';
 import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTexture';
 import { Matrix, Vector3 } from '@babylonjs/core/Maths/math.vector';
@@ -11,7 +12,6 @@ import { createPen } from '../police/draw';
 import { createPlayer, type Player } from './player';
 import { SCREEN } from './plan';
 import { hallVolume, type Point } from './projection';
-import { SHOW } from './show';
 
 export interface ScreenSound {
   volume(): number;
@@ -27,7 +27,12 @@ export interface ScreenFrame {
   covered: boolean;
 }
 
-export function createScreen(scene: Scene, root: TransformNode, sound: ScreenSound) {
+export function createScreen(
+  scene: Scene,
+  root: TransformNode,
+  sound: ScreenSound,
+  show: CinemaShow,
+) {
   const texture = new DynamicTexture('cinema-screen', { width: 1024, height: 576 }, scene, true);
   // The interior's own shader: the town's plugins would paint their haze over a standard one.
   const materials = createMaterials(scene, texture);
@@ -58,7 +63,7 @@ export function createScreen(scene: Scene, root: TransformNode, sound: ScreenSou
     });
     texture.update(true);
   };
-  const idle = (): void => draw([`«${SHOW.title}»`, 'Ласкаво просимо до зали']);
+  const idle = (): void => draw([`«${show.title}»`, 'Ласкаво просимо до зали']);
   idle();
 
   let player: Player | null = null;
@@ -120,12 +125,12 @@ export function createScreen(scene: Scene, root: TransformNode, sound: ScreenSou
         return;
       }
       if (broken) return;
-      player ??= createPlayer(SHOW.videoId, reason => {
+      player ??= createPlayer(show.videoId, reason => {
         console.warn(`cinema: ${reason}`);
         broken = true;
         stop();
         draw([
-          `«${SHOW.title}»`,
+          `«${show.title}»`,
           'Сеанс не почався: YouTube недоступний.',
           'Перевірте інтернет і зайдіть до зали ще раз.',
         ]);

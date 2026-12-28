@@ -26,8 +26,16 @@ export interface Today {
 }
 
 /** Null on a day the calendar says nothing about. */
-export function today(now: Date, forced: string | null): Today | null {
+export function today(
+  now: Date,
+  forced: string | null,
+  assignments: Readonly<Record<string, string | null>> = {},
+  started: Readonly<Record<string, string>> = {},
+): Today | null {
   const monthDay = forced ?? `${two(now.getMonth() + 1)}-${two(now.getDate())}`;
-  const day = DAYS.find(entry => entry.day === monthDay);
-  return day ? { day, key: `${now.getFullYear()}-${monthDay}` } : null;
+  const key = `${now.getFullYear()}-${monthDay}`;
+  const template =
+    forced ?? started[key] ?? (Object.hasOwn(assignments, key) ? assignments[key] : monthDay);
+  const day = DAYS.find(entry => entry.day === template);
+  return day ? { day, key } : null;
 }

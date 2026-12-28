@@ -5,6 +5,7 @@ export interface Progress {
   /** Indexes of done targets; the goal, if any, has index `steps.length`. */
   done: number[];
   paid: boolean;
+  template?: string;
 }
 
 /** Saved records by date key; only the latest few are kept. */
@@ -40,7 +41,12 @@ export function parseBook(text: string | null): Book {
     for (const [key, value] of Object.entries(JSON.parse(text ?? '{}') as Book)) {
       if (!Array.isArray(value?.done)) continue;
       const done = value.done.filter(i => Number.isInteger(i) && i >= 0);
-      book[key] = { done: [...new Set(done)], paid: value.paid === true };
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(key)) continue;
+      book[key] = {
+        done: [...new Set(done)],
+        paid: value.paid === true,
+        ...(typeof value.template === 'string' && { template: value.template }),
+      };
     }
   } catch {
     // Damaged: every quest starts anew.

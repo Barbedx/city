@@ -235,6 +235,96 @@ test('nothing of the local runtime reaches the outside', () => {
   expect(outside).toEqual([]);
 });
 
+test('admin separates access, protects updates by revision, and publishes only requested settings', async () => {
+  const adminKey = 'local-admin-test-only-with-32-characters';
+  const { base, post, runtime } = await start({ ADMIN_KEY: adminKey });
+  const admin = (path: string, method = 'GET', value?: unknown, key = adminKey) =>
+    fetch(base + '/api/admin/' + path, {
+      method,
+      headers: { authorization: 'Bearer ' + key },
+      body: value === undefined ? undefined : JSON.stringify(value),
+    });
+  expect((await admin('config', 'GET', undefined, KEY)).status).toBe(401);
+  expect((await fetch(base + '/api/admin/config')).status).toBe(401);
+  expect(
+    (
+      await fetch(base + '/api/admin/config', {
+        headers: { origin: ORIGIN, authorization: 'Bearer ' + adminKey },
+      })
+    ).status,
+  ).toBe(403);
+  expect((await fetch(base + '/admin')).headers.get('content-security-policy')).toContain(
+    "frame-ancestors 'none'",
+  );
+
+  const initial = await admin('config');
+  expect(initial.headers.get('cache-control')).toBe('no-store');
+  expect(await initial.json()).toMatchObject({ revision: 0, value: { quests: {}, cinema: [] } });
+  const screening = {
+    videoId: 'aBcDeFg-hiJ',
+    title: 'Тестовий показ',
+    note: 'Прем’єра',
+    channel: 'Тест',
+    from: '2027-01-01T12:00:00.000Z',
+    to: '2027-01-01T13:00:00.000Z',
+  };
+  const config = { quests: { '2027-01-01': '12-27' }, cinema: [screening] };
+  expect(
+    (
+      await admin('config', 'PUT', {
+        revision: 0,
+        value: { ...config, cinema: [screening, screening] },
+      })
+    ).status,
+  ).toBe(400);
+  const writes = await Promise.all([
+    admin('config', 'PUT', { revision: 0, value: config }),
+    admin('config', 'PUT', { revision: 0, value: config }),
+  ]);
+  expect(writes.map(r => r.status).sort()).toEqual([200, 409]);
+
+  const code = 'a'.repeat(32);
+  expect(
+    (await admin('devices', 'PUT', { code, revision: 0, value: { stats: false } })).status,
+  ).toBe(400);
+  expect(
+    (
+      await admin('devices', 'PUT', {
+        code,
+        revision: 0,
+        value: { physics: 'arcade', minimap: false },
+      })
+    ).status,
+  ).toBe(200);
+  runtime.sleep('Admin:admin');
+  const game = (value: object) => post('/api/game/config', JSON.stringify(value));
+  expect((await post('/api/game/config', '{}', { origin: 'https://another.example' })).status).toBe(
+    403,
+  );
+  const paired = await game({ code });
+  expect(paired.headers.get('access-control-allow-origin')).toBe(ORIGIN);
+  expect(await paired.json()).toEqual({ config, settings: { physics: 'arcade', minimap: false } });
+  expect(await (await game({ code: 'b'.repeat(32) })).json()).toEqual({ config, settings: {} });
+  expect(await (await game({})).json()).toEqual({ config, settings: {} });
+
+  expect((await post('/api/chat', JSON.stringify({ nick: 'Іван', text: 'Вітаю' }))).status).toBe(
+    201,
+  );
+  expect(await (await admin('chat')).json()).toMatchObject([{ nick: 'Іван', text: 'Вітаю' }]);
+  const day = new Date().toISOString().slice(0, 10);
+  expect(await (await admin('report?from=' + day + '&to=' + day)).json()).toHaveProperty('periods');
+  expect((await admin('report?from=2026-02-31&to=2026-02-31')).status).toBe(400);
+});
+
+test('without an admin key the game gets a usable default and administration remains closed', async () => {
+  const { base, post } = await start();
+  expect((await fetch(base + '/api/admin/config')).status).toBe(503);
+  expect(await (await post('/api/game/config', '{}')).json()).toEqual({
+    config: { quests: {}, cinema: [] },
+    settings: {},
+  });
+});
+
 test('two local sockets exchange a checked street with a shared room epoch', async () => {
   const { base, room } = await start();
   const info = await room();

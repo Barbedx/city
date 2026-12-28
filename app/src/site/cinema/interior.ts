@@ -1,5 +1,6 @@
 // Builds the cinema in code: the front rooms, the hall with its own dimmable material, the screen
 // and the people. Loaded only when the player comes near.
+import type { CinemaShow } from '../../operations/config';
 import '@babylonjs/core/Engines/Extensions/engine.dynamicTexture';
 import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTexture';
 import { Matrix, Vector3 } from '@babylonjs/core/Maths/math.vector';
@@ -25,6 +26,7 @@ const FADE_PER_S = 0.6;
 
 export interface CinemaHost {
   sound: ScreenSound;
+  show: CinemaShow;
   /** What the screen should do this frame. */
   view(): ScreenFrame;
 }
@@ -36,9 +38,14 @@ export async function buildInterior(
   host: CinemaHost,
 ): Promise<Interior> {
   const pixels = small ? ATLAS_PX / 2 : ATLAS_PX;
-  const still = await loadStill();
+  const still = await loadStill(host.show);
   const texture = new DynamicTexture('cinema-atlas', pixels, scene, true);
-  const pictures = paintPictures(texture.getContext() as CanvasRenderingContext2D, pixels, still);
+  const pictures = paintPictures(
+    texture.getContext() as CanvasRenderingContext2D,
+    pixels,
+    still,
+    host.show,
+  );
   texture.update(true);
   texture.anisotropicFilteringLevel = 8;
   const root = new TransformNode('cinema-interior', scene);
@@ -60,7 +67,7 @@ export async function buildInterior(
     part('cinema-hall', hall, pen => (hallShell(pen), hallFurniture(pen, pictures))),
   ];
   const ray = part('cinema-beam', hall, pen => beam(pen, pictures), true);
-  const screen = createScreen(scene, root, host.sound);
+  const screen = createScreen(scene, root, host.sound, host.show);
   const people = await createPeople(scene);
   const bodies = createBodyLight(scene, () => false);
   root.computeWorldMatrix(true);

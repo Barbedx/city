@@ -1,3 +1,4 @@
+import { EMPTY_CONFIG, type GameConfig, type ManagedSettings } from '../operations/config';
 // The one mutable state of a running game, shared by the small modules in this folder.
 // Nothing here has behaviour beyond trivial queries: look for that in the module named after it.
 import type { SurveyStream } from './survey-stream';
@@ -115,6 +116,8 @@ export interface LayerControls {
 }
 
 export class Session {
+  operations: GameConfig = EMPTY_CONFIG;
+  managedSettings: ManagedSettings = {};
   friends: Awaited<ReturnType<typeof import('../friends/game').enter>> | null = null;
   readonly kiosks: { x: number; z: number; kind: 'kiosk_a' | 'kiosk_b' }[] = [];
   // Created before the first frame (app.ts), in this order.
