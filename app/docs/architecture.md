@@ -130,6 +130,9 @@ card, gets the classic town, and the diagnostics say why (`app/page-support.ts`)
   simple body and cabin shapes for traffic and adds contact shadows under the tires and chassis. What a new
   car file may hold (levels, own wheels, an inside) is at the top of `car-file.ts`. `&cars=meshes` brings the
   Babylon cars back for comparisons.
+- The convertible folds its roof in the vertex shader. Its file marks the vertices of each piece
+  (`tools/cars/modern/fold.ts`), `traffic/car-roof.ts` holds how the pieces travel, and the car row carries
+  one number, 0 closed … 1 open. `app/roof.ts` has the key, the speed limit and the time.
 - The worker fits each cabin and its wipers to the suspended body. `traffic/car-cabin.ts` defines the
   seat and steering coordinates that the camera, driver and mesh share. `car-vertices.ts` reuses identical
   packed vertices. `car-picture.ts` finds the sampled part of each texture and leaves room around it for

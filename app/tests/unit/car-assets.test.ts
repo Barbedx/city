@@ -41,6 +41,7 @@ const EXPECTED_IDS = [
   'passat-b3',
   'police-duster',
   'police-corolla',
+  'cabriolet',
 ];
 /** Modelled in code by tools/cars/modern. */
 const OWN_MODELS = new Set(EXPECTED_IDS.slice(9));

@@ -13,6 +13,8 @@ import { dashboard } from './cabin-dashboard';
 
 const FLOOR = 0x242529;
 const EDGE = 0x353942;
+/** Under a folding roof the headrests are lower, so the head shows from behind, m. */
+const LOW_REST_M = 0.07;
 
 type Slice = readonly [height: number, z: number, halfWidth: number, halfDepth: number];
 
@@ -68,7 +70,13 @@ function seat(mesh: Fittings, cab: CarCabin, side: number, rear: boolean, lean: 
   const eye = cab.eye - (rear ? REAR_DROP_M : 0),
     hip = eye - SEATED_EYE_M;
   const width = Math.min(0.235, cab.x * 0.71);
-  const fabric = cab.style === 'classic' ? 0x65554a : cab.style === 'utility' ? 0x444a56 : 0x50545c;
+  const fabric = {
+    classic: 0x65554a,
+    utility: 0x444a56,
+    leather: 0x9a6443,
+    saloon: 0x50545c,
+    electric: 0x50545c,
+  }[cab.style];
   const back = z + (rear ? 0.114 : 0.185);
   const low = Math.max(carpetHeight(cab), hip - 0.154);
   if (!rear) {
@@ -98,17 +106,27 @@ function seat(mesh: Fittings, cab: CarCabin, side: number, rear: boolean, lean: 
     [eye - 0.158, back + 0.011, width * 0.91, 0.063],
     [eye - 0.121, back + 0.015, width * 0.75, 0.044],
   ]);
+  const rest = cab.style === 'leather' ? eye - LOW_REST_M : eye;
   if (!lean) {
     for (const s of [-1, 1])
-      mesh.box('interior', 0x969da4, x + s * 0.065, eye - 0.101, back + 0.023, 0.011, 0.076, 0.011);
+      mesh.box(
+        'interior',
+        0x969da4,
+        x + s * 0.065,
+        rest - 0.101,
+        back + 0.023,
+        0.011,
+        0.076,
+        0.011,
+      );
     pad(mesh, x, fabric, [
-      [eye - 0.08, back, 0.105, 0.045],
-      [eye - 0.048, back + 0.008, 0.123, 0.066],
-      [eye + 0.036, back + 0.013, 0.129, 0.072],
-      [eye + 0.085, back + 0.016, 0.118, 0.062],
-      [eye + 0.103, back + 0.018, 0.11, 0.053],
+      [rest - 0.08, back, 0.105, 0.045],
+      [rest - 0.048, back + 0.008, 0.123, 0.066],
+      [rest + 0.036, back + 0.013, 0.129, 0.072],
+      [rest + 0.085, back + 0.016, 0.118, 0.062],
+      [rest + 0.103, back + 0.018, 0.11, 0.053],
     ]);
-  } else mesh.box('interior', fabric, x, eye + 0.003, back + 0.008, 0.224, 0.165, 0.099);
+  } else mesh.box('interior', fabric, x, rest + 0.003, back + 0.008, 0.224, 0.165, 0.099);
 }
 
 function lowerCabin(mesh: Fittings, c: CarCabin) {

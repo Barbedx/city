@@ -46,6 +46,7 @@ const OPENING_MM: Readonly<Record<string, readonly [number, number, number]>> = 
   smart: [624, 576, 759],
   'octavia-combi': [698, 639, 902],
   'passat-b3': [643, 586, 864],
+  cabriolet: [660, 616, 778],
   'police-duster': [696, 619, 704],
   'police-corolla': [669, 580, 903],
   'hero/sedan': [647, 554, 760],

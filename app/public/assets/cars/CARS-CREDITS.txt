@@ -134,3 +134,5 @@ Renault Duster II — поліція (police-duster.glb)
 Toyota Corolla 2017 — поліція (police-corolla.glb)
   Factory reference for the civilian body only. The police markings are the game design.
   https://www.toyota.is/content/dam/toyota/nmsc/iceland/pdf-skjol/brocure-older-cars/toyota-corolla-07-2016.pdf
+Ворскла CC (cabriolet.glb)
+  Four-seat convertible with a folding hard roof, designed for the game. No maker's model or badge.

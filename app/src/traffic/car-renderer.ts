@@ -59,6 +59,8 @@ export interface CarBody {
   seatTravel?: number;
   /** Four bits in WHEEL_CODE order for the visual tyre contacts. */
   flatTyres?: number;
+  /** Folding roof (car-roof.ts): 0 closed … 1 open. Only the pages of the town draw it. */
+  roof?: number;
   /** Inputs for the active cockpit only. Speed is signed, in m/s. */
   cockpit?: { speed: number; throttle: number };
   /** Model of the library, or `hero/<kind>` for the game's own car. */

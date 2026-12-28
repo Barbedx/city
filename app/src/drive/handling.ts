@@ -31,6 +31,7 @@ const MODELS: Readonly<Record<string, Handling>> = {
   enyaq: row(1.04, 1.15, 0.9, 1.4),
   'octavia-combi': row(1.02, 1, 0.97),
   'passat-b3': row(0.95, 0.82, 0.98),
+  cabriolet: row(1.03, 1, 1.04),
 };
 
 export const handlingOf = (model: string | undefined): Handling =>

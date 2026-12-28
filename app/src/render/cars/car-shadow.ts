@@ -3,7 +3,8 @@
 // different car or a change of sun angle needs another small single-channel draw.
 import { createCityProgram, type CityContext } from '../city/city-layer';
 import { FRAME } from '../light/frame-block';
-import { CAR_ATTRIBUTE, PLACE_STEPS } from './car-format';
+import { ROOF_GLSL, ROOF_PIECES } from '../../traffic/car-roof';
+import { CAR_ATTRIBUTE, PLACE_STEPS, ROOF_SHIFT } from './car-format';
 import type { CarStock, StockLevel } from './car-stock';
 
 const PIXELS = 256;
@@ -15,8 +16,13 @@ const SHADOW_VERTEX = `#version 300 es
 precision highp float;
 layout(location = ${CAR_ATTRIBUTE.place}) in vec4 aPlace;
 uniform vec2 uSlope;
+uniform float uRoof;
+${ROOF_GLSL}
 void main(){
   vec3 p = aPlace.xyz / ${PLACE_STEPS}.0;
+  vec3 n = vec3(0.0);
+  int piece = (int(aPlace.w) >> ${ROOF_SHIFT}) & ${ROOF_PIECES - 1};
+  if (uRoof > 0.0 && piece > 0) foldRoof(piece, uRoof, p, n);
   gl_Position = vec4((p.xz + uSlope * p.y) / ${SHADOW_HALF_M}, 0.0, 1.0);
 }`;
 const SHADOW_FRAGMENT = `#version 300 es
@@ -26,8 +32,8 @@ void main(){ colour=vec4(1.0); }`;
 
 export interface CarShadow {
   readonly texture: WebGLTexture;
-  /** True while the cached shape fits the requested model and direction. */
-  request(level: StockLevel, axes: ArrayLike<number>): boolean;
+  /** True while the cached shape fits the requested model and direction. `roof`: how far it is open. */
+  request(level: StockLevel, axes: ArrayLike<number>, roof?: number): boolean;
   update(): boolean;
   dispose(): void;
 }
@@ -63,10 +69,12 @@ export function createCarShadow(context: CityContext, stock: CarStock): CarShado
   let x = 0,
     z = 0,
     lastX = 0,
-    lastZ = 0;
+    lastZ = 0,
+    fold = 0,
+    lastFold = 0;
   return {
     texture,
-    request(level, axes) {
+    request(level, axes, roof = 0) {
       if (sun[FRAME.sun + 3]! > 0.97) return false;
       const dx = -along(axes, 0),
         dz = -along(axes, 8);
@@ -74,7 +82,8 @@ export function createCarShadow(context: CityContext, stock: CarStock): CarShado
       x = dx / down;
       z = dz / down;
       const drift = Math.max(Math.abs(x - lastX), Math.abs(z - lastZ));
-      wanted = cached !== level || drift > STEP ? level : null;
+      fold = roof;
+      wanted = cached !== level || drift > STEP || fold !== lastFold ? level : null;
       // Use the cheap outline on a model swap or when travelling to another place.
       return cached === level && drift < 0.18;
     },
@@ -90,6 +99,7 @@ export function createCarShadow(context: CityContext, stock: CarStock): CarShado
       gl.clearBufferfv(gl.COLOR, 0, clear);
       gl.useProgram(program.program);
       gl.uniform2f(program.uniform('uSlope'), x, z);
+      gl.uniform1f(program.uniform('uRoof'), fold);
       gl.bindVertexArray(stock.vertices);
       gl.drawElements(gl.TRIANGLES, wanted.count, gl.UNSIGNED_INT, wanted.offset);
       gl.bindVertexArray(null);
@@ -98,6 +108,7 @@ export function createCarShadow(context: CityContext, stock: CarStock): CarShado
       cached = wanted;
       lastX = x;
       lastZ = z;
+      lastFold = fold;
       wanted = null;
       return true;
     },

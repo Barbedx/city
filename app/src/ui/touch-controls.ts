@@ -30,6 +30,8 @@ export interface TouchControls {
   readonly visible: boolean;
   /** In a car the labels follow the seat: «Вийти», «Нітро». */
   setDriving(driving: boolean): void;
+  /** The driven car has a roof that folds: its button takes the place of the gestures. */
+  setRoof(folds: boolean): void;
   /** In the helicopter the side holds fly up/down instead of drift/nitro. */
   setHelicopter(helicopter: boolean): void;
   /** On foot, the action within reach shares the G button. */
@@ -58,6 +60,7 @@ export interface TouchControlOptions {
   onVehicle?(): void;
   /** «Рухи»: the panel of moves, only on foot. */
   onEmotes?(): void;
+  onRoof?(): void;
   /** Fly mode held buttons: world vertical and the touch speed boost (like Shift). */
   onFlyUp?(down: boolean): void;
   onFlyDown?(down: boolean): void;
@@ -69,6 +72,7 @@ export function createTouchControls(options: TouchControlOptions): TouchControls
   let driving = false;
   let helicopter = false;
   let canEnter = false;
+  let roofFolds = false;
   let entry: EntryAction = 'enter';
 
   const root = document.createElement('div');
@@ -169,6 +173,12 @@ export function createTouchControls(options: TouchControlOptions): TouchControls
     buttons.append(emotes);
   }
 
+  const roof = options.onRoof ? button('roof', () => options.onRoof?.()) : null;
+  if (roof) {
+    roof.style.gridArea = 'moves';
+    buttons.append(roof);
+  }
+
   // Held sprint/nitro: the car burns nitro and a walker runs while a finger keeps it down. The
   // control is above the camera toggle.
   let sprintButton: HTMLButtonElement | null = null;
@@ -212,6 +222,7 @@ export function createTouchControls(options: TouchControlOptions): TouchControls
     guideText.data = showPedals ? 'Кермо' : 'Проведіть';
     showButton(jump, !driving);
     if (emotes) showButton(emotes, !driving);
+    if (roof) showButton(roof, driving && roofFolds);
     if (vehicle) {
       showButton(vehicle, driving || canEnter);
       vehicle.style.gridArea = driving ? 'main' : 'side';
@@ -275,6 +286,11 @@ export function createTouchControls(options: TouchControlOptions): TouchControls
       endAllHolds();
       driving = inCar;
       refreshCamera();
+      applyMode();
+    },
+    setRoof(folds) {
+      if (roofFolds === folds) return;
+      roofFolds = folds;
       applyMode();
     },
     setHelicopter(inHeli) {
