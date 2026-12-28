@@ -65,6 +65,7 @@ import type { Boating } from './boating';
 import type { Vitals } from './vitals';
 import type { Ladders } from '../drive/climb';
 import type { Rides } from './rides';
+import type { Suspension } from './suspension';
 import type { PageCity } from './page-city';
 import type { TileStreamer } from './page-streamer';
 import type { TimeChoice } from './day-clock';
@@ -175,6 +176,8 @@ export class Session {
   boating: Boating | null = null;
   /** Health of the player (vitals.ts). */
   vitals: Vitals | null = null;
+  /** Wear and repair of the driven car (suspension.ts). */
+  suspension: Suspension | null = null;
   /** Money, hunger and the bag of food (economy.ts). */
   economy: Economy | null = null;
   /** The day of the calendar and its quest (holiday.ts). */

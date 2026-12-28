@@ -74,6 +74,9 @@
 .bell-compass__mark--food {
   --mark: #ffb02e;
 }
+.bell-compass__mark--garage {
+  --mark: #ff997d;
+}
 .bell-compass__mark--bike {
   --mark: #7ee081;
 }

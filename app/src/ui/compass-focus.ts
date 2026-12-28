@@ -21,6 +21,9 @@ export function focusDirections<T extends Point & { kind: MarkKind }>(
 ): T[] {
   const important = hungry && places.find(p => p.kind === 'food');
   if (important) return [important];
+  // Listed only while the driven car sways; the garages stand far apart.
+  const repair = places.find(p => p.kind === 'garage');
+  if (repair) return [repair];
   const quest = nearest(
     places.filter(p => p.kind === 'quest'),
     at,

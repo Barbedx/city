@@ -10,7 +10,8 @@ import { mountHud, unmountHud } from '../ui/hud-regions';
 import { createMinimapImage } from './minimap-image';
 import { drawWaypoint, minimapOffset, type Waypoint } from '../ui/waypoint';
 import { paintPursuit, type Pursuit } from '../ui/pursuit-map';
-import { drawFoodPin } from '../ui/food-pin';
+import { drawFoodPin, GARAGE_ICON } from '../ui/food-pin';
+import { GARAGES } from './garages';
 import MACHINES from './vending-spots.json';
 
 export interface DriveHud {
@@ -165,13 +166,17 @@ export function createDriveHud(surface: DriveSurface, options?: DriveHudOptions)
       }
     }
     if (pursuit) paintPursuit(context, { x, z, yaw }, zoom, HALF, pursuit);
-    else
-      for (const machine of MACHINES) {
-        const dx = (machine.x - x) * zoom;
-        const dz = (machine.z - z) * zoom;
-        if (Math.abs(dx) > HALF || Math.abs(dz) > HALF) continue;
-        drawFoodPin(context, HALF + dx * cos - dz * sin, HALF + dx * sin + dz * cos, FOOD_PIN_PX);
-      }
+    else {
+      const pin = (spot: { x: number; z: number }, icon?: string): void => {
+        const dx = (spot.x - x) * zoom;
+        const dz = (spot.z - z) * zoom;
+        if (Math.abs(dx) > HALF || Math.abs(dz) > HALF) return;
+        const px = HALF + dx * cos - dz * sin;
+        drawFoodPin(context, px, HALF + dx * sin + dz * cos, FOOD_PIN_PX, icon);
+      };
+      for (const machine of MACHINES) pin(machine);
+      for (const garage of GARAGES) pin(garage, GARAGE_ICON);
+    }
 
     if (target) {
       const offset = minimapOffset(target, { x, z, yaw }, zoom, WAYPOINT_LIMIT_PX);

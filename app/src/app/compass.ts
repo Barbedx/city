@@ -4,6 +4,7 @@ import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { PERSON_HEIGHT, PERSON_RADIUS } from '../drive/impact-geometry';
 import boatRows from '../drive/boats.json';
 import { extractCityPlaces, type CityPlace } from '../drive/city-places';
+import { GARAGES } from '../drive/garages';
 import MACHINES from '../drive/vending-spots.json';
 import { HUNGER } from '../game/economy';
 import { stationDoor } from '../site/police/site';
@@ -60,6 +61,8 @@ export function createCompassFeed(s: Session): void {
       return list;
     }
     const hungry = s.hungerOn && hungerLevel(s.economy?.stomach() ?? HUNGER.max) !== null;
+    // A car that sways is shown the way to a repair, but not in place of the order it carries.
+    if (s.suspension?.worn() && !s.orders?.target()) add('garage', '🔧', nearest(GARAGES, at));
     const onFoot = s.onFoot() && !s.driveActive && !s.heliActive;
     if (s.walk) {
       add('food', '🍔', nearest(MACHINES, at, hungry ? Infinity : STOP_SEARCH_M));

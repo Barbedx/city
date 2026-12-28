@@ -219,6 +219,16 @@ export function playBump(audio: Output, speed: number) {
   });
 }
 
+/** Loose joints of a worn suspension answer a blow of the road; `strength` 0…1. */
+export function playKnock(audio: Output, strength: number) {
+  audio.play({ sound: 'suspension-knock', gain: strength }, v => {
+    for (const at of [0.07, 0.16]) {
+      tone(v, { at, fromHz: 235, toHz: 120, gain: 0.2, seconds: 0.06 });
+      noiseBurst(v, { at, filter: 'bandpass', fromHz: 1500, toHz: 700, gain: 0.16, seconds: 0.04 });
+    }
+  });
+}
+
 export function streetLayers(audio: Output) {
   return {
     city: layer(audio, 'city-ambience', 'city'),
