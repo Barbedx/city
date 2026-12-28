@@ -218,8 +218,8 @@ def _write_parts(pkg, build, footprints, parts):
 def test_building_parts_inside_footprint_pass():
     with tempfile.TemporaryDirectory() as tmp:
         pkg, build = build_package(Path(tmp))
-        _write_parts(pkg, build, [[0, 0, 0, 10, 0, 10, 10, 0, 10]],
-                     [[0, 0, 0, 5, 0, 5, 10, 0, 10]])
+        parts = [[0, x, 0, x + 1, 0, x + 1, 10, x, 10] for x in range(10)]
+        _write_parts(pkg, build, [[0, 0, 0, 10, 0, 10, 10, 0, 10]], parts)
         rc, out = run_verify(pkg, build)
         assert rc == 0, out
 
@@ -233,13 +233,13 @@ def test_building_part_protruding_outside_footprint_fails():
         assert rc != 0 and 'extends more than 0.5 m outside its footprint' in out, out
 
 
-def test_building_parts_over_cap_fails():
+def test_building_parts_missing_wall_fails():
     with tempfile.TemporaryDirectory() as tmp:
         pkg, build = build_package(Path(tmp))
-        parts = [[0, 0, 0, 2, 0, 2, 2, 0, 2]] * 9
+        parts = [[0, 0, 0, 5, 0, 5, 10, 0, 10]]
         _write_parts(pkg, build, [[0, 0, 0, 10, 0, 10, 10, 0, 10]], parts)
         rc, out = run_verify(pkg, build)
-        assert rc != 0 and 'has 9 parts' in out, out
+        assert rc != 0 and 'uncovered exterior' in out, out
 
 
 def test_building_parts_malformed_row_fails():
@@ -277,7 +277,7 @@ if __name__ == '__main__':
     test_missing_tree_kind_fails()
     test_building_parts_inside_footprint_pass()
     test_building_part_protruding_outside_footprint_fails()
-    test_building_parts_over_cap_fails()
+    test_building_parts_missing_wall_fails()
     test_building_parts_malformed_row_fails()
     test_building_part_without_footprint_fails()
     print('verify_package fixture: all probes passed')
