@@ -1,6 +1,6 @@
 // A hard roof that folds into the boot: which cells of the shell belong to which moving piece, the
 // inner side of those pieces, and the open cabin and boot under them.
-import { ROOF_PIECE } from '../../../src/traffic/car-roof';
+import { ROOF_LINKS, ROOF_PIECE } from '../../../src/traffic/car-roof';
 import type { Vec3 } from '../soup';
 import type { Profile, Shape } from './loft';
 import { BLACK, type Look, type Soup } from './soup';
@@ -21,6 +21,7 @@ const inside = (r: number, g: number, b: number): Look => ({ part: 'interior', c
 const LINING = inside(0.34, 0.34, 0.35);
 const TUB = inside(0.17, 0.175, 0.185);
 const FLOOR = inside(0.1, 0.1, 0.105);
+const LINK = inside(0.2, 0.205, 0.215);
 const SEAT = inside(0.42, 0.28, 0.19);
 /** Between the sheet and its lining, m. */
 const THICK_M = 0.026;
@@ -72,6 +73,35 @@ export function lineRoof(
   if (segment === lowest) soup.quad(a, e, ie, ia, [side * 0.2, -1, 0], BLACK);
 }
 
+/** The links of the front panel: flat bars, wide at the belt and narrow under the roof, m. */
+const LINK_X = { low: 0.655, high: 0.5 } as const;
+const LINK_WIDE_M = 0.034;
+const LINK_THICK_M = 0.014;
+
+function links(soup: Soup): void {
+  const [up, back] = ROOF_LINKS.link;
+  const half = LINK_WIDE_M / 2 / Math.hypot(up, back);
+  for (const name of ['arm', 'brace'] as const) {
+    soup.piece = ROOF_PIECE[name];
+    const [y, z] = ROOF_LINKS[name];
+    for (const side of [-1, 1]) {
+      // The four edges of a bar at its lower (0) and upper (1) joint.
+      const at = (end: 0 | 1, wide: 1 | -1, thick: 1 | -1): Vec3 => [
+        side * ((end ? LINK_X.high : LINK_X.low) + (thick * LINK_THICK_M) / 2),
+        y + end * up - wide * half * back,
+        z + end * back + wide * half * up,
+      ];
+      for (const s of [1, -1] as const) {
+        const flat = [side * s, 0, 0] as const;
+        const edge = [0, -s * back, s * up] as const;
+        soup.quad(at(0, -1, s), at(1, -1, s), at(1, 1, s), at(0, 1, s), [...flat], LINK);
+        soup.quad(at(0, s, -1), at(1, s, -1), at(1, s, 1), at(0, s, 1), [...edge], LINK);
+      }
+    }
+  }
+  soup.piece = 0;
+}
+
 /** What the open roof shows: floor, walls, bulkheads, plain seats for afar, shelf and boot. */
 export function tub(soup: Soup, profile: Profile, fold: Fold): void {
   const { shape } = profile;
@@ -81,7 +111,13 @@ export function tub(soup: Soup, profile: Profile, fold: Fold): void {
   const WALL_X = 0.69;
   const BOOT_Y = 0.36;
   const BOOT_X = 0.62;
-  const edge = (d: number): number => profile.half(d) - 0.06;
+  // Above the wheels the boot is wide enough for the roof.
+  const LEDGE_Y = 0.66;
+  const LEDGE_X = 0.74;
+  // The corners of the tail are round: the boot narrows towards it.
+  const TAIL_X = 0.6;
+  const edge = (d: number): number =>
+    Math.min(profile.half(d) - 0.06, TAIL_X + Math.max(0, fold.tail - d));
   const top = (d: number): number => profile.belt(d) - 0.004;
   // Walls lean in from the belt to the door cards, then go down to the floor.
   const wall = (from: number, to: number, x: number, floor: number): void => {
@@ -89,7 +125,11 @@ export function tub(soup: Soup, profile: Profile, fold: Fold): void {
     for (let i = 0; i < steps; i++) {
       const [d0, d1] = [from + ((to - from) * i) / steps, from + ((to - from) * (i + 1)) / steps];
       for (const side of [1, -1]) {
-        const at = (d: number, px: number, y: number): Vec3 => [px * side, y, d - middle];
+        const at = (d: number, px: number, y: number): Vec3 => [
+          Math.min(px, edge(d)) * side,
+          y,
+          d - middle,
+        ];
         const shoulder = (d: number): Vec3 => at(d, x, top(d) - 0.1);
         soup.quad(
           at(d0, edge(d0), top(d0)),
@@ -133,7 +173,26 @@ export function tub(soup: Soup, profile: Profile, fold: Fold): void {
   level(front, fold.shelf, WALL_X, FLOOR_Y, 1, FLOOR);
   across(front, FLOOR_Y, 1);
   across(fold.shelf, FLOOR_Y, -1);
-  wall(fold.shelf + 0.02, fold.tail, BOOT_X, BOOT_Y);
+  wall(fold.shelf + 0.02, fold.tail, LEDGE_X, LEDGE_Y);
+  for (const side of [1, -1]) {
+    const corner = (x: number, y: number, d: number): Vec3 => [
+      Math.min(x, edge(d)) * side,
+      y,
+      d - middle,
+    ];
+    const [near, far] = [fold.shelf + 0.02, fold.tail];
+    const strip = (x: number, y: number, outward: Vec3): void =>
+      soup.quad(
+        corner(BOOT_X, LEDGE_Y, near),
+        corner(x, y, near),
+        corner(x, y, far),
+        corner(BOOT_X, LEDGE_Y, far),
+        outward,
+        TUB,
+      );
+    strip(LEDGE_X, LEDGE_Y, [0, 1, 0]);
+    strip(BOOT_X, BOOT_Y, [-side, 0, 0]);
+  }
   level(fold.shelf + 0.02, fold.tail, BOOT_X, BOOT_Y, 1, FLOOR);
   across(fold.shelf + 0.02, BOOT_Y, 1);
   across(fold.tail, BOOT_Y, -1);
@@ -143,6 +202,7 @@ export function tub(soup: Soup, profile: Profile, fold: Fold): void {
   level(fold.shelf, base, edge(base) - 0.02, shelfY, 1, TUB);
   level(fold.shelf, base, edge(base) - 0.02, shelfY - 0.02, -1, TUB);
   soup.piece = 0;
+  links(soup);
   // Inside the fitted dashboard and seats of the nearest level (cabin-shell.ts).
   soup.box([0, 0.86, cowl + 0.27 - middle], [1.3, 0.13, 0.3], TUB);
   for (const [z, eye] of [

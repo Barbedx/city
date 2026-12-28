@@ -11,10 +11,12 @@ import { CAR_FLOATS } from '../../src/traffic/car-instances';
 import { parseCarManifest } from '../../src/traffic/car-catalog';
 import {
   hasFoldingRoof,
+  ROOF_LINKS,
   ROOF_PIECE,
   ROOF_PIECES,
   ROOF_STEPS,
   roofPoint,
+  roofWidth,
 } from '../../src/traffic/car-roof';
 
 const root = resolve(import.meta.dir, '../../public/assets/cars');
@@ -83,7 +85,32 @@ describe('folding roof', () => {
       const [height, along] = roofPoint('lid', 1, y, z);
       expect(height).toBeCloseTo(y, 6);
       expect(along).toBeCloseTo(z, 6);
-      if (z < 1.2) expect(roofPoint('lid', 0.5, y, z)[0]).toBeGreaterThan(y + 0.7);
+      // The shelf in front of it is under the lid by then.
+      if (z < 1.2) expect(roofPoint('lid', 0.5, y, z)[0]).toBeGreaterThan(y + 0.6);
+    }
+  });
+
+  test('the front panel stays on its links the whole way', () => {
+    const [up, back] = ROOF_LINKS.link;
+    for (let t = 0; t <= 1; t += 0.05)
+      for (const name of ['arm', 'brace'] as const) {
+        const [y, z] = ROOF_LINKS[name];
+        const foot = roofPoint(name, t, y, z);
+        expect(Math.hypot(foot[0] - y, foot[1] - z)).toBeLessThan(1e-9);
+        const joint = roofPoint(name, t, y + up, z + back);
+        const panel = roofPoint('front', t, y + up, z + back);
+        expect(Math.hypot(joint[0] - panel[0], joint[1] - panel[1])).toBeLessThan(1e-9);
+      }
+  });
+
+  test('the rear panel never leaves the body nor passes the tail', async () => {
+    const { length } = specs.find(({ id }) => id === 'cabriolet')!;
+    const points = piecesOf(await packed('cabriolet'), 0).points.get(ROOF_PIECE.rear)!;
+    for (let t = 0; t <= 1; t += 0.05) {
+      const now = points.map(([y, z]) => roofPoint('rear', t, y, z));
+      expect(Math.min(...now.map(([y]) => y))).toBeLessThan(1.02);
+      expect(Math.max(...now.map(([, z]) => z))).toBeLessThan(length / 2 - 0.05);
+      expect(roofWidth('rear', t)).toBeGreaterThan(0.89);
     }
   });
 
