@@ -56,6 +56,7 @@ import type { Buses } from './buses';
 import type { Stage } from './car-entry';
 import type { CityImpacts } from './city-impacts';
 import type { Economy } from './economy';
+import type { TreeSearch } from '../render/forest/forest-layer';
 import type { Holiday } from './holiday';
 import type { Orders } from './orders';
 import type { Emotes } from './emotes';
@@ -89,6 +90,7 @@ export type KeyboardOwner =
   | 'coordinates-input'
   | 'radio-input'
   | 'emotes'
+  | 'cinema'
   | 'shop'
   | 'bag'
   | 'orders'
@@ -183,6 +185,7 @@ export class Session {
   suspension: Suspension | null = null;
   /** Money, hunger and the bag of food (economy.ts). */
   economy: Economy | null = null;
+  standingTrees: TreeSearch | null = null;
   /** The day of the calendar and its quest (holiday.ts). */
   holiday: Holiday | null = null;
   /** Work for hire: the order the player drives (orders.ts). */

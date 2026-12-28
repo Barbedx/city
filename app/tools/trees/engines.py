@@ -30,14 +30,14 @@ def spruce(spec, cells, rng):
             out = np.array([np.cos(turn), 0, np.sin(turn)])
             at = trunk[min(int((y + rng.normal(0, 0.1)) / H * (len(trunk) - 1)), len(trunk) - 2)]
             start = wood.place[at]
-            pitch = -0.42 + 0.95 * t
+            pitch = spec.get('pitch', -0.42) + 0.95 * t
             goal = start + out * size + UP * pitch * size
             steps = max(3, int(size / 0.22))
             points = bend(start, out + UP * (pitch * 0.4 + 0.15), goal, out + UP * (pitch + 0.75), steps, 0.03, rng)
             limb = len(boughs) + 1
             nodes = wood.path(points, at, limb, 0)
             boughs.append((nodes, size, out, t))
-        y += (0.40 - 0.16 * t) * rng.uniform(0.85, 1.15)
+        y += (spec.get('whorl_step', 0.40) - 0.16 * t) * rng.uniform(0.85, 1.15)
     wood.finish(spec['trunk'], tip_radius=0.004, thickening=2.0)
     cards = foliage.Cards()
     twigs = [i for i, c in enumerate(cells) if c['kind'] == spec['kind'] and c['name'].startswith('twig')]
@@ -61,7 +61,7 @@ def spruce(spec, cells, rng):
                 face = unit(UP + out * 0.5 + rng.normal(0, 0.45, 3))
             grown = (0.85 + 0.35 * min(size / 2, 1) * (1 - s * 0.55)) * (1 - 0.5 * max(t - 0.6, 0) / 0.4)
             normal = unit(out * 0.85 + UP * 0.55 + rng.normal(0, 0.1, 3))
-            tint = np.clip(rng.normal(0.48 + 0.09 * (s - 0.5), 0.06), 0.05, 0.95)
+            tint = np.clip(rng.normal(spec.get('foliage_tint', 0.48) + 0.09 * (s - 0.5), 0.06), 0.05, 0.95)
             cards.add(p, along, face, grown * rng.uniform(0.85, 1.12), twigs[rng.integers(len(twigs))], normal, 0.0, wood.limbs[nodes[0]], tint)
     top = wood.P[trunk[-1]]
     for k in range(12):  # the leading shoot, slim to the very tip

@@ -21,6 +21,7 @@ export function growForest(s: Session, { renderer }: PageCity): void {
     planted: schoolPlanting(),
   }).then(
     forest => {
+      s.standingTrees = forest.standing;
       s.zp.setForest(forest.treesInBox);
       if (typeof window !== 'undefined') Object.assign(window, { __forest: forest });
     },

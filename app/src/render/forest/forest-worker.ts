@@ -10,7 +10,8 @@ import {
   type OldFiles,
 } from './forest-data';
 import type { CrownMapFrame } from './crown-map';
-import type { DriveMap } from './old-map';
+import { townConifers } from '../../site/town-conifers';
+import { groundReader, type DriveMap } from './old-map';
 import type { PlantRow } from './plants';
 
 export interface ForestRequest {
@@ -39,19 +40,24 @@ async function build({ root, frame, sun, planted = [] }: ForestRequest): Promise
   const manifest = load(`${root}/chunks.json`).then(r => r.json() as Promise<Manifest>);
   const drive = load(`${root}/drive.json`).then(r => r.json() as Promise<DriveMap>);
   const { world, vegetation } = await manifest;
+  const finish = (rows: PlantRow[], map: DriveMap) =>
+    buildForest(
+      [...markTended(rows, map), ...townConifers(groundReader(map)), ...planted],
+      frame,
+      sun,
+    );
   if (vegetation) {
     const [file, map] = await Promise.all([
       load(`${root}/${vegetation}`).then(r => r.arrayBuffer()),
       drive,
     ]);
-    return buildForest([...markTended(rowsOfVegetation(file, map), map), ...planted], frame, sun);
+    return finish(rowsOfVegetation(file, map), map);
   }
   const [trees, map] = await Promise.all([
     load(`${root}/trees.json`).then(r => r.json() as Promise<OldFiles['trees']>),
     drive,
   ]);
-  const rows = markTended(rowsOfOldFiles({ world, trees }, map), map);
-  return buildForest([...rows, ...planted], frame, sun);
+  return finish(rowsOfOldFiles({ world, trees }, map), map);
 }
 
 self.onmessage = async ({ data }: MessageEvent<ForestRequest>) => {

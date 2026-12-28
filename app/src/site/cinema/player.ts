@@ -50,7 +50,7 @@ export interface Player {
   dispose(): void;
 }
 
-export function createPlayer(videoId: string, failed: (reason: string) => void): Player {
+export function createPlayer(videoId: string, failed: (reason: string) => void, start = 0): Player {
   const box = document.createElement('div');
   box.id = 'bell-cinema-player';
   box.style.cssText =
@@ -89,7 +89,14 @@ export function createPlayer(videoId: string, failed: (reason: string) => void):
           videoId,
           width: WIDTH_PX,
           height: HEIGHT_PX,
-          playerVars: { autoplay: 1, playsinline: 1, rel: 0, hl: 'uk', origin: location.origin },
+          playerVars: {
+            start,
+            autoplay: 1,
+            playsinline: 1,
+            rel: 0,
+            hl: 'uk',
+            origin: location.origin,
+          },
           events: {
             onReady() {
               const p = player;

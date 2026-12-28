@@ -6,12 +6,25 @@ import { createFallingTrees } from './falling-trees';
 import type { FarPass } from './far-pass';
 import type { ForestLook } from './forest-reach';
 import { forRunsInBox, rowsInBox, type Plants } from './plants';
+import { SPECIES, type Species } from './species';
 import { createTreeChoice, LEVELS, PICTURES_TO, type TreeList } from './tree-choice';
 import type { TreeGeometry } from './tree-geometry';
 import type { TreeLibrary } from './tree-library';
 import { TREE_PART, type TreePass } from './tree-pass';
 
+export interface StandingTree {
+  x: number;
+  y: number;
+  z: number;
+  height: number;
+  species: Species;
+}
+
+export type TreeSearch = (x: number, z: number, radius: number) => StandingTree[];
+
 export interface Forest extends CityLayer {
+  /** The exact species drawn, before the six-kind conversion for old collision code. */
+  standing: TreeSearch;
   /** Rows of `trees.json` for collision and planners: x, y, z, scale, old species, yaw. */
   treesInBox(minX: number, minZ: number, maxX: number, maxZ: number): ReturnType<typeof rowsInBox>;
   /** Knocks the tree nearest to a place over, towards dx, dz; false when none stands there. */
@@ -44,6 +57,31 @@ const SUN_MAP_HALF_M = 110;
 const SHADE_REACH_M = 260;
 /** Longest step of time a falling tree takes at once, s. */
 const LONGEST_STEP_S = 0.1;
+
+export function standingTrees(
+  plants: Plants,
+  gone: ReadonlySet<number>,
+  cx: number,
+  cz: number,
+  radius: number,
+): StandingTree[] {
+  const result: StandingTree[] = [];
+  forRunsInBox(plants, cx - radius, cz - radius, cx + radius, cz + radius, (from, to) => {
+    for (let i = from; i < to; i++) {
+      const x = plants.x[i]!,
+        z = plants.z[i]!;
+      if ((x - cx) ** 2 + (z - cz) ** 2 > radius ** 2 || gone.has(i)) continue;
+      result.push({
+        x,
+        z,
+        y: plants.y[i]!,
+        height: plants.height[i]!,
+        species: SPECIES[plants.species[i]!]!,
+      });
+    }
+  });
+  return result;
+}
 
 export function createForest(parts: ForestParts): Forest {
   const { context, look, plants, library, geometry, solid, far, onShade } = parts;
@@ -112,6 +150,7 @@ export function createForest(parts: ForestParts): Forest {
       shading.upload(shade.list as TreeList);
       solid.drawDepth(shading);
     },
+    standing: (x, z, radius) => standingTrees(plants, gone, x, z, radius),
     treesInBox: (minX, minZ, maxX, maxZ) => rowsInBox(plants, minX, minZ, maxX, maxZ, gone),
     fell(x, z, dx, dz) {
       let nearest = -1;

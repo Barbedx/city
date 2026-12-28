@@ -113,6 +113,9 @@ WILLOW_BUSH = tree(
     strands=250, strand=(0.6, 1.2), strand_size=0.8, strand_metres=1.18, strand_end=0.5,
 )
 SPRUCE = tree('spruce', 'pine', engine='spruce', height=15, clear=0.9, radius=3.3, trunk=0.18, cards=5600, flare=0.4, bark_tint=0.46)
+# European larch: a high, airy, irregular crown and upturned boughs, deciduous needle sprays.
+LARCH = tree('spruce', 'rough', engine='spruce', height=16, clear=3.2, radius=3.8, trunk=0.22,
+             cards=3300, flare=0.55, bark_tint=0.43, whorl_step=0.65, pitch=0.04, foliage_tint=0.72)
 THUJA = tree('thuja', 'pine', engine='thuja', height=4.2, clear=0.05, radius=0.62, trunk=0.05, cards=2700, leaf_size=0.82, flare=0)
 
 WHITE = 1.3  # lime wash up to here
@@ -146,6 +149,7 @@ SPECIES = [
     ('shrub', variants(SHRUB, {}, dict(kind='lilac', height=1.5, radius=1.0), dict(height=2.3, radius=1.2))),
     ('walnut', variants(WALNUT, {}, dict(height=8, radius=3.6, whitewash=WHITE))),
     ('willow bush', variants(WILLOW_BUSH, {}, dict(height=3.3, radius=2.1))),
+    ('larch', variants(LARCH, {}, dict(height=13, clear=2.3, radius=3.1, cards=2700))),
 ]
 
 

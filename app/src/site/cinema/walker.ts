@@ -1,7 +1,18 @@
 // On foot inside the cinema, and sitting in its seats. No running, no jumping.
 import { BUTTON, type PlayerInput, type PlayerState } from '../../game/state';
 import { stride } from '../indoor/stride';
-import { floorAt, mayStand, SEATS, seatNear, seatSpot, standOf, toLocal, toWorld } from './plan';
+import {
+  INSIDE,
+  inHall,
+  floorAt,
+  mayStand,
+  SEATS,
+  seatNear,
+  seatSpot,
+  standOf,
+  toLocal,
+  toWorld,
+} from './plan';
 
 /** How fast the body takes a step of the hall, m/s. */
 const CLIMB_MPS = 1.6;
@@ -19,6 +30,8 @@ export function createCinemaWalker(
   floorY: number,
   /** Called on sitting down and on getting up. */
   onSeat: (seated: boolean) => void = () => {},
+  admitted: () => boolean = () => true,
+  endShow: () => void = () => {},
 ): CinemaWalker {
   let x = 0;
   let z = 0;
@@ -47,7 +60,7 @@ export function createCinemaWalker(
   };
   const move = (dx: number, dz: number): boolean => {
     const { u, v } = toLocal(x + dx, z + dz);
-    if (!mayStand(u, v)) return false;
+    if (!mayStand(u, v) || (inHall(v) && !admitted())) return false;
     x += dx;
     z += dz;
     return true;
@@ -64,7 +77,8 @@ export function createCinemaWalker(
     place(u, v, heading) {
       if (seat >= 0) onSeat(false);
       seat = -1;
-      place(u, v, heading);
+      if (inHall(v) && !admitted()) place(INSIDE.u, INSIDE.v, INSIDE.yaw);
+      else place(u, v, heading);
     },
     seated: () => seat >= 0,
     toggleSeat() {
@@ -73,6 +87,7 @@ export function createCinemaWalker(
         return true;
       }
       const { u, v } = toLocal(x, z);
+      if (!admitted()) return false;
       const found = seatNear(u, v);
       if (found < 0) return false;
       const at = seatSpot(SEATS[found]!);
@@ -82,6 +97,12 @@ export function createCinemaWalker(
       return true;
     },
     step(input, dt) {
+      if (inHall(toLocal(x, z).v) && !admitted()) {
+        rise();
+        place(INSIDE.u, INSIDE.v, INSIDE.yaw);
+        endShow();
+        return get();
+      }
       if (seat >= 0) {
         if (input.forward !== 0 || input.strafe !== 0) rise();
       } else {

@@ -1,7 +1,7 @@
 // The cinema's ties to the running game: its sound, the snack bar's money and the player's body.
 import type { CityCollision } from '../drive/city-collision';
-import { screeningAt } from '../operations/config';
-import { SHOW } from '../site/cinema/show';
+import { createProgrammePanel } from '../ui/box-office';
+import { createBoxOffice } from '../site/cinema/show';
 import { createCinemaSite } from '../site/cinema/site';
 import type { Session } from './session';
 
@@ -13,13 +13,28 @@ const SETTLE_MS = 250;
 export function createCinema(s: Session, collision: CityCollision): void {
   let settle: ReturnType<typeof setTimeout> | undefined;
   let seated = false;
+  let storage: Storage | null = null;
+  try {
+    storage = localStorage;
+  } catch {
+    /* Tickets stay in memory. */
+  }
+  const office = createBoxOffice(s.operations, storage, price => s.economy?.ticket(price) ?? false);
+  const bill = createProgrammePanel(office, open => s.setKeyboardOwner('cinema', open));
   const cinema = createCinemaSite({
     scene: s.scene,
-    show: screeningAt(s.operations, new Date()) ?? SHOW,
+    office,
+    openOffice: bill.open,
+    endShow() {
+      s.economy?.say('Сеанс завершено. Наступний квиток — у касі.');
+    },
     groundAt: (x, z) => collision.heightAt(x, z),
     isActive: () => s.site !== null && s.site === s.cinema,
     quality: () => s.quality.get(),
-    setTownPaused: paused => s.city?.renderer.setPaused(paused),
+    setTownPaused(paused) {
+      if (!paused) bill.close();
+      s.city?.renderer.setPaused(paused);
+    },
     setCameraClip: clip => s.playerCamera.setClip(clip),
     addSolid: box => collision.addSolid(box),
     sound: {
@@ -44,6 +59,7 @@ export function createCinema(s: Session, collision: CityCollision): void {
   s.cinema = cinema;
   s.onDispose(() => {
     clearTimeout(settle);
+    bill.dispose();
     cinema.dispose();
     if (s.cinema === cinema) s.cinema = null;
   });

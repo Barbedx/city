@@ -4,7 +4,8 @@ import { seeded } from './atlas';
 import type { Builder } from './builder';
 import type { Vec } from './light';
 import type { Pictures } from './pictures';
-import { COUNTER, RAIL_HALF, RAIL_U, STANDS } from './plan';
+import { LIGHTING_RING } from './candles';
+import { COUNTER, RAIL_HALF, RAIL_U, HOLDERS } from './plan';
 import { BLUE_CLOTH, BLUE_PLASTER, BRASS, GOLD, IVORY, LEAF, LINEN, WAX, WOOD } from './palette';
 import { narthexIcons, shrines, wallIcons } from './shrines';
 import { relief } from './walls';
@@ -22,8 +23,7 @@ export function furnishings(builder: Builder, pictures: Pictures, lights: Lights
   builder.room('nave');
   chandelier(builder, lights, [0, 7.6, 0], 1.7, 37.1, [16, 12, 9, 6]);
   chandelier(builder, lights, [6.8, 7, 0], 1.2, 16.9, [8, 6, 4]);
-  for (const at of STANDS.slice(0, 4)) stand(builder, lights, [at.u, 0, at.v]);
-  for (const at of STANDS.slice(6, 8)) stand(builder, lights, [at.u, 0, at.v]);
+  for (const at of HOLDERS.slice(0, -1)) stand(builder, lights, [at.u, 0, at.v]);
   lectern(builder, [5.9, 0, 0]);
   table(builder, pictures, lights, [7.4, 0, 0]);
   rail(builder);
@@ -38,7 +38,8 @@ export function furnishings(builder: Builder, pictures: Pictures, lights: Lights
   ]);
   builder.room('narthex');
   chandelier(builder, lights, [-18, 4.6, 0], 0.7, 7.4, [6, 4]);
-  stand(builder, lights, [-20.9, 0, -3.2]);
+  const last = HOLDERS.at(-1)!;
+  stand(builder, lights, [last.u, 0, last.v]);
   narthexIcons(builder, pictures, lights);
   builder.room('nave');
 }
@@ -144,15 +145,46 @@ export function stand(builder: Builder, lights: Lights, [u, y, v]: Vec): void {
       [0.02, 1.19],
     ],
     BRASS,
-    12,
+    32,
   );
+  builder.lathe(
+    [u, y, v],
+    [
+      [0.265, 1.138],
+      [0.285, 1.151],
+      [0.288, 1.164],
+      [0.282, 1.172],
+    ],
+    GOLD,
+    40,
+  );
+  for (let i = 0; i < 36; i++) {
+    const a = (i * Math.PI) / 18;
+    const x = u + 0.274 * Math.cos(a),
+      z = v + 0.274 * Math.sin(a);
+    builder.tube(
+      [
+        [x, y + 1.132, z],
+        [x, y + 1.154, z],
+      ],
+      0.012,
+      GOLD,
+      6,
+    );
+  }
   const random = seeded(Math.round(u * 97 + v * 31));
-  for (let i = 0; i < 17; i++) {
+  for (let i = 0; i < 5 + LIGHTING_RING.length; i++) {
     const a = i * 2.4;
-    const r = 0.035 + 0.2 * Math.sqrt(i / 17);
-    const top = 1.34 + random() * 0.16;
-    const at = (h: number): Vec => [u + Math.cos(a) * r, y + h, v + Math.sin(a) * r];
-    builder.tube([at(1.18), at(top)], 0.008, WAX, 3);
+    const r = 0.036 + 0.02 * i;
+    const spot = LIGHTING_RING[i - 5] ?? {
+      u: Math.cos(a) * r,
+      v: Math.sin(a) * r,
+      top: 1.34 + random() * 0.16,
+    };
+    const { top } = spot;
+    const at = (h: number): Vec => [u + spot.u, y + h, v + spot.v];
+    builder.tube([at(1.18), at(top)], 0.008, WAX, 8);
+    builder.tube([at(1.18), at(1.21)], 0.015, GOLD, 8);
     lights.flame(at(top), 0.6);
   }
   lights.glow([u, y + 1.45, v], 1.1, [0.2, 0.12, 0.04]);

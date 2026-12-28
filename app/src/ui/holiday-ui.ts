@@ -3,6 +3,8 @@
 import { targets, complete, type Progress } from '../calendar/quest';
 import { readingMs } from '../calendar/reading';
 import type { Day, Step } from '../calendar/types';
+import type { Album } from '../nature/tree-album';
+import { albumCard } from './tree-album';
 import { artPicture } from './holiday-art';
 import { createHolidayDialog, type DialogHooks } from './holiday-dialog';
 import { button, make } from './holiday-dom';
@@ -20,6 +22,7 @@ export interface Card {
 }
 
 export interface CardFacts {
+  album?: Album;
   progress(): Progress;
   /** The money of the day, the way included, ₴. */
   reward(): number;
@@ -35,6 +38,7 @@ export function createCard(day: Day | null, facts: CardFacts): Card {
       element.replaceChildren(
         make('p', '', 'Сьогодні в календарі порожньо. Завдання чекають з 25 грудня до 15 січня.'),
       );
+      if (facts.album) element.append(albumCard(facts.album));
       return;
     }
     const state = facts.progress();
@@ -56,6 +60,7 @@ export function createCard(day: Day | null, facts: CardFacts): Card {
       list,
       make('p', 'bell-holiday__reward', reward),
     );
+    if (facts.album) element.append(albumCard(facts.album));
   };
   return { element, sync };
 }
@@ -72,14 +77,17 @@ export interface HolidayUi {
   track(line: QuestLine | null): void;
   say(text: string): void;
   /** The window of a thing; `solved` follows the reading and the answers. */
-  show(step: Step, solved: () => void): void;
+  show(step: Step, solved: () => void, study?: HTMLElement): void;
   readonly isOpen: boolean;
   close(): void;
   flash(): void;
   dispose(): void;
 }
 
-export function createHolidayUi(day: Day, hooks: DialogHooks & { openCard(): void }): HolidayUi {
+export function createHolidayUi(
+  day: Day | null,
+  hooks: DialogHooks & { openCard(): void },
+): HolidayUi {
   const chip = button('', hooks.openCard, 'bell-holiday__track');
   chip.id = 'bell-holiday';
   const progress = make('strong', '');
@@ -109,6 +117,7 @@ export function createHolidayUi(day: Day, hooks: DialogHooks & { openCard(): voi
 
   return {
     greet() {
+      if (!day) return;
       const row = make('div', 'bell-holiday__row');
       const buttons = [
         button('Завдання', () => {
@@ -133,7 +142,7 @@ export function createHolidayUi(day: Day, hooks: DialogHooks & { openCard(): voi
     },
     track(line) {
       if (chip.hidden === !!line) chip.hidden = !line;
-      if (!line) return;
+      if (!line || !day) return;
       const label = [day.name, line.progress, line.direction, line.area]
         .filter(Boolean)
         .join(' · ');
@@ -149,9 +158,9 @@ export function createHolidayUi(day: Day, hooks: DialogHooks & { openCard(): voi
       clearTimeout(noteTimer);
       noteTimer = window.setTimeout(() => (note.hidden = true), 6000);
     },
-    show(step, solved) {
+    show(step, solved, study) {
       hideGreeting();
-      dialog.show(step, solved);
+      dialog.show(step, solved, study);
     },
     get isOpen() {
       return dialog.isOpen;

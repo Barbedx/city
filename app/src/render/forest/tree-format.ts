@@ -36,6 +36,7 @@ export const TREE_SPECIES = [
   'shrub',
   'walnut',
   'willow bush',
+  'larch',
 ] as const;
 /** Barks by layer: `bark-<n>.webp`. The lime wash covers the foot of town trees up to 1.3 m. */
 export const TREE_BARKS = ['rough', 'pine', 'birch', 'birch_old', 'whitewash'] as const;

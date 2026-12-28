@@ -33,7 +33,7 @@ export function createOutdoor(
   scene: Scene,
   groundAt: (x: number, z: number) => number,
   groundY: number,
-  show: CinemaShow,
+  current: () => CinemaShow,
 ) {
   const materials: StandardMaterial[] = [];
   const textures: DynamicTexture[] = [];
@@ -111,13 +111,23 @@ export function createOutdoor(
     box(u, middle, v, BOARD.width + 0.16, BOARD.height + 0.16, 0.08, iron);
     return card(u, middle, v - 0.05, BOARD.width, BOARD.height);
   });
-  for (const draw of boards) draw(announcement(null, show));
-  void loadStill(show).then(still => {
-    if (still && !gone) for (const draw of boards) draw(announcement(still, show));
-  });
+  let previous: CinemaShow | undefined;
+  const refresh = () => {
+    const show = current();
+    if (show === previous) return;
+    previous = show;
+    for (const draw of boards) draw(announcement(null, show));
+    void loadStill(show).then(still => {
+      if (still && !gone && previous === show)
+        for (const draw of boards) draw(announcement(still, show));
+    });
+  };
+  refresh();
+  const timer = setInterval(refresh, 1000);
   return {
     dispose() {
       gone = true;
+      clearInterval(timer);
       for (const mesh of meshes) mesh.dispose();
       for (const material of materials) material.dispose();
       for (const texture of textures) texture.dispose();

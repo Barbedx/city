@@ -159,6 +159,28 @@ export async function ensureCityGround(
     let watching = false;
     const cathedral = createCathedralSite({
       elapsed: s.friends?.clock.elapsed,
+      candleHost: {
+        pay: cost => s.economy?.ticket(cost) ?? false,
+        say: line => s.economy?.say(line),
+        pose: s.playerCamera.body.candle,
+        hand: (out, rotation) => s.playerCamera.body.handAt(0, out, rotation),
+        look: yaw => {
+          s.emotes?.stop();
+          s.playerCamera.body.stop();
+          s.input.setLook(yaw, 0);
+        },
+        view(shot) {
+          document.body.classList.toggle('bell--offering', !!shot);
+          s.playerCamera.setScene(shot);
+        },
+        get storage() {
+          try {
+            return localStorage;
+          } catch {
+            return null;
+          }
+        },
+      },
       visitor: {
         scarf: s.playerCamera.body.needsScarf,
         pray: s.playerCamera.body.pray,

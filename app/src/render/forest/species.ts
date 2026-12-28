@@ -19,6 +19,7 @@ export const SPECIES = [
   'shrub',
   'walnut',
   'willow_bush',
+  'larch',
 ] as const;
 export type Species = (typeof SPECIES)[number];
 
@@ -37,5 +38,5 @@ export const TRUNK_PER_HEIGHT = 0.02;
 /** Radius of a crown of middle width, as a share of the height of the plant. */
 export const CROWN_PER_HEIGHT: readonly number[] = [
   0.2, 0.4, 0.25, 0.32, 0.12, 0.44, 0.24, 0.38, 0.35, 0.5, 0.26, 0.32, 0.22, 0.17, 0.5, 0.55, 0.45,
-  0.55,
+  0.55, 0.23,
 ];

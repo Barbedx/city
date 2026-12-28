@@ -108,7 +108,13 @@ export function readLibrary(
       let model = known.get(levels.at(-1)!.first);
       if (model === undefined) {
         const read = levels.map(({ first, count, to }) => {
-          return { first, count, to, bark: woodFirst(indices, vertices, first, count) };
+          const bark = woodFirst(indices, vertices, first, count);
+          // The larch shares needle pictures with spruce, not its evergreen flag.
+          if (number === SPECIES_NUMBER.larch) {
+            for (let i = first + bark; i < first + count; i++)
+              vertices[indices[i]! * VERTEX.bytes + VERTEX.kind + 1] = 1;
+          }
+          return { first, count, to, bark };
         });
         // Three levels always: a missing near one is drawn with the next.
         while (read.length < 3) read.unshift({ ...read[0]! });

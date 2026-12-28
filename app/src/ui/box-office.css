@@ -1,0 +1,90 @@
+.bell-bill {
+  margin: auto;
+  width: min(560px, 92vw);
+  max-height: 85dvh;
+  padding: 0;
+  border: 1px solid #b69b63;
+  border-radius: 18px;
+  background: #141c2d;
+  color: #f9edd4;
+  box-shadow: 0 14px 64px #000a;
+  font:
+    15px/1.35 system-ui,
+    sans-serif;
+  pointer-events: auto;
+  overflow: hidden;
+  &::backdrop {
+    background: #080b14ac;
+  }
+  &[open] {
+    display: flex;
+    flex-direction: column;
+  }
+  & header,
+  & article {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 14px 18px;
+  }
+  & header {
+    letter-spacing: 0.11em;
+    font-weight: 850;
+    color: #f7ce74;
+  }
+  & p {
+    background: #27334a;
+    margin: 0;
+    padding: 9px 18px;
+    font-size: 14px;
+  }
+  & section {
+    overflow: auto;
+    overscroll-behavior: contain;
+    touch-action: pan-y;
+  }
+  & article {
+    border-bottom: 1px dashed #b69b6366;
+  }
+  & article:first-child {
+    background: #233c40;
+  }
+  & small {
+    color: #f7ce74;
+    font-weight: 700;
+  }
+  & strong {
+    display: block;
+    font-size: 18px;
+    margin: 4px 0;
+  }
+  & div {
+    overflow-wrap: anywhere;
+    min-width: 0;
+  }
+  & span {
+    display: block;
+    color: #c5ccdb;
+    font-size: 13px;
+  }
+  & button {
+    cursor: pointer;
+    border: none;
+    background: #f4cb78;
+    color: #151d2a;
+    border-radius: 9px;
+    padding: 11px;
+    font: 700 14px system-ui;
+    flex: none;
+  }
+  & header button {
+    color: inherit;
+    background: #ffffff0f;
+  }
+  & button:disabled {
+    color: #b4ead2;
+    background: #316050;
+    cursor: default;
+  }
+}

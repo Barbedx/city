@@ -1,5 +1,7 @@
 // Posters and signs on one canvas. The only picture that is not painted here is the official still
 // of the video; without it the poster is lettering alone.
+import { animateShort } from './shorts';
+import { TICKET_UAH } from './show';
 import type { CinemaShow } from '../../operations/config';
 import { createAtlas, type Painter, type Region } from '../cathedral/atlas';
 
@@ -8,6 +10,7 @@ const STILL_WITHIN_MS = 4000;
 
 /** Null when offline or blocked. */
 export function loadStill(show: CinemaShow): Promise<HTMLImageElement | null> {
+  if (show.videoId.startsWith('local:')) return Promise.resolve(null);
   return new Promise(resolve => {
     const image = new Image();
     const timer = setTimeout(() => {
@@ -62,9 +65,23 @@ export const announcement =
     c.fillRect(0, 0, w, h);
     text(c, 'Кінотеатр «Кнєжа»', w / 2, h * 0.09, h * 0.09, '#f8d45c', w * 0.94);
     if (still) c.drawImage(still, w * 0.14, h * 0.17, w * 0.72, h * 0.6);
-    else text(c, `«${show.title}»`, w / 2, h * 0.47, h * 0.2, '#ffffff', w * 0.9);
+    else if (show.videoId.startsWith('local:')) {
+      c.save();
+      c.translate(w * 0.14, h * 0.17);
+      c.scale((w * 0.72) / 1024, (h * 0.6) / 576);
+      animateShort(c, show, 40);
+      c.restore();
+    } else text(c, show.channel, w / 2, h * 0.47, h * 0.2, '#ffffff', w * 0.9);
     text(c, `«${show.title}»`, w / 2, h * 0.84, h * 0.085, '#ffffff', w * 0.94);
-    text(c, `${show.note} · вхід вільний`, w / 2, h * 0.94, h * 0.065, '#bcd0ff', w * 0.94);
+    text(
+      c,
+      `${show.note} · квиток ${TICKET_UAH} ₴`,
+      w / 2,
+      h * 0.94,
+      h * 0.065,
+      '#bcd0ff',
+      w * 0.94,
+    );
   };
 
 export interface Pictures {

@@ -100,6 +100,8 @@ export const STANDS: readonly Circle[] = [
   { u: -15, v: 1.9, r: 0.25 },
   { u: -15, v: -1.9, r: 0.25 },
 ];
+/** Brass candle stands, in nave then narthex. Other circles are tables, lecterns and pots. */
+export const HOLDERS = [...STANDS.slice(0, 4), ...STANDS.slice(6, 8), STANDS[9]!];
 /** The candle counter in the south-west corner of the nave. */
 export const COUNTER: Rect = { u0: -9.6, u1: -7.8, v0: 7.8, v1: 8.6 };
 

@@ -18,9 +18,10 @@ from `VITE_STATS_URL`. The game can start with its built-in defaults when the Wo
   in the game disconnects the browser. Share a code only with the administrator.
 - **Daily quests** assigns an existing calendar template to a local calendar date, explicitly disables
   the quest, or restores the calendar default. A quest with saved progress keeps its original template.
-- **Cinema** schedules one show at a time. Enter the hour in the browser's time zone. Use a YouTube video
-  whose rights holder permits the show and whose channel allows embedding. At launch the game selects the
-  current show or the built-in programme.
+- **Cinema** schedules non-overlapping shows. Enter the hour in the browser's time zone. Use a YouTube video
+  whose rights holder permits the show and whose channel allows embedding. The game loads the schedule
+  at launch, switches automatically at each boundary and fills gaps with local shorts. The box office
+  displays Kyiv time. A change of time or video identifies a new screening, not a transfer of tickets.
 - **Chat** reads the latest 50 messages in the global game chat, including the existing Telegram bridge
   when enabled.
 

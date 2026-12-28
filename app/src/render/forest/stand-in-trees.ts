@@ -13,6 +13,7 @@ interface Habit {
   pale?: boolean;
 }
 const HABITS: Partial<Record<Species, Habit>> = {
+  larch: { shape: 'cone', height: 16, wide: 0.23, from: 0.19 },
   spruce: { shape: 'cone', height: 13, wide: 0.22, from: 0.06, needles: true },
   oak: { shape: 'ball', height: 14, wide: 0.42, from: 0.2 },
   birch: { shape: 'hang', height: 13, wide: 0.24, from: 0.22, pale: true },

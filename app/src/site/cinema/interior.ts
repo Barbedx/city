@@ -1,6 +1,6 @@
 // Builds the cinema in code: the front rooms, the hall with its own dimmable material, the screen
 // and the people. Loaded only when the player comes near.
-import type { CinemaShow } from '../../operations/config';
+import type { Screening } from '../../operations/config';
 import '@babylonjs/core/Engines/Extensions/engine.dynamicTexture';
 import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTexture';
 import { Matrix, Vector3 } from '@babylonjs/core/Maths/math.vector';
@@ -26,7 +26,7 @@ const FADE_PER_S = 0.6;
 
 export interface CinemaHost {
   sound: ScreenSound;
-  show: CinemaShow;
+  current(): Screening;
   /** What the screen should do this frame. */
   view(): ScreenFrame;
 }
@@ -38,13 +38,14 @@ export async function buildInterior(
   host: CinemaHost,
 ): Promise<Interior> {
   const pixels = small ? ATLAS_PX / 2 : ATLAS_PX;
-  const still = await loadStill(host.show);
+  let poster = host.current();
+  const still = await loadStill(poster);
   const texture = new DynamicTexture('cinema-atlas', pixels, scene, true);
   const pictures = paintPictures(
     texture.getContext() as CanvasRenderingContext2D,
     pixels,
     still,
-    host.show,
+    poster,
   );
   texture.update(true);
   texture.anisotropicFilteringLevel = 8;
@@ -67,7 +68,7 @@ export async function buildInterior(
     part('cinema-hall', hall, pen => (hallShell(pen), hallFurniture(pen, pictures))),
   ];
   const ray = part('cinema-beam', hall, pen => beam(pen, pictures), true);
-  const screen = createScreen(scene, root, host.sound, host.show);
+  const screen = createScreen(scene, root, host.sound, host.current);
   const people = await createPeople(scene);
   const bodies = createBodyLight(scene, () => false);
   root.computeWorldMatrix(true);
@@ -77,6 +78,18 @@ export async function buildInterior(
     // Left the house: the bodies are the town's again.
     if (!meshes[0]!.isEnabled()) return bodies.restore();
     bodies.apply();
+    if (host.current() !== poster) {
+      poster = host.current();
+      const repaint = (still: HTMLImageElement | null) => {
+        paintPictures(texture.getContext() as CanvasRenderingContext2D, pixels, still, poster);
+        texture.update(true);
+      };
+      repaint(null);
+      const requested = poster;
+      void loadStill(requested).then(image => {
+        if (image && requested === poster && !root.isDisposed()) repaint(image);
+      });
+    }
     const dt = Math.min(MAX_STEP_S, scene.getEngine().getDeltaTime() / 1000);
     people.frame(dt, groundY);
     const goal = screen.on() ? DARK : 1;

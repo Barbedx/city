@@ -1,11 +1,14 @@
 // «Кнєжа» as a place to walk into: foyer, corridor and hall, seats to sit in and the show.
-import type { CinemaShow } from '../../operations/config';
+import type { BoxOffice } from './show';
 import type { GroundBox } from '../../drive/city-collision';
 import { createIndoorSite, type IndoorSite, type IndoorSiteOptions } from '../indoor/site';
 import { clipCameraBy } from '../indoor/view';
 import { createOutdoor, outdoorSolids } from './outdoor';
 import {
   atSnacks,
+  atTickets,
+  FOYER_V,
+  HALL_V,
   cameraMayBe,
   DOOR_HALF_M,
   DOOR_U,
@@ -28,15 +31,18 @@ const CENTRE = toWorld(DOOR_U, 12);
 export interface CinemaSite extends IndoorSite<CinemaWalker> {
   /** The height of the foyer's floor. */
   floor(): number;
-  /** G / «Сісти»: the seat or the snack bar; false when neither is there. */
+  /** Tickets in the foyer and corridor, snacks at the buffet, seats in the hall. */
   action(): boolean;
   canAct(): boolean;
+  atOffice(): boolean;
 }
 
 export interface CinemaOptions extends IndoorSiteOptions {
   addSolid(box: GroundBox): void;
   sound: ScreenSound;
-  show: CinemaShow;
+  office: BoxOffice;
+  openOffice(): void;
+  endShow(): void;
   /** A panel of the game is open over the picture. */
   covered(): boolean;
   openShop(): void;
@@ -79,11 +85,12 @@ export function createCinemaSite(options: CinemaOptions): CinemaSite {
         module => (scene, groundY, small) =>
           module.buildInterior(scene, groundY, small, {
             sound: options.sound,
-            show: options.show,
+            current: options.office.current,
             view: () => {
               const state = site.walker?.get();
               return {
-                watching: !!state && inHall(toLocal(state.x, state.z).v),
+                watching:
+                  !!state && inHall(toLocal(state.x, state.z).v) && options.office.admitted(),
                 covered: options.covered(),
               };
             },
@@ -97,7 +104,10 @@ export function createCinemaSite(options: CinemaOptions): CinemaSite {
     },
     enter(_door, groundY) {
       floorY = groundY;
-      inside = createCinemaWalker(groundY, seated);
+      inside = createCinemaWalker(groundY, seated, options.office.admitted, () => {
+        options.look(INSIDE.yaw, 0);
+        options.endShow();
+      });
       inside.place(INSIDE.u, INSIDE.v, INSIDE.yaw);
       return inside;
     },
@@ -106,12 +116,19 @@ export function createCinemaSite(options: CinemaOptions): CinemaSite {
     firstDoor: 'main',
     outdoor: {
       withinM: 220,
-      create: (scene, groundY) => createOutdoor(scene, options.groundAt, groundY, options.show),
+      create: (scene, groundY) =>
+        createOutdoor(scene, options.groundAt, groundY, options.office.current),
     },
     hint(x, z, state) {
       if (state) {
         const { u, v } = toLocal(state.x, state.z);
         if (site.walker?.seated()) return 'G або крок — встати';
+        if (v > FOYER_V && v <= HALL_V && !options.office.admitted())
+          return 'Вхід лише за квитком на поточний сеанс · G — розклад і квитки';
+        if (v <= FOYER_V && !atSnacks(u, v) && !atTickets(u, v))
+          return options.office.admitted()
+            ? 'Квиток дійсний · До зали через коридор · G — розклад'
+            : 'Фойє · G — розклад і квитки';
         return placeName(u, v);
       }
       const spot = cinemaDoor();
@@ -124,13 +141,22 @@ export function createCinemaSite(options: CinemaOptions): CinemaSite {
     const state = site.walker?.get();
     return state ? toLocal(state.x, state.z) : null;
   };
+  const atOffice = () => {
+    const at = here();
+    return !!at && !inHall(at.v) && !atSnacks(at.u, at.v);
+  };
   const leave = site.leave.bind(site);
   return Object.defineProperties(site, {
+    atOffice: { value: atOffice },
     floor: { value: () => floorY },
     action: {
       value: (): boolean => {
         const at = here();
         if (!at) return false;
+        if (atOffice()) {
+          options.openOffice();
+          return true;
+        }
         if (site.walker!.toggleSeat()) return true;
         if (!atSnacks(at.u, at.v)) return false;
         options.openShop();
@@ -140,7 +166,10 @@ export function createCinemaSite(options: CinemaOptions): CinemaSite {
     canAct: {
       value: (): boolean => {
         const at = here();
-        return !!at && (site.walker!.seated() || seatNear(at.u, at.v) >= 0 || atSnacks(at.u, at.v));
+        return (
+          !!at &&
+          (atOffice() || site.walker!.seated() || seatNear(at.u, at.v) >= 0 || atSnacks(at.u, at.v))
+        );
       },
     },
     // A jump elsewhere takes a seated player off the seat too.

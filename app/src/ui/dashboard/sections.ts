@@ -1,3 +1,4 @@
+import { resetSettings } from './reset';
 // The setting tabs that the start screen and the game share.
 import { QUALITIES, QUALITY_LABELS, type Quality } from '../../render/quality-levels';
 import { isFullscreen, isFullscreenSupported, toggleFullscreen } from '../fullscreen';
@@ -179,6 +180,7 @@ export function createSections(port: SettingsPort, extra: SharedRows): Section[]
         ...(extra.game ?? []),
         ...statsRows(port),
         ...supportRows(),
+        actionRow('bell-settings-reset', 'Скинути всі налаштування', resetSettings),
       ],
     },
     {

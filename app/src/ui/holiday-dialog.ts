@@ -12,7 +12,7 @@ export interface HolidayDialog {
   element: HTMLElement;
   readonly isOpen: boolean;
   /** `solved` is called once, after everything has been read and answered. */
-  show(step: Step, solved: () => void): void;
+  show(step: Step, solved: () => void, study?: HTMLElement): void;
   close(): void;
 }
 
@@ -57,14 +57,14 @@ export function createHolidayDialog(hooks: DialogHooks): HolidayDialog {
     place.replaceChildren(gate.bar);
   };
 
-  const show = (step: Step, solved: () => void): void => {
+  const show = (step: Step, solved: () => void, study?: HTMLElement): void => {
     const body = make('div', 'bell-holiday__body');
     const bar = make('div', 'bell-holiday__timer');
     shut = button('✕', close, 'bell-holiday__close');
     shut.setAttribute('aria-label', 'Закрити');
     element.replaceChildren(
       make('h3', 'bell-holiday__name', step.name),
-      artPicture(step.art ?? step.shape),
+      study ?? artPicture(step.art ?? step.shape),
       body,
       bar,
       shut,

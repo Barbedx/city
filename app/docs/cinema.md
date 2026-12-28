@@ -8,7 +8,16 @@ inside is known; the rooms are invented. Code: `src/site/cinema/`.
 
 ## The show
 
-`src/site/cinema/show.ts` holds the video id. It plays in the official YouTube embedded player
+In the foyer or corridor `G` opens the Kyiv-time bill (except at the snack bar). A 25 ₴ ticket
+is valid for one screening, from its start up to but not including its end. The walker checks both
+entrances; without a ticket for the next show, even a seated visitor returns to the foyer. Tickets
+are local to the browser, not an account or a server-side entitlement.
+
+`src/site/cinema/show.ts` fills gaps in the [admin schedule](../../server/admin.md) with alternating
+five-minute slots. The two original silent shorts run on the screen texture, including offline.
+The schedule loads at game launch. The posters, box office and hall change together at show boundaries.
+
+Scheduled videos play in the official YouTube embedded player
 (`youtube-nocookie.com`), laid over the in-world screen with a CSS `matrix3d` recomputed after
 every frame. Rules that keep it within YouTube's terms: nothing of the game is drawn over the
 player, its controls stay, it pauses when out of sight and is removed on leaving the hall, and the

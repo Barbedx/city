@@ -1,5 +1,7 @@
 // The day's quest in the running game: its things stand near the centre, are drawn when the camera
 // is close, and answer to the action key. Progress is kept in this browser.
+import { isTreeWalk, treeHint } from '../nature/field-guide';
+import { treeWalk } from './tree-walk';
 import { today } from '../calendar/calendar';
 import { pickSpots, roadPay, routeM, type PoolSpot, type Spot } from '../calendar/placement';
 import { complete, open, parseBook, progressOf, solve, targets } from '../calendar/quest';
@@ -48,6 +50,9 @@ export function createHoliday(s: Session, storage: Storage | null): Holiday {
   );
   const now = today(new Date(), s.params.date, s.operations.quests, started);
   const progress = now ? progressOf(book, now.key) : { done: [], paid: false };
+  const trees = s.params.pages && s.params.mode !== 'build' ? treeWalk(s, storage) : null;
+  const botanical = !!trees && !!now && isTreeWalk(now.day.steps);
+  let checkHints = 0;
   let spots: PoolSpot[] | null = null;
   let bonus = 0;
   const where = (i: number): string => {
@@ -59,7 +64,19 @@ export function createHoliday(s: Session, storage: Storage | null): Holiday {
   /** Once the town's ground is known. */
   const place = (): PoolSpot[] | null => {
     const start = s.surface?.spawn;
-    if (spots || !now || !start) return spots;
+    if (!now || !start) return spots;
+    if (botanical) {
+      const search = s.standingTrees;
+      if (!search || performance.now() < checkHints) return spots;
+      checkHints = performance.now() + 2000;
+      const hints = now.day.steps.map(step => treeHint(search, step.shape));
+      if (hints.every(p => p !== null)) {
+        if (!spots) bonus = roadPay(routeM(start, hints, false));
+        spots = hints;
+      }
+      return spots;
+    }
+    if (spots) return spots;
     const goal = !!now.day.goal;
     spots = pickSpots(now.key, start, POOL, now.day.steps.length, goal);
     bonus = roadPay(routeM(start, spots, goal));
@@ -67,15 +84,16 @@ export function createHoliday(s: Session, storage: Storage | null): Holiday {
     return spots;
   };
   const card = createCard(now?.day ?? null, {
+    ...(trees && { album: trees.album }),
     progress: () => progress,
     reward: () => (now ? now.day.reward + (place() ? bonus : 0) : 0),
     where: i => (place() ? where(i) : ''),
   });
-  if (!now || s.params.mode === 'build')
+  if ((!now && !trees) || s.params.mode === 'build')
     return { frame() {}, prompt() {}, toggle: () => false, card, pins: () => [] };
 
-  const { day } = now;
-  const all = targets(day);
+  const day = now?.day ?? null;
+  const all = day ? targets(day) : [];
   let things: HolidayThings | null = null;
   let next = 0;
   let greeted = false;
@@ -93,7 +111,8 @@ export function createHoliday(s: Session, storage: Storage | null): Holiday {
 
   const nearest = (): number => {
     const walker = s.walker;
-    if (!spots || !walker || !s.onFoot() || walker.aloft() || walker.riding()) return -1;
+    if (!day || botanical || !spots || !walker || !s.onFoot() || walker.aloft() || walker.riding())
+      return -1;
     const { x, z, grounded } = walker.get();
     if (!grounded) return -1;
     return spots.findIndex(
@@ -102,7 +121,8 @@ export function createHoliday(s: Session, storage: Storage | null): Holiday {
   };
 
   /** «📅 name · 2/5 · ↗ 120 м»: the way to the nearest open thing from where the camera looks. */
-  const line = (): QuestLine => {
+  const line = (): QuestLine | null => {
+    if (!day) return null;
     if (complete(day, progress)) return { progress: 'Виконано ✓' };
     const head = { progress: `${progress.done.length}/${all.length}` };
     const camera = s.scene.activeCamera;
@@ -122,11 +142,16 @@ export function createHoliday(s: Session, storage: Storage | null): Holiday {
   const draw = (): void => {
     const eye = s.scene.activeCamera?.globalPosition;
     const walker = s.walker;
-    if (!eye || !walker || !spots) return;
+    if (!day || !eye || !walker || !spots) return;
     const shown: Placed[] = [];
     spots.forEach(({ x, z }, i) => {
       if (Math.hypot(x - eye.x, z - eye.z) > DRAW_M) return;
       const step = all[i]!;
+      if (botanical) {
+        if (open(day, progress, i) && Math.hypot(x - eye.x, z - eye.z) > 7)
+          shown.push({ shape: 'marker', x, y: walker.groundAt(x, z) + MARKER_M, z });
+        return;
+      }
       const shape = progress.done.includes(i) ? (step.after ?? step.shape) : step.shape;
       if (shape === 'none') return;
       const y = walker.groundAt(x, z);
@@ -145,6 +170,7 @@ export function createHoliday(s: Session, storage: Storage | null): Holiday {
   };
 
   const done = (index: number, answer: number | undefined): void => {
+    if (!day) return;
     const paid = solve(day, progress, index, answer);
     if (paid === null) return;
     progress.template = day.day;
@@ -190,14 +216,22 @@ export function createHoliday(s: Session, storage: Storage | null): Holiday {
     },
     prompt(hint) {
       const at = nearest();
-      if (at < 0) return;
-      hint.textContent = `G — ${all[at]!.verb}`;
+      if (at < 0 && !trees?.ready()) return;
+      hint.textContent = at < 0 ? 'G — сфотографувати дерево' : `G — ${all[at]!.verb}`;
       hint.style.display = '';
-      s.touchControls.setCanEnter(true);
+      s.touchControls.setCanEnter(true, at < 0 ? 'photo' : 'enter');
     },
     toggle() {
+      if (s.keyboardOwned()) return false;
       const at = nearest();
-      if (at < 0 || s.keyboardOwned()) return false;
+      if (at < 0)
+        return (
+          trees?.take(ui, id => {
+            const i = all.findIndex(step => step.shape === id);
+            if (botanical && day && open(day, progress, i)) done(i, all[i]!.ask?.answer);
+            else card.sync();
+          }) ?? false
+        );
       const step = all[at]!;
       if (step.photo) ui.flash();
       ui.show(step, () => done(at, step.ask?.answer));

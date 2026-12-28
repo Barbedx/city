@@ -191,7 +191,7 @@ export const atTickets = (u: number, v: number): boolean => atCounter(TICKETS, u
 /** The name of the place for the HUD line. */
 export function placeName(u: number, v: number): string {
   if (atSnacks(u, v)) return 'Буфет · G — вибрати їжу';
-  if (atTickets(u, v)) return 'Каса: сьогодні вхід вільний';
+  if (atTickets(u, v)) return 'Каса · G — розклад і квитки';
   if (v > HALL_V) return seatNear(u, v) >= 0 ? 'Зала · G — сісти' : 'Зала кінотеатру';
   return v > FOYER_V ? 'Коридор: двері до зали ліворуч і праворуч' : 'Кінотеатр «Кнєжа»: фойє';
 }

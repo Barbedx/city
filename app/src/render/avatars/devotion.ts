@@ -56,3 +56,28 @@ export function pray(pose: CrowdPose, height: number, time: number, scarf = fals
   pose.stoop += 0.17 * bow;
   pose.lookPitch += 0.24 * bow;
 }
+
+// Wrist path relative to the feet. The rim and the neighbouring flames are at fixed heights.
+export function offerCandle(pose: CrowdPose, height: number, t: number) {
+  const ease = (start: number, end: number) => {
+    const x = Math.max(0, Math.min(1, (t - start) / (end - start)));
+    return x * x * (3 - 2 * x);
+  };
+  const lift = ease(0.72, 1.68),
+    reach = ease(1.43, 2.18),
+    lower = ease(2.77, 3.45),
+    release = ease(3.57, 4.34);
+  const bow = Math.sin(Math.PI * ease(4.18, 5.86));
+  const weight = ease(0.32, 0.92) * (1 - ease(4.32, 5.95));
+  const y0 = height * 0.61;
+  pose.target = {
+    left: false,
+    weight,
+    x: -0.116,
+    y: y0 + (1.26 - y0) * (lift - release) + 0.08 * (ease(2.43, 2.77) - lower),
+    z: 0.16 + 0.27 * (reach - release) - 0.105 * (ease(1.55, 2.14) - ease(2.42, 2.86)),
+  };
+  pose.secondTarget = { left: true, weight, x: 0.07, y: height * 0.63, z: 0.154 };
+  pose.stoop += 0.09 * (reach - release) + 0.24 * bow;
+  pose.lookPitch += 0.18 * weight + 0.18 * bow;
+}

@@ -2,12 +2,14 @@
 // comes to the cathedral.
 import '@babylonjs/core/Engines/Extensions/engine.dynamicTexture';
 import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTexture';
-import { Matrix, Vector3 } from '@babylonjs/core/Maths/math.vector';
+import { Quaternion, Matrix, Vector3 } from '@babylonjs/core/Maths/math.vector';
 import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import type { Scene } from '@babylonjs/core/scene';
 import { ATLAS_SIZE } from './atlas';
 import { add, createBuilder, scale, unit, type Builder, type Rgb } from './builder';
+import { WICK_M, type Candles } from './candles';
+import { WAX, IRON, GOLD } from './palette';
 import { dome } from './dome';
 import { floors } from './floor';
 import { furnishings, type Lights } from './furnishings';
@@ -15,7 +17,7 @@ import { iconostasis } from './iconostasis';
 import type { Vec } from './light';
 import { createMaterials } from './materials';
 import { paintPictures, type Pictures } from './pictures';
-import { CENTRE, NAVE_V, NODE_YAW } from './plan';
+import { HOLDERS, CENTRE, NAVE_V, NODE_YAW } from './plan';
 import { createService } from './service';
 import { shell } from './shell';
 
@@ -81,6 +83,7 @@ export async function buildInterior(
   floorY: number,
   small: boolean,
   elapsed?: () => number,
+  candles?: Candles,
 ): Promise<Interior> {
   // Each pause lets the loading screen draw.
   const breathe = (): Promise<void> => new Promise(done => setTimeout(done, 0));
@@ -119,10 +122,69 @@ export async function buildInterior(
     mesh.isPickable = false;
     mesh.alwaysSelectAsActiveMesh = false;
   }
+  const wax = createBuilder(pictures.white),
+    glow = createBuilder(pictures.white);
+  wax.lathe(
+    [0, 0, 0],
+    [
+      [0.013, 0],
+      [0.014, 0.04],
+      [0.013, 0.305],
+      [0.009, 0.312],
+      [0.001, 0.314],
+    ],
+    WAX,
+    12,
+  );
+  wax.tube(
+    [
+      [0, 0.025, 0],
+      [0, 0.039, 0],
+    ],
+    0.0145,
+    GOLD,
+    12,
+  );
+  wax.tube(
+    [
+      [0, 0.31, 0],
+      [0, 0.33, 0],
+    ],
+    0.002,
+    IRON,
+    6,
+  );
+  lightCards(glow, pictures).flame([0, 0, 0], 0.82);
+  const up = Vector3.Up();
+  const offerings = HOLDERS.map((_, index) => {
+    const stick = wax.toMesh('votive-' + index, scene),
+      flame = glow.toMesh('wick-' + index, scene);
+    stick.rotationQuaternion = Quaternion.Identity();
+    stick.material = materials.surface;
+    flame.material = materials.light;
+    for (const mesh of [stick, flame]) {
+      mesh.isPickable = false;
+      mesh.parent = root;
+      mesh.isVisible = false;
+      meshes.push(mesh);
+    }
+    return { stick, flame };
+  });
   root.computeWorldMatrix(true);
   const toLocal = Matrix.Invert(root.getWorldMatrix());
   const observer = scene.onBeforeRenderObservable.add(() => {
     if (!meshes[0]!.isEnabled()) return;
+    offerings.forEach(({ stick, flame }, i) => {
+      const state = candles?.display(i, floorY);
+      stick.isVisible = !!state;
+      flame.isVisible = !!state?.lit;
+      if (state) {
+        stick.position.set(state.u, state.y, state.v);
+        Quaternion.FromUnitVectorsToRef(up, state.axis, stick.rotationQuaternion!);
+        state.axis.scaleToRef(WICK_M, flame.position);
+        flame.position.addInPlace(stick.position);
+      }
+    });
     service.step(Math.min(0.1, scene.getEngine().getDeltaTime() / 1000), floorY);
     const eye = scene.activeCamera?.globalPosition;
     if (eye) materials.update(Vector3.TransformCoordinates(eye, toLocal), performance.now() / 1000);

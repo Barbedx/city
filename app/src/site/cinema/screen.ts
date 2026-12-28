@@ -1,6 +1,7 @@
 // The screen of the hall: a lit card in the world, and over it the video while the player is in
 // the hall. Without the video the card says why.
-import type { CinemaShow } from '../../operations/config';
+import { animateShort } from './shorts';
+import type { Screening } from '../../operations/config';
 import '@babylonjs/core/Engines/Extensions/engine.dynamicTexture';
 import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTexture';
 import { Matrix, Vector3 } from '@babylonjs/core/Maths/math.vector';
@@ -31,7 +32,7 @@ export function createScreen(
   scene: Scene,
   root: TransformNode,
   sound: ScreenSound,
-  show: CinemaShow,
+  current: () => Screening,
 ) {
   const texture = new DynamicTexture('cinema-screen', { width: 1024, height: 576 }, scene, true);
   // The interior's own shader: the town's plugins would paint their haze over a standard one.
@@ -63,6 +64,8 @@ export function createScreen(
     });
     texture.update(true);
   };
+  let show = current();
+  let localFrame = -1;
   const idle = (): void => draw([`«${show.title}»`, 'Ласкаво просимо до зали']);
   idle();
 
@@ -114,10 +117,18 @@ export function createScreen(
   return {
     mesh,
     /** Whether the film is on, for the lights and the beam. */
-    on: () => player !== null,
+    on: () => player !== null || localFrame >= 0,
     frame({ watching, covered }: ScreenFrame): void {
+      if (current() !== show) {
+        stop();
+        show = current();
+        broken = false;
+        localFrame = -1;
+        idle();
+      }
       if (!watching) {
-        if (player || broken) {
+        if (player || broken || localFrame >= 0) {
+          localFrame = -1;
           stop();
           broken = false;
           idle();
@@ -125,16 +136,29 @@ export function createScreen(
         return;
       }
       if (broken) return;
-      player ??= createPlayer(show.videoId, reason => {
-        console.warn(`cinema: ${reason}`);
-        broken = true;
-        stop();
-        draw([
-          `«${show.title}»`,
-          'Сеанс не почався: YouTube недоступний.',
-          'Перевірте інтернет і зайдіть до зали ще раз.',
-        ]);
-      });
+      if (show.videoId.startsWith('local:')) {
+        const frame = Math.floor(((Date.now() - Date.parse(show.from)) * 12) / 1000);
+        if (frame !== localFrame && !covered && !document.hidden) {
+          localFrame = frame;
+          animateShort(texture.getContext() as CanvasRenderingContext2D, show, frame / 12);
+          texture.update(true);
+        }
+        return;
+      }
+      player ??= createPlayer(
+        show.videoId,
+        reason => {
+          console.warn(`cinema: ${reason}`);
+          broken = true;
+          stop();
+          draw([
+            `«${show.title}»`,
+            'Сеанс не почався: YouTube недоступний.',
+            'Перевірте інтернет і зайдіть до зали ще раз.',
+          ]);
+        },
+        Math.max(0, Math.floor((Date.now() - Date.parse(show.from)) / 1000)),
+      );
       if (!player) return;
       player.show(covered || document.hidden ? null : onPage());
       const eye = scene.activeCamera?.globalPosition;
