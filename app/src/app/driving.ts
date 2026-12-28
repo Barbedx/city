@@ -577,6 +577,7 @@ export function createDriving(s: Session, options: DrivingOptions): Driving {
       board(car, { ...start, mesh }, at.x, at.z, at.yaw);
       if (s.resume?.car) {
         car.chase.restore(s.resume.car.camera);
+        if (s.resume.car.roof) roof.restore();
         s.touchControls.refreshCamera();
       }
     });

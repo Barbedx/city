@@ -69,6 +69,15 @@ test('the button «Дах» opens the roof of the convertible and leaves with it
   }
   await button.tap();
   await page.waitForFunction(() => window.__bell!.city!().driven?.roof === 1);
+  // A new quality level starts the page again at the wheel: the roof stays open.
+  await page.keyboard.press('Escape');
+  await page.locator('#bell-tab-graphics').tap();
+  await Promise.all([
+    page.waitForNavigation({ waitUntil: 'domcontentloaded' }),
+    page.locator('#bell-settings-quality [data-value=medium]').tap(),
+  ]);
+  await page.waitForFunction(() => window.__bell?.city?.().driven?.model === 'cabriolet');
+  expect(await page.evaluate(() => window.__bell!.city!().driven!.roof)).toBe(1);
   await button.tap();
   await page.waitForFunction(() => !window.__bell!.city!().driven?.roof);
   await door.tap();

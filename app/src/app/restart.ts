@@ -4,6 +4,7 @@ import type { Quality } from '../render/quality-levels';
 import type { Overlay } from '../ui/overlay';
 import { LOAD_FAILED_TEXT } from '../ui/load-progress';
 import { refusePages } from './page-support';
+import { roofIsOpen } from './roof';
 import { keepResume, mayRestart, type PageStorage, type Resume } from './resume';
 import type { Session } from './session';
 
@@ -39,6 +40,7 @@ export function placeOf(
           paint: driven.paint,
           source: driven.source,
           camera: s.drive.chase.snapshot(),
+          ...(roofIsOpen(s) && { roof: 1 as const }),
         }
       : undefined;
     return { kind: 'car', x, z, yaw, pose: null, car, heat };

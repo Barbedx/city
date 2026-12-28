@@ -3,6 +3,8 @@ import { afterEach, beforeEach, expect, test } from 'bun:test';
 import type { Mesh } from '@babylonjs/core/Meshes/mesh';
 import type { Scene } from '@babylonjs/core/scene';
 import { createRoof, ROOF_LIMIT_KMH } from '../../src/app/roof';
+import { placeOf } from '../../src/app/restart';
+import { parseResume } from '../../src/app/resume';
 import type { Session } from '../../src/app/session';
 import { setCarRenderer, type CarBody, type CarRenderer } from '../../src/traffic/car-renderer';
 
@@ -37,13 +39,16 @@ function drive(model = 'cabriolet') {
   const said: string[] = [];
   const button: boolean[] = [];
   let sounds = 0;
-  const car = { model, mesh };
+  const car = { model, mesh, key: 'fleet:2', paint: 0, source: 'runtime' };
   const at = { kmh: 0, busy: false, impact: null as string | null };
   const s = {
     scene,
     driveActive: true,
     drivenCar: car as typeof car | null,
-    drive: { pose: () => ({ speed: at.kmh / 3.6 }) },
+    drive: {
+      pose: () => ({ x: 1, z: 2, yaw: 0, speed: at.kmh / 3.6 }),
+      chase: { snapshot: () => ({ view: 'close', orbit: 0, height: 0 }) },
+    },
     impacts: { kind: () => at.impact },
     economy: { say: (text: string) => said.push(text) },
     audio: { play: () => sounds++ },
@@ -57,6 +62,12 @@ function drive(model = 'cabriolet') {
     s,
     car,
     at,
+    /** What the next start of the page reads. */
+    kept: () =>
+      parseResume(
+        JSON.stringify({ ...placeOf(s as unknown as Session), at: 1, reason: 'test' }),
+        2,
+      )!.car!,
     said,
     button,
     roof,
@@ -181,4 +192,34 @@ test('other cars have neither the button nor a roof to move', () => {
   t.wait(1);
   expect(t.button).toEqual([false]);
   expect(t.open()).toBe(0);
+});
+
+test('an open roof is open after the page starts again, and the button closes it', () => {
+  const before = drive();
+  expect(before.kept().roof).toBeUndefined();
+  before.roof.toggle();
+  before.wait(2);
+  expect(before.kept().roof).toBeUndefined();
+  before.wait(3);
+  expect(before.kept().roof).toBe(1);
+  before.wait(8);
+  expect(before.kept().roof).toBe(1);
+
+  const after = drive();
+  after.roof.restore();
+  expect(after.open()).toBe(1);
+  after.roof.toggle();
+  after.wait(8);
+  expect(after.open()).toBe(0);
+  expect(after.kept().roof).toBeUndefined();
+});
+
+test('a kept roof of another car, or a damaged record, opens nothing', () => {
+  const jetta = drive('jetta');
+  jetta.roof.restore();
+  expect(jetta.open()).toBe(0);
+  expect(jetta.kept().roof).toBeUndefined();
+  const record = { ...placeOf(drive().s as unknown as Session), at: 1, reason: 'test' };
+  const damaged = { ...record, car: { ...record.car, roof: 'open' } };
+  expect(parseResume(JSON.stringify(damaged), 2)!.car!.roof).toBeUndefined();
 });
