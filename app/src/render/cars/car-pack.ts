@@ -1,7 +1,8 @@
 // Turns the levels of a car model into the bytes the GPU reads and measures what the shaders must
 // know about it: wheels, windows, lamps. Pure, runs in the worker.
 import { shareCarVertices } from './car-vertices';
-import { PART_CLASS, splitCarGlass, WHEEL_KIND } from '../../traffic/car-parts';
+import { PART_CLASS, PART_CLASS_STEP, splitCarGlass, WHEEL_KIND } from '../../traffic/car-parts';
+import { ROOF_PIECES } from '../../traffic/car-roof';
 import type { CarGeometryData } from '../../traffic/car-wheels';
 import {
   CAR_VERTEX_BYTES,
@@ -10,6 +11,7 @@ import {
   PLACE_STEPS,
   DRIVER_SEAT,
   PLAIN_TINT,
+  ROOF_SHIFT,
   ROW_FLOATS,
   WHEEL_CODE,
   WHEEL_SHIFT,
@@ -210,7 +212,10 @@ export function packCar(levels: readonly CarGeometryData[], options: PackOptions
       const wheel = wheelCode(wheels, v);
       const plain = uvs && uvs[v * 2]! <= -1 && uvs[v * 2 + 1]! <= -1;
       const seat = level === options.cabin && v < options.cabin.seatVertices ? DRIVER_SEAT : 0;
-      shorts[at + 3] = seat | part | (wheel << WHEEL_SHIFT) | (plain ? PLAIN_TINT : 0);
+      // The middle of a class is the fixed shell; the values below it are the moving pieces.
+      const piece = (colours[v * 4 + 3]! % PART_CLASS_STEP) % ROOF_PIECES;
+      shorts[at + 3] =
+        seat | part | (wheel << WHEEL_SHIFT) | (plain ? PLAIN_TINT : 0) | (piece << ROOF_SHIFT);
       writeNormal(shorts, at + 4, normals[v * 3]!, normals[v * 3 + 1]!, normals[v * 3 + 2]!);
       let u = uvs ? uvs[v * 2]! : 0;
       let w = uvs ? uvs[v * 2 + 1]! : 0;

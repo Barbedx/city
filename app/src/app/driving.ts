@@ -55,6 +55,7 @@ import { roadBoardingTarget } from './road-boarding-target';
 import { createSchoolTest } from './school-test';
 import { createVending } from './vending';
 import { createGliderPlay } from './glider-play';
+import { createRoof } from './roof';
 import { createSuspension } from './suspension';
 import { createVitals } from './vitals';
 
@@ -177,6 +178,8 @@ export function stepDrivenCar(
 export interface Driving {
   /** G / «Сісти» / «Вийти»: enters the car nearby or leaves the driven one. */
   toggle(): void;
+  /** B / «Дах»: opens or closes the roof of a convertible. */
+  toggleRoof(): void;
   /** Out of the car wherever it stands, for the police. */
   eject(): void;
   loseSharedCar(key: string): void;
@@ -202,6 +205,7 @@ export function createDriving(s: Session, options: DrivingOptions): Driving {
   s.vitals = vitals;
   const suspension = createSuspension(s, options.storage);
   s.suspension = suspension;
+  const roof = createRoof(s);
   /** A car keeps its body through parking and driving off again, and its key with it. */
   const carKeys = new WeakMap<Mesh, string>();
   let ownParked: FleetCar | null = null;
@@ -573,6 +577,7 @@ export function createDriving(s: Session, options: DrivingOptions): Driving {
       board(car, { ...start, mesh }, at.x, at.z, at.yaw);
       if (s.resume?.car) {
         car.chase.restore(s.resume.car.camera);
+        if (s.resume.car.roof) roof.restore();
         s.touchControls.refreshCamera();
       }
     });
@@ -650,6 +655,7 @@ export function createDriving(s: Session, options: DrivingOptions): Driving {
     gliderPlay.frame(dt);
     vitals.update(dt);
     suspension.update(dt);
+    roof.update(dt);
     sinking.effects(dt);
     parkCybertruck();
     boating.frame();
@@ -803,6 +809,7 @@ export function createDriving(s: Session, options: DrivingOptions): Driving {
         else if (!s.drive && s.walker && s.params.startInCar) void start();
       }
     },
+    toggleRoof: roof.toggle,
     start,
     update,
   };

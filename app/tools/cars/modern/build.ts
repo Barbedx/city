@@ -10,6 +10,7 @@ import { buildMesh } from '../mesh';
 import { boundsOf } from '../soup';
 import { JETTA } from './jetta';
 import { PASSAT } from './passat';
+import { CABRIOLET } from './cabriolet';
 import { COMBI } from './combi';
 import { ENYAQ } from './enyaq';
 import { INSTER } from './inster';
@@ -35,6 +36,7 @@ export const DESIGNS: Record<string, Design> = {
   'passat-b3': PASSAT,
   'police-duster': DUSTER,
   'police-corolla': COROLLA,
+  cabriolet: CABRIOLET,
 };
 
 const CREDITS = 'Original model of the game, made in code by app/tools/cars/modern';

@@ -68,6 +68,8 @@ export const CAR_SPECS: Readonly<Record<string, CarSpec>> = {
   'octavia-combi': row(10.4, 2.68, 1.54, 1370, 67.2, [100, 10.5], 200, 39, 1, 'fwd'),
   // circle: workshop-manuals.com; top: thecarspec.com; mass, sprint, braking ~
   'passat-b3': row(10.7, 2.62, 1.48, 1200, 52.3, [100, 12], 173, 45, 0.9, 'fwd'),
+  // The game's own convertible: a compact 1.6 with the weight of its roof, all ~.
+  cabriolet: row(10.7, 2.52, 1.54, 1480, 78, [100, 9.7], 200, 39, 1, 'fwd'),
   // Gameplay estimates for the petrol Corolla 1.6 and the Duster 1.6 4×2.
   'police-duster': row(10.7, 2.67, 1.55, 1255, 55, [100, 11.9], 172, 42, 0.9, 'fwd'),
   'police-corolla': row(10.8, 2.7, 1.51, 1280, 66, [100, 10], 195, 39, 0.95, 'fwd'),

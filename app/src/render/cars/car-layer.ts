@@ -88,6 +88,9 @@ export function createCarLayer(context: CityContext, options: CarLayerOptions): 
   let zoom = 1;
   let nearest = Infinity;
 
+  /** A folding roof changes the shadow as a push does: the car counts as another one. */
+  const standingKey = (x: number, z: number): number => placeKey(x + (extra.roof ?? 0), z);
+
   function push(
     section: Section,
     model: StockModel,
@@ -117,7 +120,7 @@ export function createCarLayer(context: CityContext, options: CarLayerOptions): 
       const near =
         Math.abs(x - mapMiddle[0]!) < SUN_MAP_REACH_M &&
         Math.abs(z - mapMiddle[1]!) < SUN_MAP_REACH_M;
-      if (standing.see(placeKey(x, z), near)) boxShadow = 0;
+      if (standing.see(standingKey(x, z), near)) boxShadow = 0;
     }
     const middle = y + size.height / 2;
     const radius = size.length * 0.6;
@@ -130,7 +133,7 @@ export function createCarLayer(context: CityContext, options: CarLayerOptions): 
         driven &&
         data === bodyData &&
         distance < REFLECTION_REACH_M &&
-        shadow?.request(model.levels[0]!, data)
+        shadow?.request(model.levels[0]!, data, extra.roof)
       )
         boxShadow = 2;
       push(marks, model, model.levels[0]!, boxShadow, size, data, at, null);
@@ -178,7 +181,8 @@ export function createCarLayer(context: CityContext, options: CarLayerOptions): 
       push(fading, model, now, 1 - next, size, data, at, lean);
       push(fading, model, model.levels[level + 1]!, -next, size, data, at, lean);
     } else {
-      const glazed = now.interior && now.solid < now.count;
+      // A closed convertible looks like the others from afar: with somebody behind dark glass.
+      const glazed = now.interior && now.solid < now.count && !!extra.roof;
       const cabin = !!now.cabin && !context.lean && distance < CABIN_RANGE_M;
       const inside = (glazed || cabin) && open.used < open.capacity;
       extra.clearsAtlas = inside && now.solid === now.count;
@@ -212,13 +216,14 @@ export function createCarLayer(context: CityContext, options: CarLayerOptions): 
     const level = model.levels[Math.max(0, model.levels.length - CASTING_LEVEL_FROM_END)]!;
     extra.driver = false;
     push(shadows, model, level, 1, size, data, at, lean);
-    standing.cast(placeKey(x, z));
+    standing.cast(standingKey(x, z));
   };
 
   function forEach(visit: Visit): void {
     cockpit = undefined;
     extra.seatTravel = 0;
     extra.flatTyres = 0;
+    extra.roof = 0;
     for (const { spec, data, count } of lists.lists) {
       const model = stock.find(spec.id);
       if (model) for (let i = 0; i < count; i++) visit(model, spec, data, i * CAR_FLOATS, null);
@@ -230,6 +235,7 @@ export function createCarLayer(context: CityContext, options: CarLayerOptions): 
       cockpit = body.cockpit;
       extra.seatTravel = body.seatTravel ?? 0;
       extra.flatTyres = body.flatTyres ?? 0;
+      extra.roof = body.roof ?? 0;
       bodyData.set(mesh.computeWorldMatrix().m);
       bodyData.set(look, LOOK_OFFSET);
       bodyData.set(dent, DENT_OFFSET);
@@ -281,6 +287,7 @@ export function createCarLayer(context: CityContext, options: CarLayerOptions): 
       shadows.used = marks.used = 0;
       forEach(behind);
       extra.seatTravel = 0;
+      extra.roof = 0;
       options.rearBuses?.(behind);
       stats.triangles = triangles;
       programs.upload(rows, shadows);

@@ -2,6 +2,7 @@
 // closed body with wheel wells, windows and pillars, and ended by rounded, raked faces.
 import { curve } from '../../../src/drive/hero/hero-spec';
 import type { Vec3 } from '../soup';
+import { lineRoof, pieceOf, type Fold } from './fold';
 import { BLACK, BODY, GLASS, CHROME, type Look, Soup } from './soup';
 
 /** Pairs of (distance from the nose, value), m. */
@@ -40,6 +41,8 @@ export interface Shape {
   round?: number;
   roofPaint?: Look;
   sideGlass?: Look;
+  /** A hard roof that folds into the boot. */
+  fold?: Fold;
 }
 
 export const ARCH_GAP_M = 0.055;
@@ -153,6 +156,7 @@ function section(p: Profile, d: number): { points: P2[]; glass: number } {
 function stations(shape: Shape): number[] {
   const { length, axles, wheel, screen, windows } = shape;
   const marks = [0, length, ...screen, ...windows.flat()];
+  if (shape.fold) marks.push(...Object.values(shape.fold));
   marks.push(...END_STATIONS_M, ...END_STATIONS_M.map(d => length - d));
   for (const knots of [shape.half, shape.belt, shape.floor, shape.roof])
     marks.push(...knots.map(k => k[0]));
@@ -201,6 +205,7 @@ export function loft(p: Profile, soup = new Soup()): Soup {
       const [p0, p1] = [a.points[k]!, a.points[k + 1]!];
       const look = lookOf(shape, k, d, k >= 10 ? cabin : glass);
       for (const side of [1, -1]) {
+        if (shape.fold) soup.piece = pieceOf(shape.fold, shape, k, d);
         // Narrow strips follow the same section as the sheet, including its end rake.
         const strip = (start: number, finish: number, trim: Look, lift: number) => {
           const point = (cut: typeof a, station: number, t: number): Vec3 => {
@@ -241,6 +246,14 @@ export function loft(p: Profile, soup = new Soup()): Soup {
           [(p1[1] - p0[1]) * side, p0[0] - p1[0], 0],
           look,
         );
+        if (shape.fold && look.part !== 'glass')
+          lineRoof(soup, shape.fold, shape, k, d0, d1, [
+            place(p0, d0, side),
+            place(p1, d0, side),
+            place(b.points[k + 1]!, d1, side),
+            place(b.points[k]!, d1, side),
+          ]);
+        soup.piece = 0;
       }
     }
   }

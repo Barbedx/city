@@ -402,6 +402,27 @@
         "front": { "x": 0.757, "z": -1.39, "radius": 0.316, "width": 0.205 },
         "rear": { "x": 0.757, "z": 1.31, "radius": 0.316, "width": 0.205 }
       }
+    },
+    {
+      "id": "cabriolet",
+      "name": "Ворскла CC",
+      "file": "cabriolet.glb",
+      "kind": "hatchback",
+      "role": "car",
+      "weight": 1,
+      "length": 4.379,
+      "width": 2.02,
+      "height": 1.439,
+      "triangles": 10066,
+      "bytes": 160344,
+      "sha256": "10dd1eef94a5c67d4d2cc24c1919f506b58910ed9f3043653ee27186e011647c",
+      "credits": "Original model of the game, made in code by app/tools/cars/modern",
+      "levels": [10066, 4500, 1500],
+      "paint": [0.769, 0.118, 0.173],
+      "wheels": {
+        "front": { "x": 0.77, "z": -1.32, "radius": 0.318, "width": 0.215 },
+        "rear": { "x": 0.77, "z": 1.2, "radius": 0.318, "width": 0.215 }
+      }
     }
   ]
 }

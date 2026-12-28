@@ -30,6 +30,7 @@ const REAL: Record<string, readonly [number, number]> = {
   smart: [2.7, 1.56],
   'octavia-combi': [4.67, 1.47],
   'passat-b3': [4.58, 1.43],
+  cabriolet: [4.36, 1.41],
 };
 
 describe('modern cars', () => {

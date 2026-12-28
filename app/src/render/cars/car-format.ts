@@ -9,7 +9,9 @@ export const PLACE_STEPS = 2048;
 /** The tail lens runs out to 1 / 0.91 radii at its return.
  * Keep even the outer edge strictly inside (0,1) and clear of the plain UV sentinel. */
 export const LENS_UV_RADIUS = 0.45;
-/** The code of a vertex: part, wheel, untextured tint and adjustable driver seat. */
+/** Piece of a folding roof (car-roof.ts), above the other bits of the code. */
+export const ROOF_SHIFT = 9;
+/** The code of a vertex: part, wheel, untextured tint, adjustable driver seat and roof piece. */
 export const DRIVER_SEAT = 1 << 8;
 export const PLAIN_TINT = 1 << 7;
 export const WHEEL_SHIFT = 4;
@@ -38,7 +40,7 @@ export const PICTURE_TEXEL = { plates: 0, panels: 1, layers: 2 } as const;
  * Texels of a car. `xAxis` … `zAxis`: axes of the car in the world, and its place from the eye
  * in w; `look`: CarBatch look; `dent`: CarBatch dent; `lean`: pitch, roll, heave, and what the
  * drawer wants to say (share of a cross-fade, strength of the box shadow); `who`: seed, somebody
- * drives, row of the model plus tyre bits / 16, angle of the door, rad: + the door alone, − the car without it, 0 shut;
+ * drives (+ 2 for see-through panes, + 4 per step of an open roof), row of the model plus tyre bits / 16, angle of the door, rad: + the door alone, − the car without it, 0 shut;
  * `door`: hinge, rear edge, sill and rake of the door (car-doors.ts). When shut, xy are signed km/h and
  * normalised revs or EV load, w is the driver seat adjustment.
  */

@@ -10,6 +10,7 @@ interface EngineProfile {
 
 const engines = new Map<string, EngineProfile>([
   ['jetta', { clip: 'jetta', pitch: 0.88 }],
+  ['cabriolet', { clip: 'jetta', pitch: 0.95 }],
   ['jimny', { clip: 'jimny', pitch: 1 }],
   ['octavia', { clip: 'octavia', pitch: 1 }],
   ['octavia-combi', { clip: 'octavia', pitch: 0.94 }],

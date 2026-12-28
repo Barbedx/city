@@ -121,6 +121,7 @@ export function installControls(
     onSeatChange: () => s.input.releaseTouch(),
     onVehicle: () => driving.toggle(),
     onEmotes: () => s.emotes?.toggle(),
+    onRoof: () => driving.toggleRoof(),
     onFlyUp: down => (s.flyTouch.up = down),
     onFlyDown: down => (s.flyTouch.down = down),
     onFlyBoost: down => (s.flyTouch.boost = down),

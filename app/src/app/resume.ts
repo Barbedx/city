@@ -15,6 +15,8 @@ export interface ResumeCar {
   key: string;
   source: DrivenCar['source'];
   camera: ChaseState;
+  /** The folding roof is open; absent when closed. */
+  roof?: 1;
 }
 
 export interface Resume {
@@ -53,7 +55,7 @@ export function startsDriving(resume: Resume | null, startInCar: boolean): boole
 
 function parseCar(raw: unknown): ResumeCar | null {
   if (!raw || typeof raw !== 'object') return null;
-  const { model, paint, key, source, camera } = raw as Record<string, unknown>;
+  const { model, paint, key, source, camera, roof } = raw as Record<string, unknown>;
   if (typeof model !== 'string' || typeof key !== 'string' || !model || !key) return null;
   if (!isNumber(paint) || !Number.isInteger(paint) || paint < 0 || paint >= CAR_PAINTS.length)
     return null;
@@ -63,7 +65,14 @@ function parseCar(raw: unknown): ResumeCar | null {
   const { view, orbit, height } = camera as Record<string, unknown>;
   if (view !== 'close' && view !== 'orbit' && view !== 'wide' && view !== 'cockpit') return null;
   if (!isNumber(orbit) || !isNumber(height)) return null;
-  return { model, paint, key, source, camera: { view, orbit, height } };
+  return {
+    model,
+    paint,
+    key,
+    source,
+    camera: { view, orbit, height },
+    ...(roof === 1 && { roof }),
+  };
 }
 
 function parsePose(raw: unknown): CameraPose | null {

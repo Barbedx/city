@@ -8,6 +8,7 @@ import type { Mirror } from './mirror-fit';
 // in millimetres. Measured on the inner side of each sloping windscreen.
 // prettier-ignore
 const MOUNTS:Readonly<Record<string, readonly [number,number]>>={
+  'cabriolet': [420,72],
   'enyaq': [298,59],
   'hero/cybertruck': [385,51],
   'hero/sedan': [314,64],

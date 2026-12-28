@@ -72,6 +72,7 @@ const MODEL_FOOTPRINTS: Readonly<Record<string, CarDimensions>> = {
   smart: { length: 2.7, width: 1.66, height: 1.56 },
   jimny: { length: 3.66, width: 1.72, height: 1.72 },
   inster: { length: 3.85, width: 1.61, height: 1.6 },
+  cabriolet: { length: 4.36, width: 1.77, height: 1.44 },
 };
 
 /** The box of a car for collisions and boarding. */

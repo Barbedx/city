@@ -2,6 +2,7 @@
 // a section for each of them; all sections are filled in one walk over the cars.
 import type { StockLevel } from './car-stock';
 import type { CarDoor } from '../../traffic/car-doors';
+import { ROOF_STEPS } from '../../traffic/car-roof';
 import { DENT_OFFSET, LOOK_OFFSET } from '../../traffic/car-instances';
 import { CAR_TEXEL, MODEL_ROWS, ROW_FLOATS } from './car-format';
 
@@ -73,6 +74,8 @@ export interface RowExtra {
   swing?: number;
   seatTravel?: number;
   flatTyres?: number;
+  /** Folding roof: 0 closed … 1 open. */
+  roof?: number;
   /** With doors closed the spare hinge coordinates carry the gauges. */
   speedKmh?: number;
   dial?: number;
@@ -112,7 +115,10 @@ export function pushRow(
   data[o + CAR_TEXEL.lean * 4 + 3] = extra.note;
   const who = o + CAR_TEXEL.who * 4;
   data[who] = from[at + DENT_OFFSET + 3]!;
-  data[who + 1] = Number(extra.driver) + (extra.clearsAtlas ? 2 : 0);
+  data[who + 1] =
+    Number(extra.driver) +
+    (extra.clearsAtlas ? 2 : 0) +
+    4 * Math.round((extra.roof ?? 0) * ROOF_STEPS);
   // The integer is the model row. Its four fractional bits are exactly
   // representable even on the last row, with no extra fetch for other cars.
   data[who + 2] = extra.model + (extra.flatTyres ?? 0) / 16;

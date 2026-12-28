@@ -6,6 +6,7 @@ import { TICK_DT, type PlayerState } from '../game/state';
 import { fastDraws } from '../render/fast-draws';
 import type { ShaderGuard } from '../render/shader-guard';
 import { staticTiles } from '../render/static-tiles';
+import { carRenderer } from '../traffic/car-renderer';
 import { stepDrivenCar } from './driving';
 import type { Frame } from './frame';
 import type { Session } from './session';
@@ -26,6 +27,7 @@ const NOWHERE: PlayerState = {
 function cityState(s: Session): ReturnType<NonNullable<BellDebug['city']>> {
   const walker = s.site ? s.current : s.walker?.get();
   const { enterCandidate: candidate, drivenCar: driven, pedestrians } = s;
+  const roof = driven && carRenderer(s.scene).bodyOf?.(driven.mesh)?.roof;
   const heli = s.heliCandidate;
   return {
     mode: s.heliActive ? 'driving' : s.driveActive ? 'driving' : s.onFoot() ? 'onfoot' : 'other',
@@ -45,6 +47,7 @@ function cityState(s: Session): ReturnType<NonNullable<BellDebug['city']>> {
       paint: driven.paint,
       source: driven.source,
       ...(driven.model ? { model: driven.model } : {}),
+      ...(roof ? { roof } : {}),
     },
     parked: (s.fleet?.list() ?? []).map(({ id, kind, paint, x, z, yaw }) => ({
       id,

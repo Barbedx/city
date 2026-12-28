@@ -13,7 +13,7 @@ export interface CarCabin {
   half: number;
   /** Longitudinal position of a second row, or null on two seat cars. */
   rear: number | null;
-  style: 'classic' | 'utility' | 'saloon' | 'electric';
+  style: 'classic' | 'utility' | 'saloon' | 'electric' | 'leather';
 }
 function cab(
   x: number,
@@ -47,6 +47,7 @@ export const CAR_CABINS:Readonly<Record<string,CarCabin>>={
  smart: cab(.343,1.214,.135,.946,-.469,.654,null),
  'octavia-combi': cab(.392,1.170,-.042,.931,-.661,.734,.893),
  'passat-b3': cab(.366,1.149,-.051,.912,-.666,.690,.821,'classic'),
+ cabriolet: cab(.355,1.180,.100,.945,-.510,.660,.880,'leather'),
  'police-duster': cab(.355,1.383,.038,1.076,-.561,.659,.921,'utility'),
  'police-corolla': cab(.346,1.166,-.044,.918,-.658,.631,.814),
  'hero/sedan': cab(.362,1.075,.035,.869,-.567,.672,.793),

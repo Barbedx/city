@@ -140,9 +140,8 @@ function wheelSoup(
   const soup = new WheelSoup();
   const around = detailed ? 60 : AROUND[Math.min(level, AROUND.length - 1)]!;
   const half = width / 2;
-  const alloy = /^(jetta|octavia|octavia-combi|enyaq|inster|smart|jimny|police-corolla)$/.test(
-    model,
-  );
+  const alloy =
+    /^(jetta|octavia|octavia-combi|enyaq|inster|smart|jimny|cabriolet|police-corolla)$/.test(model);
   const offRoad = model === 'jimny' || model === 'police-duster';
   const rim = r * (offRoad ? 0.624 : alloy ? 0.735 : RIM_SHARE);
   if (level >= 2) {

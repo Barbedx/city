@@ -11,6 +11,7 @@ import {
 import { DIAL_LIMIT_KMH, GEAR_IDLE_MPS } from '../../../drive/engine-speed';
 import { DIAL_START, DIAL_TRAVEL, TICK_M, STRIP_LIMIT_KMH } from '../cabin-instruments';
 import { PART_CLASS } from '../../../traffic/car-parts';
+import { ROOF_GLSL, ROOF_PIECES, ROOF_STEPS } from '../../../traffic/car-roof';
 import { FRAME_GLSL } from '../../light/frame-block';
 import { SKY_GLSL } from '../../light/light-glsl';
 import {
@@ -24,6 +25,7 @@ import {
   PLAIN_TINT,
   PICTURE_ROW,
   PICTURE_TEXEL,
+  ROOF_SHIFT,
   WHEEL_SHIFT,
   PLATE_COUNT,
   WHEEL_CODE,
@@ -92,6 +94,7 @@ ${SKY_GLSL}
 ${carVaryings('out')}
 #endif
 ${wheelCentre}
+${ROOF_GLSL}
 float crease(vec3 p, float seed) {
   return sin(p.x * 9.0 + seed) * sin(p.y * 13.0 + seed * 1.7) * sin(p.z * 8.0 - seed)
     + 0.5 * sin(p.x * 21.0 - seed) * sin(p.y * 17.0) * sin(p.z * 23.0 + seed);
@@ -138,6 +141,8 @@ void main() {
   vec3 n = vec3(aNormal.x, 1.0 - abs(aNormal.x) - abs(aNormal.y), aNormal.y);
   if (n.y < 0.0) n.xz = (1.0 - abs(n.zx)) * vec2(n.x < 0.0 ? -1.0 : 1.0, n.z < 0.0 ? -1.0 : 1.0);
   n = normalize(n);
+  int piece = (code >> ${ROOF_SHIFT}) & ${ROOF_PIECES - 1};
+  if (piece > 0 && who.y >= 4.0) foldRoof(piece, floor(who.y * 0.25) / ${ROOF_STEPS}.0, p, n);
   vec4 blow = vec4(0.0, 0.0, dent.zw);
 #if !defined(LEAN) && !defined(SEE_THROUGH) && !defined(DEPTH_ONLY)
   if (part == ${PART_CLASS.wiper}) {
@@ -278,7 +283,7 @@ void main() {
   float rest = look.w - signal * ${SIGNAL_UNIT}.0;
   float brake = floor(rest * 0.5);
   vLamps = vec4(rest - brake * 2.0, brake / ${BRAKE_STEPS}.0, signal == 1.0 ? 1.0 : 0.0, signal == 2.0 ? 1.0 : 0.0);
-  vLocal = vec4(still, who.y);
+  vLocal = vec4(still, mod(who.y, 4.0));
   vDent = blow;
   vWay = vec3(dot(v, X.xyz), dot(v, Y.xyz), dot(v, Z.xyz)) / stretch;
   if (part == ${PART_CLASS.frontLamp} || part == ${PART_CLASS.rearLamp}) {

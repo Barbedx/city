@@ -229,6 +229,16 @@ export function playKnock(audio: Output, strength: number) {
   });
 }
 
+/** The motors of a folding roof hum for so long, then the locks catch. */
+export function playRoof(audio: Output, seconds: number) {
+  audio.play({ sound: 'folding-roof' }, v => {
+    tone(v, { type: 'triangle', fromHz: 92, toHz: 118, gain: 0.05, seconds });
+    noiseBurst(v, { filter: 'bandpass', fromHz: 420, toHz: 620, gain: 0.04, seconds });
+    for (const at of [0, seconds])
+      noiseBurst(v, { at, filter: 'lowpass', fromHz: 900, toHz: 160, gain: 0.2, seconds: 0.09 });
+  });
+}
+
 export function streetLayers(audio: Output) {
   return {
     city: layer(audio, 'city-ambience', 'city'),

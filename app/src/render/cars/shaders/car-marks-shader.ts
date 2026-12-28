@@ -163,8 +163,8 @@ void main() {
   float night = ${RUNNING_LIGHT};
   float brake = floor(mod(look.w, 32.0) * 0.5) / 15.0;
   vShine = rear
-    ? vec3(1.0, 0.05, 0.02) * (0.22 * who.y * night + 0.75 * brake * (0.25 + night))
-    : vec3(1.0, 0.88, 0.7) * who.y * night * (0.4 + 1.3 * pow(max(facing, 0.0), 6.0));
+    ? vec3(1.0, 0.05, 0.02) * (0.22 * mod(who.y, 2.0) * night + 0.75 * brake * (0.25 + night))
+    : vec3(1.0, 0.88, 0.7) * mod(who.y, 2.0) * night * (0.4 + 1.3 * pow(max(facing, 0.0), 6.0));
   vShine *= smoothstep(0.05, 0.4, facing) * exp(-r * 0.004);
   float size = (rear ? 0.36 : 0.6) + r * (rear ? 0.004 : 0.009);
   vAt = corner;

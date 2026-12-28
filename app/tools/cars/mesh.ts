@@ -2,7 +2,12 @@
 // ambient occlusion.
 import { MeshoptEncoder } from 'meshoptimizer/encoder';
 import { MeshoptSimplifier } from 'meshoptimizer/simplifier';
-import { partClassByte, type PartClass } from '../../src/traffic/car-parts';
+import {
+  PART_CLASS,
+  PART_CLASS_STEP,
+  partClassByte,
+  type PartClass,
+} from '../../src/traffic/car-parts';
 import { areaNormal, dot, sub, unit, type Triangle, type Vec3 } from './soup';
 import { skyAccess } from './visibility';
 
@@ -20,6 +25,8 @@ const OCCLUSION_DARKEST = 0.34;
 export interface ModelTriangle extends Triangle {
   part: PartClass;
   colour: readonly [number, number, number];
+  /** Piece of a folding roof (ROOF_PIECE of car-roof.ts); absent = the fixed shell. */
+  piece?: number;
 }
 
 export interface CarMesh {
@@ -74,8 +81,9 @@ interface Vertices {
 function weld(triangles: readonly ModelTriangle[]): Vertices {
   const ids = new Map<string, number>();
   const out: Vertices = { positions: [], attributes: [], colours: [], indices: [] };
-  for (const { corners, part, colour } of triangles) {
-    const rgba = [...colour.map(v => Math.round(v * 255)), partClassByte(part)];
+  for (const { corners, part, colour, piece } of triangles) {
+    const code = piece ? PART_CLASS[part] * PART_CLASS_STEP + piece : partClassByte(part);
+    const rgba = [...colour.map(v => Math.round(v * 255)), code];
     const corner = corners.map(({ p, n, uv }) => {
       const normal = n.map(v => Math.round(v * 40)).join();
       const place = uv.map(v => Math.round(v * 8192)).join();
@@ -94,6 +102,23 @@ function weld(triangles: readonly ModelTriangle[]): Vertices {
   return out;
 }
 
+/** Holds the seams between moving pieces: a triangle across one would stretch with the roof. */
+function pieceSeams({ positions, colours }: Vertices): Uint8Array | null {
+  const pieceAt = new Map<string, number>();
+  const lock = new Uint8Array(positions.length / 3);
+  const key = (v: number): string => positions.slice(v * 3, v * 3 + 3).join();
+  const seams = new Set<string>();
+  for (let v = 0; v < lock.length; v++) {
+    const piece = colours[v * 4 + 3]! % PART_CLASS_STEP;
+    const known = pieceAt.get(key(v));
+    if (known === undefined) pieceAt.set(key(v), piece);
+    else if (known !== piece) seams.add(key(v));
+  }
+  if (!seams.size) return null;
+  for (let v = 0; v < lock.length; v++) if (seams.has(key(v))) lock[v] = 1;
+  return lock;
+}
+
 export async function buildMesh(
   triangles: readonly ModelTriangle[],
   occlusionDarkest = OCCLUSION_DARKEST,
@@ -104,6 +129,7 @@ export async function buildMesh(
   const positions = new Float32Array(welded.positions);
   const attributes = new Float32Array(welded.attributes);
   const weights = [NORMAL_WEIGHT, NORMAL_WEIGHT, NORMAL_WEIGHT, UV_WEIGHT, UV_WEIGHT];
+  const lock = pieceSeams(welded);
   let indices: Uint32Array = new Uint32Array(welded.indices);
   const levels = LEVEL_TRIANGLES.map((count, level) => {
     const target = Math.min(count * 3, indices.length);
@@ -115,7 +141,7 @@ export async function buildMesh(
       attributes,
       5,
       weights,
-      null,
+      lock,
       target,
       LEVEL_ERRORS[level]!,
       [...flags],

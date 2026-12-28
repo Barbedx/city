@@ -42,6 +42,7 @@ const WINGS:Readonly<Record<string,Wing>>={
  smart:modern(875,1040,-385),
  'octavia-combi':modern(955,1020,-631),
  'passat-b3':modern(905,1000,-695),
+ cabriolet:modern(925,1040,-718),
  'police-corolla':modern(935,1000,-547),
  'police-duster':modern(945,1140,-467),
  vaz2101:classic(839,848,-833),

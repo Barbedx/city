@@ -35,6 +35,8 @@ export const PICTURED = 'pictured';
 
 export class Soup {
   readonly triangles: ModelTriangle[] = [];
+  /** Piece of a folding roof that the next triangles belong to. */
+  piece = 0;
 
   tri(points: [Vec3, Vec3, Vec3], outward: Vec3, { part, colour, pictured }: Look): void {
     const [a, b, c] = points;
@@ -52,6 +54,7 @@ export class Soup {
       image: -1,
       part,
       colour,
+      ...(this.piece ? { piece: this.piece } : {}),
     });
   }
 

@@ -34,6 +34,7 @@ const DOORS: Readonly<Record<string, CarDoor>> = {
   smart: { cabin: 'low', hinge: -0.55, end: 0.65, sill: 0.35, rake: 0.5, side: 0.82 },
   // The nose pivots on the passenger side. Hinge and end are −x, side is nose depth.
   microlino: { cabin: 'front', hinge: -0.61, end: 0.58, sill: 0.31, rake: 0.69, side: 1.2675 },
+  cabriolet: { cabin: 'low', hinge: -0.86, end: 0.28, sill: 0.3, rake: 0.55, side: 0.88 },
   'police-duster': { cabin: 'high', hinge: -0.87, end: 0.28, sill: 0.45, rake: 0.4, side: 0.9 },
   'police-corolla': { hinge: -0.9, end: 0.18, sill: 0.35, rake: 0.5, side: 0.89 },
   bogdan: { cabin: 'high', hinge: -2.9, end: -1.65, sill: 0.56, rake: 0.3, side: 1.12 },

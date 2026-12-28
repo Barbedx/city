@@ -67,3 +67,20 @@
     grid-template-rows: 44px 66px;
   }
 }
+/* A car with a folding roof has one more button: above the others, beside them on a wide screen. */
+.bell-touch-arc.bell-touch-arc--driving:has(> [data-action='roof']:not([hidden])) {
+  grid-template-areas: '. . moves' 'main camera sprint' 'side brake gas';
+  grid-template-rows: 48px 48px clamp(64px, 18vh, 80px);
+}
+@media (orientation: portrait) and (max-height: 700px) {
+  .bell-touch-arc.bell-touch-arc--driving:has(> [data-action='roof']:not([hidden])) {
+    grid-template-rows: 44px 44px 66px;
+  }
+}
+@media (orientation: landscape) {
+  .bell-touch-arc.bell-touch-arc--driving:has(> [data-action='roof']:not([hidden])) {
+    grid-template-areas: 'moves main camera sprint' '. side brake gas';
+    grid-template-rows: 48px clamp(64px, 18vh, 80px);
+    grid-template-columns: var(--side-width) var(--side-width) var(--pedal-width) var(--pedal-width);
+  }
+}

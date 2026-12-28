@@ -61,8 +61,8 @@ test('a car from the traffic is taken in a scene and driven afterwards', async (
   await page.waitForFunction(() => window.__bell!.city!().mode === 'driving');
   const { driven, parked } = await page.evaluate(() => window.__bell!.city!());
   expect(driven?.source).toBe('traffic');
-  // Only the town's Cybertruck waits by the spawn (app/cybertruck.ts).
-  expect(parked.map(car => car.kind)).toEqual(['van']);
+  // Only the town's Cybertruck and convertible wait by the spawn (app/spawn-cars.ts).
+  expect(parked.map(car => car.kind).sort()).toEqual(['hatchback', 'van']);
   // The pages renderer restarts for a new quality level. Despite drive=0
   // in the address, this driver should keep the car and the wanted level.
   if (await page.evaluate(() => '__city' in window)) {
