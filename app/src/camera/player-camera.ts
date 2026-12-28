@@ -14,6 +14,8 @@ import { createThrownBody, type Place } from './thrown-body';
 
 const EYE_M = 1.5,
   BODY_HEIGHT_M = 1.6,
+  /** Forward travel of the passenger eyes when leaning down to see the lap. */
+  SEATED_LEAN_M = 0.17,
   BACK_M = 3,
   UP_M = 1,
   HIT_MARGIN_M = 0.2,
@@ -326,18 +328,23 @@ export function createPlayerCamera(scene: Scene) {
         return;
       }
       passenger = true;
-      body.setEyes(false);
-      const visible = !hidden && (borrowed ?? chosen) !== 'first';
-      body.setVisible(visible);
-      if (!visible) {
-        // Traffic and remote cars have moved since the walker's interpolation step.
-        // Keep the rider's view on this frame's seat, with their own look direction.
-        if (!hidden && seat.eyeY !== undefined) camera.position.set(seat.x, seat.eyeY, seat.z);
-        return;
+      const eyes = (borrowed ?? chosen) === 'first';
+      // The car has moved since the walker's interpolation. Keep the free look even
+      // while the seated pose loads, and never show the standing body in its place.
+      if (eyes && !hidden && seat.eyeY !== undefined) {
+        const lean = SEATED_LEAN_M * Math.max(0, -Math.sin(viewPitch));
+        camera.position.set(
+          seat.x - lean * Math.sin(seat.yaw),
+          seat.eyeY,
+          seat.z - lean * Math.cos(seat.yaw),
+        );
       }
       const clip = 'sit_bench';
       const pelvis = body.placeIn(clip, 0);
-      if (!pelvis) return;
+      body.setEyes(eyes);
+      body.setVisible(!hidden && pelvis !== null);
+      if (hidden) return;
+      if (!pelvis) return body.preload();
       // The clip's pelvis offset is in the model's +Z-forward frame.
       const cos = Math.cos(seat.yaw),
         sin = Math.sin(seat.yaw);
@@ -347,7 +354,7 @@ export function createPlayerCamera(scene: Scene) {
         z: seat.z - pelvis.x * sin + pelvis.z * cos,
       };
       placeBody(body.root, at, bodyHeight, seat.yaw, 0);
-      body.hold({ clip, timeS: 0 });
+      body.hold({ clip, timeS: 0, passenger: true });
       body.step({ dt: 1 / 60, metres: 0, airborne: false, windup: false }, -Infinity);
     },
     /** Hides the own body while an external camera (the city drive) owns the frame. */

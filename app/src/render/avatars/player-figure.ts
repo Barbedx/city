@@ -69,6 +69,8 @@ export interface PlayerFigure {
     moment: {
       clip: ClipName;
       timeS: number;
+      /** The passenger sits in a fixed pose safe to see from their own eyes. */
+      passenger?: boolean;
       /** Reflect the move in the body's centre plane for the opposite side of a vehicle. */
       mirrorX?: boolean;
       seat?: { y: number; share: number } | undefined;
@@ -116,8 +118,7 @@ export function createPlayerFigure(scene: Scene, name: string, height: number): 
   let cuffed = false;
   let raised = false;
   let eyes = false;
-  /** A scene holds the body. */
-  let held = false;
+  let held: 'scene' | 'passenger' | null = null;
   const joint = new Vector3();
 
   let prayer: number | null = null;
@@ -184,7 +185,8 @@ export function createPlayerFigure(scene: Scene, name: string, height: number): 
     if (cuffed) holdBehind(pose);
     else if (raised) holdUp(pose);
     writeCrowdPose(rig, pose, renderer.rows, 0);
-    if (eyes) keepNeckBehind(rig, renderer.rows);
+    // Only a walker can give way. A passenger's hips must stay on the seat.
+    if (eyes && !held) keepNeckBehind(rig, renderer.rows);
     cuffs?.place(renderer.rows, visible && cuffed);
     const fade = Math.max(0, 1 - Math.max(0, feetY - groundY) / SHADOW_FADE_M);
     renderer.setGround(0, pose.x, groundY, pose.z, heightM * pose.scale * SHADOW_PER_M * fade);
@@ -207,7 +209,7 @@ export function createPlayerFigure(scene: Scene, name: string, height: number): 
   const show = (): void => {
     const shown = visible && loaded !== null;
     // A move or a scene would swing the body through the view; its shadow may stay.
-    const inTheWay = eyes && (held || swims || motion.playing() !== null);
+    const inTheWay = eyes && (held === 'scene' || swims || motion.playing() !== null);
     if (loaded) {
       loaded.renderer.mesh.setEnabled(shown && !inTheWay);
       if (!shown || inTheWay) cuffs?.place(loaded.renderer.rows, false);
@@ -323,7 +325,7 @@ export function createPlayerFigure(scene: Scene, name: string, height: number): 
     stopAct: motion.stop,
     acting: motion.playing,
     hold(moment) {
-      held = moment !== null;
+      held = moment?.passenger ? 'passenger' : moment ? 'scene' : null;
       pose.mirrorX = moment?.mirrorX ?? false;
       seat = moment?.seat;
       pose.target = moment?.target;

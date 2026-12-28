@@ -68,3 +68,15 @@ test('the 2104 has no solid shelf between a seated player and their lap', async 
     }
   }
 });
+
+test.each(['vaz2107', 'vaz2101', 'vaz2104', 'samara', 'tavria', 'nexia', 'octavia', 'gazelle'])(
+  '%s leaves a clear line from the passenger eyes to the lap in both cabin levels',
+  async id => {
+    const seat = CAR_CABINS[id]!;
+    for (const body of await shells(id)) {
+      const eye = new Vector3(seat.x, seat.eye, seat.z);
+      const ray = new Ray(eye, new Vector3(0, -1, -0.45).normalize(), 0.74);
+      expect(surfaces(ray, body)).toEqual([]);
+    }
+  },
+);

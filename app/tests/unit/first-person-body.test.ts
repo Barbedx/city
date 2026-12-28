@@ -8,6 +8,7 @@ import type { ThinEngine } from '@babylonjs/core/Engines/thinEngine';
 import { Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { Scene } from '@babylonjs/core/scene';
 import { MeshoptDecoder } from 'meshoptimizer/decoder';
+import { passengerFigurePose } from '../../src/friends/car-key';
 import { createPlayerCamera } from '../../src/camera/player-camera';
 import { createTread, printKind, type Sole } from '../../src/drive/footprints';
 import type { PlayerState } from '../../src/game/state';
@@ -15,6 +16,7 @@ import { parseCrowd, rigOf } from '../../src/render/avatars/crowd-data';
 import { BONE_FLOATS } from '../../src/render/avatars/crowd-pose';
 import { configurePeopleAssetLoader } from '../../src/render/avatars/people-assets';
 import { BONE } from '../../src/render/avatars/people-bones';
+import { loadClips, loadMoves } from '../../src/render/avatars/people-motion';
 import { DEFAULT_LOOK } from '../../src/render/avatars/player-look';
 import { outfitOf } from '../../src/render/avatars/player-outfit';
 import { createFootprintMarks } from '../../src/render/footprint-marks';
@@ -89,17 +91,17 @@ async function rig() {
   const drawn = () => mesh().isEnabled();
   const shadow = () => scene.getMeshByName('ped-shadows')!.isVisible;
   const triangles = () => mesh().subMeshes[0]!.indexCount;
-  /** The joint of the neck, as the shader would place it. */
-  const neck = (): Vector3 => {
-    const at = BONE.neck_01 * BONE_FLOATS;
+  /** A joint as the shader would place it. */
+  const joint = (bone: number): Vector3 => {
+    const at = bone * BONE_FLOATS;
     const row = rows!;
     const turn = Quaternion.FromArray(row, at);
-    return Vector3.FromArray(rest, BONE.neck_01 * 3)
+    return Vector3.FromArray(rest, bone * 3)
       .scaleInPlace(row[at + 7]!)
       .applyRotationQuaternion(turn)
       .addInPlaceFromFloats(row[at + 4]!, row[at + 5]!, row[at + 6]!);
   };
-  return { cam, run, drawn, shadow, triangles, neck, at: () => state };
+  return { cam, run, drawn, shadow, triangles, joint, at: () => state };
 }
 
 /** Place of a point ahead of the player's eyes, m. */
@@ -143,7 +145,7 @@ describe('the own body from the first person', () => {
           back = Math.min(back, ahead(r.at(), sole));
           front = Math.max(front, ahead(r.at(), sole));
         }
-        const { x, y, z } = r.neck();
+        const { x, y, z } = r.joint(BONE.neck_01);
         expect(ahead(r.at(), { x, z })).toBeCloseTo(-0.25, 3);
         expect(y).toBeLessThan(r.cam.camera.position.y - 0.05);
       });
@@ -153,7 +155,7 @@ describe('the own body from the first person', () => {
     }
   });
 
-  test('does not get in the way: a fall, a swim, a move, a seat', async () => {
+  test('does not get in the way: a fall, a swim, a move', async () => {
     const r = await rig();
     r.run(0.5, 0, undefined, { swimming: true });
     expect(r.drawn()).toBe(false);
@@ -174,11 +176,37 @@ describe('the own body from the first person', () => {
     r.run(0.1);
     expect(r.drawn()).toBe(true);
 
-    r.cam.setPassengerSeat({ x: 4, y: GROUND_Y, z: -7, yaw: 0 });
-    expect(r.drawn()).toBe(false);
-    r.cam.setPassengerSeat(null);
     r.cam.setBodyVisible(false);
     expect([r.drawn(), r.shadow()]).toEqual([false, false]);
+  });
+
+  test('switching to passenger POV keeps the seated body but not the head', async () => {
+    const r = await rig();
+    await loadMoves(await loadClips());
+    const seat = passengerFigurePose(r.at(), 1, { length: 4, width: 1.7, height: 1.5 }, 'samara');
+    r.cam.setMode('third');
+    r.cam.setPassengerSeat(seat);
+    expect(r.drawn()).toBe(true);
+    const whole = r.triangles();
+    const hips = r.joint(BONE.pelvis);
+    r.cam.toggle(); // orbit
+    r.cam.toggle(); // first
+    r.run(FRAME_S);
+    r.cam.setPassengerSeat(seat);
+    expect(r.drawn()).toBe(true);
+    expect(r.triangles()).toBeLessThan(whole);
+    expect(r.joint(BONE.pelvis)).toEqual(hips);
+    expect(ahead(r.joint(BONE.neck_01), r.cam.camera.position)).toBeGreaterThan(0.1);
+    expect(ahead(hips, r.joint(BONE.calf_r))).toBeGreaterThan(0.2);
+    expect(r.joint(BONE.hand_r).y).toBeLessThan(r.cam.camera.position.y);
+    r.cam.toggle(); // third
+    r.cam.setPassengerSeat(seat);
+    expect(r.triangles()).toBe(whole);
+    r.cam.setPassengerSeat(null);
+    r.cam.setMode('first');
+    r.run(0.5);
+    expect(r.drawn()).toBe(true);
+    expect(ahead(r.at(), r.joint(BONE.neck_01))).toBeCloseTo(-0.25, 3);
   });
 
   test('waits without dancing before the own eyes', async () => {
