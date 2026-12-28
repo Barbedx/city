@@ -7,7 +7,8 @@ import { isTextField } from '../ui/escape';
 import type { Session } from './session';
 import { createSpawnCar } from './spawn-cars';
 
-/** The roof starts to move up to this speed, km/h. Change it here and nowhere else. */
+/** The roof starts to move up to this speed, km/h. Change it here and nowhere else. Faster than
+ * this a roof on its way still arrives, and may only turn back to where it started from. */
 export const ROOF_LIMIT_KMH = 60;
 /** From closed to open, s. */
 const FOLD_S = 7;
@@ -23,8 +24,8 @@ export interface Roof {
 }
 
 export function createRoof(s: Session): Roof {
-  /** Roofs on their way and where they go: 0 closed, 1 open. */
-  const moving = new Map<CarBody, 0 | 1>();
+  /** Roofs on their way, where they go and where they started: 0 closed, 1 open. */
+  const moving = new Map<CarBody, { to: 0 | 1; from: 0 | 1 }>();
   let seat: CarBody['mesh'] | null = null;
   let told = false;
   const parkOne = createSpawnCar(s, {
@@ -44,12 +45,14 @@ export function createRoof(s: Session): Roof {
     if (!car || s.impacts.kind()) return;
     const open = car.roof ?? 0;
     const way = moving.get(car);
-    if (way === undefined && Math.abs(s.drive!.pose().speed) * KMH_PER_MPS > ROOF_LIMIT_KMH) {
+    const from = way?.from ?? (open > 0 ? 1 : 0);
+    const next = (way?.to ?? from) ? 0 : 1;
+    const turnsBack = way !== undefined && next === from;
+    if (!turnsBack && Math.abs(s.drive!.pose().speed) * KMH_PER_MPS > ROOF_LIMIT_KMH) {
       s.economy?.say(`Дах рухається на швидкості до ${ROOF_LIMIT_KMH} км/год`);
       return;
     }
-    const next = way === undefined ? (open > 0 ? 0 : 1) : way ? 0 : 1;
-    moving.set(car, next);
+    moving.set(car, { to: next, from });
     playRoof(s.audio, Math.max(0.3, Math.abs(next - open) * FOLD_S));
   };
 
@@ -66,10 +69,10 @@ export function createRoof(s: Session): Roof {
     toggle,
     update(dt) {
       parkOne();
-      for (const [car, way] of moving) {
-        const step = Math.sign(way - (car.roof ?? 0)) * (dt / FOLD_S);
+      for (const [car, { to }] of moving) {
+        const step = Math.sign(to - (car.roof ?? 0)) * (dt / FOLD_S);
         car.roof = Math.min(1, Math.max(0, (car.roof ?? 0) + step));
-        if (car.roof === way || car.mesh.isDisposed()) moving.delete(car);
+        if (car.roof === to || car.mesh.isDisposed()) moving.delete(car);
       }
       const driven = s.driveActive ? (s.drivenCar?.mesh ?? null) : null;
       if (driven === seat) return;

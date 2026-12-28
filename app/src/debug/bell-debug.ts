@@ -217,7 +217,8 @@ export interface BellDebug {
       index?: number;
       id?: number;
     } | null;
-    driven: { kind: string; paint: number; source: string; model?: string } | null;
+    /** `roof` of a convertible: 0…1 open, absent while closed. */
+    driven: { kind: string; paint: number; source: string; model?: string; roof?: number } | null;
     parked: { id: number; kind: string; paint: number; x: number; z: number; yaw: number }[];
     hiddenParked: number;
     hiddenParkedTriangles: number;
