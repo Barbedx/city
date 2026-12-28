@@ -15,6 +15,7 @@ import {
   corridorSettlement,
   corridorStreet,
   inOkhtyrkaMap,
+  mapRoadSpot,
 } from './corridor-navigation';
 import { cityPose, travelTo } from './travel';
 
@@ -98,7 +99,10 @@ export function createPanels(s: Session, closeRadio: () => void): Panels {
       const cityMap = createCityMapUi({
         canPin: !!guide,
         places,
-        ...(!s.editor && { corridor: { bounds: CORRIDOR_BOUNDS, places: remote } }),
+        ...(!s.editor && {
+          corridor: { bounds: CORRIDOR_BOUNDS, places: remote },
+          snapPoint: (x, z) => mapRoadSpot(s.surface, x, z),
+        }),
         bounds: readCityMapBounds(source.json, s.surface?.map),
         questPins: () => s.holiday?.pins() ?? [],
         toggleParent: s.hudTop,

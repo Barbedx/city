@@ -7,6 +7,7 @@ import {
   corridorSettlement,
   corridorStreet,
   insideCorridorPlace,
+  mapRoadSpot,
 } from '../../src/app/corridor-navigation';
 import { planSigns } from '../../src/app/corridor-signs';
 
@@ -67,5 +68,63 @@ describe('intercity navigation', () => {
         expect(z).toBeWithin(z0, z0 + size);
       }
     }
+  });
+});
+
+describe('custom map pins', () => {
+  test('snaps to the nearest driveable segment, not a vertex or a footpath', () => {
+    const spot = mapRoadSpot(
+      {
+        roads: [
+          [
+            'residential',
+            [
+              [0, 0],
+              [400, 0],
+            ],
+          ],
+          [
+            'pedestrian',
+            [
+              [0, 60],
+              [400, 60],
+            ],
+          ],
+        ],
+        regionRoads: [
+          [
+            'secondary',
+            [
+              [0, 80],
+              [400, 80],
+            ],
+          ],
+        ],
+      },
+      190,
+      60,
+    );
+    expect(spot).toEqual({ x: 190, z: 80, yaw: -Math.PI / 2 });
+  });
+
+  test('includes exactly 100 metres but never extends a road into a field', () => {
+    const street: [string, number[][]] = [
+      'primary',
+      [
+        [-250, 0],
+        [0, 0],
+      ],
+    ];
+    expect(mapRoadSpot({ roads: [street] }, 60, 80)).toMatchObject({ x: 0, z: 0 });
+    expect(mapRoadSpot({ roads: [street] }, 60, 80.01)).toBeNull();
+    expect(mapRoadSpot({ roads: [['pedestrian', street[1]]] }, 0, 0)).toBeNull();
+    expect(mapRoadSpot(null, 0, 0)).toBeNull();
+  });
+
+  test('also snaps along the intercity route outside the loaded town', () => {
+    const { x, z } = corridorRoutes.sumy!.at(42000);
+    const spot = mapRoadSpot(null, x + 15, z);
+    expect(spot).not.toBeNull();
+    expect(Math.hypot(spot!.x - x - 15, spot!.z - z)).toBeLessThanOrEqual(15.01);
   });
 });

@@ -36,6 +36,7 @@ export interface CityMapOptions {
   bounds?: CityMapBounds;
   corridor?: { bounds: CityMapBounds; places: readonly CityPlace[] };
   mapUrl?: string;
+  snapPoint?(x: number, z: number): CityMapPose | null;
   canPin?: boolean;
   toggleParent?: HTMLElement;
   getPose(): CityMapPose | null;
@@ -304,7 +305,7 @@ export function createCityMapUi(options: CityMapOptions): CityMapUi {
   let filteredPlaces: CityPlace[] = filterCityPlaces(allPlaces, '', 'all');
   let selectedPlace: CityPlace | null = null;
   let hoveredPlaceId: string | null = null;
-  let customPin: Waypoint | null = null;
+  let customPin: (Waypoint & { yaw?: number }) | null = null;
   let view = { ...CITY_VIEW };
   let viewW = 640;
   let viewH = 480;
@@ -396,11 +397,7 @@ export function createCityMapUi(options: CityMapOptions): CityMapUi {
     if (!customPin) return;
     const pin = customPin;
     close();
-    options.onTeleport({
-      x: pin.x,
-      z: pin.z,
-      label: pin.label,
-    });
+    options.onTeleport(pin);
   };
 
   const selectPlace = (place: CityPlace, centerMap: boolean, scrollRow: boolean): void => {
@@ -747,16 +744,21 @@ export function createCityMapUi(options: CityMapOptions): CityMapUi {
     return best?.place ?? null;
   };
 
+  const customPinAt = (sx: number, sy: number) => {
+    const { wx, wz } = screenToWorld(sx, sy);
+    const point = options.snapPoint?.(wx, wz) ?? { x: wx, z: wz };
+    const { lat, lon } = localToLatLon(point.x, point.z);
+    return { ...point, label: `${lat.toFixed(5)}, ${lon.toFixed(5)}` };
+  };
+
   const handleCanvasClick = (sx: number, sy: number): void => {
     const hit = hitTestPin(sx, sy);
     if (hit) {
       selectPlace(hit, false, true);
       return;
     }
-    const { wx, wz } = screenToWorld(sx, sy);
-    const { lat, lon } = localToLatLon(wx, wz);
     selectedPlace = null;
-    customPin = { x: wx, z: wz, label: `${lat.toFixed(5)}, ${lon.toFixed(5)}` };
+    customPin = customPinAt(sx, sy);
     updateListSelection();
     selection.show(customPin);
     drawCanvas(true);
@@ -841,14 +843,9 @@ export function createCityMapUi(options: CityMapOptions): CityMapUi {
       teleportToPlace(hit);
       return;
     }
-    const { wx, wz } = screenToWorld(sx, sy);
-    const { lat, lon } = localToLatLon(wx, wz);
+    const pin = customPinAt(sx, sy);
     close();
-    options.onTeleport({
-      x: wx,
-      z: wz,
-      label: `${lat.toFixed(5)}, ${lon.toFixed(5)}`,
-    });
+    options.onTeleport(pin);
   });
 
   canvas.addEventListener(

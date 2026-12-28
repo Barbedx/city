@@ -1,4 +1,6 @@
-// The nearest place on a street, where a towed car is set down. Pure.
+// Project onto a driveable street for towing and map destinations.
+
+export type RoadLine = readonly [kind: string, path: readonly (readonly number[])[]];
 
 export interface RoadSpot {
   x: number;
@@ -6,11 +8,7 @@ export interface RoadSpot {
   yaw: number;
 }
 
-export function nearestRoadSpot(
-  roads: readonly [string, number[][]][],
-  x: number,
-  z: number,
-): RoadSpot | null {
+export function nearestRoadSpot(roads: readonly RoadLine[], x: number, z: number): RoadSpot | null {
   let best: RoadSpot | null = null;
   let bestDistance = Infinity;
   for (const [kind, points] of roads) {

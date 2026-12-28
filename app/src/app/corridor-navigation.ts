@@ -1,4 +1,6 @@
 import raw from './corridor-atlas.json';
+import type { DriveSurface } from '../drive/drive';
+import { nearestRoadSpot, type RoadLine } from '../drive/tow';
 import { createStreetLocator, type StreetSource } from '../drive/street-locator';
 import { DEFAULT_CITY_MAP_BOUNDS, type CityMapBounds, type CityPlace } from '../drive/city-places';
 
@@ -200,6 +202,40 @@ const roads = Object.values(corridorAtlas).flatMap(({ roads }) =>
     };
   }),
 );
+
+const PIN_RADIUS_M = 100;
+
+/** Only for a free click on the travel map. Use full street geometry inside the city package. */
+export function mapRoadSpot(
+  surface: Pick<DriveSurface, 'roads' | 'regionRoads'> | null,
+  x: number,
+  z: number,
+) {
+  const candidates: RoadLine[] = [...(surface?.roads ?? []), ...(surface?.regionRoads ?? [])];
+  if (
+    !inOkhtyrkaMap(x - PIN_RADIUS_M, z - PIN_RADIUS_M) ||
+    !inOkhtyrkaMap(x + PIN_RADIUS_M, z + PIN_RADIUS_M)
+  ) {
+    for (const { route, access } of Object.values(corridorAtlas)) {
+      candidates.push(['primary', route]);
+      for (const path of Object.values(access ?? {})) candidates.push(['secondary', path]);
+    }
+    for (const { path, minX, maxX, minZ, maxZ } of roads) {
+      if (
+        x + PIN_RADIUS_M < minX ||
+        x - PIN_RADIUS_M > maxX ||
+        z + PIN_RADIUS_M < minZ ||
+        z - PIN_RADIUS_M > maxZ
+      )
+        continue;
+      const points: Point[] = [];
+      for (let i = 0; i < path.length; i += 2) points.push([path[i]!, path[i + 1]!]);
+      candidates.push(['street', points]);
+    }
+  }
+  const spot = nearestRoadSpot(candidates, x, z);
+  return spot && Math.hypot(spot.x - x, spot.z - z) <= PIN_RADIUS_M ? spot : null;
+}
 
 const railways = Object.values(corridorAtlas).flatMap(atlas =>
   (atlas.railways ?? []).map(path => ({
