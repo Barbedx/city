@@ -2,7 +2,13 @@
 import { seatFrame } from '../../drive/seat-frame';
 import { Matrix } from '@babylonjs/core/Maths/math.vector';
 import { CAR_FLOATS, DENT_OFFSET, LOOK_OFFSET } from '../../traffic/car-instances';
-import { besideSeat, CAR_CABINS, trafficDriverId, bodyDriverId } from '../../traffic/car-cabin';
+import {
+  besideSeat,
+  policeDriver,
+  CAR_CABINS,
+  trafficDriverId,
+  bodyDriverId,
+} from '../../traffic/car-cabin';
 import type { CarBody, CarList, CarDrivers } from '../../traffic/car-renderer';
 
 export const CABIN_RANGE_M = 12;
@@ -43,7 +49,7 @@ export function carDrivers(
           world,
           seat,
           data[i + LOOK_OFFSET + 2]!,
-          spec.id.startsWith('police-'),
+          policeDriver(spec.id),
         );
       }
     }
@@ -60,7 +66,7 @@ export function carDrivers(
       seatFrame(m, body, world);
       if (car.rider !== undefined) visit(car.rider, world, besideSeat(seat), 0, false);
       if (lights)
-        visit(bodyDriverId(mesh.uniqueId), world, seat, look[2]!, model.startsWith('police-'), car);
+        visit(bodyDriverId(mesh.uniqueId), world, seat, look[2]!, policeDriver(model), car);
     }
   };
 }

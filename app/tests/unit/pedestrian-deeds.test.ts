@@ -115,6 +115,15 @@ describe('whom the player means', () => {
 });
 
 describe('the driver of a taken car', () => {
+  test('a traffic officer keeps the uniform but leaves the road after the scene', () => {
+    const guest = sim.addDriver(1000004, 150, 0, 'patrol')!;
+    const ped = sim.get(guest.id)!;
+    guest.hold({ x: 150, y: 0, z: 0, yaw: 1 }, 'carjack_npc', 3);
+    guest.release(null, true);
+    step(60 * 12);
+    expect(ped.officer).toBeTrue();
+    expect(Math.abs(ped.z)).toBeGreaterThan(2);
+  });
   test('is grown, stays in the hands of the scene, and then goes to the pavement', () => {
     const before = sim.count();
     const guest = sim.addDriver(7, 150, 0)!;

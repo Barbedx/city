@@ -71,6 +71,9 @@ export function carpetHeight(c: CarCabin): number {
   return Math.max(0.272, c.eye - SEATED_EYE_M - 0.217);
 }
 
+/** Both the seated figure and the entry scene dress the driver from the same model. */
+export const policeDriver = (model?: string): boolean => model?.startsWith('police-') ?? false;
+
 /** Disjoint from pedestrian, patrol and scheduled bus identities. */
 export const trafficDriverId = (index: number): number => 1_000_000 + index;
 

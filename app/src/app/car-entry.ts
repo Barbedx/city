@@ -1,6 +1,6 @@
 // The scene between the G key and the wheel: a moving car is stopped, the player runs round it to
 // the driver's door, opens it, pulls the driver out if there is one, and sits down.
-import { trafficDriverId } from '../traffic/car-cabin';
+import { policeDriver, trafficDriverId } from '../traffic/car-cabin';
 import { entrySeat } from './bus-entry';
 import { routeBusKind } from '../bus/seats';
 import { followShare } from '../game/motion';
@@ -399,9 +399,8 @@ export function playCarEntry(
     };
 
     if (seed !== null) {
-      guest =
-        s.pedestrians?.addDriver(seed, car.x, car.z, patrol ? 'patrol' : bus ? 'bus' : undefined) ??
-        null;
+      const role = patrol || policeDriver(car.model) ? 'patrol' : bus ? 'bus' : undefined;
+      guest = s.pedestrians?.addDriver(seed, car.x, car.z, role) ?? null;
       if (guest) seatGuest(guest);
     }
     s.stage = {

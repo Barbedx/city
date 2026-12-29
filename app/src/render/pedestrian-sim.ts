@@ -153,7 +153,7 @@ export interface SimPed extends Body {
   /** Preserve a driver's face and clothes across the handover at the door. */
   driverSeed?: number;
   transitDriver?: boolean;
-  /** A police officer: moved by police/, not by the pavement. */
+  /** Uniform and police interactions; only officers under orders wait for commands. */
   officer: boolean;
   /** An officer in the white of an ambulance. */
   medic?: boolean;
@@ -496,7 +496,7 @@ export function createPedestrianSim(
         const dz = ped.z - pz;
         const dist = Math.hypot(dx, dz);
         const behind = (dx * fx + dz * fz) / (dist || 1) < -0.1;
-        if (ped.officer || ped.knock?.held) continue;
+        if (underOrders(ped) || ped.knock?.held) continue;
         if (dist > DESPAWN_RADIUS_M || (behind && dist > BEHIND_RECYCLE_DIST_M)) {
           removePed(ped.id);
         }
@@ -731,6 +731,12 @@ export function createPedestrianSim(
 
   const categoryOf = (ped: SimPed): PeopleCategory => PEOPLE_VARIANTS[ped.variantId]!.category;
 
+  // A uniformed traffic driver is on their own once the entry scene lets go.
+  // Scripted officers, including a driver handed over for arrest, wait for orders.
+  function underOrders(ped: SimPed): boolean {
+    return ped.officer && (ped.driverSeed === undefined || ped.deed?.kind === 'scene');
+  }
+
   const heightOf = (ped: SimPed): number =>
     PEOPLE_VARIANTS[ped.variantId]!.heightM * PEDESTRIAN_HEIGHT_SCALE;
 
@@ -760,7 +766,7 @@ export function createPedestrianSim(
       if (end) {
         ped.yaw = hit.yaw;
         moveBy(ped, end);
-        if (!ped.officer) leaveLane(ped);
+        if (!underOrders(ped)) leaveLane(ped);
       }
     }
     return down;
@@ -801,23 +807,24 @@ export function createPedestrianSim(
       for (const ped of peds.values()) {
         const fromS = ped.s;
         const fromDistance = ped.distanceWalked;
+        const scripted = underOrders(ped);
         stepFrom.x = ped.x;
         stepFrom.y = ped.y;
         stepFrom.z = ped.z;
-        if (step > 0 && !ped.officer && !ped.knock) {
+        if (step > 0 && !scripted && !ped.knock) {
           if (panicStep(ped, categoryOf(ped), shootingAt)) leaveLane(ped);
         }
-        if (ped.movement && (ped.knock || ped.deed || ped.officer)) {
+        if (ped.movement && (ped.knock || ped.deed || scripted)) {
           cancelMovement(ped);
           leaveLane(ped);
         }
         // Whatever happens to somebody on a zebra ends the crossing.
-        if (ped.crossing && (ped.officer || ped.knock || ped.deed || ped.hurryS > 0)) {
+        if (ped.crossing && (scripted || ped.knock || ped.deed || ped.hurryS > 0)) {
           ped.crossing = null;
           rejoin(ped);
         }
         // A paused step changes nothing.
-        if (step > 0 && ped.officer) {
+        if (step > 0 && scripted) {
           standUp(ped, step, stoppedCar);
         } else if (step > 0 && ped.deed) {
           stepDeed(ped, step, groundDeeds);
@@ -829,7 +836,7 @@ export function createPedestrianSim(
           }
         }
         // A paused step carries no motion, so it cannot knock anyone down.
-        if (sweepsAt && (ped.officer || ped.deed?.kind !== 'scene')) {
+        if (sweepsAt && (scripted || ped.deed?.kind !== 'scene')) {
           const category = categoryOf(ped);
           const hitter = detectKnockdown(
             ped,
@@ -840,7 +847,7 @@ export function createPedestrianSim(
             category === 'boy' || category === 'girl',
           );
           if (hitter?.localDriver) deeds.onKnock?.(ped);
-          if (ped.knock && !ped.officer) {
+          if (ped.knock && !scripted) {
             if (ped.movement) cancelMovement(ped);
             interrupt(ped.mood);
             if (ped.deed) leaveLane(ped);
@@ -859,13 +866,13 @@ export function createPedestrianSim(
           stepFrom.z,
           DEED_RADIUS_M,
         ).hit;
-        if (!inside && !ped.officer && !ped.crossing && !ped.deed && !ped.offX && !ped.offZ) {
+        if (!inside && !scripted && !ped.crossing && !ped.deed && !ped.offX && !ped.offZ) {
           Object.assign(ped, stepFrom, { s: fromS, distanceWalked: fromDistance });
           ped.dir = ped.dir === 1 ? -1 : 1;
           ped.mood.follows = false;
         } else {
           Object.assign(ped, { x: contact.x, z: contact.z, y: groundAt(contact.x, contact.z) });
-          if (!ped.officer && !ped.crossing && !ped.deed) leaveLane(ped);
+          if (!scripted && !ped.crossing && !ped.deed) leaveLane(ped);
         }
       }
     },
