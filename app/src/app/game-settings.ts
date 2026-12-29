@@ -11,6 +11,7 @@ import {
 } from '../ui/dashboard/settings-port';
 import type { DiagKey, DiagSettings } from '../ui/diag-settings';
 import { loadPreferences, type CameraChoice } from '../ui/preferences';
+import { applyScenarios, eachScenario } from '../scenarios/scenarios';
 import type { CarRadio } from './car-radio';
 import type { Session } from './session';
 
@@ -62,15 +63,9 @@ export function createGameSettings(s: Session, deps: GameSettingsDeps): Settings
     set: value => deps.setDiag(key, value),
   });
   const applyDisplay = (): void => {
-    const { minimap, mouseSpeed, invertY, stunts, police, tck, hunger, physics } = {
-      ...loadPreferences(deps.storage),
-      ...managed,
-    };
-    s.stuntsOn = stunts;
-    s.policeOn = police;
-    s.tckOn = tck && police;
-    if (!s.tckOn) s.cancelInspection?.();
-    s.hungerOn = hunger;
+    const chosen = { ...loadPreferences(deps.storage), ...managed };
+    const { minimap, mouseSpeed, invertY, physics } = chosen;
+    applyScenarios(s, chosen);
     s.physics = physics;
     document.body.classList.toggle('bell--no-minimap', !minimap);
     mouseLook.speed = mouseSpeed;
@@ -155,10 +150,7 @@ export function createGameSettings(s: Session, deps: GameSettingsDeps): Settings
     },
     mouseSpeed: live(stored.mouseSpeed, applyDisplay),
     invertY: live(stored.invertY, applyDisplay),
-    stunts: live(stored.stunts, applyDisplay),
-    police: live(stored.police, applyDisplay),
-    tck: live(stored.tck, applyDisplay),
-    hunger: live(stored.hunger, applyDisplay),
+    scenarios: eachScenario(({ id }) => live(stored.scenarios[id], applyDisplay)),
     physics: live(
       displaySetting(
         stored.physics,

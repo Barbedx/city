@@ -1,0 +1,92 @@
+// The scenarios of the game: the list the player switches in the menu. One entry here is all the
+// menu, the saved choices and the session need (docs/scenarios.md). The start screen reads this
+// file too, so the engine may be imported only as a type.
+import type { Session } from '../app/session';
+
+interface ScenarioEntry {
+  /** Also the key of the saved choice: never rename or reuse one. */
+  id: string;
+  title: string;
+  /** One or two short sentences a child understands. */
+  description: string;
+  /** Whether it is on until the player chooses. */
+  on: boolean;
+  /** Works only together with this scenario. */
+  needs?: string;
+  /** Ends what is under way; the scenario itself starts nothing new while it is off. */
+  stop?(s: Session): void;
+}
+
+export const SCENARIOS = [
+  {
+    id: 'police',
+    title: 'Поліція',
+    description: 'Патруль ловить порушників: зірки розшуку, шипи на дорозі, камера й погоня ЗСУ.',
+    on: true,
+    // law.ts and police-spikes.ts watch the switch: the chase ends, a detained player goes free.
+  },
+  {
+    id: 'tck',
+    title: 'ТЦК',
+    description:
+      'Лише разом із поліцією. Перевірки, служба й затримання за жести. За втечу — погоня й вогонь.',
+    on: false,
+    needs: 'police',
+    stop(s) {
+      s.cancelInspection?.();
+    },
+  },
+  {
+    id: 'taxi',
+    title: 'Таксі',
+    description: 'Підвозьте людей на авто й заробляйте. Від ям і ударів чайові тануть.',
+    on: true,
+    stop(s) {
+      s.orders?.cancel('taxi');
+    },
+  },
+  {
+    id: 'courier',
+    title: 'Кур’єр',
+    description: 'Возіть їжу на авто від автоматів до людей. Не трусіть, бо розіллється!',
+    on: true,
+    stop(s) {
+      s.orders?.cancel('courier');
+    },
+  },
+  {
+    id: 'hunger',
+    title: 'Голод',
+    description: 'Герой хоче їсти. Купуйте їжу в автоматах, бо без неї він слабшає.',
+    on: true,
+  },
+  {
+    id: 'stunts',
+    title: 'Трюки й турбо (аркада)',
+    description: 'Заноси, стрибки й проїзд упритул заряджають турбо.',
+    on: false,
+  },
+] as const satisfies readonly ScenarioEntry[];
+
+export type ScenarioId = (typeof SCENARIOS)[number]['id'];
+export type ScenarioChoices = Record<ScenarioId, boolean>;
+export type Scenario = ScenarioEntry & { id: ScenarioId; needs?: ScenarioId };
+
+const LIST: readonly Scenario[] = SCENARIOS;
+
+export function eachScenario<T>(value: (scenario: Scenario) => T): Record<ScenarioId, T> {
+  return Object.fromEntries(LIST.map(item => [item.id, value(item)])) as Record<ScenarioId, T>;
+}
+
+export const DEFAULT_SCENARIOS: Readonly<ScenarioChoices> = eachScenario(item => item.on);
+
+/** What really runs: a scenario waits while the one it needs is off. */
+export const runningScenarios = (chosen: ScenarioChoices): ScenarioChoices =>
+  eachScenario(({ id, needs }) => chosen[id] && (!needs || chosen[needs]));
+
+/** Puts the choices into the running game and ends whatever has just been switched off. */
+export function applyScenarios(s: Session, chosen: ScenarioChoices): void {
+  const before = s.scenarios;
+  s.scenarios = runningScenarios(chosen);
+  for (const { id, stop } of LIST) if (before[id] && !s.scenarios[id]) stop?.(s);
+}

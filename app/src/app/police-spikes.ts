@@ -155,7 +155,7 @@ export function createPoliceSpikes(s: Session) {
   }
   return (dt: number) => {
     if (dt <= 0) return;
-    if (!s.policeOn && disabled) return;
+    if (!s.scenarios.police && disabled) return;
     cooldown = Math.max(0, cooldown - dt);
     const car = s.driveActive ? s.drivenCar : null;
     const mesh = car?.mesh ?? null;
@@ -168,7 +168,7 @@ export function createPoliceSpikes(s: Session) {
       driver = mesh;
       if (mesh) s.drive?.setPunctures(flatCount(damage.get(mesh)?.mask ?? 0));
     }
-    disabled = !s.policeOn;
+    disabled = !s.scenarios.police;
     if (disabled) {
       if (active) fold();
       for (const [key, tyres] of damage)

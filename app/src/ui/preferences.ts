@@ -6,6 +6,7 @@ import type { PhysicsChoice } from '../drive/realistic';
 import type { StorageLike } from '../audio/settings';
 import { parseSeason, type SeasonChoice } from '../season/state';
 import { parseWeather, type WeatherChoice } from '../weather/state';
+import { DEFAULT_SCENARIOS, eachScenario, type ScenarioChoices } from '../scenarios/scenarios';
 
 export const PREFERENCES_KEY = 'bell.preferences';
 export const TIME_CHOICES: readonly TimeChoice[] = ['day', 'dusk', 'night', 'auto'];
@@ -13,7 +14,8 @@ export const CAMERA_MODES = ['first', 'third', 'orbit'] as const;
 export type CameraChoice = (typeof CAMERA_MODES)[number];
 export const MOUSE_SPEED = { min: 0.4, max: 2.5, step: 0.1, default: 1 } as const;
 
-export interface Preferences {
+/** Every scenario is saved under its own id beside the other choices. */
+export interface Preferences extends ScenarioChoices {
   /** null: chosen by the device. */
   quality: Quality | null;
   time: TimeChoice;
@@ -29,14 +31,6 @@ export interface Preferences {
   /** Multiplier of the mouse look. */
   mouseSpeed: number;
   invertY: boolean;
-  /** Arcade stunts earn nitro. */
-  stunts: boolean;
-  /** Police patrol the city and keep a wanted level. */
-  police: boolean;
-  /** Fictional recruitment encounters are opt-in, including on old saves. */
-  tck: boolean;
-  /** The player gets hungry and may starve. */
-  hunger: boolean;
   /** How the car drives: by the figures of its model, or the arcade way. */
   physics: PhysicsChoice;
   /** Anonymous statistics may be sent (stats/). */
@@ -54,10 +48,7 @@ export const DEFAULT_PREFERENCES: Readonly<Preferences> = {
   minimap: true,
   mouseSpeed: MOUSE_SPEED.default,
   invertY: false,
-  stunts: false,
-  police: true,
-  tck: false,
-  hunger: true,
+  ...DEFAULT_SCENARIOS,
   physics: 'real',
   stats: true,
 };
@@ -91,10 +82,7 @@ export function loadPreferences(storage: StorageLike | null): Preferences {
       ? Math.min(MOUSE_SPEED.max, Math.max(MOUSE_SPEED.min, speed))
       : d.mouseSpeed,
     invertY: flag(saved.invertY, d.invertY),
-    stunts: flag(saved.stunts, d.stunts),
-    police: flag(saved.police, d.police),
-    tck: flag(saved.tck, d.tck),
-    hunger: flag(saved.hunger, d.hunger),
+    ...eachScenario(({ id, on }) => flag(saved[id], on)),
     physics: oneOf(['real', 'arcade'] as const, saved.physics, d.physics),
     stats: flag(saved.stats, d.stats),
   };

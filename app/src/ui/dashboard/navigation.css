@@ -241,12 +241,9 @@
 @media (max-width: 510px) and (min-height: 560px) {
   .dash__tabs:has(#bell-tab-more) {
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
-  }
-  .dash__tabs:has(#bell-tab-friends) {
     grid-template-columns: repeat(4, 1fr);
   }
-  .dash__tabs:has(#bell-tab-friends) .dash__tab {
+  .dash__tabs:has(#bell-tab-more) .dash__tab {
     padding-inline: 3px;
     font-size: 12px;
   }

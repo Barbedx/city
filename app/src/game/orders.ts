@@ -81,16 +81,18 @@ const ring = (
   [near, far]: readonly [number, number],
 ): Stop[] => stops.filter(stop => between(stop, at) >= near && between(stop, at) <= far);
 
-/** What the dispatcher offers to a car at `at`; empty far from the town. Food comes from `kitchens`. */
+/** What the dispatcher offers to a car at `at`, one order for each of `kinds`; empty far from the
+ * town. Food comes from `kitchens`. */
 export function offerOrders(
   stops: readonly Stop[],
   kitchens: readonly Stop[],
   at: { x: number; z: number },
   random: () => number,
+  kinds = OFFERS,
 ): Order[] {
   const starts = { taxi: ring(stops, at, FETCH_M), courier: ring(kitchens, at, FETCH_M) };
   const clients = { taxi: [...RIDERS], courier: [...EATERS] };
-  return OFFERS.flatMap(kind => {
+  return kinds.flatMap(kind => {
     const from = draw(starts[kind], random);
     if (!from) return [];
     const ends = ring(stops, from, CARRY_M).filter(stop => stop.name !== from.name);

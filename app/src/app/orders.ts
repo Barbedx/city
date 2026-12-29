@@ -8,11 +8,13 @@ import { createStreetLocator } from '../drive/street-locator';
 import {
   COURIER_NAME,
   offerOrders,
+  OFFERS,
   shakeTrip,
   takeOrder,
   TARIFFS,
   tipNow,
   type Order,
+  type OrderKind,
   type Stop,
   type Trip,
 } from '../game/orders';
@@ -59,6 +61,8 @@ export interface Orders {
   /** Where to drive now; null without an order. */
   target(): Waypoint | null;
   icon(): string;
+  /** The scenario is switched off: its order ends without pay. */
+  cancel(kind: OrderKind): void;
 }
 
 interface Walker {
@@ -132,11 +136,15 @@ export function createOrders(s: Session): Orders {
     onOpen: () => s.setKeyboardOwner('orders', true),
     onClose: () => s.setKeyboardOwner('orders', false),
   });
+  const kinds = (): OrderKind[] => OFFERS.filter(kind => s.scenarios[kind]);
   const toggle = (): void => {
     if (panel.isOpen) return panel.close();
+    if (!kinds().length) return;
     if (!s.driveActive || !s.drive || s.editor || s.keyboardOwned() || s.law?.detained()) return;
     panel.open();
-    const offers = trip ? [] : offerOrders(findStops(), kitchens, s.drive.pose(), Math.random);
+    const offers = trip
+      ? []
+      : offerOrders(findStops(), kitchens, s.drive.pose(), Math.random, kinds());
     panel.show({ trip, offers });
   };
   const onKeyDown = (event: KeyboardEvent): void => {
@@ -254,6 +262,10 @@ export function createOrders(s: Session): Orders {
   };
 
   return {
+    cancel(kind) {
+      panel.close();
+      if (trip?.order.kind === kind) finish('Замовлення скасовано.');
+    },
     icon: () => (trip ? iconOf(trip.order) : TARIFFS.taxi.icon),
     target() {
       const stop = place();
@@ -271,7 +283,8 @@ export function createOrders(s: Session): Orders {
     },
     update(dt) {
       quietS = Math.max(0, quietS - dt);
-      hud.setVisible(s.walk && !s.editor && (s.driveActive || trip !== null));
+      const hiring = s.scenarios.taxi || s.scenarios.courier;
+      hud.setVisible(s.walk && !s.editor && (trip !== null || (s.driveActive && hiring)));
       if (!trip) return hud.show(null);
       const reason = lost();
       const { order, mood } = trip;
