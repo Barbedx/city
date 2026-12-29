@@ -225,3 +225,62 @@ for _fence in edit_fences:
     _pts = _fence['pts']
     for _a, _b in zip(_pts, _pts[1:]):
         add_fence_side(_a[0], _a[1], _b[0], _b[1], _panel, _post, _half, _fence['height'], post_step=2)
+
+
+# Every wall and carriageway a fence must leave free: the outlines of buildings and the rows of the
+# houses drawn as a plain box, which may stand out of their outline.
+_boxes = [Polygon([(row[i], row[i + 1]) for i in (0, 2, 4, 6)])
+          for row in drive_buildings if id(row) not in drive_row_footprints]
+fence_obstacles = fence_runs.Obstacles(building_polys + asphalt_parts + [box for box in _boxes if box.is_valid])
+
+
+def add_fence_run(ground, a, b, *kit, **options):
+    """add_fence_side without the pieces that would cross an obstacle of `ground`."""
+    pieces = ground.clear(a, b)
+    for (ax, az), (bx, bz) in pieces:
+        add_fence_side(ax, az, bx, bz, *kit, **options)
+    return pieces
+
+
+SPORTS_FENCE_H_M = 1.1
+SPORTS_FENCE_POST_M = 5.0      # a post and a new panel every so often
+SPORTS_GATE_HALF_M = 1.5       # the open entrance
+
+
+def add_sports_fence(cx, cz, ux, uz, half_len, half_wid):
+    """Low mesh fence along the four sides of a ground, with an entrance towards the nearest road."""
+    def at(a, b):
+        return (cx + ux * a - uz * b, cz + uz * a + ux * b)
+
+    def road_distance(side):
+        (ax, az), (bx, bz) = side
+        hit = nearest_road((ax + bx) / 2, (az + bz) / 2)
+        return hit[0] if hit else math.inf
+
+    ring = [at(-half_len, -half_wid), at(half_len, -half_wid), at(half_len, half_wid), at(-half_len, half_wid)]
+    sides = list(zip(ring, ring[1:] + ring[:1]))
+    entrance = min(sides, key=road_distance)
+    for a, b in sides:
+        length = math.dist(a, b)
+        dx, dz = (b[0] - a[0]) / length, (b[1] - a[1]) / length
+        runs = [(a, b)]
+        # Its pillars keep off roads and walls too: the entrance moves along the side to free ground.
+        gate = fence_runs.place_opening(fence_obstacles.clear(a, b), a, 2 * SPORTS_GATE_HALF_M,
+                                        length / 2 - SPORTS_GATE_HALF_M) if (a, b) == entrance else None
+        if gate is not None:
+            ga = (a[0] + dx * gate, a[1] + dz * gate)
+            gb = (ga[0] + dx * 2 * SPORTS_GATE_HALF_M, ga[1] + dz * 2 * SPORTS_GATE_HALF_M)
+            for x, z in (ga, gb):
+                add_fence_post('gate_green', x, z, SPORTS_FENCE_H_M + 0.4, 0.15)
+            runs = [(a, ga), (gb, b)]
+        for start, end in runs:
+            for (px, pz), (qx, qz) in fence_obstacles.clear(start, end):
+                count = math.ceil(math.dist((px, pz), (qx, qz)) / SPORTS_FENCE_POST_M)
+                for i in range(count):
+                    s, t = i / count, (i + 1) / count
+                    add_fence_side(px + (qx - px) * s, pz + (qz - pz) * s, px + (qx - px) * t, pz + (qz - pz) * t,
+                                   'fence_mesh', 'fence_green', 0.06, SPORTS_FENCE_H_M)
+
+
+for _ground_fence in sports_fences:
+    add_sports_fence(*_ground_fence)

@@ -36,114 +36,137 @@ detailed_plots = [plot for plot in private_plots if not plot.get('simple')]
 fence_segments = []
 GATE_HALF = 1.45      # half width of the vehicle gate opening, metres
 WICKET_W = 0.95       # pedestrian wicket beside the gate
-for plot in private_plots:
+YARD_MIN = 0.8        # a front fence stands at least this far from the house, metres
+yard_obstacles = fence_runs.Obstacles(fence_obstacles.shapes + paved_sidewalks)
+
+
+def plot_front(plot):
+    """The front fence of a plot before anything is drawn: its ends, its gate (vehicle gate and
+    wicket, from `gate_a` to `gate_b`), kit type and share of the kit height, both picked by the
+    plot hash. The gate moves along the front off a road or a wall, then the whole front moves
+    towards the house, off the sidewalk too (`ground`); where the gate fits nowhere, `gated` is
+    false and the fence stands without it. None: no room for a front yard."""
     cx, cz = plot['cx'], plot['cz']
     ux, uz = plot['ux'], plot['uz']
     if plot.get('simple'):
-        # Front fence along the street, with a vehicle gate in line with the door and a wicket
-        # beside it, the kit type and height picked by the plot hash.
-        fxd, fzd = plot.get('front') or (-ux, -uz)
-        _hit = nearest_road(cx, cz, max_dist=40) if STREET_FENCE_MIX else None
-        fence_type = street_fence_type(plot, _hit[1] if _hit else None) or front_fence_type(plot)
-        panel, post, base_h, gate = fence_type
-        post_half = 0.13 if panel == 'fence_brick' else 0.07
-        plinth = FENCE_PLINTH.get(panel, 0.0)
-        height = base_h * (0.86 + 0.24 * house_hash(plot['seed'], 31))
-        gate_h = 1.82 + 0.10 * house_hash(plot['seed'], 32)
-        wicket_h = gate_h - 0.42
-        half_along = 10.0
-        fence_d = 8.0
-        fa = (cx + fxd * fence_d + ux * half_along, cz + fzd * fence_d + uz * half_along)
-        fb = (cx + fxd * fence_d - ux * half_along, cz + fzd * fence_d - uz * half_along)
-        gate_c = (cx + fxd * fence_d - ux * 1.7, cz + fzd * fence_d - uz * 1.7)
-        ga = (gate_c[0] - ux * GATE_HALF, gate_c[1] - uz * GATE_HALF)
-        gb = (gate_c[0] + ux * GATE_HALF, gate_c[1] + uz * GATE_HALF)
-        wb = (gb[0] + ux * WICKET_W, gb[1] + uz * WICKET_W)
-        _step = 4 if panel == 'fence_wood' else 2     # WT-134: a wooden picket's post every second span
-        add_fence_post(post, ga[0], ga[1], gate_h + 0.15, 0.15)
-        add_fence_post(post, gb[0], gb[1], gate_h + 0.15, 0.15)
-        add_fence_post(post, wb[0], wb[1], gate_h + 0.05, 0.12)
-        add_fence_side(fa[0], fa[1], ga[0], ga[1], panel, post, post_half, height, post_step=_step,
-                       plinth=plinth)
-        add_fence_side(wb[0], wb[1], fb[0], fb[1], panel, post, post_half, height, post_step=_step,
-                       plinth=plinth)
-        add_fence_panel(gate, ga[0], ga[1], gate_c[0], gate_c[1], gate_h)
-        add_fence_panel(gate, gate_c[0], gate_c[1], gb[0], gb[1], gate_h)
-        add_fence_panel(panel, gb[0], gb[1], wb[0], wb[1], wicket_h)
-        # Infill plots keep the street front and gate; side/back boundaries are open yards,
-        # which keeps the dense centre tile (5_5) under the low triangle budget. Detailed OSM
-        # plots still draw their shared side boundaries below.
-        door = plot.get('door')
-        if door and house_hash(plot['seed'], 41) < 0.72:
-            add_house_path((gb[0] + wb[0]) / 2, (gb[1] + wb[1]) / 2, door[0], door[1])
-        plate_base = terrain_at(ga[0] + fxd * 0.14, ga[1] + fzd * 0.14, heights, cell_x, cell_z)
-        add_number_plate(ga[0] + fxd * 0.14, ga[1] + fzd * 0.14, fxd, fzd, plot['number'], plate_base + 1.45)
-        fence_segments.extend([(fa, fb), (fa, ga), (gb, fb)])
-        fenced_plots += 1
-        continue
-    wx, wz = -uz, ux
-    half_l, half_w = 10.0, 8.0
-    hit = nearest_road(cx, cz, max_dist=80)
-    if hit is not None:
-        _, rec, qx, qz, dx, dz, _ = hit
-        road_width = rec['width']
-        normals = [(ux, uz), (-ux, -uz), (wx, wz), (-wx, -wz)]
-        front = max(normals, key=lambda n: (qx - cx) * n[0] + (qz - cz) * n[1])
-        front_dot = (qx - cx) * front[0] + (qz - cz) * front[1]
-        along = (front[1], -front[0])
-        is_u = abs(front[0] * ux + front[1] * uz) > 0.5
-        half_axis = half_l if is_u else half_w
-        house_half = 5.0 if is_u else 4.0
-        front_half = min(half_axis, front_dot - road_width / 2 - 0.8)
-        if front_half < house_half + 0.8:
-            # Too tight for a front yard: keep the number on the house wall.
-            bx = cx + ux * (HOUSE_L / 2 + 0.15)
-            bz = cz + uz * (HOUSE_L / 2 + 0.15)
-            plate_base = terrain_at(bx, bz, heights, cell_x, cell_z)
-            add_number_plate(bx, bz, ux, uz, plot['number'], plate_base + 1.45)
-            continue
-        half_along = half_w if is_u else half_l
-        half_back = half_l if is_u else half_w
+        # Along the street, with the vehicle gate in line with the door.
+        out = plot.get('front') or (-ux, -uz)
+        along, front_half, half_along, gate_mid = (ux, uz), 8.0, 10.0, -1.7
+        nearest = HOUSE_W / 2 + YARD_MIN
+        hit = nearest_road(cx, cz, max_dist=40) if STREET_FENCE_MIX else None
     else:
-        front = (ux, uz)
-        along = (uz, -ux)
-        front_half = half_l
-        half_along = half_w
-        half_back = half_l
-    fa = (cx + front[0] * front_half + along[0] * half_along, cz + front[1] * front_half + along[1] * half_along)
-    fb = (cx + front[0] * front_half - along[0] * half_along, cz + front[1] * front_half - along[1] * half_along)
-    ba = (cx - front[0] * half_back + along[0] * half_along, cz - front[1] * half_back + along[1] * half_along)
-    bb = (cx - front[0] * half_back - along[0] * half_along, cz - front[1] * half_back - along[1] * half_along)
-    fence_segments.extend([(fa, fb), (ba, bb), (fa, ba), (fb, bb)])
-    fence_type = street_fence_type(plot, hit[1] if hit else None) or front_fence_type(plot)
-    panel, post, base_h, gate = fence_type
+        wx, wz = -uz, ux
+        half_l, half_w = 10.0, 8.0
+        out, front_half, half_along, gate_mid = (ux, uz), half_l, half_w, 0.0
+        nearest = HOUSE_L / 2 + YARD_MIN
+        hit = nearest_road(cx, cz, max_dist=80)
+        if hit is not None:
+            _, rec, qx, qz, *_ = hit
+            out = max([(ux, uz), (-ux, -uz), (wx, wz), (-wx, -wz)],
+                      key=lambda n: (qx - cx) * n[0] + (qz - cz) * n[1])
+            is_u = abs(out[0] * ux + out[1] * uz) > 0.5
+            front_dot = (qx - cx) * out[0] + (qz - cz) * out[1]
+            front_half = min(half_l if is_u else half_w, front_dot - rec['width'] / 2 - 0.8)
+            half_along = half_w if is_u else half_l
+            nearest = (HOUSE_L if is_u else HOUSE_W) / 2 + YARD_MIN
+            if front_half < nearest:
+                return None
+        along = (out[1], -out[0])
+
+    def at(s, half=None):
+        half = front_half if half is None else half
+        return (cx + out[0] * half + along[0] * s, cz + out[1] * half + along[1] * s)
+
+    # Every half metre towards the house: the free pieces of the front, and from `a` the start of the
+    # gate on them, as near to its own place as it fits.
+    most, start = 0.0, None
+    for step in range(int((front_half - nearest) / 0.5) + 1):
+        half = front_half - 0.5 * step
+        ground = yard_obstacles if step else fence_obstacles
+        pieces = ground.clear(at(half_along, half), at(-half_along, half))
+        start = fence_runs.place_opening(pieces, at(half_along, half), 2 * GATE_HALF + WICKET_W,
+                                         half_along - (gate_mid + GATE_HALF + WICKET_W))
+        length = sum(math.dist(a, b) for a, b in pieces)
+        if start is not None or length > most + 0.1:
+            most, best = length, (half, ground)
+        if start is not None:
+            gate_mid = half_along - start - GATE_HALF - WICKET_W
+            break
+    if not most:
+        return None
+    front_half, ground = best
+    mx, mz = at(0.0)
+    front = {'cx': mx, 'cz': mz, 'out': out, 'a': at(half_along), 'b': at(-half_along),
+             'ground': ground, 'gated': start is not None,
+             'gate_a': at(gate_mid + GATE_HALF + WICKET_W), 'wicket': at(gate_mid + GATE_HALF),
+             'gate_mid': at(gate_mid), 'gate_b': at(gate_mid - GATE_HALF),
+             'kit': street_fence_type(plot, hit[1] if hit else None) or front_fence_type(plot),
+             'height': 0.86 + 0.24 * house_hash(plot['seed'], 31)}
+    return front
+
+
+plot_fronts = [plot_front(plot) for plot in private_plots]
+_fronts = [front for front in plot_fronts if front]
+shared_corners = fence_runs.share_corners(
+    _fronts,
+    fence_runs.Obstacles([LineString(rec['pts']) for rec in way_records if len(rec['pts']) >= 2]))
+# Neighbours with the same fence go on at one height: the top has no step at their corner.
+_changed = True
+while _changed:
+    _changed = False
+    for _i, _j in shared_corners:
+        _one, _two = _fronts[_i], _fronts[_j]
+        if _one['kit'] is _two['kit'] and _one['height'] != _two['height']:
+            _one['height'] = _two['height'] = min(_one['height'], _two['height'])
+            _changed = True
+for plot, front in zip(private_plots, plot_fronts):
+    cx, cz = plot['cx'], plot['cz']
+    ux, uz = plot['ux'], plot['uz']
+    if front is None or not front['gated']:
+        # No gate to carry the number: keep it on the house wall.
+        if plot.get('simple') and plot.get('door'):
+            nx, nz = plot.get('front') or (-ux, -uz)
+            bx, bz = plot['door'][0] - nx * 0.2 + ux * 1.9, plot['door'][1] - nz * 0.2 + uz * 1.9
+        else:
+            nx, nz = ux, uz
+            bx, bz = cx + ux * (HOUSE_L / 2 + 0.15), cz + uz * (HOUSE_L / 2 + 0.15)
+        plate_base = terrain_at(bx, bz, heights, cell_x, cell_z)
+        add_number_plate(bx, bz, nx, nz, plot['number'], plate_base + 1.45)
+    if front is None:
+        continue
+    panel, post, base_h, gate = front['kit']
     post_half = 0.13 if panel == 'fence_brick' else 0.07
     plinth = FENCE_PLINTH.get(panel, 0.0)
-    height = base_h * (0.86 + 0.24 * house_hash(plot['seed'], 31))
+    height = base_h * front['height']
+    # WT-134: a wooden picket's post every second span
+    _step = (4 if panel == 'fence_wood' else 2) if plot.get('simple') else (2 if panel == 'fence_wood' else 1)
+    if not front['gated']:
+        fence_segments.extend(add_fence_run(front['ground'], front['a'], front['b'], panel, post, post_half, height,
+                                            post_step=_step, plinth=plinth))
+        fenced_plots += 1
+        continue
     gate_h = 1.82 + 0.10 * house_hash(plot['seed'], 32)
     wicket_h = gate_h - 0.42
-    fmx = (fa[0] + fb[0]) / 2
-    fmz = (fa[1] + fb[1]) / 2
-    gate_half = GATE_HALF
-    gax, gaz = fmx - along[0] * gate_half, fmz - along[1] * gate_half
-    gbx, gbz = fmx + along[0] * gate_half, fmz + along[1] * gate_half
-    wax, waz = gbx + along[0] * WICKET_W, gbz + along[1] * WICKET_W
-    _step = 2 if panel == 'fence_wood' else 1     # WT-134: a wooden picket's post every second span
-    add_fence_post(post, gax, gaz, gate_h + 0.15, 0.15)
-    add_fence_post(post, gbx, gbz, gate_h + 0.15, 0.15)
-    add_fence_post(post, wax, waz, gate_h + 0.05, 0.12)
-    add_fence_side(fa[0], fa[1], gax, gaz, panel, post, post_half, height, post_step=_step, plinth=plinth)
-    add_fence_side(wax, waz, fb[0], fb[1], panel, post, post_half, height, post_step=_step, plinth=plinth)
-    # Detailed plots keep the street front and gate; side/back boundaries stay open yards
-    # so the dense centre tile fits the low triangle budget.
-    add_fence_panel(gate, gax, gaz, fmx, fmz, gate_h)
-    add_fence_panel(gate, fmx, fmz, gbx, gbz, gate_h)
-    add_fence_panel(panel, gbx, gbz, wax, waz, wicket_h)
+    ga, gm, gb, wb = front['gate_b'], front['gate_mid'], front['wicket'], front['gate_a']
+    add_fence_post(post, ga[0], ga[1], gate_h + 0.15, 0.15)
+    add_fence_post(post, gb[0], gb[1], gate_h + 0.15, 0.15)
+    add_fence_post(post, wb[0], wb[1], gate_h + 0.05, 0.12)
+    # The fence stops at the gate on both sides. Side and back boundaries stay open yards, which
+    # keeps the dense centre tile (5_5) under the low triangle budget.
+    for end, gate_end in ((front['a'], wb), (front['b'], ga)):
+        fence_segments.extend(add_fence_run(front['ground'], end, gate_end, panel, post, post_half, height,
+                                            post_step=_step, plinth=plinth))
+    fence_segments.append((ga, wb))
+    add_fence_panel(gate, ga[0], ga[1], gm[0], gm[1], gate_h)
+    add_fence_panel(gate, gm[0], gm[1], gb[0], gb[1], gate_h)
+    add_fence_panel(panel, gb[0], gb[1], wb[0], wb[1], wicket_h)
     door = plot.get('door')
     if door and house_hash(plot['seed'], 41) < 0.72:
-        add_house_path((gbx + wax) / 2, (gbz + waz) / 2, door[0], door[1])
-    px = gbx + front[0] * 0.14
-    pz = gbz + front[1] * 0.14
+        add_house_path((gb[0] + wb[0]) / 2, (gb[1] + wb[1]) / 2, door[0], door[1])
+    nx, nz = front['out']
+    px, pz = ga if plot.get('simple') else gb
+    px, pz = px + nx * 0.14, pz + nz * 0.14
     plate_base = terrain_at(px, pz, heights, cell_x, cell_z)
-    add_number_plate(px, pz, front[0], front[1], plot['number'], plate_base + 1.45)
+    add_number_plate(px, pz, nx, nz, plot['number'], plate_base + 1.45)
     fenced_plots += 1
+print('front fences share', len(shared_corners), 'corners', flush=True)
