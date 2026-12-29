@@ -3,7 +3,7 @@ import { expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { readTile } from '../../src/render/city/page-source';
-import { EQUIPMENT, addEquipment } from '../../src/render/city/things/equipment';
+import { EQUIPMENT, EQUIPMENT_FILES, addEquipment } from '../../src/render/city/things/equipment';
 import { packLibrary } from '../../src/render/city/things/library-pack';
 import {
   PAINTED_BIT,
@@ -20,15 +20,13 @@ const file = readFileSync(join(ROOT, 'things.glb'));
 const source = readTile(
   file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength) as ArrayBuffer,
 );
-const equipment = Object.keys(EQUIPMENT).flatMap(name =>
-  ['', '_far'].map(suffix => {
-    const glb = readFileSync(join(ROOT, 'simready', `${name}${suffix}.glb`));
-    return readTile(
-      glb.buffer.slice(glb.byteOffset, glb.byteOffset + glb.byteLength) as ArrayBuffer,
-      true,
-    );
-  }),
-);
+const equipment = EQUIPMENT_FILES.map(name => {
+  const glb = readFileSync(join(ROOT, name));
+  return readTile(
+    glb.buffer.slice(glb.byteOffset, glb.byteOffset + glb.byteLength) as ArrayBuffer,
+    true,
+  );
+});
 addEquipment(source, json, equipment);
 const library = packLibrary(source, json);
 const { models, indices, looks } = library;

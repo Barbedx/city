@@ -115,7 +115,8 @@ card, gets the classic town, and the diagnostics say why (`app/page-support.ts`)
   the shader of the walls (`LOOSE` in `shaders/page-vertex.ts`): a frame of flight uploads poses only, and a piece
   enters the sun map once it lies still. Everything is created and rehearsed before the first crash.
 - Things (`render/city/things/`: sheds, greenhouses, benches, swings, stops) are one library
-  (`public/assets/things`, made by `tools/things/build_things.py` in Blender) in one vertex buffer and one draw
+  (`public/assets/things`, made by `tools/things/build_things.py` in Blender; the painted models of
+  `equipment.ts` lie beside it, the café tent and its fence are drawn by `tools/things/cafe/build.ts`) in one vertex buffer and one draw
   call for all of them, with a close and a far model each. `app/page-things.ts` stands them up: streets from a
   list (`things` of `world.json`, else `street.json`, planned by `tools/things/plan-street.ts`), yards from the
   plots of the ground map when they come near. The seed chooses paint and age. Solid ones get a wall in the
