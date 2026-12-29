@@ -26,10 +26,17 @@ class Element extends EventTarget {
     this.textContent = caption;
   }
   append() {}
+  onclick?: () => void;
+  click() {
+    this.onclick?.();
+  }
   remove() {}
 }
 
-function withPad(run: (controls: TouchControls, action: Element, hint: HTMLElement) => void) {
+function withPad(
+  run: (controls: TouchControls, action: Element, hint: HTMLElement, roof: Element) => void,
+  onRoof = () => {},
+) {
   const elements: Element[] = [];
   const createElement = () => {
     const node = new Element();
@@ -50,9 +57,10 @@ function withPad(run: (controls: TouchControls, action: Element, hint: HTMLEleme
   Object.assign(globals, fake);
   let pad: TouchControls | undefined;
   try {
-    pad = createTouchControls({ mode: 'on', onView() {}, onJump() {}, onVehicle() {} });
+    pad = createTouchControls({ mode: 'on', onView() {}, onJump() {}, onVehicle() {}, onRoof });
     const button = elements.find(node => node.dataset.action === 'enter')!;
-    run(pad, button, document.createElement('div'));
+    const roof = elements.find(node => node.dataset.action === 'roofClosed')!;
+    run(pad, button, document.createElement('div'), roof);
   } finally {
     pad?.setMode('off');
     pad?.dispose();
@@ -97,6 +105,36 @@ test('a machine takes precedence over a kiosk and the car door still works', () 
     touchControls.setCanEnter(true);
     expect(action.textContent).toBe('Сісти');
   });
+});
+
+test('the roof button is there only at the wheel of a convertible, names its state and works', () => {
+  let taps = 0;
+  withPad(
+    (touchControls, _action, _hint, roof) => {
+      touchControls.setRoof('roofClosed');
+      expect(roof.hidden).toBe(true);
+      touchControls.setDriving(true);
+      expect(roof.hidden).toBe(false);
+      expect(roof.textContent).toBe('Дах');
+      const labels = (['roofClosed', 'roofOpening', 'roofOpen', 'roofClosing'] as const).map(
+        state => {
+          touchControls.setRoof(state);
+          return roof.getAttribute('aria-label');
+        },
+      );
+      expect(labels).toEqual([
+        'Відкрити дах',
+        'Дах відкривається. Закрити',
+        'Закрити дах',
+        'Дах закривається. Відкрити',
+      ]);
+      (roof as unknown as HTMLButtonElement).click();
+      expect(taps).toBe(1);
+      touchControls.setRoof(null);
+      expect(roof.hidden).toBe(true);
+    },
+    () => taps++,
+  );
 });
 
 test('the English classroom offers a test only on its own floor', () => {

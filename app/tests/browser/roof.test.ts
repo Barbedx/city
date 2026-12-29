@@ -32,7 +32,7 @@ test('the button «Дах» opens the roof of the convertible and leaves with it
     touch: true,
   });
   page.setDefaultTimeout(30_000);
-  const button = page.locator('.bell-touch-button[data-action=roof]');
+  const button = page.locator('.bell-touch-button[data-action^=roof]');
   const door = page.locator('.bell-touch-button[data-action=exit]');
   await page.waitForFunction(() => window.__bell!.city?.().mode === 'driving');
   expect(await button.isVisible()).toBe(false);
@@ -67,8 +67,13 @@ test('the button «Дах» opens the roof of the convertible and leaves with it
       problems: [],
     });
   }
+  const says = (label: string) =>
+    page.locator(`.bell-touch-button[aria-label="${label}"]`).waitFor();
+  await says('Відкрити дах');
   await button.tap();
+  await says('Дах відкривається. Закрити');
   await page.waitForFunction(() => window.__bell!.city!().driven?.roof === 1);
+  await says('Закрити дах');
   // A new quality level starts the page again at the wheel: the roof stays open.
   await page.keyboard.press('Escape');
   await page.locator('#bell-tab-graphics').tap();
