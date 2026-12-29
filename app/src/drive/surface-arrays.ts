@@ -291,6 +291,8 @@ export function surfaceHeightAt(
   x: number,
   z: number,
   hit?: { index: number },
+  /** Nothing above this height counts. */
+  limit = Infinity,
 ): number | null {
   if (!Number.isFinite(x) || !Number.isFinite(z)) return null;
   const { bounds: b, keys, offsets, refs, overflow, triangles } = tile;
@@ -334,7 +336,7 @@ export function surfaceHeightAt(
         if (Math.hypot(px - u * v0x - v * v1x, pz - u * v0z - v * v1z) > PAVING_EDGE_M) continue;
       }
       const y = y0 + u * (triangles[o + 4]! - y0) + v * (triangles[o + 7]! - y0);
-      if (!Number.isFinite(y)) continue;
+      if (!Number.isFinite(y) || y > limit) continue;
       if (best === null || y > best) {
         best = y;
         if (hit) hit.index = o / 9;

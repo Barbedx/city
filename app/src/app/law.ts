@@ -9,6 +9,7 @@ import {
   SEEN_BY_VICTIM,
   type Offence,
 } from '../police/offences';
+import { createPerch, onLowRoof, withinReach } from '../police/perch';
 import { PATROL_CARS } from '../police/patrol';
 import { createPoliceCars, type PoliceCars } from '../police/police-cars';
 import { routeBetween, type RoadRow } from '../police/route';
@@ -173,8 +174,26 @@ export function createLaw(s: Session, driving: () => Driving): Law {
   /** Where the player is on the ground; null indoors, in the air and without a walker. */
   const player = (): Point | null => {
     if (s.driveActive) return s.drive?.pose() ?? null;
-    return s.onFoot() && !s.walker?.aloft() ? s.current : null;
+    if (!s.onFoot() || !s.current || !s.walker) return null;
+    return !s.walker.aloft() || withinReach(height()) ? s.current : null;
   };
+  /** Over the street, for a walker on something; a ride or a ladder is out of reach. */
+  const height = (): number => {
+    const { walker, current } = s;
+    if (!walker || !current || walker.riding() || walker.climbing()) return Infinity;
+    return current.y - walker.groundAt(current.x, current.z);
+  };
+
+  /**
+   * A player on a low roof is no secret to those below: they wait by its wall like on a bank.
+   * Nobody is held up there; higher roofs hide, as before.
+   */
+  const upOnRoof = (): Point | null => {
+    const { walker, current } = s;
+    if (!walker?.aloft() || walker.riding() || !s.onFoot() || !current) return null;
+    return onLowRoof(height()) ? current : null;
+  };
+  const perch = createPerch();
 
   const witnessed = (at: Point): boolean => {
     if (officers()?.sees(at, starsOf(wanted.heat))) return true;
@@ -200,6 +219,7 @@ export function createLaw(s: Session, driving: () => Driving): Law {
     clearWanted(wanted);
     lastKnown = null;
     shore = null;
+    perch.clear();
     seen = false;
     army.clear();
     cars.clear();
@@ -312,13 +332,24 @@ export function createLaw(s: Session, driving: () => Driving): Law {
           at !== null &&
           stars > 0 &&
           (squad.sees(at, stars) || cars.sees(at) || army.sees(at, stars) || response.sees(at));
+        const up = stars > 0 ? upOnRoof() : null;
+        const below = perch.look(
+          up,
+          blocked,
+          wall => squad.sees(wall, stars) || cars.sees(wall) || response.sees(wall),
+        );
+        if (below !== null) seen = below;
+        if (below) lastKnown = { x: up!.x, z: up!.z };
       }
       if (seen && at) lastKnown = { x: at.x, z: at.z };
       const heat = wanted.heat;
       stepWanted(wanted, dt, seen || waiting, s.site !== null);
       response.cooled(heat - wanted.heat);
       const now = starsOf(wanted.heat);
-      if (now === 0) lastKnown = null;
+      if (now === 0) {
+        lastKnown = null;
+        perch.clear();
+      }
       if (fair) {
         if (stepCase(pursuit, now)) s.economy?.say('Патруль загубив слід, але справа відкрита');
         saveCase(caseToKeep(pursuit));
@@ -340,19 +371,23 @@ export function createLaw(s: Session, driving: () => Driving): Law {
         shore = nearestBank(wet, at, shore);
       }
       const door = waiting ? pursuit.door : null;
-      if ((door || (shore && seen)) && (hailIn -= dt) <= 0) {
+      const under = perch.at();
+      if ((door || ((shore || under) && seen)) && (hailIn -= dt) <= 0) {
         hailIn = HAIL_EVERY_S;
         // The line of the shouts is not on screen inside a house.
         if (door) s.economy?.say('👮 «Виходь! Ми бачили, куди ти!»');
-        else gunplay.shout('👮 «Греби до берега! Ми чекаємо!»');
-      } else if (!shore && !door) hailIn = 0;
+        else
+          gunplay.shout(
+            shore ? '👮 «Греби до берега! Ми чекаємо!»' : '👮 «Злізай з даху! Ми чекаємо!»',
+          );
+      } else if (!shore && !under && !door) hailIn = 0;
       const centre = at ?? s.current ?? s.scene.activeCamera!.globalPosition;
       const frame = {
         dt,
         player: at,
         lastKnown,
-        // They wait at a door as they do on a bank.
-        shore: shore ?? door,
+        // They wait at a door and under a roof as they do on a bank.
+        shore: shore ?? door ?? under,
         stars: now,
         centre,
         standOffM: gunplay.standOff(),
@@ -362,7 +397,14 @@ export function createLaw(s: Session, driving: () => Driving): Law {
       gunplay.update({ dt, stars: now, officers: squad.officers(), player: at, clear, detail });
       // The player can double back unseen. Stop giving police a live trail when hidden.
       if (!s.patrolAttempt)
-        cars.update(dt, at && (lastKnown ?? at), s.driveActive, PATROL_CARS[now]!, now, shore);
+        cars.update(
+          dt,
+          (at ?? under) && (lastKnown ?? at),
+          s.driveActive,
+          PATROL_CARS[now]!,
+          now,
+          shore ?? under,
+        );
       army.update(dt, now, at, lastKnown, seen);
       const open = pursuit.caseStars > 0 && (custody.owes() ? 'owed' : 'new');
       hud.show(now, seen, army.threat(), door?.leftS, open);

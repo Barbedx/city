@@ -37,6 +37,8 @@ export interface ParkedCars {
   refreshBounds(bounds: SurfaceBounds | null): void;
   /** Model chosen for a package parked row (for boarding the same car). */
   modelOf(index: number): CarModelSpec | null;
+  /** Where and how it is drawn. */
+  placementOf(index: number): Readonly<ParkedPlacement> | null;
   /** Its paint (index in CAR_LACQUERS), for the same purpose. */
   paintOf(index: number): number;
   /** Hides a parked car taken by the player until the tile/session ends. */
@@ -180,6 +182,7 @@ export function createParkedCars(
     modelOf(index) {
       return byIndex.get(index)?.placement.spec ?? null;
     },
+    placementOf: index => byIndex.get(index)?.placement ?? null,
     paintOf: parkedPaint,
     markTaken(index) {
       if (takenSet.has(index)) return;

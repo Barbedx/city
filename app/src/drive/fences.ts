@@ -27,6 +27,8 @@ const HALF_M = 0.08;
 const CELL_M = 8;
 /** A drawn panel this near to a point of a village fence is that fence, m. */
 const PANEL_M = 0.6;
+/** A village segment this near to the middle line of a panel is the same fence, m. */
+const SAME_LINE_M = 0.04;
 /** A closed gate is as high as this at least; benches and bins are lower, m. */
 const GATE_HIGH_M = 1;
 
@@ -132,6 +134,7 @@ export function createFences(rows: readonly (readonly number[])[], streamed?: Fe
       panels: boolean,
       visit: (box: GroundBox) => void,
       crossing?: GroundBox,
+      asideM = SAME_LINE_M,
     ): void {
       const handle = (box: GroundBox): void => {
         if (boxDistance(box, x, z) >= radius) return;
@@ -141,7 +144,7 @@ export function createFences(rows: readonly (readonly number[])[], streamed?: Fe
           crossing &&
           Math.abs(box.ux * crossing.ux + box.uz * crossing.uz) > 0.999 &&
           Math.abs((at.x - crossing.cx) * crossing.vx + (at.z - crossing.cz) * crossing.vz) <
-            0.04 &&
+            asideM &&
           Math.abs((at.x - crossing.cx) * crossing.ux + (at.z - crossing.cz) * crossing.uz) +
             radius <=
             crossing.hu

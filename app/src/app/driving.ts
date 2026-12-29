@@ -44,6 +44,7 @@ import { mountHud, unmountHud } from '../ui/hud-regions';
 import { carAtStart, restoreParkingSpace } from './car-start';
 import type { DrivenCar, Session } from './session';
 import { createHeliBoarding } from './heli-boarding';
+import { createClimbHint } from './climb-hint';
 import { createLadderClimb } from './ladder-climb';
 import { createRides } from './rides';
 import { createBuses, type BusTarget } from './buses';
@@ -238,6 +239,7 @@ export function createDriving(s: Session, options: DrivingOptions): Driving {
   });
 
   const ladderClimb = createLadderClimb(s);
+  const climbHint = createClimbHint(s);
   const gliderPlay = createGliderPlay(s);
   const rides = createRides(s);
   s.rides = rides;
@@ -668,6 +670,7 @@ export function createDriving(s: Session, options: DrivingOptions): Driving {
     parkCybertruck();
     boating.frame();
     ladderClimb.animate();
+    climbHint.frame(dt);
     rides.frame();
     passenger.frame();
     vending.frame();
@@ -720,7 +723,7 @@ export function createDriving(s: Session, options: DrivingOptions): Driving {
     if (s.heliCandidate) vehicleHint(hint, s.touchControls, 'G — сісти в гелікоптер');
     else if (gliderPlay.prompt(hint)) return;
     else if (!target && vending.prompt(hint)) return;
-    else if (!target) vehicleHint(hint, s.touchControls, null);
+    else if (!target) vehicleHint(hint, s.touchControls, climbHint.text(), false);
     else if (target.type === 'friend') s.friends!.passenger!.prompt(hint, target.friend);
     else if (target.type === 'bus' && target.passenger) buses.prompt(hint, target.bus);
     else if (target.type === 'patrol')
@@ -736,7 +739,9 @@ export function createDriving(s: Session, options: DrivingOptions): Driving {
       vehicleHint(
         hint,
         s.touchControls,
-        target.passenger ? 'G — сісти пасажиром' : 'G — сісти за кермо',
+        [target.passenger ? 'G — сісти пасажиром' : 'G — сісти за кермо', climbHint.text()]
+          .filter(Boolean)
+          .join(' · '),
       );
     const bike = rides.reach();
     if (!s.heliCandidate && bike !== null && !(carDist !== undefined && carDist < bike))

@@ -11,6 +11,7 @@ function town() {
     collision: null,
     quality: { get: () => 'high' },
     surfaceIndex: { removeTile() {}, installPreparedTile() {} },
+    lowRoofs: { set() {} },
   } as unknown as Session;
   const renderer: Pick<CityRenderer, 'put' | 'remove' | 'dispose'> = {
     async put(_page, _wanted, onShown) {

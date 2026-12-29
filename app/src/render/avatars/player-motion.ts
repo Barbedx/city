@@ -11,6 +11,7 @@ export interface PlayerStep {
   sitting?: import('../../drive/context/sit').Sitting | null;
   mantle?: import('../../drive/context/mantle').MantlePose | null;
   tuck?: number;
+  climb?: import('./climb-pose').ClimbStep | null;
   dt: number;
   /** Way over the ground, m. */
   metres: number;
@@ -115,7 +116,7 @@ export function createPlayerMotion(): PlayerMotion {
     step(
       rig,
       pose,
-      { dt, metres, airborne, windup = false, vy = 0, swim = false, eyes = false, sitting },
+      { dt, metres, airborne, windup = false, vy = 0, swim = false, eyes = false, sitting, climb },
     ) {
       if (dt <= 0) return;
       pose.timeS += dt;
@@ -142,7 +143,7 @@ export function createPlayerMotion(): PlayerMotion {
         pose.tuck = pose.arms[0].weight = pose.arms[1].weight = 0;
         return;
       }
-      if (sitting) {
+      if (sitting || climb) {
         stillS = 0;
         move = null;
         pose.actS += dt;

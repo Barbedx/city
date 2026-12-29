@@ -19,6 +19,8 @@ import {
 } from '../drive/helicopter-site';
 import { loadDriveData } from '../drive/drive-data';
 import { createCityWalker, type CityWalker } from '../drive/onfoot';
+import { climbWorld, type Roofs } from '../drive/climb-world';
+import { roofHeights } from '../drive/roof-walk';
 import { createParkedCars } from '../drive/parked-cars';
 import { createParkedMask, hideBakedParkedCars } from '../drive/parked-mask';
 import { createWaterField, waterTrianglesFromMeshes } from '../drive/water-field';
@@ -40,6 +42,7 @@ import { effectLight } from './crashes';
 import { cityWaterBed } from './city-downloads';
 import { pageCars } from './page-cars';
 import type { Session } from './session';
+import { createStandTops } from './stand-tops';
 import { isTileRegistered, rememberTile } from './tile-registry';
 
 /** Tile id whose published centre is nearest to (x, z): regular city grid Voronoi cell. */
@@ -84,6 +87,8 @@ export async function ensureCityGround(
     baseHeight: (x, z) => s.collision?.heightAt(x, z) ?? 0,
   });
   const classic = s.city ? null : createGroundProbe(s.scene);
+  const standTops = createStandTops(s);
+  let roofs: Roofs | null = null;
   const walker = (s.walker ??= createCityWalker(
     collision,
     water,
@@ -95,6 +100,15 @@ export async function ensureCityGround(
       : s.surfaceIndex.heightAt,
     () => (s.playerCamera.body.hipM() ?? 0.85) / 0.85,
     (x, z) => s.survey?.heightAt(x, z) ?? null,
+    () => {
+      const { helicopter } = s;
+      // Not in handcuffs, not in the yard of the station and not out of a scene.
+      if (!helicopter || s.law?.detained() || s.stage || s.impacts.kind()) return null;
+      const pose = helicopter.pose();
+      const box = boxFromPose(pose.x, pose.z, pose.yaw, HELI_HALF_LENGTH_M, HELI_HALF_WIDTH_M);
+      const world = (roofs ??= climbWorld(helicopter.world, standTops));
+      return { roofs: world, heights: () => roofHeights(world, pose, box) };
+    },
   ));
   attachParkedCars(s);
   registerLoadedTiles(s);
@@ -125,6 +139,7 @@ export async function ensureCityGround(
         groundAt: (x, z) => s.survey?.heightAt(x, z) ?? collision.heightAt(x, z),
         deckAt: (x, z) => collision.deckAt(x, z),
         treesInBox: (minX, minZ, maxX, maxZ) => s.zp.treesInBox(minX, minZ, maxX, maxZ),
+        ...(s.city && { drawnRoof: s.lowRoofs.topAt }),
         carsNear: (x, z, reach) => carQuads(collision, x, z, reach),
       }),
       effects: { audio: s.audio, quality: s.quality.get(), light: effectLight(s) },
