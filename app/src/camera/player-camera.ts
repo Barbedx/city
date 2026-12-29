@@ -189,7 +189,7 @@ export function createPlayerCamera(scene: Scene) {
       desired.y -= drop;
       aim.y -= drop;
     }
-    if (mode === 'first' || indoors || distance > LONGEST_STEP_M) arm.reset();
+    if (mode === 'first' || distance > LONGEST_STEP_M) arm.reset();
     let pos =
       mode === 'first'
         ? desired
@@ -242,9 +242,7 @@ export function createPlayerCamera(scene: Scene) {
       pos = Vector3.Lerp(pos, clearOfObstacles(scene, sceneView.aim, sceneView.eye), share);
       aim = Vector3.Lerp(aim, sceneView.aim, share);
     }
-    body.setObscured(
-      mode !== 'first' && !passenger && !indoors && !sceneShare && arm.tooClose(target, pos),
-    );
+    body.setObscured(mode !== 'first' && !passenger && !sceneShare && arm.tooClose(target, pos));
     camera.position.copyFrom(pos);
     camera.setTarget(aim);
     // Juice is applied after the aim is recorded: get() stays the true aim, only the view shakes.
@@ -381,6 +379,7 @@ export function createPlayerCamera(scene: Scene) {
     setWalls: arm.setWalls,
     setClip(clip: ((target: Vector3, desired: Vector3) => Vector3) | null) {
       indoors = clip;
+      arm.reset();
     },
     /** Cars the third and orbit views must see past. */
     setNearbyCars(source: NearbyCars | null) {

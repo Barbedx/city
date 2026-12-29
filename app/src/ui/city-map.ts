@@ -93,6 +93,13 @@ function formatScaleLabel(meters: number): string {
   return meters >= 1000 ? `${meters / 1000} км` : `${meters} м`;
 }
 
+/** Replacing a text node makes the next `ctx.font` restyle the whole page; changing its data does not. */
+function setText(element: HTMLElement, text: string): void {
+  const node = element.firstChild as Text | null;
+  if (!node) element.textContent = text;
+  else if (node.data !== text) node.data = text;
+}
+
 function badgeForPlace(place: CityPlace): string {
   if (place.category === 'settlement') return '🏘';
   switch (place.kind) {
@@ -203,6 +210,10 @@ export function createCityMapUi(options: CityMapOptions): CityMapUi {
   const canvas = document.createElement('canvas');
   canvas.className = 'bell-map__canvas';
   canvas.setAttribute('aria-label', 'Інтерактивна карта Охтирки та району');
+  // The player and the destination move over a finished map.
+  const marks = document.createElement('canvas');
+  marks.className = 'bell-map__marks';
+  marks.setAttribute('aria-hidden', 'true');
 
   const stageInfo = document.createElement('div');
   stageInfo.className = 'bell-map__stage-info';
@@ -235,7 +246,7 @@ export function createCityMapUi(options: CityMapOptions): CityMapUi {
   zoomOutBtn.setAttribute('aria-label', 'Віддалити карту');
   zoomControls.append(zoomInBtn, zoomOutBtn);
 
-  stage.append(canvas, stageInfo, zoomControls);
+  stage.append(canvas, marks, stageInfo, zoomControls);
   const selection = createMapSelection(
     stage,
     stageInfo,
@@ -314,6 +325,10 @@ export function createCityMapUi(options: CityMapOptions): CityMapUi {
 
   const itemButtons = new Map<string, HTMLElement>();
   const ctx = canvas.getContext('2d');
+  const marksCtx = marks.getContext('2d');
+  /** What the finished map and the marks show now. */
+  let drawnMap = '';
+  let drawnMarks = '';
 
   const setInputFocused = (focused: boolean): void => {
     options.onInputFocusChange?.(focused);
@@ -356,7 +371,7 @@ export function createCityMapUi(options: CityMapOptions): CityMapUi {
     }
     const widthPx = clamp(Math.round(bestMeters * scale), 32, 150);
     scaleBar.style.width = `${widthPx}px`;
-    scaleText.textContent = formatScaleLabel(bestMeters);
+    setText(scaleText, formatScaleLabel(bestMeters));
   };
 
   const updateListSelection = (): void => {
@@ -477,18 +492,21 @@ export function createCityMapUi(options: CityMapOptions): CityMapUi {
     drawCanvas(true);
   };
 
+  const pixelRatio = (): number => Math.min(window.devicePixelRatio || 1, 2);
+
   const syncCanvasSize = (): void => {
     const rect = stage.getBoundingClientRect();
     const w = Math.max(240, Math.round(rect.width || 640));
     const h = Math.max(200, Math.round(rect.height || 480));
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const dpr = pixelRatio();
     viewW = w;
     viewH = h;
     const targetW = Math.round(w * dpr);
     const targetH = Math.round(h * dpr);
-    if (canvas.width !== targetW || canvas.height !== targetH) {
-      canvas.width = targetW;
-      canvas.height = targetH;
+    for (const layer of [canvas, marks]) {
+      if (layer.width === targetW && layer.height === targetH) continue;
+      layer.width = targetW;
+      layer.height = targetH;
     }
   };
 
@@ -497,15 +515,24 @@ export function createCityMapUi(options: CityMapOptions): CityMapUi {
       ? [...filteredPlaces, ...remotePlaces]
       : filteredPlaces;
 
+  /** Everything a tick can find changed under the marks; the rest calls `drawCanvas(true)`. */
+  const mapState = (pins: readonly QuestMapPin[]): string =>
+    JSON.stringify([pixelRatio(), pins.map(({ x, z, label, done }) => [x, z, label, done])]);
+
   const drawCanvas = (force = false): void => {
     if (!ctx || backdrop.hidden) return;
     const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
     if (!force && now - lastDrawMs < DRAW_INTERVAL_MS) return;
     lastDrawMs = now;
 
+    const questPins = options.questPins?.() ?? [];
+    const state = mapState(questPins);
+    if (!force && state === drawnMap) return drawMarks(false);
+    drawnMap = state;
+
     syncCanvasSize();
     updateScaleBar();
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const dpr = pixelRatio();
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, viewW, viewH);
     ctx.fillStyle = '#152017';
@@ -569,7 +596,7 @@ export function createCityMapUi(options: CityMapOptions): CityMapUi {
     const food = showFoodPins(view.zoom, scale);
     const key = food ? 'Автомат з їжею' : 'Їжа (наблизьте)';
     const caption = `${FOOD_ICON} ${key} · ${GARAGE_ICON} СТО`;
-    if (legend.textContent !== caption) legend.textContent = caption;
+    setText(legend, caption);
     if (food) {
       for (const machine of MACHINES) {
         const { sx, sy } = worldToScreen(machine.x, machine.z);
@@ -664,7 +691,21 @@ export function createCityMapUi(options: CityMapOptions): CityMapUi {
     }
 
     if (!options.corridor || view.zoom >= 1)
-      drawQuestPins(ctx, options.questPins?.() ?? [], worldToScreen, viewW, viewH);
+      drawQuestPins(ctx, questPins, worldToScreen, viewW, viewH);
+    drawMarks(true);
+  };
+
+  const drawMarks = (force: boolean): void => {
+    const pose = options.getPose();
+    selection.update(pose);
+    const target = selection.waypoint();
+    const state = JSON.stringify([pose?.x, pose?.z, pose?.yaw, target?.x, target?.z]);
+    if (!marksCtx || (!force && state === drawnMarks)) return;
+    drawnMarks = state;
+    const ctx = marksCtx;
+    const dpr = pixelRatio();
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, viewW, viewH);
 
     // Custom clicked point pin
     if (customPin) {
@@ -686,15 +727,12 @@ export function createCityMapUi(options: CityMapOptions): CityMapUi {
       ctx.fill();
     }
 
-    const target = selection.waypoint();
     if (target) {
       const { sx, sy } = worldToScreen(target.x, target.z);
       drawWaypoint(ctx, sx, sy, WAYPOINT_RADIUS_PX);
     }
 
     // Live player arrow (north-up map: forward = (-sin(yaw), -cos(yaw)), angle = -yaw)
-    const pose = options.getPose();
-    selection.update(pose);
     if (pose) {
       const { sx, sy } = worldToScreen(pose.x, pose.z);
       ctx.save();
@@ -805,7 +843,7 @@ export function createCityMapUi(options: CityMapOptions): CityMapUi {
 
     const { wx, wz } = screenToWorld(sx, sy);
     const { lat, lon } = localToLatLon(wx, wz);
-    cursorCoords.textContent = `${lat.toFixed(4)}, ${lon.toFixed(4)}`;
+    setText(cursorCoords, `${lat.toFixed(4)}, ${lon.toFixed(4)}`);
     const hovered = hitTestPin(sx, sy);
     const nextHover = hovered?.id ?? null;
     canvas.style.cursor = hovered ? 'pointer' : 'grab';
@@ -912,6 +950,9 @@ export function createCityMapUi(options: CityMapOptions): CityMapUi {
     else close();
   };
 
+  // The browser can drop the canvases; nothing repaints an idle map after that.
+  for (const layer of [canvas, marks])
+    layer.addEventListener('contextrestored', () => drawCanvas(true));
   toggle.addEventListener('click', toggleOpen);
   closeBtn.addEventListener('click', close);
   backdrop.addEventListener('click', event => {
