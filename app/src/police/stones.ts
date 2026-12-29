@@ -42,6 +42,13 @@ export function nearestStone(stones: Stones, from: Spot): { index: number; metre
 export const stonesAfter = (owed: Stones | null, stars: number, surrendered: boolean): Stones =>
   owed && stars <= ESCAPE_STARS ? [...owed] : createStones(stonesFor(stars, surrendered));
 
+/** As `forgiveWork`: half of the whole boulders are gravel already. */
+export function forgiveStones(stones: Stones): Stones {
+  const whole = stones.flatMap((left, i) => (left > 0 ? [i] : []));
+  const forgiven = new Set(whole.slice(Math.ceil(whole.length / 2)));
+  return stones.map((left, i) => (forgiven.has(i) ? 0 : left));
+}
+
 export const packStones = (stones: Stones): string => stones.join('');
 /** Stones out of the storage; null when they are none or nothing is left of them. */
 export function parseStones(value: unknown): Stones | null {

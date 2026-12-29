@@ -7,6 +7,7 @@ fight, and a child character (passer-by or player) is never shot, hit or hurt.
 | --------------------------------------- | ----------------------------------------------------------------------------------- |
 | Who fights back, who joins              | `src/render/pedestrian-resistance.ts`                                               |
 | Officers' bodies and uniform            | `src/render/pedestrian-officers.ts`, `avatars/crowd-uniform`                        |
+| The wait at a door, the open case       | `src/police/open-case.ts`                                                           |
 | Offences, stars, cooling, arrest, sight | `src/police/` (pure)                                                                |
 | Officers' behaviour, police cars        | `src/police/force.ts`, `pursuit.ts`, `police-cars.ts`                               |
 | Detention: stages, way, the scene       | `src/police/detention.ts`, `route.ts`, `src/app/custody*.ts`                        |
@@ -27,6 +28,19 @@ fight, and a child character (passer-by or player) is never shot, hit or hurt.
   does not replace the saved outfit or confer police powers. No existing quest issues the uniform.
 - An offence counts when the victim, a passer-by (30 m) or an officer sees it; buildings hide.
 - Unseen for a few seconds the level cools, faster inside the school, lyceum or cathedral.
+- Officers who saw the player go in wait at the door for up to 20 s, and the stars hold meanwhile.
+  A door nobody saw hides as before.
+- Getting away from two stars or more leaves an open case (`sessionStorage`, `bell.case`). There is no
+  chase, but an officer within 15 m who sees the player for 2 s brings back one star. An arrest or
+  switching the police off closes it; WASTED takes the stars but not the open case, and opens one for
+  whoever has run from the work.
+- The case is stored from the second star on, so a reload in the middle of a chase leaves it open
+  too. The rest of a work somebody ran from is kept beside it (`bell.owed`).
+- The [scenario](scenarios.md) «Чесна погоня» off removes the wait, the open case and the visit.
+- Whoever walks into the station with an open case and no stars comes by themselves: no handcuffs and
+  no ride, the fine is that of one star less, and half of the work, or of the cell, counts as done.
+  This is given once: whoever has run from the work does all of the rest.
+- Running into the station from a chase is an arrest like any other, only without the ride.
 - Police cars appear from two stars. They follow a recorded driving trail when available.
   For a short trail, a blocked spawn or a pursuit on foot, they join on a clear nearby street
   and approach the last sighting. The car sees up to 86 metres with a clear line of sight.
@@ -172,7 +186,8 @@ Humans `build/custody.py`).
 ## WASTED
 
 A player whose health is gone falls, the screen says WASTED, and they wake up on a pavement
-300–900 m away (not in a building, water, a road lane or near an officer), with no stars.
+300–900 m away (not in a building, water, a road lane or near an officer), with no stars. An open
+case stays open.
 
 ## Military pursuit
 

@@ -37,6 +37,15 @@ export const SCENARIOS = [
     },
   },
   {
+    id: 'fairChase',
+    title: 'Чесна погоня',
+    description:
+      'Лише разом із поліцією. Патруль чекає біля дверей до 20 с, а справа втікача лишається відкрита.',
+    on: true,
+    needs: 'police',
+    // law.ts watches the switch: the wait ends and the case is closed.
+  },
+  {
     id: 'communityWork',
     title: 'Виправні роботи',
     description:

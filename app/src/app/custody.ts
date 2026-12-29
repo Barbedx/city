@@ -1,6 +1,15 @@
 // A detention in the running game, from the handcuffs to the door of the station. The stages and
 // their times are in police/detention.ts; meanwhile no car, no fight and no travel.
-import { fineFor, inBag, onGround, workAfter, workDone } from '../police/community-work';
+import {
+  fineFor,
+  forgiveWork,
+  inBag,
+  onGround,
+  packWork,
+  parseWork,
+  workAfter,
+  workDone,
+} from '../police/community-work';
 import {
   beginDetention,
   packDetention,
@@ -13,7 +22,7 @@ import {
   type Detention,
   type Phase,
 } from '../police/detention';
-import { stonesAfter, stonesDone } from '../police/stones';
+import { forgiveStones, packStones, parseStones, stonesAfter, stonesDone } from '../police/stones';
 import { stationDoor, type StationSite } from '../site/police/site';
 import { releasePointer } from '../input/pointer-lock';
 import { createCustodyHud } from '../ui/custody-hud';
@@ -30,6 +39,8 @@ import { travelTo } from './travel';
 
 /** What is still to serve, so that a reload does not end or break a detention. */
 const KEY = 'bell.detention';
+/** The rest of the work somebody has run from, so that a reload keeps it beside the open case. */
+const OWED_KEY = 'bell.owed';
 /** After a reload the town is drawn this long before the walls hide it: bodies take its light. */
 const SETTLE_S = 5;
 /** The stages that happen inside the station. */
@@ -50,13 +61,34 @@ const CAPTIONS: Partial<Record<Phase, string>> = {
   open: 'Вихід через головні двері',
 };
 
+type Owed = Pick<Detention, 'work' | 'stones'>;
+
+function parseOwed(text: string | null): Owed | null {
+  try {
+    const saved = JSON.parse(text ?? 'null') as Record<string, unknown> | null;
+    const work = parseWork(saved?.work);
+    const stones = parseStones(saved?.stones);
+    return work && stones && { work, stones };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Where a detention begins: in the town, in the station a chase has led into, or there with an open
+ * case and nobody behind the player.
+ */
+export type Arrival = 'street' | 'station' | 'willing';
+
 export interface Custody {
   active(): boolean;
   inCell(): boolean;
   phase(): Phase | null;
   leftS(): number;
   /** `stars` as they were at the arrest; `gaveUp`: the player surrendered. */
-  begin(stars: number, gaveUp: boolean, officer?: EscortOfficer): boolean;
+  begin(stars: number, gaveUp: boolean, officer?: EscortOfficer, from?: Arrival): boolean;
+  /** A part of a work the player has run from is still to do. */
+  owes(): boolean;
   /** True when the player has run from the work. */
   update(dt: number): boolean;
   /** The player was knocked out and wakes up elsewhere. */
@@ -71,11 +103,23 @@ export function createCustody(s: Session, driving: () => Driving): Custody {
   let inside: Inside | null = null;
   let yard: YardWork | null = null;
   let knocked = false;
-  /** What is left of the work the player has run from. */
-  let owed: Pick<Detention, 'work' | 'stones'> | null = null;
+  let cuffed = true;
   let saved: string | null = null;
   let settledS = 0;
   const storage = tabStorage();
+  /** What is left of the work the player has run from. */
+  let owed = parseOwed(storage?.getItem(OWED_KEY) ?? null);
+  const owe = (rest: Owed | null): void => {
+    owed = rest;
+    try {
+      if (rest) {
+        const work = packWork(rest.work);
+        storage?.setItem(OWED_KEY, JSON.stringify({ work, stones: packStones(rest.stones) }));
+      } else storage?.removeItem(OWED_KEY);
+    } catch {
+      // Without storage a reload forgets how much was done.
+    }
+  };
   let resume = s.params.mode === 'drive' ? unpackDetention(storage?.getItem(KEY) ?? null) : null;
 
   const inCell = (): boolean =>
@@ -93,7 +137,7 @@ export function createCustody(s: Session, driving: () => Driving): Custody {
       if (!s.economy || s.economy.money() < fine) return;
       s.economy.fine(fine);
       s.economy.say(`Штраф сплачено: −${fine} ₴. Можеш іти`);
-      owed = null;
+      owe(null);
     }
     detention.choice = what;
   };
@@ -170,6 +214,7 @@ export function createCustody(s: Session, driving: () => Driving): Custody {
     inside ??= createInside(s, {
       station,
       blink: hud.blink,
+      cuffed: () => cuffed,
       feed: food => s.economy?.feed(food),
     });
     if (inside.inside()) return true;
@@ -263,16 +308,22 @@ export function createCustody(s: Session, driving: () => Driving): Custody {
       // Also while the town of a reload is not ready: the yard comes later then.
       knocked = detention !== null || resume !== null;
     },
-    begin(stars, gaveUp, officer) {
+    owes: () => owed !== null,
+    begin(stars, gaveUp, officer, from = 'street') {
       if (detention || resume || !s.walker || s.heliActive || s.editor || !s.walk) return false;
       takeOver();
-      s.playerCamera.body.cuff(true);
-      detention = beginDetention(
-        workAfter(owed?.work ?? null, stars, gaveUp),
-        fineFor(stars, gaveUp),
-        stonesAfter(owed?.stones ?? null, stars, gaveUp),
-      );
-      scene = createCustodyScene(s, hud.blink, officer);
+      cuffed = from !== 'willing';
+      s.playerCamera.body.cuff(cuffed);
+      // Once for a case: whoever has run from the work since does all of the rest.
+      const spared = from === 'willing' && !owed;
+      const mild = gaveUp || spared;
+      const work = workAfter(owed?.work ?? null, stars, mild);
+      const stones = stonesAfter(owed?.stones ?? null, stars, mild);
+      detention = spared
+        ? beginDetention(forgiveWork(work), fineFor(stars, mild), forgiveStones(stones))
+        : beginDetention(work, fineFor(stars, mild), stones);
+      if (from !== 'street') detention.phase = 'desk';
+      else scene = createCustodyScene(s, hud.blink, officer);
       remember();
       show();
       return true;
@@ -342,7 +393,7 @@ export function createCustody(s: Session, driving: () => Driving): Custody {
         if ((phase === 'work' && away !== null) || s.impacts.kind()) passed = 0;
         if (away === 0 && phase === 'work') {
           const { work: litter, stones } = detention;
-          owed = workDone(litter) || stonesDone(stones) ? null : { work: litter, stones };
+          owe(workDone(litter) || stonesDone(stones) ? null : { work: litter, stones });
           release();
           return true;
         }
@@ -359,7 +410,7 @@ export function createCustody(s: Session, driving: () => Driving): Custody {
           yard.dispose();
           yard = null;
         }
-        if (next === 'closed' || next === 'open') owed = null;
+        if (next === 'closed' || next === 'open') owe(null);
         if (!HOUSE.includes(next) && !YARD.includes(next)) scene?.enter(next);
       }
       remember();
