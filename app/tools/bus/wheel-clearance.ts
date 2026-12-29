@@ -1,11 +1,10 @@
 // The centreline of a long vehicle can be inside the carriageway while an axle
 // cuts a corner. Fit the small set of offending bends once, when writing routes.
-import type { CityCollision } from '../../src/drive/city-collision';
-import { bodyContact } from '../../src/drive/long-body';
+import { boxFromPose, type CityCollision } from '../../src/drive/city-collision';
 import { busAxles, halfTrack } from '../../src/bus/ground';
 import { createPath } from '../../src/bus/path';
 import { SHAPES } from '../../src/bus/seats';
-import type { BusKind, BusRoute } from '../../src/bus/types';
+import type { RouteKind, BusRoute } from '../../src/bus/types';
 import type { RoadEdge } from '../../src/traffic/traffic-graph';
 
 const CELL_M = 20;
@@ -92,7 +91,7 @@ export function createWheelFit(edges: readonly RoadEdge[], map: CityCollision) {
   }
 
   return function fit(
-    kind: BusKind,
+    kind: RouteKind,
     points: BusRoute['points'],
     marks: number[],
     reverse: BusRoute['reverse'],
@@ -151,16 +150,15 @@ export function createWheelFit(edges: readonly RoadEdge[], map: CityCollision) {
               shift(offset(p.x + x * cos + z * sin, p.z + z * cos - x * sin));
             }
           // Clear walls and parked cars even where the road strip continues under them.
-          shift(
-            bodyContact(
-              map,
-              p.x,
-              p.z,
-              p.yaw,
-              (shape.length - shape.width) / 2,
-              shape.width / 2 + BODY_MARGIN_M,
-            ),
+          const box = boxFromPose(
+            p.x,
+            p.z,
+            p.yaw,
+            shape.length / 2 + BODY_MARGIN_M,
+            shape.width / 2 + BODY_MARGIN_M,
           );
+          const free = map.collideBody(box);
+          if (free.hit) shift({ dx: free.x - p.x, dz: free.z - p.z });
         }
       }
       if (!count) break;

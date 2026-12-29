@@ -8,7 +8,9 @@ import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { CreateBox } from '@babylonjs/core/Meshes/Builders/boxBuilder';
 import { Scene } from '@babylonjs/core/scene';
 import { createBusModel, type BusModel } from '../render/bus-mesh';
-import { createPageCars } from '../render/cars/page-cars';
+import { GROUND_FLEET } from '../render/army/fleet';
+import { routeBusKind } from '../bus/seats';
+import { BUILT_IN_CARS, createPageCars } from '../render/cars/page-cars';
 import { attachHeightfield } from '../render/city-heightfield';
 import { createCityRenderer } from '../render/city/city-renderer';
 import { packPage } from '../render/city/page-pack';
@@ -119,6 +121,7 @@ export async function mountStudioScene(canvas: HTMLCanvasElement) {
 
   let body: CarBody | null = null;
   let bus: BusModel | null = null;
+  let military: { dispose(): void } | null = null;
   let door = 0;
   let doorTarget = 0;
   let spin = false;
@@ -200,6 +203,8 @@ export async function mountStudioScene(canvas: HTMLCanvasElement) {
       body.mesh.dispose();
       body = null;
     }
+    military?.dispose();
+    military = null;
     bus?.dispose();
     bus = null;
   }
@@ -217,7 +222,10 @@ export async function mountStudioScene(canvas: HTMLCanvasElement) {
     const horizontal =
       Math.abs(Math.cos(ORBIT_AZIMUTH)) * length + Math.abs(Math.sin(ORBIT_AZIMUTH)) * width;
     const halfFrame = Math.tan(camera.fov / 2) * engine.getAspectRatio(camera);
-    const radius = Math.max(length * 1.47, (FRAME_MARGIN * horizontal) / (2 * halfFrame));
+    const radius = Math.max(
+      length * (length > 5 ? 1.66 : 1.47),
+      (FRAME_MARGIN * horizontal) / (2 * halfFrame),
+    );
     camera.setTarget(new Vector3(0, height * 0.45, 0));
     camera.alpha = ORBIT_AZIMUTH;
     camera.beta = ORBIT_ELEVATION;
@@ -227,21 +235,22 @@ export async function mountStudioScene(canvas: HTMLCanvasElement) {
   }
 
   return {
-    has(id: string) {
-      return Boolean(library.spec(id) || id === 'route-bus-city' || id === 'route-bus-intercity');
-    },
+    specs: library.specs,
+    triangles: cars.triangles,
     show(id: string, size: { width: number; height: number; length: number }) {
       clearVehicle();
       door = doorTarget = 0;
-      if (id === 'route-bus-city' || id === 'route-bus-intercity') {
-        bus = createBusModel(
-          scene,
-          id === 'route-bus-city' ? 'city' : 'intercity',
-          '1',
-          id === 'route-bus-city' ? 'Охтирка' : 'Суми',
-        );
+      const kind = routeBusKind(id);
+      const army = Object.values(GROUND_FLEET).find(v => v.id === id);
+      if (army) military = army.create(scene);
+      else if (kind) {
+        const coach = kind === 'intercity' || kind === 'sprinter';
+        bus = createBusModel(scene, kind, coach ? '101' : '1', coach ? 'Суми' : 'Охтирка');
       } else {
-        const spec = library.spec(id);
+        const builtIn = BUILT_IN_CARS.find(v => v.id === id);
+        const spec =
+          library.spec(id) ??
+          (builtIn ? { ...builtIn.size, kind: 'sedan' as const, paint: undefined } : null);
         const mesh = library.createMesh(id, 'studio-car');
         if (!spec || !mesh) throw new Error(`Car missing in City: ${id}`);
         const look = new Float32Array([

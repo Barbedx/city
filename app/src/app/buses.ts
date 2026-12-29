@@ -1,3 +1,4 @@
+import { busKind } from '../bus/fleet';
 // Only the nearby fleet and stops are drawn. Camera, driver takeovers and the
 // rider use the same positions and stop times as traffic.
 import { ACTIVE_M as SHOW_M, KEEP_M } from '../bus/dispatch';
@@ -89,7 +90,7 @@ export function createBuses(s: Session): Buses {
       made.towards = towards;
     }
     if (!made) {
-      const next = createBusModel(s.scene, route.kind, route.number, towards, lowLight);
+      const next = createBusModel(s.scene, busKind(at), route.number, towards, lowLight);
       if (hidden) next.setShown(false);
       made = { model: next, towards };
       models.set(key, made);
@@ -197,7 +198,7 @@ export function createBuses(s: Session): Buses {
         if (!bus) continue;
         const { speed, s } = bus.state;
         const aboard = rider?.line === here.line && rider.bus === here.bus;
-        visit(bus, here.line.route.kind, here.line.path.reversing(s) ? -speed : speed, aboard);
+        visit(bus, busKind(here), here.line.path.reversing(s) ? -speed : speed, aboard);
       }
     },
     forEachDriver(visit) {
@@ -205,8 +206,7 @@ export function createBuses(s: Session): Buses {
       for (const here of near) {
         const drawn = models.get(here.key)?.model;
         const bus = pose(here);
-        if (drawn && bus)
-          visit(here.id, drawn.root, here.line.route.kind, bus.steer, bus.state.doors);
+        if (drawn && bus) visit(here.id, drawn.root, busKind(here), bus.steer, bus.state.doors);
       }
     },
     frame() {
@@ -234,7 +234,7 @@ export function createBuses(s: Session): Buses {
       for (const at of near) {
         const now = pose(at);
         if (!now) continue;
-        const dist = carFootprintDistance(x, z, now, 'van', routeBusModel(at.line.route.kind));
+        const dist = carFootprintDistance(x, z, now, 'van', routeBusModel(busKind(at)));
         if (dist <= reach && (!best || dist < best.dist)) best = { ...at, pose: now, dist };
       }
       return best;

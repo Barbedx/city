@@ -1,3 +1,4 @@
+import { CAR_DIMENSIONS } from '../../src/traffic/car-model';
 import { afterEach, beforeEach, describe, expect, mock, test } from 'bun:test';
 import { NullEngine } from '@babylonjs/core/Engines/nullEngine';
 import { Scene } from '@babylonjs/core/scene';
@@ -142,9 +143,8 @@ describe('building parts', () => {
     // Driving south at x = 8 enters the empty corner of the L and stops at the bottom arm (z = 4).
     const tight = drive(surface([lRow], lParts), 8, 12, 0, 4);
     const legacy = drive(surface([lRow]), 8, 12, 0, 4);
-    expect(tight.car.pose().z).toBeGreaterThan(4 + 1.35 - 1e-3);
-    expect(tight.car.pose().z).toBeLessThan(4 + 1.35 + 0.5);
-    expect(legacy.car.pose().z).toBeGreaterThan(10 + 1.35 - 1e-3);
+    expect(tight.car.pose().z).toBeCloseTo(4 + CAR_DIMENSIONS.sedan.length / 2, 5);
+    expect(legacy.car.pose().z).toBeGreaterThan(10 + CAR_DIMENSIONS.sedan.length / 2 - 1e-3);
   });
 
   test('malformed building parts are ignored and the old rectangle is used', () => {
@@ -154,7 +154,7 @@ describe('building parts', () => {
       ['x', 0, 0, 1, 1, 1, 0, 0, 0],
     ] as unknown as number[][];
     const car = drive(surface([lRow], broken), 8, 12, 0, 4).car;
-    expect(car.pose().z).toBeGreaterThan(10 + 1.35 - 1e-3);
+    expect(car.pose().z).toBeGreaterThan(10 + CAR_DIMENSIONS.sedan.length / 2 - 1e-3);
   });
 
   test('parser accepts convex quads and degenerate triangle rows, rejects broken ones', () => {

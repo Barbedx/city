@@ -26,6 +26,30 @@ interface Livery {
 }
 /** Yellow and blue of the town's buses; white with a red band between towns. */
 export const LIVERY: Record<BusKind, Livery> = {
+  gazelle: {
+    body: [0.95, 0.76, 0.21],
+    band: [0.156, 0.238, 0.35],
+    roof: [0.96, 0.84, 0.4],
+    grille: true,
+  },
+  ruta: {
+    body: [0.98, 0.87, 0.57],
+    band: [0.19, 0.49, 0.59],
+    roof: [0.91, 0.92, 0.89],
+    grille: true,
+  },
+  bogdan: {
+    body: [0.98, 0.75, 0.05],
+    band: [0.98, 0.75, 0.05],
+    roof: [0.99, 0.81, 0.12],
+    grille: false,
+  },
+  sprinter: {
+    body: [0.93, 0.94, 0.96],
+    band: [0.18, 0.29, 0.45],
+    roof: [0.96, 0.96, 0.97],
+    grille: true,
+  },
   city: {
     body: [0.895, 0.706, 0.086],
     band: [0.067, 0.34, 0.656],

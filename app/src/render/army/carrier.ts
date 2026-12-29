@@ -1,6 +1,7 @@
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import type { Scene } from '@babylonjs/core/scene';
-import { CARRIER as size, type Carrier } from '../../army/carrier';
+import { pickupBody } from './pickup';
+import { CARRIER, PICKUP, type Chassis, type Carrier } from '../../army/carrier';
 import { BusDetails } from '../bus-details';
 import { detailedMesh, sharedPart } from '../bus-parts';
 import { groundShades } from '../light/page-light-state';
@@ -23,26 +24,30 @@ export function carrierBody() {
   return b.data();
 }
 
-export function createCarrier(scene: Scene, details = true) {
+export function createCarrier(scene: Scene, details = true, size: Chassis = CARRIER) {
   const part = (name: string, make: typeof carrierBody, variant = 'field') =>
     sharedPart(scene, 'army/' + name, variant, () => {
       const mesh = detailedMesh(scene, 'army/' + name, make());
       mesh.material = fieldMaterial(scene);
       return mesh;
     });
-  const hull = part('carrier', carrierBody);
+  const pickup = size === PICKUP;
+  const hull = pickup ? part('pickup', pickupBody) : part('carrier', carrierBody);
   groundShades(scene)?.follow(hull, size);
   const shield = part('shield', carrierShield);
   shield.parent = hull;
-  shield.position.y = size.mountY;
+  shield.position.set(0, size.mountY, pickup ? 1.52 : 0);
+  if (pickup) shield.scaling.setAll(size.muzzle / CARRIER.muzzle);
   const barrel = part('mount', carrierBarrel);
   barrel.parent = shield;
-  const muzzle = new Vector3(0, 0, -size.muzzle);
+  const muzzle = new Vector3(0, 0, -CARRIER.muzzle);
   const wheels: { mesh: Mesh; side: number; front: boolean }[] = [];
   for (const s of sides)
     for (const e of sides) {
       const mesh = part('tyre', () => carrierWheel(details), details ? 'tread' : 'plain');
       mesh.parent = hull;
+      mesh.scaling.setAll(size.radius / CARRIER.radius);
+      if (s < 0) mesh.rotation.y = Math.PI;
       mesh.position.set(size.track * s, size.radius, size.axle * e);
       wheels.push({ mesh, side: s, front: e < 0 });
     }

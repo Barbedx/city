@@ -2,6 +2,10 @@
 import { describe, expect, test } from 'bun:test';
 import { resolve } from 'node:path';
 import { MeshoptDecoder } from 'meshoptimizer/decoder';
+import { carCabin } from '../../src/render/cars/cabin-shell';
+import { carWipers } from '../../src/render/cars/car-wipers';
+import { withoutFixedWipers } from '../../src/render/cars/car-wiper-mounts';
+import { jettaPanels } from '../../src/render/cars/jetta-panels';
 import { refinePanels } from '../../src/render/cars/car-curves';
 import { fitBody } from '../../src/render/cars/car-fittings';
 import { readCarFile } from '../../src/render/cars/car-file';
@@ -179,4 +183,29 @@ describe.each(specs.map(spec => [spec.id, spec] as const))('%s', (id, spec) => {
         counts.map(n => n / 3),
       );
   });
+});
+
+test('Jetta LOD 0 fits 15k including its cabin, blades and four wheels', async () => {
+  const id = 'jetta';
+  const spec = specs.find(s => s.id === id)!;
+  const glb = await Bun.file(`${root}/${spec.file}`).arrayBuffer();
+  const file = readCarFile(await decodeMeshoptGlb(glb, MeshoptDecoder));
+  const bare = withoutFixedWipers(file.levels[0]!, id)!;
+  const cabin = carCabin(id, false, spec.wheels);
+  const wipers = carWipers(id);
+  expect(cabin).toBeDefined();
+  expect(wipers).toBeDefined();
+  for (const detailed of [true, false]) {
+    const panels = await jettaPanels(detailed ? refinePanels(bare) : bare);
+    const shell = fitBody(panels, id, spec.height, 0);
+    const model = withWheels(shell, spec.wheels!, 0, file.wheels[0], id, detailed);
+    const car = packCar([model], {
+      id,
+      size: spec,
+      cabin,
+      wipers,
+      wheelRadius: () => spec.wheels!.front.radius,
+    });
+    expect(car.levels[0]!.count / 3).toBeLessThanOrEqual(15_000);
+  }
 });

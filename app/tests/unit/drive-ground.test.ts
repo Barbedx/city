@@ -4,7 +4,7 @@ import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import { Scene } from '@babylonjs/core/scene';
-import { createCityCollision } from '../../src/drive/city-collision';
+import { boxFromPose, createCityCollision } from '../../src/drive/city-collision';
 import { FLOAT_DRAFT_M } from '../../src/drive/water-rules';
 import { SURFACE_CLEARANCE_M } from '../../src/drive/car-ground';
 import { createSurfaceIndex } from '../../src/drive/surface-index';
@@ -121,7 +121,7 @@ describe('placing the car on a bridge', () => {
     car.place(0.5, 2, 0);
     expect(car.pose().y).toBeCloseTo(14.2, 5);
     expect(car.motion().grounded).toBe(true);
-    const broken = city.breakRails(-1, 2, 1.35, 12, 0);
+    const broken = city.breakRails(boxFromPose(-1, 2, 0, 2, 0.9), 12, 0);
     expect(broken).toHaveLength(1);
     car.place(0.5, 2, 0);
     expect(car.pose().y).toBeCloseTo(12 - FLOAT_DRAFT_M, 5);

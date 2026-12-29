@@ -4,6 +4,7 @@ import type { PathPose } from './path';
 import type { RoadBody } from '../traffic/traffic-bodies';
 import type { TrafficPoint } from '../traffic/traffic-roads';
 import { advance, canStart, type BusObstacle, type Car, type Coach } from './driver';
+import { fleetKind } from './fleet';
 import { SHAPES } from './seats';
 import type { BusState, Line } from './timetable';
 
@@ -26,9 +27,9 @@ export function createDispatch(plans: readonly Line[], road?: BusRoad) {
   let wasHeld = false;
   const lines = plans.map(plan => {
     const delay = new Float64Array(plan.buses);
-    const { width, length } = SHAPES[plan.route.kind];
     const start = fleet.length;
     for (let bus = 0; bus < plan.buses; bus++) {
+      const { width, length } = SHAPES[fleetKind(plan.route, bus)];
       fleet.push({
         plan,
         bus,

@@ -1,6 +1,7 @@
 // The bus network as data: written by tools/bus/routes.ts into routes.json, read by the game.
 
-export type BusKind = 'city' | 'intercity';
+export type RouteKind = 'city' | 'intercity';
+export type BusKind = RouteKind | 'gazelle' | 'ruta' | 'bogdan' | 'sprinter';
 /** A village, a district centre (Okhtyrka) or a regional centre. */
 export type SettlementKind = 'village' | 'district' | 'regional';
 
@@ -43,7 +44,7 @@ export interface RailStop {
 export interface BusRoute {
   id: string;
   number: string;
-  kind: BusKind;
+  kind: RouteKind;
   name: string;
   /** Price of a ticket, ₴. */
   fare: number;

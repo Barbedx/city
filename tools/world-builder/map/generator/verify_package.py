@@ -53,8 +53,8 @@ LOW_TILE_BYTES_MAX = 2_550_000
 # verified through heroes.json instead (see check_heroes). No tile budget exceptions.
 HERO_LOD_TRIANGLES_MAX = 6_000
 HERO_LOD_BYTES_MAX = 450_000
-# Tight convex collider quads (drive.json buildingParts): budget and outward tolerance.
-BUILDING_PART_MAX = 8
+# Tight convex collider quads (drive.json buildingParts): allow for centimetre rounding.
+BUILDING_WALL_TOL_M = 0.02
 BUILDING_PART_OUTWARD_TOL_M = 0.5
 
 TREE_KIND_NAMES = {'spruce', 'oak', 'poplar', 'birch', 'linden', 'pine', 'apple', 'chestnut'}
@@ -310,10 +310,11 @@ def check_heroes(c: Checker, package: Path, hero_lod_nodes):
 
 
 def check_building_parts(c: Checker, package: Path, build_dir):
-    """drive.json `buildingParts`: finite convex quads, <= 8 per building, no part
+    """drive.json `buildingParts`: finite convex quads covering the exterior, no part
     extending more than 0.5 m outside its footprint (footprints come from the
     builder's building-footprints.json sidecar in the build directory, not shipped)."""
     from shapely.geometry import Polygon
+    from shapely.ops import unary_union
 
     drive_path = package / 'drive.json'
     if not drive_path.is_file():
@@ -347,7 +348,7 @@ def check_building_parts(c: Checker, package: Path, build_dir):
                     except (TypeError, ValueError):
                         continue
     else:
-        c.note('buildingParts: no building-footprints.json sidecar; outward footprint check skipped')
+        c.note('buildingParts: no building-footprints.json sidecar; footprint checks skipped')
     per_building = {}
     for entry in parts:
         if not c.check(isinstance(entry, list) and len(entry) == 9
@@ -358,7 +359,6 @@ def check_building_parts(c: Checker, package: Path, build_dir):
         if not c.check(isinstance(index, int) and 0 <= index < len(buildings),
                        f'buildingParts: part references unknown building index {index!r}'):
             continue
-        per_building[index] = per_building.get(index, 0) + 1
         ring = [(entry[i], entry[i + 1]) for i in range(1, 9, 2)]
         try:
             part = Polygon(ring).buffer(0)
@@ -367,22 +367,26 @@ def check_building_parts(c: Checker, package: Path, build_dir):
         if not c.check(part is not None and part.geom_type == 'Polygon' and part.area > 1e-4,
                        f'buildingParts: building {index} part has degenerate corners {ring!r}'):
             continue
-        c.check(part.area >= 0.999 * part.convex_hull.area,
+        c.check(part.equals(part.convex_hull),
                 f'buildingParts: building {index} part is not convex')
         if footprints is not None and index < len(town):   # the sidecar knows the town only
             footprint = footprints.get(index)
             if not c.check(footprint is not None,
                            f'buildingParts: building {index} has no footprint to verify'):
                 continue
+            per_building.setdefault(index, []).append(part)
             outside = part.difference(
                 footprint.buffer(BUILDING_PART_OUTWARD_TOL_M, quad_segs=16))
             c.check(outside.is_empty or outside.area < 1e-6,
                     f'buildingParts: building {index} part extends more than '
                     f'{BUILDING_PART_OUTWARD_TOL_M} m outside its footprint '
                     f'({outside.area:.2f} m2 outside)')
-    for index, count in sorted(per_building.items()):
-        c.check(count <= BUILDING_PART_MAX,
-                f'buildingParts: building {index} has {count} parts (max {BUILDING_PART_MAX})')
+    # The sidecar records only exterior rings; courtyards must stay open.
+    for index, footprint in (footprints or {}).items():
+        covered = unary_union(per_building.get(index, [])).buffer(BUILDING_WALL_TOL_M)
+        missing = footprint.exterior.difference(covered)
+        c.check(missing.is_empty,
+                f'buildingParts: building {index} has {missing.length:.2f} m of uncovered exterior')
 
 
 # Class widths of the ways of drive.json, m (stages/11_road_classes.py).

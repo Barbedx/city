@@ -10,7 +10,7 @@ import { weatherNow } from '../weather/state';
 import { wipers } from './bus-wipers';
 import { filaments } from './bus-lamps';
 import { PLATE_OUT_M } from './bus-trim';
-import { rake } from './bus-windows';
+import { rake, vanCrownM } from './bus-windows';
 import { boardSurface } from './bus-board';
 
 const WIDTH_PX = 512;
@@ -21,7 +21,7 @@ const SIDE: Panel = [4, 68, 360, 56];
 const BACK: Panel = [372, 68, 136, 56];
 const PLATE: Panel = [384, 16, 124, 28];
 
-function faces({ width, length, floor, height }: BusShape) {
+function faces({ width, length, floor, height, van }: BusShape) {
   const positions: number[] = [],
     normals: number[] = [],
     indices: number[] = [],
@@ -53,11 +53,18 @@ function faces({ width, length, floor, height }: BusShape) {
   }
   const end = length / 2 + 0.022;
   const top = height - 0.237;
-  panel(FRONT, 0, top, -end, 0, -1, 1.94, 0.264);
-  panel(SIDE, width / 2 + 0.011, top, -1.8, 1, 0, 1.63, 0.261);
-  panel(BACK, 0.6, top, end, 0, 1, 0.6, 0.264);
-  for (const side of [-1, 1])
-    panel(PLATE, 0, floor - 0.103, side * (length / 2 + PLATE_OUT_M), 0, side, 0.49, 0.108);
+  if (van) {
+    const crown = vanCrownM(length);
+    panel(FRONT, 0, 2.29, -end + crown, 0, -1, 1.32, 0.196);
+    panel(BACK, 0.55, 2.29, end, 0, 1, 0.41, 0.175);
+    for (const side of [-1, 1]) panel(PLATE, 0, 0.39, side * end, 0, side, 0.49, 0.108);
+  } else {
+    panel(FRONT, 0, top, -end, 0, -1, 1.94, 0.264);
+    panel(SIDE, width / 2 + 0.011, top, -1.8, 1, 0, 1.63, 0.261);
+    panel(BACK, 0.6, top, end, 0, 1, 0.6, 0.264);
+    for (const side of [-1, 1])
+      panel(PLATE, 0, floor - 0.103, side * (length / 2 + PLATE_OUT_M), 0, side, 0.49, 0.108);
+  }
   const data = new VertexData();
   data.positions = positions;
   data.normals = normals;
@@ -77,7 +84,7 @@ export function busSigns(root: Mesh, kind: BusKind, number: string, towards: str
   const blades = wipers(data, shape, u, v);
   const pointers = busNeedles(data, kind, u, v);
   const bulbs = filaments(data, shape, u, v);
-  rake(data, shape);
+  if (!shape.van) rake(data, shape);
   blades.park();
   pointers.park();
   data.applyToMesh(signs, true);

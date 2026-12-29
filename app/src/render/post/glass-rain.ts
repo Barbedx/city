@@ -1,6 +1,7 @@
 // Wet windscreens in the existing colour/depth composite. All distances on
 // the pane are in metres. No screen-space history to trail during a glance.
-import { BUS_BLADE, CAR_PHASE_GLSL, CAR_RAD_PER_S, SPINDLE_M } from '../wiper-motion';
+import { GLASS_TOP_M, VAN_SILL_M } from '../bus-windows';
+import { BUS_BLADE, VAN_BLADE, CAR_PHASE_GLSL, CAR_RAD_PER_S, SPINDLE_M } from '../wiper-motion';
 
 export const GLASS_UNIFORMS = [
   'viewToGlass',
@@ -49,7 +50,15 @@ float carWipe(vec2 p, vec2 blade, float phase, float sweep) {
 
 float lastWipe(vec2 p) {
   if (glassRain.w == 0.0) {
-    // Buses keep the blade upright. Both links move from the centre outward.
+    if (glassSize.y <= ${GLASS_TOP_M - VAN_SILL_M + 0.001}) {
+      vec2 v = p - vec2(p.x<0.0 ? -${VAN_BLADE.spacingM} : 0.0,${VAN_BLADE.pivotM});
+      float r = length(v);
+      if (r < 0.158 || r > ${VAN_BLADE.reachM}) return 12.0;
+      float f = (atan(v.y,v.x)-${VAN_BLADE.parkRad})/${VAN_BLADE.sweepRad};
+      if(f<0.0 || f>1.0) return 12.0;
+      return sinceWipe(glassRain.z,1.0-2.0*f) * (${BUS_BLADE.cycleS}/CYCLE);
+    }
+    // Coaches keep the blade upright. Both links move from the centre outward.
     float s = (abs(p.x)-${BUS_BLADE.xM}) / ${BUS_BLADE.armM};
     if (abs(s) >= 1.0) return 12.0;
     float a = asin(s);

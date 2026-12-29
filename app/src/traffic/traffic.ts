@@ -7,7 +7,7 @@ import type { SurfaceHeightSource } from '../drive/surface-index';
 import { createCarBatch, type CarBatch, type CarInstance } from './car-batch';
 import { movingFleet, type CarModelSpec } from './car-catalog';
 import { loadCarLibrary, type CarLibrary, type CarLibraryDeps } from './car-library';
-import { CAR_DIMENSIONS, CAR_KINDS, trafficPaintIndex, type CarKind } from './car-model';
+import { bodyWidth, CAR_KINDS, trafficPaintIndex, type CarKind } from './car-model';
 import type { RoadBody } from './traffic-bodies';
 import {
   TRAFFIC_CAR_COUNT,
@@ -21,7 +21,7 @@ import type { RoadRules } from './road-rules';
 import { createSignalLamps } from './signal-lamps';
 import { aimViewer, VISIBLE_RADIUS_M, type TrafficViewer } from './traffic-pool';
 import type { TrafficPoint } from './traffic-roads';
-import type { CollideCircle, TrafficHit } from './traffic-wreck';
+import type { CollideBody, TrafficHit } from './traffic-wreck';
 
 /** Cars on the road per picture quality; a budget of draw preparation, not of simulation. */
 export const TRAFFIC_LIMIT = { low: 16, medium: 36, high: 60 } as const;
@@ -111,7 +111,7 @@ export interface TrafficOptions {
   capacity?: number;
   limit?: number;
   /** Walls that stop a sliding wreck. */
-  collide?: CollideCircle;
+  collide?: CollideBody;
   /** Scheduled buses remain in the lane. Include them alongside the player's own car. */
   transit?: (
     viewer: TrafficViewer,
@@ -142,12 +142,7 @@ function kindOf(color: number): CarKind {
 }
 
 /** Distance from (x, z) to a car's oriented footprint (0 inside), m. */
-function footprintDistance(
-  x: number,
-  z: number,
-  car: TrafficCar,
-  size: { length: number; width: number },
-): number {
+function footprintDistance(x: number, z: number, car: TrafficCar): number {
   const cos = Math.cos(car.yaw);
   const sin = Math.sin(car.yaw);
   const dx = x - car.x;
@@ -155,8 +150,8 @@ function footprintDistance(
   // Nose points at −z locally: forward = (−sin, −cos), right = (cos, −sin).
   const along = dx * -sin + dz * -cos;
   const across = dx * cos + dz * -sin;
-  const du = Math.max(Math.abs(along) - size.length / 2, 0);
-  const dv = Math.max(Math.abs(across) - size.width / 2, 0);
+  const du = Math.max(Math.abs(along) - car.length / 2, 0);
+  const dv = Math.max(Math.abs(across) - car.width / 2, 0);
   return Math.hypot(du, dv);
 }
 
@@ -243,7 +238,7 @@ export function createTraffic(
         specOf[i] = spec;
         batchOf[i] = batch;
         car.length = spec.length;
-        car.width = spec.width;
+        car.width = bodyWidth(spec);
         car.height = spec.height;
         car.route.bus = spec.role === 'bus';
       });
@@ -315,7 +310,7 @@ export function createTraffic(
     if (!(dt > 0) || travelled < MIN_IMPACT_SPEED_MPS * dt * MIN_TRAVEL_TOLERANCE) return;
     copyPose(car, sweep.to);
     sweep.length = spec.length;
-    sweep.width = spec.width;
+    sweep.width = car.width;
     sweep.height = spec.height;
     moving[index] = 1;
   };
@@ -394,7 +389,7 @@ export function createTraffic(
         copyPose(sweeps[i]!.from, nearby.from);
         nearby.model = spec.id;
         nearby.length = spec.length;
-        nearby.width = spec.width;
+        nearby.width = car.width;
         nearby.height = spec.height;
         nearby.index = i;
         nearby.wrecked = car.wrecked;
@@ -408,7 +403,7 @@ export function createTraffic(
         const car = cars[i]!;
         const spec = specOf[i];
         if (!car.active || spec?.role === 'bus') continue;
-        const distance = footprintDistance(x, z, car, spec ?? CAR_DIMENSIONS[kindOf(car.color)]);
+        const distance = footprintDistance(x, z, car);
         if (distance >= bestDistance) continue;
         bestDistance = distance;
         best = i;

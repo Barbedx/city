@@ -14,7 +14,8 @@ export const BUS_PANES = [
   { drop: 0.512, back: 0.082, height: 0.127, depth: 0.033, pitch: 0.079 },
 ] as const;
 
-export function busBracket({ width, length, floor }: BusShape, side: number) {
+export function busBracket({ width, length, floor, van }: BusShape, side: number) {
+  if (van) return { x: side * (width / 2 + OUT_M), y: 1.859, z: -length / 2 + 1.02 };
   return {
     x: side * (width / 2 + OUT_M),
     y: floor + BRACKET_M,
@@ -29,7 +30,7 @@ export function busGlass(shape: BusShape, side: number, pane: (typeof BUS_PANES)
   return {
     x: mount.x,
     y,
-    z: z + (y - shape.floor - NOSE_SILL_M) * RAKE,
+    z: shape.van ? mount.z + 0.082 : z + (y - shape.floor - NOSE_SILL_M) * RAKE,
     slope: RAKE + Math.tan(pane.pitch),
   };
 }

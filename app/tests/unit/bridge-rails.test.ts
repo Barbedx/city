@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { createCityCollision } from '../../src/drive/city-collision';
+import { boxFromPose, createCityCollision } from '../../src/drive/city-collision';
 import { railRows } from '../../src/drive/rail-colliders';
 
 /** A railing along z at x = 0 with its collider, and a curb 1.9 m inside (towards -x). */
@@ -56,18 +56,18 @@ describe('bridge railing', () => {
       buildings: rows,
       railings: [[0, 1, 0, 0, 1, 2.5, 0, 1, 5, 0, 1, 7.5]],
     });
-    expect(city.breakRails(-1.5, 3.75, 1.35, 9, 0)).toHaveLength(3);
+    expect(city.breakRails(boxFromPose(-1.5, 3.75, -Math.PI / 2, 1.5, 0.9), 9, 0)).toHaveLength(3);
     for (let x = -1.5; x < 2; x += 0.25)
       expect(city.collideCircle(x, 3.75, 1.35, undefined, true, true).hit).toBe(false);
   });
 
   test('a slow car is stopped, a fast one goes through, then it can be mended', () => {
     const city = collision();
-    expect(city.breakRails(-1, 2, 1.35, 3, 0)).toEqual([]);
+    expect(city.breakRails(boxFromPose(-1, 2, 0, 2, 0.9), 3, 0)).toEqual([]);
     expect(city.collideCircle(-0.3, 2, 0.3).hit).toBe(true);
     // Sight and cameras look over it.
     expect(city.collideCircle(-0.3, 2, 0.3, undefined, true).hit).toBe(false);
-    const broken = city.breakRails(-1, 2, 1.35, 12, 0);
+    const broken = city.breakRails(boxFromPose(-1, 2, 0, 2, 0.9), 12, 0);
     expect(broken).toHaveLength(1);
     expect(city.collideCircle(0, 2, 0.3).hit).toBe(false);
     expect(city.beyondBrokenRail(0.5, 2)).toBe(true);

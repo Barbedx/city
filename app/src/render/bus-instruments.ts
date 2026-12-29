@@ -2,7 +2,7 @@
 // route board mesh and its white texel, as well as a single upload with the blades.
 import type { Mesh } from '@babylonjs/core/Meshes/mesh';
 import type { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
-import { DRIVER_X_M, routeBusModel, SHAPES } from '../bus/seats';
+import { cabOffset, DRIVER_X_M, routeBusModel, SHAPES } from '../bus/seats';
 import type { BusKind } from '../bus/types';
 import { engineHz, engineLoad } from '../drive/engine-speed';
 import type { BusDetails } from './bus-details';
@@ -103,9 +103,11 @@ export function busNeedles(data: VertexData, kind: BusKind, u: number, v: number
     idx.push(first, first + 1, first + 2, first, first + 2, first + 3);
   }
   const depth = DASH.depth * 0.5 + 0.003;
-  const cy = shape.floor + DASH.y + depth * S;
-  const cz = DASH.fromNose - shape.length / 2 + depth * C;
-  const scan = (RANGE_M + Math.hypot(DRIVER_X_M, cz)) ** 2;
+  const offset = cabOffset(shape);
+  const cx = DRIVER_X_M + offset.x;
+  const cy = offset.y + shape.floor + DASH.y + depth * S;
+  const cz = offset.z + DASH.fromNose - shape.length / 2 + depth * C;
+  const scan = (RANGE_M + Math.hypot(cx, cz)) ** 2;
   function point(side: number, reading: number) {
     const a = START + SWEEP * reading,
       c = Math.cos(a),
@@ -117,7 +119,7 @@ export function busNeedles(data: VertexData, kind: BusKind, u: number, v: number
       const length = tip ? 0.051 : -0.008;
       const edge = (j < 2 ? -1 : 1) * (tip ? 0.0012 : 0.0025);
       const down = s * length + c * edge;
-      out[i++] = DRIVER_X_M + side * SPACING_M + c * length - s * edge;
+      out[i++] = cx + side * SPACING_M + c * length - s * edge;
       out[i++] = cy - C * down;
       out[i++] = cz + S * down;
     }
@@ -140,8 +142,8 @@ export function busNeedles(data: VertexData, kind: BusKind, u: number, v: number
       const c = Math.cos(root.rotation.y),
         s = Math.sin(root.rotation.y);
       if (
-        (dx - c * DRIVER_X_M - s * cz) ** 2 +
-          (dz + s * DRIVER_X_M - c * cz) ** 2 +
+        (dx - c * cx - s * cz) ** 2 +
+          (dz + s * cx - c * cz) ** 2 +
           (eye.y - root.position.y - cy) ** 2 >
         RANGE_M ** 2
       )

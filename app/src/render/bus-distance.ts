@@ -11,6 +11,7 @@ import { BusDetails } from './bus-details';
 import { WHEEL_M } from './bus-panels';
 import { detailedMesh, sharedPart, type Colour } from './bus-parts';
 import { busFrame, DARK, LIVERY } from './bus-shell';
+import { vanShell } from './minibus';
 import { rake } from './bus-windows';
 
 const LEAVE_M = 48;
@@ -20,6 +21,7 @@ const STEEL: Colour = [0.617, 0.641, 0.65];
 
 export function roadBody(kind: BusKind, driver: CarDoor, seats = true) {
   const shape = SHAPES[kind];
+  if (shape.van) return vanShell(kind, true).body;
   const { length, width, floor: f } = shape;
   const { grille: coach, body, band } = LIVERY[kind];
   const data = busFrame(kind, shape, driver);

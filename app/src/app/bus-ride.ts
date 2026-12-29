@@ -1,3 +1,4 @@
+import { busKind } from '../bus/fleet';
 // The player and the bus: waiting at a stop, getting on with a ticket, sitting or standing while
 // it drives, and getting off at a stop.
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
@@ -73,7 +74,7 @@ export function createBusRide(s: Session, world: BusWorld): BusRide {
   });
 
   const feetOf = (bus: Pose, at: BusAt, place: number): Tick['feet'] & { y: number } => {
-    const { x, z, seated, floor } = placesOf(at.line.route.kind)[place]!;
+    const { x, z, seated, floor } = placesOf(busKind(at))[place]!;
     const eye = seated ? SEATED_EYE_M : STANDING_EYE_M;
     const y = floorHeight(bus, floor, x, z) + eye - EYE_M;
     return { ...inBus(bus, x, z), y };
@@ -87,7 +88,7 @@ export function createBusRide(s: Session, world: BusWorld): BusRide {
     const pose = world.pose(at);
     const player = walker.get();
     if (!pose || !mayAlight(pose.state) || !boardsAsPassenger(pose, player)) return null;
-    const { doors, width } = SHAPES[at.line.route.kind];
+    const { doors, width } = SHAPES[busKind(at)];
     for (const door of doors) {
       const spot = inBus(pose, width / 2 + 0.3, door);
       if (Math.hypot(spot.x - player.x, spot.z - player.z) < DOOR_REACH_M) return { at, pose };
@@ -97,7 +98,7 @@ export function createBusRide(s: Session, world: BusWorld): BusRide {
 
   const tick: Ride = (input, _dt) => {
     const ride = riding!;
-    const { kind } = ride.line.route;
+    const kind = busKind(ride);
     const pressed = input.buttons & ~ride.buttons;
     const strafe = Math.sign(input.strafe);
     if (pressed & BUTTON.JUMP) ride.place = turnPlace(kind, ride.place);
@@ -140,7 +141,7 @@ export function createBusRide(s: Session, world: BusWorld): BusRide {
 
   /** Beside a door, else wherever there is room beside the bus. */
   const kerb = (bus: Pose, at: BusAt): { x: number; z: number; yaw: number } => {
-    const { doors, width, length } = SHAPES[at.line.route.kind];
+    const { doors, width, length } = SHAPES[busKind(at)];
     for (const door of doors) {
       const spot = inBus(bus, width / 2 + 0.9, door);
       if (s.collision!.isClear(spot.x, spot.z, 0.4)) return { ...spot, yaw: bus.yaw - Math.PI / 2 };
@@ -151,7 +152,7 @@ export function createBusRide(s: Session, world: BusWorld): BusRide {
 
   const board = ({ at, pose }: { at: BusAt; pose: BusPose }): void => {
     const { route } = at.line;
-    const place = freePlace(route.kind, new Set());
+    const place = freePlace(busKind(at), new Set());
     const money = s.economy?.money() ?? Infinity;
     const refusal = boarding(pose.state, money, route.fare, place);
     if (refusal === 'money')
@@ -174,7 +175,7 @@ export function createBusRide(s: Session, world: BusWorld): BusRide {
     };
     s.snapToWalker();
     s.previous = s.current = { ...s.current!, ...feet };
-    const side = placesOf(route.kind)[place!]!.x < 0 ? WINDOW_YAW : -WINDOW_YAW;
+    const side = placesOf(busKind(at))[place!]!.x < 0 ? WINDOW_YAW : -WINDOW_YAW;
     s.input.setLook(pose.yaw + side, -0.05);
     say(`Квиток №${route.number}: ${route.fare} ₴. Щасливої дороги!`);
   };
@@ -257,7 +258,7 @@ export function createBusRide(s: Session, world: BusWorld): BusRide {
         s.law?.detained()
       )
         return null;
-      const { kind } = riding.line.route;
+      const kind = busKind(riding);
       const { x, z, seated, floor } = placesOf(kind)[riding.place]!;
       const { bus } = riding.current;
       return {

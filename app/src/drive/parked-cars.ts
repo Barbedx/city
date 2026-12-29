@@ -6,7 +6,7 @@ import type { Scene } from '@babylonjs/core/scene';
 import { createCarBatch, type CarBatch, type CarInstance } from '../traffic/car-batch';
 import { hashIndex, type CarModelSpec } from '../traffic/car-catalog';
 import type { CarLibrary } from '../traffic/car-library';
-import { CAR_LACQUERS } from '../traffic/car-model';
+import { bodyWidth, CAR_LACQUERS } from '../traffic/car-model';
 import type { CarTransform } from './car-ground';
 import { hideBakedParkedCars } from './parked-mask';
 import {
@@ -24,6 +24,7 @@ export interface ParkedCarsOptions {
   baseHeight(x: number, z: number): number;
   /** Rendered ground/road/track surface index; null falls back to the DEM lift. */
   surface?: SurfaceHeightSource | null;
+  fitBody?(index: number, length: number, width: number): void;
   onProblem?: (message: string) => void;
 }
 
@@ -102,7 +103,8 @@ export function createParkedCars(
   for (const placement of placements) {
     const bucket = buckets.get(placement.model);
     if (!bucket) continue;
-    const { index } = placement;
+    const { index, spec, sx, sz } = placement;
+    options.fitBody?.(index, spec.length * sz, bodyWidth(spec) * sx);
     // The lights of a standing car are off, and its wheels stopped anywhere.
     const drawn: CarInstance = {
       ...transformOf(placement),

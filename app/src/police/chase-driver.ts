@@ -77,7 +77,7 @@ export function chaseCar(
     },
   });
   motor.setHandling(handlingOf(spec.id));
-  motor.setLongBody(length, width, false);
+  motor.setBody(length, width);
   motor.place(start.x, start.z, start.yaw);
   motor.setActive(true);
   return {

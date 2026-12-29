@@ -9,6 +9,7 @@ import { WHEEL_KIND } from '../../traffic/car-parts';
 import { withWheels, type CarGeometryData, type WheelSpec } from '../../traffic/car-wheels';
 import { decodeMeshoptGlb } from '../tile-decode';
 import { compactCarLevel } from './car-compact';
+import { jettaPanels } from './jetta-panels';
 import { refinePanels } from './car-curves';
 import { carDownloads } from './car-downloads';
 import { fitBody } from './car-fittings';
@@ -107,18 +108,22 @@ async function make(
   const { levels: bodies, wheels: own } = file;
   if (!bodies.length) throw new Error('no body');
   const first = Math.min(finest, bodies.length - 1);
-  const levels = bodies.slice(first).map((body, index) => {
-    const level = index + first;
-    if (level === 0 && wipers) {
-      const bare = withoutFixedWipers(body, id);
-      if (bare) body = bare;
-      else wipers = undefined;
-    }
-    const detailed = highDetail && level === 0;
-    const shell = fitBody(detailed ? refinePanels(body) : body, id, size.height, level, finest);
-    const wheel = own[Math.min(level, own.length - 1)];
-    return wheels ? withWheels(shell, wheels, level, wheel, id, detailed) : shell;
-  });
+  const levels = await Promise.all(
+    bodies.slice(first).map(async (body, index) => {
+      const level = index + first;
+      if (level === 0 && wipers) {
+        const bare = withoutFixedWipers(body, id);
+        if (bare) body = bare;
+        else wipers = undefined;
+      }
+      const detailed = highDetail && level === 0;
+      if (detailed) body = refinePanels(body);
+      if (level === 0 && id === 'jetta') body = compactCarLevel(await jettaPanels(body));
+      const shell = fitBody(body, id, size.height, level, finest);
+      const wheel = own[Math.min(level, own.length - 1)];
+      return wheels ? withWheels(shell, wheels, level, wheel, id, detailed) : shell;
+    }),
+  );
   const radiusOf = (kind: number): number =>
     (kind === WHEEL_KIND.front ? wheels?.front : wheels?.rear)?.radius ?? 0.3;
   return {

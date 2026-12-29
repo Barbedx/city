@@ -9,12 +9,11 @@ import {
   type Heading,
   type Tank,
 } from '../army/armour';
-import { CARRIER, chase, dispatch, type Carrier } from '../army/carrier';
+import { type Chassis, chase, dispatch, type Carrier } from '../army/carrier';
 import { deployed, inRange, type Attack, type GroundUnit, type Position } from '../army/engagement';
 import { wrap } from '../army/flight';
 import type { Point, RoadRow } from '../police/route';
-import { createCarrier } from '../render/army/carrier';
-import { createTank } from '../render/army/vehicles';
+import { GROUND_FLEET } from '../render/army/fleet';
 import { armyWorld } from './army-world';
 import type { Session } from './session';
 
@@ -49,13 +48,14 @@ function patrol<T extends Tank>(
     fits: typeof world.open,
   ) => void,
   create: (detail: boolean) => View<T>,
+  chassis?: Chassis,
 ) {
   let vehicle: T | null = null;
   let model: View<T> | null = null;
   let tryInS = delayS;
   let direct = false,
     routeInS = 0;
-  const wheeled = unit !== 'tank';
+
   function clear() {
     if (vehicle) world.release();
     vehicle = null;
@@ -96,19 +96,12 @@ function patrol<T extends Tank>(
     move(t, dt, goal, direct, roads, world.open);
     if (arrived || t.x !== x || t.z !== z || t.yaw !== yaw) {
       world.occupy(t);
-      if (wheeled) settle(t, world.height, CARRIER.axle * 2, CARRIER.track);
+      if (chassis) settle(t, world.height, chassis.axle * 2, chassis.track);
       else settle(t, world.height);
     }
     const focus = shot?.unit === unit ? shot.target : goal;
-    aim(
-      t,
-      dt,
-      focus,
-      world.height(focus.x, focus.z) + 0.4,
-      unit,
-      wheeled ? CARRIER.mountY : undefined,
-    );
-    model!.update(dt, t, wheeled || (detail && range(t, goal) < TRACK_DETAIL_M));
+    aim(t, dt, focus, world.height(focus.x, focus.z) + 0.4, unit, chassis?.mountY);
+    model!.update(dt, t, !!chassis || (detail && range(t, goal) < TRACK_DETAIL_M));
     return t;
   }
   return {
@@ -130,14 +123,16 @@ function patrol<T extends Tank>(
 
 export function groundPatrol(s: Session, world: ReturnType<typeof armyWorld>) {
   function truck(unit: 'carrier' | 'escort', id: number, delayS: number) {
-    const street = armyWorld(s, id, CARRIER);
+    const { size, create } = GROUND_FLEET[unit];
+    const street = armyWorld(s, id, size);
     return patrol<Carrier>(
       unit,
       street,
       delayS,
-      (roads, goal) => dispatch(roads, goal, street.open, unit === 'escort'),
-      chase,
-      detail => createCarrier(s.scene, detail),
+      (roads, goal) => dispatch(roads, goal, street.open, unit === 'escort', size),
+      (...args) => chase(...args, size),
+      detail => create(s.scene, detail),
+      size,
     );
   }
   // Stagger the initial street search, geometry construction and upload.
@@ -149,7 +144,7 @@ export function groundPatrol(s: Session, world: ReturnType<typeof armyWorld>) {
     0.31,
     (roads, goal) => deploy(roads, goal, world.open),
     drive,
-    () => createTank(s.scene),
+    () => GROUND_FLEET.tank.create(s.scene),
   );
   const units = { carrier, escort, tank };
   const vehicles: Tank[] = [];

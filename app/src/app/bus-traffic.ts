@@ -1,3 +1,4 @@
+import { busKind } from '../bus/fleet';
 // One physical pose per nearby scheduled vehicle, shared by riders, the rest of
 // the traffic, the collision index and the cameras. A takeover leaves this pool.
 import { createDispatch, type BusRoad } from '../bus/dispatch';
@@ -60,13 +61,13 @@ export function createBusTraffic(s: Session, riding: () => BusAt | null) {
     const map = s.collision;
     if (!road || !map) return false;
     const here = services.get(coach)!;
-    const shape = SHAPES[coach.plan.route.kind];
+    const shape = SHAPES[busKind(here)];
     const current = live.get(here.key);
     const motor =
       current?.motor ??
       createDriveMode(s.scene, road.surface, map, undefined, s.surfaceIndex, { hud: false });
     if (dt === null || !current) {
-      motor.setLongBody(shape.length, shape.width);
+      motor.setBody(shape.length, shape.width);
       motor.place(at.x, at.z, at.yaw);
       motor.setActive(true);
     }

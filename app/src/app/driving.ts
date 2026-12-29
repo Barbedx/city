@@ -1,3 +1,4 @@
+import { busKind } from '../bus/fleet';
 import { vehicleHint } from '../ui/vehicle-hint';
 import { placeBoardedBus } from '../render/boarded-bus';
 import { streamSurvey } from './survey-stream';
@@ -33,7 +34,7 @@ import { fallbackParkedPaint } from '../drive/parked-mask';
 import { isOffroadModel } from '../drive/traction';
 import { carModelForFleet } from '../traffic/car-catalog';
 import { doorOf } from '../traffic/car-doors';
-import { carDimensions, type CarKind } from '../traffic/car-model';
+import { bodyWidth, carDimensions, type CarKind } from '../traffic/car-model';
 import { exitScene } from './car-exit';
 import { createAftermath, playCarEntry } from './car-entry';
 import { ensureCityGround, loadCars } from './city-ground';
@@ -112,7 +113,7 @@ export function drivenSize(s: Session): { length: number; width: number; height:
   if (model === CYBERTRUCK_MODEL) return { ...CYBERTRUCK_SIZE };
   const spec = model ? s.carLibrary?.spec(model) : null;
   const { length, width, height } = spec ?? carDimensions(s.drivenCar?.kind ?? 'sedan', model);
-  return { length, width, height };
+  return { length, width: spec ? bodyWidth(spec) : width, height };
 }
 
 /** Shared with replays so skids follow the same physical wheels there. */
@@ -357,8 +358,7 @@ export function createDriving(s: Session, options: DrivingOptions): Driving {
     car.setOffroad(isOffroadModel(driven.model));
     car.setHandling(handlingOf(driven.model));
     const size = drivenSize(s);
-    const long = routeBusKind(driven.model) !== null || driven.model === 'bogdan';
-    car.setLongBody(size.length, size.width, long);
+    car.setBody(size.length, size.width);
     car.setFloat(floats(driven.model) ? (wx, wz) => s.water?.surfaceAt(wx, wz) ?? null : null);
     car.place(x, z, yaw);
     car.setActive(true);
@@ -546,7 +546,7 @@ export function createDriving(s: Session, options: DrivingOptions): Driving {
         {
           kind: 'van',
           paint: 0,
-          model: routeBusModel(candidate.line.route.kind),
+          model: routeBusModel(busKind(candidate)),
           mesh: bus.model.root,
           source: 'traffic',
           key: bus.key,

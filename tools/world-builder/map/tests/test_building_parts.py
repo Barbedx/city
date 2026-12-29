@@ -37,12 +37,12 @@ def flat_to_ring(flat):
 def convex_quad(part):
     poly = Polygon(flat_to_ring(part)).buffer(0)
     assert poly.geom_type == 'Polygon' and poly.area > 1e-4, part
-    assert poly.area >= 0.999 * poly.convex_hull.area, f'not convex: {part}'
+    assert poly.equals(poly.convex_hull), f'not convex: {part}'
     return poly
 
 
-def check_parts(poly, parts, *, exact=True):
-    assert 0 < len(parts) <= building_parts.MAX_PARTS, len(parts)
+def check_parts(poly, parts):
+    assert parts
     polygons = [convex_quad(part) for part in parts]
     for polygon in polygons:
         outside = polygon.difference(poly.buffer(0.5, quad_segs=16))
@@ -50,8 +50,7 @@ def check_parts(poly, parts, *, exact=True):
             f'part {list(polygon.exterior.coords)} leaves the footprint by '
             f'{outside.area:.3f} m2')
     covered = unary_union(polygons).intersection(poly).area / poly.area
-    if exact:
-        assert covered > 0.999, f'coverage {covered:.4f}'
+    assert covered > 0.999, f'coverage {covered:.4f}'
     return polygons, covered
 
 
@@ -86,12 +85,29 @@ def test_rectangle_needs_no_parts():
     assert building_parts.decompose_footprint(poly) == []
 
 
-def test_complex_footprint_is_capped_and_tight():
+def test_complex_footprint_keeps_every_tooth():
     poly = Polygon(COMB)
+    check_parts(poly, building_parts.decompose_footprint(poly))
+
+
+def test_brick_facade_blocks_the_car():
+    # Building 299: the long, narrow street-facing part used to be discarded.
+    poly = Polygon([
+        (415.25, 1187.63), (412.98, 1193.65), (414.48, 1194.21), (408.06, 1211.21),
+        (406.56, 1210.65), (405, 1214.77), (365.26, 1199.95), (362.7, 1206.73),
+        (329.71, 1194.42), (330.88, 1191.34), (327.56, 1190.1), (331.2, 1180.44),
+        (327.76, 1179.16), (333.5, 1163.94), (336.95, 1165.23), (340.68, 1155.34),
+        (344, 1156.58), (345.43, 1152.8), (379.78, 1165.6), (376.86, 1173.32),
+    ])
     parts = building_parts.decompose_footprint(poly)
-    assert len(parts) == building_parts.MAX_PARTS, len(parts)
-    _polygons, covered = check_parts(poly, parts, exact=False)
-    assert covered > 0.7, covered
+    assert any(p.contains(Point(337, 1197.04)) for p in building_parts.part_polygons(parts))
+    check_parts(poly, parts)
+
+
+def test_rounding_cannot_turn_a_merge_concave():
+    # A nearly straight corner bows inward when rounded to drive.json precision.
+    poly = Polygon([(0, 0), (10, 0), (10.004, 5), (10.006, 10)])
+    check_parts(poly, building_parts.decompose_footprint(poly))
 
 
 def test_footprint_parts_indexing():
@@ -107,6 +123,8 @@ if __name__ == '__main__':
     test_l_u_h_shapes()
     test_school_7_exact_polygon()
     test_rectangle_needs_no_parts()
-    test_complex_footprint_is_capped_and_tight()
+    test_brick_facade_blocks_the_car()
+    test_complex_footprint_keeps_every_tooth()
+    test_rounding_cannot_turn_a_merge_concave()
     test_footprint_parts_indexing()
     print('building_parts: all probes passed')

@@ -59,7 +59,7 @@ export function startTraffic(s: Session): void {
     following: () => !!s.friends?.following(),
     capacity: s.friends ? STREET_CARS : TRAFFIC_LIMIT.high,
     limit: s.friends ? STREET_CARS : TRAFFIC_LIMIT[s.quality.get()],
-    collide: (x, z, radius) => s.collision!.collideCircle(x, z, radius),
+    collide: box => s.collision!.collideBody(box),
     transit: (eye, cars, player, walker, held) => s.buses?.transit(eye, cars, player, walker, held),
     parked: add => {
       // A neighbour driving into a queue is an obstacle for our drivers too.

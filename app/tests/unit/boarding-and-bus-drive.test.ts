@@ -133,7 +133,7 @@ test('a route bus stops for a physical obstacle and only opens its doors at the 
     const motor = createDriveMode(scene, surface, collision, undefined, null, { hud: false });
     const { length, width } = SHAPES.city;
     motor.setHandling(handlingOf('route-bus-city'));
-    motor.setLongBody(length, width);
+    motor.setBody(length, width);
     motor.place(0, 0, 0);
     motor.setActive(true);
     const line = createLine({

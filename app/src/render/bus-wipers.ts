@@ -1,12 +1,12 @@
-// Each windscreen has two parallel links carrying a vertical rubber blade.
+// Coaches use upright blades on parallel links. Vans use two pivoting blades.
 // These are part of the unlit sign mesh. Only wet, nearby, running vehicles
 // upload any positions, and the links park again when the shower passes.
 import type { Mesh } from '@babylonjs/core/Meshes/mesh';
 import type { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import type { BusShape } from '../bus/seats';
 import { BusDetails } from './bus-details';
-import { NOSE_SILL_M, RAKE } from './bus-windows';
-import { BUS_BLADE } from './wiper-motion';
+import { NOSE_SILL_M, RAKE, VAN_SILL_M, COWL_M, vanRake } from './bus-windows';
+import { BUS_BLADE, VAN_BLADE } from './wiper-motion';
 
 // The post process samples the last pose actually drawn, including the 40 Hz cap.
 const phases = new WeakMap<Mesh, number>();
@@ -43,12 +43,15 @@ export function wipers(data: VertexData, shape: BusShape, u: number, v: number) 
         uv.push(u, v);
       }
     }
-  const p0 = -shape.length / 2 - 0.022;
-  const y0 = shape.floor + NOSE_SILL_M;
+  const scale = shape.van ? VAN_BLADE.reachM / (ARM_M + BUS_BLADE.upperM) : 1;
+  const slope = shape.van ? vanRake(shape.length) : RAKE;
+  const p0 = -shape.length / 2 - 0.022 + (shape.van ? COWL_M : 0);
+  const y0 = shape.van ? VAN_SILL_M : shape.floor + NOSE_SILL_M;
   const parts = [arm, edge] as const;
   function pose(a: number) {
-    const s = Math.sin(a),
-      c = Math.cos(a);
+    const angle = shape.van ? VAN_BLADE.parkRad + (VAN_BLADE.sweepRad * (1 + a / PARK_RAD)) / 2 : a;
+    const s = Math.sin(angle),
+      c = Math.cos(angle);
     const out = data.positions!;
     let i = count * 3;
     for (let side = -1; side <= 1; side += 2) {
@@ -59,10 +62,18 @@ export function wipers(data: VertexData, shape: BusShape, u: number, v: number) 
         for (let k = 0; k < local.length; k += 3) {
           const x = local[k]!,
             y = local[k + 1]!;
+          if (shape.van) {
+            const along = scale * (link ? y : ARM_M + y);
+            const rise = VAN_BLADE.pivotM + s * along + c * x * scale;
+            out[i++] = (side < 0 ? -VAN_BLADE.spacingM : 0) + c * along - s * x * scale;
+            out[i++] = y0 + rise;
+            out[i++] = p0 + local[k + 2]! + rise * slope;
+            continue;
+          }
           const rise = BUS_BLADE.yM + (link ? c * y - s * x : c * ARM_M + y);
           out[i++] = x0 + side * (link ? c * x + s * y : s * ARM_M + x);
           out[i++] = y0 + rise;
-          out[i++] = p0 + local[k + 2]! + Math.max(0, rise) * RAKE;
+          out[i++] = p0 + local[k + 2]! + Math.max(0, rise) * slope;
         }
       }
     }

@@ -4,6 +4,7 @@
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import { partClassByte, type PartClass } from './car-parts';
+import { CYBERTRUCK_SIZE } from '../drive/water-rules';
 import { routeBusKind, SHAPES } from '../bus/seats';
 
 export type CarKind = 'sedan' | 'hatchback' | 'van';
@@ -62,18 +63,35 @@ export const CAR_DIMENSIONS: Record<CarKind, CarDimensions> = {
   van: { length: 4.52, width: 1.9, height: 2.08 },
 };
 
-/** Models whose footprint differs from the box of their kind, m. */
+/** Bumper span and widest body/arches, not the mirrors, in the shipped models (metres).
+ * Also available before the visual catalogue loads and on other players' clients. */
 const MODEL_FOOTPRINTS: Readonly<Record<string, CarDimensions>> = {
+  vaz2107: { length: 4.161, width: 1.688, height: 1.471 },
+  vaz2101: { length: 4.089, width: 1.544, height: 1.354 },
+  vaz2104: { length: 4.521, width: 1.816, height: 1.586 },
+  samara: { length: 4.022, width: 1.414, height: 1.286 },
+  tavria: { length: 3.725, width: 1.684, height: 1.517 },
+  nexia: { length: 4.494, width: 1.797, height: 1.408 },
+  octavia: { length: 4.523, width: 1.682, height: 1.506 },
   bogdan: { length: 7.515, width: 2.332, height: 2.52 },
-  gazelle: { length: 4.816, width: 1.764, height: 2.009 },
-  'police-duster': { length: 4.367, width: 2.06, height: 1.706 },
-  'police-corolla': { length: 4.633, width: 2.04, height: 1.483 },
-  microlino: { length: 2.52, width: 1.47, height: 1.5 },
-  smart: { length: 2.7, width: 1.66, height: 1.56 },
-  jimny: { length: 3.66, width: 1.72, height: 1.72 },
-  inster: { length: 3.85, width: 1.61, height: 1.6 },
   cabriolet: { length: 4.36, width: 1.77, height: 1.44 },
+  gazelle: { length: 4.816, width: 1.64, height: 2.009 },
+  jetta: { length: 4.667, width: 1.8, height: 1.48 },
+  inster: { length: 3.854, width: 1.64, height: 1.593 },
+  enyaq: { length: 4.681, width: 1.896, height: 1.618 },
+  jimny: { length: 3.732, width: 1.65, height: 1.72 },
+  microlino: { length: 2.535, width: 1.47, height: 1.5 },
+  smart: { length: 2.723, width: 1.66, height: 1.555 },
+  'octavia-combi': { length: 4.697, width: 1.814, height: 1.475 },
+  'passat-b3': { length: 4.602, width: 1.704, height: 1.433 },
+  'police-duster': { length: 4.367, width: 1.802, height: 1.706 },
+  'police-corolla': { length: 4.633, width: 1.768, height: 1.483 },
+  'hero/cybertruck': CYBERTRUCK_SIZE,
 };
+
+/** Unknown models keep the catalogue width until measured. */
+export const bodyWidth = (spec: { id: string; width: number }): number =>
+  Math.min(spec.width, MODEL_FOOTPRINTS[spec.id]?.width ?? spec.width);
 
 /** The box of a car for collisions and boarding. */
 export const carDimensions = (kind: CarKind, model?: string): CarDimensions => {

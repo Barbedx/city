@@ -9,7 +9,17 @@ import { routeBusKind, SHAPES } from '../../bus/seats';
 import { seatFrame } from '../../drive/seat-frame';
 import type { CarBody } from '../../traffic/car-renderer';
 import { weatherNow } from '../../weather/state';
-import { HEAD_M, NOSE_SILL_M, RAKE, WALL_M } from '../bus-windows';
+import {
+  VAN_SILL_M,
+  GLASS_TOP_M,
+  COWL_M,
+  VAN_PILLAR_M,
+  vanRake,
+  HEAD_M,
+  NOSE_SILL_M,
+  RAKE,
+  WALL_M,
+} from '../bus-windows';
 import { busWiperPhase } from '../bus-wipers';
 import { WINDSCREENS } from '../cars/car-windscreens';
 import { FRAME } from '../light/frame-block';
@@ -57,16 +67,27 @@ function glassFor(model: string) {
   const bus = routeBusKind(model);
   let screen = WINDSCREENS[model];
   if (bus) {
-    const { floor, length, width } = SHAPES[bus];
+    const { floor, length, width, van } = SHAPES[bus];
     screen = new Float32Array(32);
-    screen.set([
-      floor + NOSE_SILL_M,
-      -(length - WALL_M) / 2,
-      1,
-      RAKE,
-      (width - 0.135) / 2,
-      HEAD_M - NOSE_SILL_M,
-    ]);
+    screen.set(
+      van
+        ? [
+            VAN_SILL_M,
+            -length / 2 + COWL_M,
+            1,
+            vanRake(length),
+            width / 2 - VAN_PILLAR_M.lower,
+            GLASS_TOP_M - VAN_SILL_M,
+          ]
+        : [
+            floor + NOSE_SILL_M,
+            -(length - WALL_M) / 2,
+            1,
+            RAKE,
+            (width - 0.135) / 2,
+            HEAD_M - NOSE_SILL_M,
+          ],
+    );
   }
   if (!screen) return null;
   const y = screen[2]!,
@@ -96,6 +117,7 @@ function glassFor(model: string) {
   const edges: [number, number, number, number] = bounds
     ? [bounds[0] / 1000, bounds[1] / 1000, -0.036, bounds[2] / 1000]
     : [screen[4]!, screen[4]!, 0, screen[5]!];
+  if (bus && SHAPES[bus].van) edges[1] = SHAPES[bus].width / 2 - VAN_PILLAR_M.upper;
   return { local, screen, edges, profile: screen.subarray(8), layout: bladeLayout(screen) };
 }
 

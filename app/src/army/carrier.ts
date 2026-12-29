@@ -15,6 +15,17 @@ export const CARRIER = {
   muzzle: 1.757,
 } as const;
 
+export const PICKUP = {
+  length: 5.33,
+  width: 1.94,
+  height: 1.89,
+  axle: 1.565,
+  track: 0.79,
+  radius: 0.399,
+  mountY: 2.24,
+  muzzle: 1.32,
+} as const;
+export type Chassis = typeof PICKUP | typeof CARRIER;
 export type Carrier = Tank & {
   steer: number;
   lean: number;
@@ -23,7 +34,6 @@ export type Carrier = Tank & {
   blockedS: number;
 };
 
-const BASE_M = 2 * CARRIER.axle;
 const CORNER_MPS2 = 5.6;
 const TOP_MPS = 23;
 const BRAKE_MPS2 = 8.7;
@@ -39,9 +49,10 @@ export function dispatch(
   goal: Heading,
   fits: (p: Heading) => boolean,
   lead: boolean,
+  size: Chassis = CARRIER,
 ): Carrier | null {
   const at = lead ? goal : { ...goal, yaw: goal.yaw + Math.PI };
-  const t = deploy(roads, at, fits, { ...CARRIER, join: lead ? 66 : 54 });
+  const t = deploy(roads, at, fits, { ...size, join: lead ? 66 : 54 });
   return t ? { ...t, steer: 0, lean: 0, braking: 0, reverseS: 0, blockedS: 0 } : null;
 }
 
@@ -54,6 +65,7 @@ export function chase(
   direct: boolean,
   roads: readonly RoadRow[],
   fits: (at: Heading) => boolean,
+  size: Chassis = CARRIER,
 ) {
   t.planInS -= dt;
   t.reverseS = Math.max(0, t.reverseS - dt);
@@ -74,7 +86,7 @@ export function chase(
   const backwards = t.speed < -0.2 || (Math.abs(t.speed) < 0.2 && reverse);
   const desiredSteer = moving ? bound(angle * 1.1, STEER_RAD) * (backwards ? -1 : 1) : 0;
   t.steer += bound(desiredSteer - t.steer, STEER_RAD_S * dt);
-  const curve = Math.tan(t.steer) / BASE_M;
+  const curve = Math.tan(t.steer) / (size.axle * 2);
   const corner = Math.sqrt(CORNER_MPS2 / Math.max(0.001, Math.abs(curve)));
   const stop = Math.min(Math.sqrt(1.64 * BRAKE_MPS2 * gap), gap * 1.75);
   const desired = moving ? (reverse ? -3.8 : Math.min(TOP_MPS, corner, stop)) : 0;
@@ -103,8 +115,8 @@ export function chase(
   t.speed = speed;
   t.vx = -Math.sin(yaw) * speed;
   t.vz = -Math.cos(yaw) * speed;
-  t.leftM += step - turn * CARRIER.track;
-  t.rightM += step + turn * CARRIER.track;
+  t.leftM += step - turn * size.track;
+  t.rightM += step + turn * size.track;
   t.x = x;
   t.z = z;
   t.yaw = yaw;

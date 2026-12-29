@@ -1,9 +1,6 @@
-import type { CarCatalogV1, CarEntry } from '../../../packages/cars/src/types';
+import { studioEntries, type StudioEntry } from './vehicles';
 import { applyStatic, getLang, setText, switchLang, t } from './i18n';
 import { mountStudioScene } from './scene';
-
-type StudioEntry = Pick<CarEntry, 'id' | 'dimensionsM' | 'asset'> &
-  Partial<Pick<CarEntry, 'name' | 'driving'>>;
 
 const element = <T extends HTMLElement = HTMLElement>(id: string): T =>
   document.getElementById(id) as T;
@@ -17,19 +14,13 @@ const routeBus = (id: string) => id.startsWith('route-bus-');
 const nameOf = (car: StudioEntry) => t(car.id, car.name ?? car.id);
 const defaultPaint = (car: StudioEntry): string =>
   '#' +
-  (car.asset.paintSrgb ?? [0.62, 0.64, 0.66])
+  (car.paint ?? [0.62, 0.64, 0.66])
     .map(channel =>
       Math.round(channel * 255)
         .toString(16)
         .padStart(2, '0'),
     )
     .join('');
-
-async function json<T>(url: string): Promise<T> {
-  const response = await fetch(url);
-  if (!response.ok) throw new Error(`${url}: HTTP ${response.status}`);
-  return response.json() as Promise<T>;
-}
 
 function specs(car: StudioEntry): void {
   element('title').textContent = nameOf(car);
@@ -58,21 +49,20 @@ function specs(car: StudioEntry): void {
       return [label, data];
     }),
   );
-  setText(element('spec-note'), routeBus(car.id) ? 'routeBusNote' : 'note');
+  setText(
+    element('spec-note'),
+    routeBus(car.id) ? 'routeBusNote' : !car.file ? 'generatedNote' : 'note',
+  );
 }
 
 async function boot(): Promise<void> {
   applyStatic();
-  const [studio, catalog, buses] = await Promise.all([
-    mountStudioScene(document.querySelector('canvas')!),
-    json<CarCatalogV1>('/cars/catalog.json'),
-    json<StudioEntry[]>('/cars/models/route-buses.json'),
-  ]);
+  const studio = await mountStudioScene(document.querySelector('canvas')!);
   window.addEventListener('pagehide', event => {
     if (!event.persisted) studio.dispose();
   });
 
-  const cars = [...catalog.cars, ...buses].filter(({ id }) => studio.has(id));
+  const cars = studioEntries(studio.specs, studio.triangles);
   if (!cars.length) throw new Error('No City cars found');
   let selected = cars.find(({ id }) => id === location.hash.slice(1)) ?? cars[0]!;
   let spinning = false;
@@ -95,7 +85,7 @@ async function boot(): Promise<void> {
   function display(): void {
     studio.setLevel(lod.selectedIndex);
     studio.setBounds(box.checked);
-    const triangles = selected.asset.lod[lod.selectedIndex]?.triangles;
+    const triangles = selected.levels[lod.selectedIndex];
     element('tri').textContent =
       triangles === undefined ? '' : `≈ ${triangles.toLocaleString(getLang())} ${t('triangles')}`;
   }
@@ -108,12 +98,12 @@ async function boot(): Promise<void> {
     element('number').textContent =
       `${String(cars.indexOf(car) + 1).padStart(2, '0')} / ${cars.length}`;
     const download = element<HTMLAnchorElement>('download');
-    download.href = '/cars/models/' + car.asset.file;
-    lod.replaceChildren(
-      ...car.asset.lod.map(({ level }) => new Option(`LOD ${level}`, String(level))),
-    );
-    lod.disabled = car.asset.lod.length <= 1;
-    color.disabled = routeBus(car.id) || !car.asset.paintSrgb;
+    download.hidden = !car.file;
+    if (car.file) download.href = car.file;
+    else download.removeAttribute('href');
+    lod.replaceChildren(...car.levels.map((_, level) => new Option(`LOD ${level}`, String(level))));
+    lod.disabled = car.levels.length <= 1;
+    color.disabled = !car.paint;
     for (const button of element('paints').querySelectorAll('button'))
       button.disabled = color.disabled;
     paint(defaultPaint(car));

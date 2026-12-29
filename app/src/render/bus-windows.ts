@@ -7,6 +7,14 @@ import { DOOR_WIDTH_M, type BusShape } from '../bus/seats';
 import type { CarDoor } from '../traffic/car-doors';
 import { detailedMesh, type Colour } from './bus-parts';
 
+// Keep van coachwork, rain and the blades on the same swept pane.
+export const VAN_SILL_M = 1.16;
+export const GLASS_TOP_M = 2.14;
+export const COWL_M = 0.73;
+export const VAN_PILLAR_M = { lower: 0.088, upper: 0.147 } as const;
+export const vanCrownM = (length: number) => (length > 7 ? 1.42 : 1.24);
+export const vanRake = (length: number) =>
+  (vanCrownM(length) - COWL_M) / (GLASS_TOP_M - VAN_SILL_M);
 export const WALL_M = 0.07;
 export const SILL_M = 0.85;
 export const NOSE_SILL_M = 0.75;

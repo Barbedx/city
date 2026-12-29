@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { createCityCollision } from '../../src/drive/city-collision';
+import { boxFromPose, createCityCollision } from '../../src/drive/city-collision';
 import { blocksPeople, type FenceThing } from '../../src/drive/fences';
 import { findExitPlacement } from '../../src/drive/onfoot';
 
@@ -32,9 +32,9 @@ describe('fences', () => {
 
   test('a car is held only by a village fence without a drawn panel', () => {
     const city = createCityCollision(surface);
-    expect(city.collideCar(0.5, 0, 1, true).hit).toBe(true);
+    expect(city.collideBody(boxFromPose(0.5, 0, 0, 2, 1), true).hit).toBe(true);
     city.setThings(source([{ ...panel, box: { ...panel.box, cx: 0 } }]));
-    expect(city.collideCar(0.5, 0, 1, true).hit).toBe(false);
+    expect(city.collideBody(boxFromPose(0.5, 0, 0, 2, 1), true).hit).toBe(false);
     expect(city.collideCircle(0.1, 0, 0.3).hit).toBe(true);
   });
 

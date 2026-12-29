@@ -6,8 +6,8 @@ concave footprints that rectangle covers empty corner space where roads run,
 so this module adds a set of tight convex quads (triangles are stored as a
 degenerate quad with the last corner repeated).  Each quad is a sub-polygon
 of the footprint, hence the outward error is zero; coordinates are rounded
-to centimetres like the other drive rows.  Complex footprints that need more
-than ``MAX_PARTS`` quads keep the largest parts (inward approximation only).
+to centimetres like the other drive rows.  Keep every part: even a
+small triangle can carry a long exterior wall.
 """
 import math
 
@@ -16,8 +16,6 @@ from shapely.geometry import Polygon
 
 # A footprint filling less of its rotated rectangle than this needs tight parts.
 FILL_RATIO = 0.85
-# Budget per building; keeps the compact drive.json field small.
-MAX_PARTS = 8
 # A polygon this close to its convex hull is still treated as convex.
 CONVEX_RATIO = 0.999
 AREA_EPS = 1e-6
@@ -70,6 +68,10 @@ def _clean_collinear(ring, eps=1e-7):
         if abs(_cross(a, b, c)) > eps:
             out.append(b)
     return out if len(out) >= 3 else list(ring)
+
+
+def _rounded(ring):
+    return [(round(x, COORD_DIGITS), round(z, COORD_DIGITS)) for x, z in ring]
 
 
 def _is_convex(ring):
@@ -162,6 +164,9 @@ def _merge_quads(rings):
             merged = _clean_collinear(merged)
             if len(merged) > 4 or not _is_convex(merged):
                 continue
+            # The client drops a whole quad if rounding turns one corner inward.
+            if not _is_convex(_rounded(merged)):
+                continue
             shared = math.hypot(kb[0] - ka[0], kb[1] - ka[1])
             score = shared + (100.0 if len(merged) == 4 else 0.0)
             if best_score is None or score > best_score:
@@ -189,12 +194,9 @@ def _decompose_polygon(poly):
             quad = ring
         else:
             continue
-        rounded = [(round(x, COORD_DIGITS), round(z, COORD_DIGITS)) for x, z in quad]
+        rounded = _rounded(quad)
         if abs(_signed_area(rounded[:3])) > 1e-4:
             parts.append(rounded)
-    if len(parts) > MAX_PARTS:
-        parts.sort(key=lambda ring: abs(_signed_area(ring)), reverse=True)
-        parts = parts[:MAX_PARTS]
     return parts
 
 
@@ -214,11 +216,6 @@ def decompose_footprint(poly):
     parts = []
     for piece in polygons:
         parts.extend(_decompose_polygon(piece))
-        if len(parts) >= MAX_PARTS:
-            break
-    if len(parts) > MAX_PARTS:
-        parts.sort(key=lambda ring: abs(_signed_area(ring)), reverse=True)
-        parts = parts[:MAX_PARTS]
     return [[coord for point in ring for coord in point] for ring in parts]
 
 
