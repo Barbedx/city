@@ -57,6 +57,9 @@ const FULL_SCRUB_MPS = 7;
 const MIN_SCRUB = 0.15;
 const SQUEAL_EVERY_S = 0.13;
 const SQUEAL_GAIN = 0.16;
+/** Front tyres pushed wide are heard quieter than a drift, and at speed only. */
+const PLOUGH_SQUEAL = 0.6;
+const PLOUGH_FROM_MPS = 7;
 
 /** 0…1: how hard the rear tyres rub over the road. */
 export function tyreScrub({ slide, travel, slipAngle }: DriveMotion): number {
@@ -171,9 +174,11 @@ export function createDriftEffects(scene: Scene, options: DriftEffectsOptions): 
       marks.show(x, z);
       smoke.update(dt);
       squealIn -= dt;
-      if (rubber > 0 && squealIn <= 0) {
+      const pushed = winter || travel < PLOUGH_FROM_MPS ? 0 : (motion.plough ?? 0) * (1 - wet);
+      const cry = Math.max(rubber, pushed * PLOUGH_SQUEAL);
+      if (cry > MIN_SCRUB && squealIn <= 0) {
         squealIn = SQUEAL_EVERY_S;
-        squeal(rubber);
+        squeal(cry);
       }
     },
     hide() {

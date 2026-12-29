@@ -22,9 +22,17 @@ import { HERO_SPECS, type HeroSpec } from './hero-spec';
 
 const MAX_STEER_RAD = 0.5;
 
-/** Front wheels of the driven car, rad, + = left: with the steering, in a drift along the travel. */
-export function frontWheelAngle({ steer, slide, slipAngle }: DriveMotion): number {
-  const angle = -steer * MAX_STEER_RAD * (1 - slide) - slipAngle * slide;
+/** Slower ahead than this the wheels of a sliding car turn back to the steering, m/s. */
+const FOLLOW_MPS = 2;
+
+/**
+ * Front wheels of the driven car, rad, + = left: with the steering, in a drift along the travel.
+ * A car that slides backwards shows the steering.
+ */
+export function frontWheelAngle({ steer, slide, slipAngle, forward }: DriveMotion): number {
+  const ahead = Math.min(Math.max((forward ?? FOLLOW_MPS) / FOLLOW_MPS, 0), 1);
+  const follow = slide * ahead;
+  const angle = -steer * MAX_STEER_RAD * (1 - follow) - slipAngle * follow;
   return Math.min(Math.max(angle, -MAX_STEER_RAD), MAX_STEER_RAD);
 }
 

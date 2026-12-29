@@ -7,6 +7,8 @@ export interface Traction {
   accel: number;
   brake: number;
   grip: number;
+  /** The realistic car in a turn: how many times `grip` its season's tyres hold. */
+  corner: number;
   /** Extra rolling loss, 1/s. */
   drag: number;
   /** Sideways push of slippery mud, m/s². */
@@ -20,7 +22,9 @@ const row = (
   grip: number,
   drag = 0,
   wander = 0,
-): Traction => ({ top, accel, brake, grip, drag, wander });
+  /** Share of the dry grip in a turn, written like `grip`. */
+  corner = grip,
+): Traction => ({ top, accel, brake, grip, corner, drag, wander });
 
 const DRY: Readonly<Record<SurfaceKind, Traction>> = {
   asphalt: row(1, 1, 1, 1),
@@ -31,7 +35,7 @@ const DRY: Readonly<Record<SurfaceKind, Traction>> = {
   mud: row(0.18, 0.35, 0.5, 0.35, 1.2, 2),
 };
 const WET: Readonly<Record<SurfaceKind, Traction>> = {
-  asphalt: row(0.9, 0.85, 0.65, 0.55),
+  asphalt: row(0.9, 0.85, 0.65, 0.55, 0, 0, 0.75),
   gravel: row(0.55, 0.65, 0.6, 0.45, 0.1, 1),
   dirt: row(0.3, 0.45, 0.45, 0.22, 0.25, 6),
   grass: row(0.28, 0.4, 0.45, 0.28, 0.4, 4),
@@ -40,7 +44,7 @@ const WET: Readonly<Record<SurfaceKind, Traction>> = {
 };
 /** Packed snow and slush by winter. */
 const WINTER: Readonly<Record<SurfaceKind, Traction>> = {
-  asphalt: row(0.85, 0.65, 0.5, 0.45),
+  asphalt: row(0.85, 0.65, 0.5, 0.45, 0, 0, 0.7),
   gravel: row(0.55, 0.55, 0.5, 0.4, 0.1, 1),
   dirt: row(0.45, 0.5, 0.45, 0.38, 0.15, 2),
   grass: row(0.35, 0.45, 0.45, 0.35, 0.4, 1),
@@ -74,6 +78,8 @@ export function tractionFor(
     const ideal = key === 'drag' || key === 'wander' ? 0 : 1;
     out[key] = offroad ? value + (ideal - value) * OFFROAD_SPARED : value;
   }
+  // From a share of the dry grip to a factor of `grip`: puddles and flat tyres change only that.
+  out.corner /= out.grip;
   return out;
 }
 
