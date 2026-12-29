@@ -37,7 +37,8 @@ function drive(model = 'cabriolet') {
   const body = { mesh } as CarBody;
   setCarRenderer(scene, { bodyOf: () => body } as unknown as CarRenderer);
   const said: string[] = [];
-  const button: boolean[] = [];
+  /** What the button «Дах» showed, without repeats; null: hidden. */
+  const button: (string | null)[] = [];
   let sounds = 0;
   const car = { model, mesh, key: 'fleet:2', paint: 0, source: 'runtime' };
   const at = { kmh: 0, busy: false, impact: null as string | null };
@@ -52,7 +53,12 @@ function drive(model = 'cabriolet') {
     impacts: { kind: () => at.impact },
     economy: { say: (text: string) => said.push(text) },
     audio: { play: () => sounds++ },
-    touchControls: { visible: true, setRoof: (folds: boolean) => button.push(folds) },
+    touchControls: {
+      visible: true,
+      setRoof(action: string | null) {
+        if (button.at(-1) !== action) button.push(action);
+      },
+    },
     keyboardOwned: () => at.busy,
     onDispose() {},
   };
@@ -173,24 +179,48 @@ test('B works, but not held, with Ctrl, while typing in a panel or in a crash', 
 
 test('the button «Дах» comes and goes with the convertible; its roof arrives without the driver', () => {
   const t = drive();
-  expect(t.button).toEqual([true]);
+  expect(t.button).toEqual(['roofClosed']);
   t.roof.toggle();
   t.wait(1);
   t.s.driveActive = false;
   t.s.drivenCar = null;
   t.wait(8);
-  expect(t.button).toEqual([true, false]);
+  expect(t.button).toEqual(['roofClosed', 'roofOpening', null]);
   expect(t.open()).toBe(1);
   t.roof.toggle();
   t.wait(1);
   expect(t.open()).toBe(1);
 });
 
+test('the button follows the roof: B, turning back halfway, an open roof kept over a new start', () => {
+  const t = drive();
+  t.key();
+  t.wait(3);
+  t.roof.toggle();
+  t.wait(8);
+  t.roof.toggle();
+  t.wait(8);
+  const seen = [
+    'roofClosed',
+    'roofOpening',
+    'roofClosing',
+    'roofClosed',
+    'roofOpening',
+    'roofOpen',
+  ];
+  expect(t.button).toEqual(seen);
+
+  const kept = drive();
+  kept.roof.restore();
+  kept.wait(1);
+  expect(kept.button).toEqual(['roofClosed', 'roofOpen']);
+});
+
 test('other cars have neither the button nor a roof to move', () => {
   const t = drive('jetta');
   t.roof.toggle();
   t.wait(1);
-  expect(t.button).toEqual([false]);
+  expect(t.button).toEqual([null]);
   expect(t.open()).toBe(0);
 });
 
