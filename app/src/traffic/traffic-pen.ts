@@ -1,6 +1,7 @@
 // The pen that draws a car's ribbon: along a lane, over a junction on a smooth curve into the next
 // street, round the end of a dead-end street. Also notes the junctions ahead. Pure; allocates
 // nothing after creation.
+import { Detours } from './traffic-detours';
 import { nextRandom, sampleRoad, type RoadSample } from './traffic-roads';
 import { shiftRoom, type RoadEdge, type TrafficGraph } from './traffic-graph';
 import { RIBBON_AHEAD, RIBBON_STEP_M, type Ribbon } from './traffic-ribbon';
@@ -60,17 +61,29 @@ function laneExit(edge: RoadEdge, direction: 1 | -1): number {
 
 export function createPen(graph: TrafficGraph) {
   const { edges, nodes } = graph;
+  const detours = new Detours(graph);
 
   /** Edge end to leave the node by, or −1 for a U-turn. */
   const chooseExit = (route: Route, node: number, arrived: number): number => {
     const { ends } = nodes[node]!;
+    if (route.detour.length) {
+      const planned = route.detour.pop()!;
+      if (ends.includes(planned) && !detours.blocked(planned)) return planned;
+      route.detour.length = 0;
+    }
     let total = 0;
+    let fallback = -1;
     let chosen = -1;
     for (const end of ends) {
       if (end === arrived) continue;
       const edge = edges[end >> 1]!;
       const direction = end & 1 ? -1 : 1;
       if (edge.oneWay && direction === -1) continue;
+      if (detours.blocked(end)) {
+        // A trapped driver on a one-way street must not reverse into traffic.
+        if (edges[arrived >> 1]!.oneWay) fallback = end;
+        continue;
+      }
       sampleRoad(edge, laneEntry(edge, direction), sample);
       const cos = (sample.fx * route.hx + sample.fz * route.hz) * direction;
       let weight = edge.carsPerKm * (1 + STRAIGHT_BONUS * Math.max(0, cos));
@@ -81,7 +94,7 @@ export function createPen(graph: TrafficGraph) {
       total += weight;
       if (nextRandom(route) * total < weight) chosen = end;
     }
-    return chosen;
+    return chosen < 0 ? fallback : chosen;
   };
 
   const noteJunction = (
@@ -235,6 +248,7 @@ export function createPen(graph: TrafficGraph) {
   };
 
   return {
+    detours,
     /** Puts the pen on a lane; the distance is moved into the part between the junctions. */
     place(
       route: Route,
@@ -245,6 +259,7 @@ export function createPen(graph: TrafficGraph) {
       /** Room wanted behind that point, m; the returned value is what there is. */
       behind: number,
     ): number {
+      route.detour.length = 0;
       const road = edges[edge]!;
       const low = road.trimStart;
       const high = road.length - road.trimEnd;
@@ -274,6 +289,7 @@ export function createPen(graph: TrafficGraph) {
         return false;
       const along = ribbon.along(index);
       sampleRoad(edges[edge]!, along, sample);
+      route.detour.length = 0;
       route.mode = U_TURN;
       route.edge = edge;
       route.direction = sample.fx * ribbon.hx(index) + sample.fz * ribbon.hz(index) > 0 ? 1 : -1;

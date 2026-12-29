@@ -17,6 +17,7 @@ export const OTHER_BLOCKER = -2;
 export const SIGNAL_BLOCKER = -3;
 /** `blocker` of a car that waits for somebody on foot. */
 export const PERSON_BLOCKER = -4;
+export const FENCE_BLOCKER = -5;
 
 export interface TrafficCar {
   /** Pose of the body centre on the road; yaw 0 looks to −z. */

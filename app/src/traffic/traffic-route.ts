@@ -25,6 +25,8 @@ export interface JunctionAhead {
 }
 
 export interface Route extends Seeded {
+  /** Directed edge ends to rejoin the road beyond an obstruction, last first. */
+  readonly detour: number[];
   mode: number;
   edge: number;
   direction: 1 | -1;
@@ -52,6 +54,7 @@ export interface Route extends Seeded {
 export function createRoute(seed: number): Route {
   return {
     seed,
+    detour: [],
     mode: LANE,
     edge: 0,
     direction: 1,

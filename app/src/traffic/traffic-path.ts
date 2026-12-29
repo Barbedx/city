@@ -9,7 +9,8 @@ import { createBusYield } from './bus-yield';
 import { BodyTable, type RoadBody } from './traffic-bodies';
 import { createPeopleGrid, type AddPerson } from './people-grid';
 import type { RoadRules } from './road-rules';
-import { PERSON_BLOCKER, createTrafficCar, resetTrafficCar, type TrafficCar } from './traffic-car';
+import { createRecovery } from './traffic-detours';
+import { createTrafficCar, resetTrafficCar, type TrafficCar } from './traffic-car';
 import { createContactStep } from './traffic-contact';
 import { createDriver, startSpeed, type DriverWorld } from './traffic-driver';
 import { buildTrafficGraph, type TrafficGraph } from './traffic-graph';
@@ -57,10 +58,6 @@ const START_CLEAR_M = 9;
 const HORN_WAIT_S = 3.5;
 const HORN_REST_S = 9;
 const HORN_REACH_M = 55;
-/** After this long a driver who cannot get past turns round, s. */
-const TURN_BACK_S = 13;
-/** And one who waits this long for somebody who will not get out of the road, s. */
-const PERSON_PATIENCE_S = 30;
 /** The player on foot counts on a zebra this far beside the road, m. */
 const WALKER_MARGIN_M = 0.8;
 /** Fixed so every client and every test builds the same streets, speeds and colours. */
@@ -199,18 +196,7 @@ export function createTrafficPath(
     }
   };
 
-  /** A driver who cannot get past the player or a wreck turns round in the end. */
-  const turnBack = (car: TrafficCar): void => {
-    if (car.route.bus || car.yielding) return;
-    if (car.blocker === PERSON_BLOCKER) {
-      if (car.wait < PERSON_PATIENCE_S * car.route.pace) return;
-    } else if (car.wait < TURN_BACK_S * car.route.pace || bodies.loose[car.blocker] !== 1) return;
-    car.wait = 0;
-    const index = Math.floor(car.travel / RIBBON_STEP_M);
-    if (!pen.turnBack(car.route, car.ribbon, index)) return;
-    car.promised = Math.min(car.promised, car.route.junctionEnd);
-    extend(car);
-  };
+  const turnBack = createRecovery(graph, pen, cars, bodies);
 
   const honk = (car: TrafficCar, index: number): void => {
     if (car.wait < HORN_WAIT_S || world.now < car.quietUntil) return;
@@ -246,7 +232,7 @@ export function createTrafficPath(
     moveBody(car, moved, (car.currentSpeed - before) / dt, dt);
     poseOnRibbon(car);
     honk(car, index);
-    turnBack(car);
+    if (turnBack(car)) extend(car);
   };
 
   const stepWreck = (car: TrafficCar, index: number, dt: number): void => {
@@ -317,6 +303,7 @@ export function createTrafficPath(
       if (buses) transit = buses;
       world.walker = walker;
       world.now += step;
+      pen.detours.now = world.now;
       for (const car of cars) {
         measure(car, viewer);
         car.active = !car.absent && car.cameraDistance <= VISIBLE_RADIUS_M;

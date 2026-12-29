@@ -1,6 +1,7 @@
 // A short sweep of the bumper, not an unbounded ray along the road tangent (which
 // would brake for somebody's garden on the outside of every bend).
 import type { GroundBox } from '../drive/city-collision';
+import { RIBBON_STEP_M } from './traffic-ribbon';
 import type { TrafficCar } from './traffic-car';
 
 export type RoadFences = (
@@ -10,7 +11,8 @@ export type RoadFences = (
   visit: (box: GroundBox) => void,
 ) => void;
 const LOOK_M = 8;
-const GAP_M = 0.55;
+// Leave space for the outside front corner to swing through a U-turn.
+const GAP_M = 2.25;
 
 export function createFenceScanner(fences: RoadFences) {
   let x = 0,
@@ -58,8 +60,11 @@ export function createFenceScanner(fences: RoadFences) {
     x = car.x + (hx * car.length) / 2;
     z = car.z + (hz * car.length) / 2;
     nearest = Infinity;
-    const half = Math.min(LOOK_M, 2 + car.currentSpeed * 0.8) / 2;
+    const half = Math.min(LOOK_M, GAP_M + 1 + car.currentSpeed * 0.8) / 2;
     fences(x + half * hx, z + half * hz, Math.hypot(half, width), visit);
-    return nearest > 2 * half ? Infinity : Math.max(0, nearest - GAP_M);
+    if (nearest > 2 * half) return Infinity;
+    const k = Math.floor(car.travel / RIBBON_STEP_M);
+    const onBend = car.ribbon.edge(k) < 0 || car.ribbon.edge(k + 1) < 0;
+    return Math.max(0, nearest - (onBend ? 0.35 : GAP_M));
   };
 }

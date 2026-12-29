@@ -5,7 +5,13 @@ import type { ImpactPoint } from '../drive/impact-geometry';
 import { createFenceScanner, type RoadFences } from './traffic-fences';
 import { createArmScanner, type TrafficObstacles } from './traffic-arms';
 import type { BodyAhead, BodyTable } from './traffic-bodies';
-import { NO_BLOCKER, OTHER_BLOCKER, STANDING_MPS, type TrafficCar } from './traffic-car';
+import {
+  FENCE_BLOCKER,
+  NO_BLOCKER,
+  OTHER_BLOCKER,
+  STANDING_MPS,
+  type TrafficCar,
+} from './traffic-car';
 import { readJunction, type JunctionWait } from './traffic-junction';
 import { junctionAt } from './traffic-route';
 import { PANIC_RADIUS_M } from '../police/panic';
@@ -163,7 +169,7 @@ export function createDriver(fences?: RoadFences) {
       const stop = stopWithin(room, BRAKE_MPS2);
       if (stop < limit) {
         limit = stop;
-        blocker = OTHER_BLOCKER;
+        blocker = FENCE_BLOCKER;
       }
     }
     if (world.obstacles) {
