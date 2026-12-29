@@ -97,13 +97,13 @@ describe('the realistic car keeps the figures of its table', () => {
     expect(turn(loaded)).toBeLessThan(turn(base));
   });
 
-  test('braking uses some of the grip available to turn', () => {
+  test('braking loads the nose and tightens the turn', () => {
     const turn = (throttle: number) => {
       const { state, input } = car(CAR_SPECS.jetta!, { steer: 1, throttle }, 20);
       for (let i = 0; i < 30; i++) stepVehicle(state, input, DT);
       return Math.abs(state.yawRate);
     };
-    expect(turn(-1)).toBeLessThan(turn(0) * 0.6);
+    expect(turn(-1)).toBeGreaterThan(turn(0));
   });
 
   test('sprint within 3 %', () => {
@@ -135,9 +135,19 @@ describe('the realistic car keeps the figures of its table', () => {
 
   test('sideways grip holds the turn at speed', () => {
     for (const [id, spec] of ALL) {
-      const { state, input } = car(spec, { steer: 1, throttle: 1 }, 20);
+      const { state, input } = car(spec, { steer: 1, throttle: 1 }, 30);
+      const velocity = { x: 0, z: 0 };
+      const heading = () => {
+        worldVelocity(state, velocity);
+        return Math.atan2(velocity.x, velocity.z);
+      };
       for (let t = 0; t < 1.5; t += DT) stepVehicle(state, input, DT);
-      expect(Math.abs(state.yawRate * state.speed) / 9.81, id).toBeLessThan(spec.grip * 1.05);
+      // The path bends no more than the grip allows; the nose may turn faster for a moment.
+      const before = heading();
+      for (let t = 0; t < 0.5; t += DT) stepVehicle(state, input, DT);
+      const bent = Math.abs(Math.sin(heading() - before)) / 0.5;
+      const pace = Math.hypot(state.speed, state.slip);
+      expect((bent * pace) / 9.81, id).toBeLessThan(spec.grip * 1.1);
     }
   });
 

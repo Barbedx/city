@@ -17,8 +17,14 @@ export interface RealCar {
   baseMps: number;
   /** Aerodynamic force per squared m/s, kg/m. */
   drag: number;
-  /** Response to steering input, 1/s. */
-  yawFollow: number;
+  /** Angle of the front wheels at full lock, as the one wheel of a bicycle, rad. */
+  lock: number;
+  /** From the centre of mass to the axles, m. */
+  front: number;
+  rear: number;
+  /** Slip angle at which the tyres of an axle hold the most, rad. */
+  frontPeak: number;
+  rearPeak: number;
   /** m/s */
   top: number;
   /** Most the driven wheels can put down on dry asphalt, m/s². */
@@ -36,8 +42,6 @@ const G = 9.81;
 const ROLLING_MPS2 = 0.14;
 // Approximate frontal area from track squared. Includes air density and drag coefficient.
 const DRAG_KG_M3 = 0.13;
-const REFERENCE_WHEELBASE_M = 2.6;
-const REFERENCE_YAW_PER_S = 10;
 const REFERENCE_MASS_KG = 1300;
 const EV_BASE_MPS = 11;
 const ENGINE_BASE_MPS = 13;
@@ -53,9 +57,20 @@ export function driveAcceleration(
   const force = Math.min(thrust, car.wheels * grip * car.mass);
   return (force - car.drag * speed ** 2) / car.mass - ROLLING_MPS2;
 }
+/** Share of the weight on the front axle. */
+const FRONT_LOAD: Record<DriveLayout, number> = { fwd: 0.6, rwd: 0.51, awd: 0.5 };
+/**
+ * The nose lets go before the tail, as on every road car. The front-driven pair gives the 2° of
+ * extra front wheel per g measured on a real front-driven convertible in ordinary driving.
+ */
+const PEAKS: Record<DriveLayout, readonly [front: number, rear: number]> = {
+  fwd: [0.2, 0.09],
+  rwd: [0.17, 0.11],
+  awd: [0.18, 0.11],
+};
 const WHEELS_G: Record<DriveLayout, number> = { fwd: 0.55, rwd: 0.62, awd: 1.1 };
-/** Engine braking and rolling; an electric car also recovers energy. */
-const COAST_MPS2 = 0.5;
+/** Engine braking and rolling, as measured on a real car in third gear; an electric car also recovers energy. */
+const COAST_MPS2 = 0.4;
 const REGEN_MPS2 = 1.3;
 /** A heavier car is a little harder to stop and to hold on ice. */
 const SLICK_EXPONENT = 0.15;
@@ -77,11 +92,13 @@ export function realFrom(spec: CarSpec): RealCar {
     watts: spec.wheelKW * 1000,
     baseMps: spec.electric ? EV_BASE_MPS : ENGINE_BASE_MPS,
     drag: DRAG_KG_M3 * spec.track ** 2,
-    // More yaw inertia delays turn-in, while the steady turning circle stays unchanged.
-    yawFollow:
-      REFERENCE_YAW_PER_S *
-      (REFERENCE_WHEELBASE_M / spec.wheelbase) *
-      Math.sqrt(REFERENCE_MASS_KG / spec.mass),
+    lock: Math.atan(
+      spec.wheelbase / (Math.sqrt((spec.circle / 2) ** 2 - spec.wheelbase ** 2) - spec.track / 2),
+    ),
+    front: spec.wheelbase * (1 - FRONT_LOAD[spec.drive]),
+    rear: spec.wheelbase * FRONT_LOAD[spec.drive],
+    frontPeak: PEAKS[spec.drive][0],
+    rearPeak: PEAKS[spec.drive][1],
     top,
     wheels: WHEELS_G[spec.drive] * G * spec.grip,
     brake: hundred ** 2 / (2 * spec.braking),

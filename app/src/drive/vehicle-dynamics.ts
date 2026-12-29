@@ -1,10 +1,12 @@
 // How the car moves: engine, brakes, steering, sideways grip and drift. Pure numbers, no scene.
 // The velocity lives in the car's own axes (`speed` along the nose, `slip` to the right), so the
 // body can point away from where it travels. Every rate is integrated in closed form or slewed
-// linearly: 30 and 144 frames per second give the same drive.
+// linearly: 30 and 144 frames per second give the same drive. The realistic car shares the engine
+// and turns on its tyres (tyre-dynamics.ts); the drift below is the simplified one.
 import type { Handling } from './handling';
 import { driveAcceleration, type RealCar } from './realistic';
 import type { Traction } from './traction';
+import { stepTyres } from './tyre-dynamics';
 
 export interface VehicleInput {
   /** −1…1: gas, or brake and reverse */
@@ -38,6 +40,14 @@ export interface VehicleState {
   steer: number;
   /** 0 = the tyres hold, 1 = full drift */
   slide: number;
+  /** 0 = the nose follows the wheels, 1 = it runs wide; realistic car only */
+  plough: number;
+  /** acceleration the springs have passed to the axles, m/s²; realistic car only */
+  load: number;
+  /** 0 = the driven rear tyres bite, 1 = floored gas in a turn has spun them up on a slick road */
+  spin: number;
+  /** The reverse gear is in; realistic car only: until then S is the brake, whatever way it rolls */
+  reversing: boolean;
   /** seconds the last wall contact still counts */
   pressed: number;
 }
@@ -58,14 +68,12 @@ const REVERSE_ACCEL_MPS2 = 5;
 const MAX_SOFT_SLOWING_MPS2 = 9;
 /** Below this forward speed the brake becomes reverse gear, m/s. */
 const REVERSE_BELOW_MPS = 0.2;
+/** A realistic car that slides or rolls faster has to stop before the reverse gear goes in, m/s. */
+const REVERSE_FROM_MPS = 0.5;
 /** Coasting loss, 1/s. */
 const DRAG_PER_S = 0.7;
 /** Realistic ground below this share of the dry brake counts as slippery. */
 const SLICK_BELOW = 0.6;
-/** Realistic keys turn the wheel slower the faster the car goes: half as fast at this speed. */
-const STEER_HALF_MPS = 30;
-/** A front-driven car pulls itself out of a drift this much sooner. */
-const FWD_SLIDE_OUT = 1.6;
 
 /** Full lock moves this much per second: a key press eases in, a release centres faster. */
 const STEER_IN_PER_S = 6;
@@ -128,12 +136,17 @@ export const createVehicleState = (yaw = 0): VehicleState => ({
   yawRate: 0,
   steer: 0,
   slide: 0,
+  plough: 0,
+  load: 0,
+  spin: 0,
+  reversing: false,
   pressed: 0,
 });
 
 /** Stands still where it is: placed, blocked or knocked out. */
 export function stopVehicle(s: VehicleState): void {
-  s.speed = s.slip = s.yawRate = s.steer = s.slide = s.pressed = 0;
+  s.speed = s.slip = s.yawRate = s.steer = s.slide = s.plough = s.load = s.spin = s.pressed = 0;
+  s.reversing = false;
 }
 
 /** Real travel speed whatever way the nose points, m/s. */
@@ -143,6 +156,10 @@ export const travelSpeed = (s: VehicleState): number => Math.hypot(s.speed, s.sl
 export const slipAngle = (s: VehicleState): number =>
   s.speed > 0 ? Math.atan2(s.slip, s.speed) : 0;
 
+/** The same for the eye: it goes on through a spin, when the car already travels tail first. */
+export const bodyAngle = (s: VehicleState): number =>
+  s.speed > 0 || s.slide > 0 ? Math.atan2(s.slip, Math.abs(s.speed)) : 0;
+
 /** Scales the whole velocity, keeping its direction. */
 export function scaleVelocity(s: VehicleState, factor: number): void {
   s.speed *= factor;
@@ -151,6 +168,7 @@ export function scaleVelocity(s: VehicleState, factor: number): void {
 
 function stepEngine(s: VehicleState, input: VehicleInput, dt: number): void {
   const { boost, handbrake, nitro, traction, real } = input;
+  const before = s.speed;
   let brake = BRAKE_MPS2 * (traction?.brake ?? 1);
   if (real) {
     const share = traction?.brake ?? 1;
@@ -162,12 +180,14 @@ function stepEngine(s: VehicleState, input: VehicleInput, dt: number): void {
     ? real.top
     : (boost ? MAX_BOOST_MPS : MAX_FORWARD_MPS) * (input.handling?.top ?? 1);
   const top = (nitro ? MAX_NITRO_MPS * (input.handling?.top ?? 1) : own) * (traction?.top ?? 1);
+  if (throttle > 0 || s.speed > REVERSE_BELOW_MPS) s.reversing = false;
+  else if (throttle < 0 && travelSpeed(s) < REVERSE_FROM_MPS) s.reversing = true;
   if (throttle > 0) {
     // Must cross zero: stopping exactly there lets the last sideways motion hold the car back.
     if (s.speed < 0) s.speed += brake * dt;
     else {
       // Past the top speed (nitro released) the same formula slows the car down smoothly.
-      const engine = handbrake ? HANDBRAKE_ENGINE : 1;
+      const engine = handbrake ? (real?.drive === 'rwd' ? 0 : HANDBRAKE_ENGINE) : 1;
       const pedal = throttle * engine * (traction?.accel ?? 1);
       if (real && !nitro) {
         const accel = driveAcceleration(real, s.speed, pedal, traction?.grip ?? 1);
@@ -182,6 +202,7 @@ function stepEngine(s: VehicleState, input: VehicleInput, dt: number): void {
     }
   } else if (throttle < 0) {
     if (s.speed > REVERSE_BELOW_MPS) s.speed = Math.max(0, s.speed + throttle * brake * dt);
+    else if (real && !s.reversing) s.speed = approach(s.speed, 0, -throttle * brake * dt);
     else if (!handbrake) {
       const reverse = real
         ? clamp(
@@ -201,10 +222,13 @@ function stepEngine(s: VehicleState, input: VehicleInput, dt: number): void {
     s.speed = approach(s.speed, 0, (real.coast + (real.drag * s.speed ** 2) / real.mass) * dt);
   else s.speed *= Math.exp(-DRAG_PER_S * dt);
   if (traction) s.speed *= Math.exp(-traction.drag * dt);
-  if (handbrake) s.speed = approach(s.speed, 0, HANDBRAKE_MPS2 * dt);
+  // The realistic handbrake locks the rear tyres instead.
+  if (handbrake && !real) s.speed = approach(s.speed, 0, HANDBRAKE_MPS2 * dt);
   // Above the everyday limit only nitro gets a car, and it may coast down from there.
   const most = nitro === undefined ? MAX_BOOST_MPS : MAX_NITRO_MPS;
-  s.speed = clamp(s.speed, -MAX_REVERSE_MPS, most);
+  // A car that has spun round rolls backwards as fast as it came.
+  const least = real ? Math.min(-MAX_REVERSE_MPS, before) : -MAX_REVERSE_MPS;
+  s.speed = clamp(s.speed, least, most);
 }
 
 function stepSlide(s: VehicleState, input: VehicleInput, dt: number): void {
@@ -223,41 +247,39 @@ function stepSlide(s: VehicleState, input: VehicleInput, dt: number): void {
   // Gas and steering into the turn hold the drift without the handbrake; anything else ends it.
   const intoTurn = -s.steer * Math.sign(angle) > SLIDE_KEEP_STEER;
   if (sliding && intoTurn && input.throttle > 0) return;
-  const out = input.real?.drive === 'fwd' ? FWD_SLIDE_OUT : 1;
-  s.slide = approach(s.slide, 0, SLIDE_OUT_PER_S * out * dt);
+  s.slide = approach(s.slide, 0, SLIDE_OUT_PER_S * dt);
 }
 
 /** One step: changes the velocity and the heading; the caller moves the car and collides it. */
 export function stepVehicle(s: VehicleState, input: VehicleInput, dt: number): void {
   const before = s.speed;
   stepEngine(s, input, dt);
-  const centring = input.steer * s.steer <= 0 && s.steer !== 0;
   const { real } = input;
-  const inRate = real ? STEER_IN_PER_S / (1 + Math.abs(s.speed) / STEER_HALF_MPS) : STEER_IN_PER_S;
-  s.steer = approach(s.steer, input.steer, (centring ? STEER_BACK_PER_S : inRate) * dt);
-  stepSlide(s, input, dt);
-
   let holds = input.traction?.grip ?? 1;
-  if (real && holds < SLICK_BELOW) holds *= real.slick;
   const pressed = s.pressed > 0 && input.throttle > 0 && !input.handbrake;
   s.pressed = Math.max(0, s.pressed - dt);
+  if (real) {
+    holds *= input.traction?.corner ?? 1;
+    if (holds < SLICK_BELOW) holds *= real.slick;
+    const rolling = pressed ? Math.max(Math.abs(s.speed), PRESSED_TURN_MPS) : 0;
+    if (dt > 0) stepTyres(s, input, real, s.speed - before, holds, rolling, dt);
+    return;
+  }
+
+  s.plough = s.load = s.spin = 0;
+  const centring = input.steer * s.steer <= 0 && s.steer !== 0;
+  s.steer = approach(s.steer, input.steer, (centring ? STEER_BACK_PER_S : STEER_IN_PER_S) * dt);
+  stepSlide(s, input, dt);
+
   const along = Math.max(Math.abs(s.speed), pressed ? PRESSED_TURN_MPS : 0);
   const forwards = pressed ? 1 : Math.sign(s.speed);
-  const steered = real
-    ? along / real.radius
-    : TURN_RATE * (input.handling?.turn ?? 1) * Math.min(1, along / TURN_FULL_MPS);
-  // Combined tyre forces: a hard stop or a powered launch leaves less grip for turning.
-  if (real && dt > 0 && !input.handbrake && !input.nitro) {
-    const budget = input.throttle < 0 && before > 0 ? real.brake : real.lateral;
-    const used = Math.abs(s.speed - before) / (dt * budget * Math.max(holds, 0.01));
-    holds *= Math.sqrt(1 - Math.min(used * used, 0.95));
-  }
-  const held = Math.min(steered, ((real ? real.lateral : TURN_GRIP_MPS2) * holds) / along);
+  const steered = TURN_RATE * (input.handling?.turn ?? 1) * Math.min(1, along / TURN_FULL_MPS);
+  const held = Math.min(steered, (TURN_GRIP_MPS2 * holds) / along);
   const holdRate = along > 0 ? -s.steer * forwards * held : 0;
   const wide = clamp(SLIDE_FULL_MPS / Math.max(travelSpeed(s), 1), SLIDE_WIDEST, 1);
   const slideRate = -(s.steer * SLIDE_TURN_RATE + slipAngle(s) * SLIDE_ALIGN_PER_S) * wide;
   const wanted = holdRate + (slideRate - holdRate) * s.slide;
-  s.yawRate += (wanted - s.yawRate) * (1 - Math.exp(-(real?.yawFollow ?? YAW_FOLLOW_PER_S) * dt));
+  s.yawRate += (wanted - s.yawRate) * (1 - Math.exp(-YAW_FOLLOW_PER_S * dt));
 
   // The body turns, the momentum does not: part of the speed becomes sideways motion.
   const turn = s.yawRate * dt;

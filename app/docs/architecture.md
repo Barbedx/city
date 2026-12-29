@@ -89,9 +89,15 @@ card, gets the classic town, and the diagnostics say why (`app/page-support.ts`)
 
 ## People and vehicles
 
-- `drive/vehicle-dynamics.ts` is the car: pure physics with speed along and across the body. The handbrake
-  in a turn breaks the rear grip (`slide` 0…1) and the car drifts; gas and steering into the turn hold the
-  drift without it, anything else brings the grip back. `drive/chase-camera.ts` looks where the car travels
+- `drive/vehicle-dynamics.ts` is the car: pure physics with speed along and across the body. With the
+  realistic physics `drive/tyre-dynamics.ts` turns it: two axles with slip angles, a grip that peaks and
+  falls, weight that moves with the pedals, and one budget for pulling, braking and cornering. The nose runs
+  wide (`plough` 0…1) or the tail comes round (`slide` 0…1) by themselves; ground and weather only change
+  the grip. The wheels follow a tail that steps out, so released keys catch most slides. In rain and on
+  snow the whole gas held in a turn for about a second spins up the wheels of a rear-driven car (`spin`
+  0…1) and the tail slides until the gas or the wheel is let go. In the simplified
+  physics the handbrake in a turn starts the drift, gas and steering into the turn hold it, anything else
+  ends it. `drive/chase-camera.ts` looks where the car travels
   and comes closer instead of going into a house,
   `drive/drift-effects.ts` draws marks and smoke and makes the squeal.
 - `destruction/` is what the driven car breaks and pushes (`destruction.ts` is its only door). The drive asks

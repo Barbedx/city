@@ -26,7 +26,7 @@ import {
   createVehicleState,
   hitWall,
   scaleVelocity,
-  slipAngle,
+  bodyAngle,
   stepVehicle,
   stopVehicle,
   travelSpeed,
@@ -107,6 +107,8 @@ export interface DriveMotion {
   slipAngle: number;
   /** 0 = the tyres hold, 1 = full drift. */
   slide: number;
+  /** 0 = the nose follows the wheels, 1 = it runs wide. */
+  plough?: number;
   /** Front wheels, −1…1, + = right. */
   steer: number;
 }
@@ -562,6 +564,7 @@ export function createDriveMode(
       car.yaw = target.yaw;
       car.speed = speed;
       car.steer = steer;
+      car.plough = 0;
       return true;
     },
     update(dt, throttle, steer, boost, handbrake = false, nitro) {
@@ -621,7 +624,7 @@ export function createDriveMode(
         y,
         z,
         car.yaw,
-        slipAngle(car) * car.slide,
+        bodyAngle(car) * car.slide,
         car.speed,
         input.throttle,
       );
@@ -653,8 +656,9 @@ export function createDriveMode(
       motion.forward = car.speed;
       motion.throttle = input.throttle;
       motion.travel = travelSpeed(car);
-      motion.slipAngle = slipAngle(car);
+      motion.slipAngle = bodyAngle(car);
       motion.slide = car.slide;
+      motion.plough = car.plough;
       motion.steer = car.steer;
       return motion;
     },

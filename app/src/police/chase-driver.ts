@@ -23,15 +23,20 @@ import {
   type TrailPoint,
   type Trail,
 } from './pursuit';
-import { turnBy, type Line } from './smooth-way';
+import { smoothAt, turnBy, type Line } from './smooth-way';
 
 export const CONTACT_REACH_M = 8;
 /** A way by road is looked for again after this long, s. */
 const WAY_S = 3;
 const DIRECT_S = 0.46;
-const STUCK_S = 0.82;
-const REVERSE_S = 1.38;
+const STUCK_S = 1.3;
+const REVERSE_S = 2.8;
 const RESTART_GAP_M = 13;
+/** Stuck again this near to the last time, it backs out for longer. */
+const SAME_JAM_M = 5;
+const MOST_BACKING = 2;
+/** It backs out turning to this far along its way, not to a target behind the obstacle, m. */
+const BACKING_LOOK_M = 8;
 export type ChaseSpec = Pick<CarModelSpec, 'id' | 'kind' | 'length' | 'width' | 'height'>;
 export type ChaseCar = Chaser & {
   spec: ChaseSpec;
@@ -44,6 +49,8 @@ export type ChaseCar = Chaser & {
   stuckS: number;
   reverseS: number;
   backingSteer: number;
+  /** Where it got stuck last, and how many times there. */
+  jam?: { x: number; z: number; times: number };
   /** On foot, on a short trail or ashore, follow a road to the last sighting. */
   road?: { line: Line | null; untilS: number };
 };
@@ -151,9 +158,14 @@ export function updateChaser(
     Math.hypot(to.x - from.x, to.z - from.z) < 0.28 * dt
   ) {
     if ((car.stuckS += dt) > STUCK_S) {
-      const angle = turnBy(to.yaw, Math.atan2(to.x - at.x, to.z - at.z));
+      const line = car.road?.line;
+      const aim = line ? smoothAt(line, car.s + BACKING_LOOK_M) : at;
+      const angle = turnBy(to.yaw, Math.atan2(to.x - aim.x, to.z - aim.z));
+      const { jam } = car;
+      const again = jam && Math.hypot(to.x - jam.x, to.z - jam.z) < SAME_JAM_M;
+      car.jam = { x: to.x, z: to.z, times: again ? Math.min(jam.times + 1, MOST_BACKING) : 1 };
       car.backingSteer = Math.max(-1, Math.min(1, angle * 1.63));
-      car.reverseS = REVERSE_S;
+      car.reverseS = REVERSE_S * car.jam.times;
       car.stuckS = 0;
     }
   } else car.stuckS = 0;
