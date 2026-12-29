@@ -1,3 +1,7 @@
+import { NullEngine } from '@babylonjs/core/Engines/nullEngine';
+import { Scene } from '@babylonjs/core/scene';
+import { Vector3 } from '@babylonjs/core/Maths/math.vector';
+import { createPostModel } from '../../src/render/inspection/post';
 import { expect, test } from 'bun:test';
 import { createArmCollision } from '../../src/drive/drive-arms';
 import { createPostArm } from '../../src/inspection/arm';
@@ -223,4 +227,36 @@ test('parking leaves walking space beyond a kerb and refuses a twisted wheel con
   expect(post.van.x - 0.96 - 3.32).toBeGreaterThan(1.6);
   const twist: Ground = ({ x }, radius) => (x > 3 && radius === 0.31 ? 0.25 : 0);
   expect(roadside(straight, highway, true, 10, 'gate', twist)).toBeNull();
+});
+
+test('stunt van seats two separate uniformed occupants; only the driver steers', () => {
+  const engine = new NullEngine();
+  const scene = new Scene(engine);
+  try {
+    const at = { x: 0, y: 0, z: 0, yaw: 0 };
+    const van = createPostModel(scene, {
+      kind: 'van',
+      stop: at,
+      guard: at,
+      van: { ...at, pitch: 0, roll: 0 },
+    });
+    van.move(at, 0, 0, 2, 0.24, 0);
+    const ids = new Set<number>(),
+      seats: number[] = [],
+      angles: number[] = [];
+    van.crew(Vector3.Zero(), (id, _world, seat, angle, uniform) => {
+      expect(uniform).toBe('field');
+      ids.add(id);
+      seats.push(seat.x);
+      angles.push(angle);
+    });
+    expect(ids.size).toBe(2);
+    expect(seats[0]).toBeGreaterThan(0);
+    expect(seats[1]).toBe(-seats[0]!);
+    expect(angles).toEqual([0.24, 0]);
+    van.dispose();
+  } finally {
+    scene.dispose();
+    engine.dispose();
+  }
 });

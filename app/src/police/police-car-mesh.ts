@@ -12,6 +12,7 @@ import { carModelForFleet, findCarSpec, type CarModelSpec } from '../traffic/car
 /** White in CAR_PAINTS. */
 const PAINT = 0;
 const FLASH_HZ = 3;
+export const activeLamp = (timeS: number) => Math.floor(timeS * FLASH_HZ * 2) % 2;
 /** Lamps above the roof and the band on the sides, m. */
 const ROOF_M = 0.085;
 export const PATROL_MODELS = ['police-duster', 'police-corolla'] as const;
@@ -92,7 +93,7 @@ export function createPoliceCar(
     mesh,
     spec,
     flash(timeS) {
-      const on = Math.floor(timeS * FLASH_HZ * 2) % 2;
+      const on = activeLamp(timeS);
       lamps.forEach((lamp, i) => void (lamp.visibility = i === on ? 1 : 0.35));
     },
     dispose() {

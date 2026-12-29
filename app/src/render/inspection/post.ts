@@ -7,7 +7,7 @@ import { VAN_LENGTH_M, VAN_WIDTH_M, type Post, type Place } from '../../inspecti
 import { BusDetails } from '../bus-details';
 import { detailedMesh, type Colour } from '../bus-parts';
 import { groundShades } from '../light/page-light-state';
-import { bodyDriverId } from '../../traffic/car-cabin';
+import { besideSeat, bodyDriverId } from '../../traffic/car-cabin';
 import type { CarDrivers } from '../../traffic/car-renderer';
 import { vanCabin } from './van-cabin';
 import { fieldMaterial } from '../army/field-material';
@@ -106,6 +106,12 @@ export function createPostModel(scene: Scene, site: Post) {
   }
   return {
     driver,
+    crew: ((eye, visit) => {
+      driver(eye, (id, world, seat, steer, role) => {
+        visit(id, world, seat, steer, role);
+        visit(bodyDriverId(light.uniqueId), world, besideSeat(seat), 0, role);
+      });
+    }) satisfies CarDrivers,
     withdraw,
     load(open: number) {
       if (!doors && open <= 0) return;

@@ -104,13 +104,23 @@ export function createScreen(mode: 'full' | 'chase', audio: AudioEngine) {
   const timeline = node('footer', root);
   const line = node('div', timeline);
   link(root, 'Вийти', '/');
+  let syncSound = () => {};
   if (!audio.muted && audio.volume > 0) {
-    const toggle = node('button', root, 'Увімкнути звук');
-    audio.setWorldMuted(true);
-    toggle.onclick = () => {
-      audio.unlock();
-      audio.setWorldMuted(!audio.worldMuted);
-      toggle.textContent = audio.worldMuted ? 'Увімкнути звук' : 'Вимкнути звук';
+    const toggle = node('button', root);
+    let wanted = true;
+    syncSound = () => {
+      // Do not queue missed cues in a suspended context. A tap anywhere can resume.
+      const blocked = wanted && !audio.running;
+      audio.setWorldMuted(!wanted || blocked);
+      const label = blocked ? 'Торкнись для звуку' : wanted ? 'Вимкнути звук' : 'Увімкнути звук';
+      if (toggle.textContent !== label) toggle.textContent = label;
+    };
+    audio.unlock();
+    syncSound();
+    root.onclick = event => {
+      if (event.target === toggle && (!wanted || audio.running)) wanted = !wanted;
+      if (wanted && !audio.running) audio.unlock();
+      syncSound();
     };
   }
   const keys = (e: KeyboardEvent) => {
@@ -126,17 +136,21 @@ export function createScreen(mode: 'full' | 'chase', audio: AudioEngine) {
       line.style.transform = 'scaleX(0)';
     },
     reveal() {
+      syncSound();
       root.dataset.state = 'playing';
     },
     progress(ms: number, duration: number) {
+      syncSound();
       line.style.transform = `scaleX(${ms / (1000 * duration)})`;
     },
     error(message: string) {
+      root.onclick = null;
       root.dataset.state = 'error';
       node('h2', panel, message);
       buttons(panel, mode);
     },
     finish(data: Report) {
+      root.onclick = null;
       root.dataset.state = 'done';
       report(panel, data, mode);
     },

@@ -1,5 +1,7 @@
 import { armySound } from '../audio/army-sound';
-import { tone } from '../audio/synth';
+import { beacons } from './beacons';
+import { pursuitSound } from './sound';
+import { stuntEffects } from './effects';
 import { settle } from '../army/armour';
 import { type Carrier } from '../army/carrier';
 import { launch } from '../army/flight';
@@ -8,16 +10,18 @@ import { createPoliceCar, PATROL_MODELS } from '../police/police-car-mesh';
 import { createCarrier } from '../render/army/carrier';
 import { createTank, createAircraft } from '../render/army/vehicles';
 import { createPostModel } from '../render/inspection/post';
-import { onRoad, track, type Ground } from './course';
+import { onRoad, type Ground } from './course';
 import {
   armourMetres,
   flight,
-  heroLane,
+  heroPose,
   heroMetres,
-  patrolLane,
-  patrolMetres,
+  patrolPose,
+  route,
+  vanMetres,
+  followPose,
   passAtS,
-} from './pursuit';
+} from './stunts';
 
 /** Props only: never register these vehicles as obstacles, pursuers or owned cars. */
 export function heroCar(s: Session, ground: Ground) {
@@ -41,7 +45,8 @@ export function convoy(s: Session, ground: Ground) {
     if (!car) throw new Error('Не завантажилися патрульні автомобілі');
     return car;
   });
-  const start = onRoad(ground, -16, -1.45, 0);
+  const origin = route(vanMetres(0), 1.34);
+  const start = { ...origin, y: ground(origin.x, origin.z) };
   const van = createPostModel(scene, {
     kind: 'van',
     stop: start,
@@ -74,9 +79,14 @@ export function convoy(s: Session, ground: Ground) {
     };
     return { model, pose };
   });
-  const hero = heroCar(s, ground);
+  const hero = fleet.createMesh('sedan', 3);
+  const previousDriver = s.vanDriver;
+  s.vanDriver = van.crew;
+  const lights = beacons(scene, police);
+  const fx = stuntEffects(s, ground);
+  const chase = pursuitSound(s.audio);
   const sound = armySound(s.audio);
-  let nextWail = 0;
+  const positions = police.map(car => car.mesh.position);
   function mix(t: number, dt: number) {
     const camera = s.free.camera;
     const ear = { at: camera.globalPosition, right: camera.getWorldMatrix().m, inside: false };
@@ -85,39 +95,33 @@ export function convoy(s: Session, ground: Ground) {
       return Math.hypot(p.x - ear.at.x, p.z - ear.at.z) < 70 && p.speed > 0 ? p : null;
     };
     sound.update(dt, near(2) ?? near(3), air[0]!.pose, near(0) ?? near(1), ear);
-    if (t >= nextWail) {
-      nextWail = t + 1;
-      const p = police[0]!.mesh.position;
-      const gain = 0.12 / (1 + Math.hypot(p.x - ear.at.x, p.z - ear.at.z, p.y - ear.at.y) / 14);
-      s.audio.play({ sound: 'patrol-siren', gain }, voice => {
-        tone(voice, { type: 'triangle', fromHz: 570, toHz: 1230, seconds: 0.61, gain: 0.8 });
-        tone(voice, {
-          type: 'triangle',
-          fromHz: 1230,
-          toHz: 570,
-          at: 0.5,
-          seconds: 0.57,
-          gain: 0.66,
-        });
-      });
-    }
+    chase.update(t, dt, ear, positions);
+  }
+  function silence() {
+    sound.stop();
+    chase.stop();
   }
   return {
     animate(t: number, dt: number) {
       const m = heroMetres(t);
-      hero.move(m, heroLane(t), dt);
+      const lead = heroPose(t);
+      fleet.setPose(hero, lead.x, ground(lead.x, lead.z) + 0.03, lead.z, lead.yaw, lead.steer, dt);
       police.forEach((car, i) => {
-        const p = onRoad(ground, patrolMetres(t, i), patrolLane(t, i), 0.03);
-        fleet.setPose(car.mesh, p.x, p.y, p.z, p.yaw, undefined, dt);
-        car.flash(t + i * 0.12);
+        const p = patrolPose(t, i);
+        fleet.setPose(car.mesh, p.x, ground(p.x, p.z) + 0.03, p.z, p.yaw, undefined, dt);
       });
+      lights.update(t);
+      fx.update(t, dt, hero, police[0]!.mesh);
+      const v = vanMetres(t),
+        pos = followPose(v);
+      const steer = followPose(v + 2.8).yaw - pos.yaw;
       van.move(
-        onRoad(ground, m - 17, 1.45, 0.02),
+        { ...pos, y: ground(pos.x, pos.z) + 0.02 },
         0,
         0,
-        heroMetres(t === 0 ? 0 : dt),
-        0,
-        0.02 * Math.sin(t),
+        v - vanMetres(Math.max(0, t - dt)),
+        steer,
+        steer * 0.14,
       );
       van.display(t, true, null, null);
       for (const [i, a] of army.entries()) {
@@ -128,27 +132,31 @@ export function convoy(s: Session, ground: Ground) {
           continue;
         }
         const p = a.pose;
-        Object.assign(p, track(metres, -1.64));
+        Object.assign(p, route(metres, -1.82));
+        p.yaw += Math.PI;
         p.speed = i < 2 ? 11 : 7;
         p.bearing = p.yaw + 0.18 * Math.sin(t * 0.87 + i);
-        p.leftM = p.rightM = metres;
+        p.leftM = p.rightM = -metres;
         settle(p, ground);
         a.model.update(dt, p, true);
       }
       air.forEach(({ model, pose }, i) => {
         const f = flight(t, i);
-        Object.assign(pose, track(f.m, f.lane));
+        Object.assign(pose, f);
         pose.y = ground(pose.x, pose.z) + f.height;
         pose.pitch = -0.11;
         pose.roll = f.bank;
-        const to = onRoad(ground, m + 10, heroLane(t), 0);
+        const to = hero.position;
         model.update(dt, pose, to.x, to.y, to.z, true);
       });
       if (t > 0) mix(t, dt);
     },
-    silence: sound.stop,
+    silence,
     dispose() {
-      sound.stop();
+      silence();
+      s.vanDriver = previousDriver;
+      lights.dispose();
+      fx.dispose();
       hero.dispose();
       van.dispose();
       for (const car of police) car.dispose();
