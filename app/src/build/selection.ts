@@ -1,6 +1,7 @@
 // Selection half of the editor: what a click picks, the primary object with its group, box
 // selection and the group drag that moves every target by the same travel.
 import type { LayerState } from '../render/layers';
+import { buildingCandidates } from './building-grid';
 import type { CameraController } from './camera-controller';
 import type { SessionStore } from './session-store';
 import { pointInQuad, quadCentre, segmentDistance, type Pt } from './geometry';
@@ -20,7 +21,7 @@ export function selectionLayer(target: SelectionTarget, store: SessionStore): Se
 
 export interface SelectionDeps {
   store: SessionStore;
-  camera: CameraController;
+  camera: Pick<CameraController, 'radius'>;
   visible(): Readonly<LayerState>;
   snapPoint(point: Pt): [number, number];
   /** View-only hidden objects (H): never selectable or editable. */
@@ -68,11 +69,11 @@ export class Selection {
     const store = this.d.store;
     if (visible.buildings) {
       const quads = store.current();
-      for (let index = 0; index < quads.length; index++) {
-        if (!store.ids[index] || store.isRemoved(index)) continue;
+      for (const index of buildingCandidates(quads, point)) {
+        if (!store.ids[index] || !pointInQuad(point, quads[index]!) || store.isRemoved(index))
+          continue;
         const target: SelectionTarget = { kind: 'building', index };
-        if (this.d.isHidden(target)) continue;
-        if (pointInQuad(point, quads[index]!)) return target;
+        if (!this.d.isHidden(target)) return target;
       }
     }
     return this.pickPlaced(point);
@@ -157,12 +158,11 @@ export class Selection {
     const found: SelectionTarget[] = [];
     if (visible.buildings) {
       const quads = store.current();
-      store.base.forEach((_, i) => {
-        if (!store.canEdit(i) || store.isRemoved(i)) return;
+      for (const i of buildingCandidates(quads, a, b)) {
+        if (!inside(quadCentre(quads[i]!)) || !store.canEdit(i) || store.isRemoved(i)) continue;
         const target: SelectionTarget = { kind: 'building', index: i };
-        if (this.d.isHidden(target)) return;
-        if (inside(quadCentre(quads[i]!))) found.push(target);
-      });
+        if (!this.d.isHidden(target)) found.push(target);
+      }
     }
     if (visible.trees)
       for (const t of store.trees) {
