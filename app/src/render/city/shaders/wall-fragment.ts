@@ -78,7 +78,7 @@ Pane drawOpenings(int kind, int kitCell, Wall w, inout Surface s, float seed, in
   if (o.share > 0.0) {
     if (isHouse) {
       if (isCarved(seed)) carvedWindow(o, w, s, seed);
-      else dressWindow(o, w, s, trim, step(0.6, pick(seed, 25.0)));
+      else dressWindow(o, w, s, trim, float(isShuttered(seed)));
     }
     if (kind != ${LOOK_KIND.glass}) {
       sillStreaks(o, w, s, 0.35);

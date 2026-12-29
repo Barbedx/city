@@ -189,8 +189,11 @@ void dressWindow(Opening o, Wall w, inout Surface s, vec3 trim, float shutters) 
     s.shade *= 1.0 - 0.35 * within(leaf + vec2(0.0, 0.06), vec2(0.42, 0.06), w.px);
   }
 }
-/** Has this house carved surrounds? Plastered and painted walls only: bare brick is of a later time. */
-bool isCarved(float seed) { return pick(seed, 20.0) >= 0.4 && pick(seed, 25.0) >= 0.3; }
+/** Has this house plain shutters of one board? */
+bool isShuttered(float seed) { return pick(seed, 25.0) >= 0.6; }
+/** Has this house carved surrounds? Plastered and painted walls only: bare brick is of a later time.
+ *  Houses with plain shutters keep them. */
+bool isCarved(float seed) { return pick(seed, 20.0) >= 0.4 && !isShuttered(seed); }
 /** The boards round an old window under a little gable, and shutters of two framed fields: drawn
  *  after houses in Shyroka and Hoholia streets (photos by Dmytro Petishkin, CC BY 4.0). */
 void carvedWindow(Opening o, Wall w, inout Surface s, float seed) {
