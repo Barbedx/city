@@ -9,6 +9,8 @@ import type { Scene } from '@babylonjs/core/scene';
 const INSIDE = 0x20000000;
 const BODY_MESHES = 'ped-crowd-player';
 const CAMERA_STEP_M = 0.15;
+/** Halvings of the last step at a wall: the camera stops within a millimetre of it. */
+const CAMERA_HALVINGS = 8;
 
 export type CameraClip = (target: Vector3, desired: Vector3) => Vector3;
 
@@ -18,13 +20,23 @@ export const clipCameraBy =
   (target, desired) => {
     const offset = desired.subtract(target);
     const count = Math.max(1, Math.ceil(offset.length() / CAMERA_STEP_M));
+    const clear = (t: number): boolean =>
+      room(target.x + offset.x * t, target.y + offset.y * t, target.z + offset.z * t, target);
     let free = 0;
     for (let i = 1; i <= count; i++) {
       const t = i / count;
-      const x = target.x + offset.x * t;
-      const y = target.y + offset.y * t;
-      if (!room(x, y, target.z + offset.z * t, target)) break;
-      free = t;
+      if (clear(t)) {
+        free = t;
+        continue;
+      }
+      // Whole steps would jerk the view of a player who walks towards the wall or away from it.
+      let wall = t;
+      for (let n = 0; n < CAMERA_HALVINGS; n++) {
+        const middle = (free + wall) / 2;
+        if (clear(middle)) free = middle;
+        else wall = middle;
+      }
+      break;
     }
     return target.add(offset.scale(free));
   };
