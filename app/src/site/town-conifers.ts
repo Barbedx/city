@@ -9,8 +9,8 @@ const ROWS = [
   ['pine', 493.8, 44.6, 15],
   ['pine', 796.5, 509.9, 13],
   // Beside the summer café in Armiiska street.
-  ['blue_spruce', 290.6, 900.6, 15],
-  ['blue_spruce', 297.4, 897.2, 11],
+  ['blue_spruce', 293.6, 902.2, 15],
+  ['blue_spruce', 299.6, 898.2, 11],
 ] as const;
 
 export function townConifers(groundAt: (x: number, z: number) => number): PlantRow[] {

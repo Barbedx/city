@@ -3,6 +3,11 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { EQUIPMENT } from '../../src/render/city/things/equipment';
 import { footprintOf, meet } from '../../src/render/city/things/thing-places';
+import { CHANNEL, HARD } from '../../src/render/city/ground-map/cover-kinds';
+import { layGround, measureGround } from '../../src/render/city/ground-map/ground-patches';
+import { insidePolygon } from '../../src/render/city/ground-map/plan-math';
+import type { Ground, YardPlan } from '../../src/render/city/ground-map/plan-types';
+import { createTownIndex } from '../../src/render/city/ground-map/town-index';
 import { SPECIES_NUMBER } from '../../src/render/forest/species';
 import { townConifers } from '../../src/site/town-conifers';
 import type { Row } from '../../tools/things/site';
@@ -11,7 +16,7 @@ const { things } = JSON.parse(
   readFileSync(join(import.meta.dir, '../../public/assets/things/street.json'), 'utf8'),
 ) as { things: Record<string, Row[]> };
 const [tent] = things['summer-tent']!;
-const PARTS = ['summer-tent', 'brick-fence', 'brick-post'] as const;
+const PARTS = ['summer-tent', 'brick-fence', 'brick-post', 'brick-cafe', 'concrete-pole'] as const;
 
 test('the café of Armiiska street has its tent, a closed fence and blue spruces', () => {
   const [x, , z] = tent!;
@@ -41,4 +46,32 @@ test('no part of a café stands in another one, and four squares have a tent as 
   for (const [i, print] of prints.entries())
     // Rows are rounded to a centimetre.
     for (const other of prints.slice(i + 1)) expect(meet(print, other, -0.02)).toBe(false);
+});
+
+test('the tent stands on paving with the house behind it and the pole in front', async () => {
+  const grounds = (await Bun.file(
+    join(import.meta.dir, '../../public/assets/ground/grounds.json'),
+  ).json()) as Ground[];
+  const [plaza] = grounds.filter(({ kind }) => kind === 'plaza');
+  const [x, , z, yaw] = tent!;
+  for (const [u, v] of [
+    [-2.4, -2.4],
+    [2.4, -2.4],
+    [2.4, 2.4],
+    [-2.4, 2.4],
+  ] as const)
+    expect(
+      insidePolygon(
+        plaza!.points,
+        x + u * Math.cos(yaw) + v * Math.sin(yaw),
+        z - u * Math.sin(yaw) + v * Math.cos(yaw),
+      ),
+    ).toBe(true);
+  const plan: YardPlan = { plots: [], areas: [], patches: [], spots: [] };
+  layGround(createTownIndex([], []), measureGround(plaza!), plan);
+  expect(plan.patches).toMatchObject([{ channel: CHANNEL.hard, kind: HARD.slabs, weight: 1 }]);
+  expect(things['brick-cafe']).toHaveLength(1);
+  expect(things['concrete-pole']).toHaveLength(1);
+  expect(things['brick-cafe']![0]![2]).toBeLessThan(z - 5);
+  expect(things['concrete-pole']![0]![2]).toBeGreaterThan(z + 3);
 });

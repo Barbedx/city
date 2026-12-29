@@ -10,6 +10,11 @@ const ARMIISKA = {
   fence: [4.1, 6.51, 8.92, 11.33, 13.74],
   ahead: 2.1,
 } as const;
+/** The house behind the tent and the pole under the wires before it: along and forward, m. */
+const HOUSE = { along: 1.6, front: -7.05 } as const;
+const POLE = { along: -2.29, front: 4.05 } as const;
+/** The foundation of the house is made for this much of a slope, m. */
+const HOUSE_SLOPE_M = 0.7;
 /** Sections all but touch. */
 const TOUCH_M = 0;
 /** The seed that leaves a tent in the first paint of its model. */
@@ -46,4 +51,13 @@ export function furnishCafes(site: Site): void {
       seed: n / SQUARES.length,
     }),
   );
+  // After the squares: their tents keep their paint.
+  for (const [name, { along, front }] of [
+    ['brick-cafe', HOUSE],
+    ['concrete-pole', POLE],
+  ] as const) {
+    const { x, z } = spot(name, along, front);
+    if (!site.put(name, x, z, yaw, SOFT, TOUCH_M, HOUSE_SLOPE_M))
+      throw new Error(`${name} does not fit in Armiiska street`);
+  }
 }

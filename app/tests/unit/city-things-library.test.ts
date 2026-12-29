@@ -57,10 +57,12 @@ test('corners lie in the box of their model and name a look that exists', () => 
         const at = view.getInt16(o + k * 2, true) / PLACE_STEPS;
         if (at < box[k]! - 0.02 || at > box[k + 3]! + 0.02) throw new Error(`${name}: ${at}`);
       }
-      if (name in EQUIPMENT && view.getUint8(o + 11) !== WEAR.paint)
-        throw new Error(`${name}: missing vertex paint`);
       const look = view.getInt16(o + 6, true) & (PAINTED_BIT - 1);
       if (look >= looks.length) throw new Error(`${name}: look ${look}`);
+      // Our own models may lay a scan of the town on their walls: `<surface>__<rrggbb>`.
+      const scanned = /^(brick|roof|glass)\w*__[0-9a-f]{6}$/.test(looks[look]!.name);
+      if (name in EQUIPMENT && !scanned && view.getUint8(o + 11) !== WEAR.paint)
+        throw new Error(`${name}: missing vertex paint`);
     }
 });
 

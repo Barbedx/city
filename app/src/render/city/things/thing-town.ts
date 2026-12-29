@@ -25,6 +25,7 @@ const KINDS: readonly (readonly [RegExp, PropKind, Prop['hit']])[] = [
   [/^(table|pallet$|arbour|kennel|beehives|compost|seesaw|notice)/, 'bench', 'wood'],
   [/^(bicycle|stop_sign|cafe|pallet-jack|wheelbarrow|scarecrow)/, 'sign', 'metal'],
   [/^(bin|barrel|swan|flower|crate|floor-jack)/, 'bin', 'metal'],
+  [/^concrete-pole/, 'concretePole', 'stone'],
   [/^(swing|slide|sandbox|climbing|carousel|pullup|carpet|drying|summer)/, 'woodPole', 'metal'],
 ];
 /** Longest half size of a thing that falls, m. */

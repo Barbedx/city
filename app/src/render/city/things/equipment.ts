@@ -51,6 +51,23 @@ const CAFE = {
     feel: 'solid',
     triangles: [192, 30],
   },
+  'brick-cafe': {
+    box: [
+      [-4.02, -0.6, -4.01],
+      [4.02, 5.18, 3.13],
+    ],
+    feel: 'solid',
+    solid: [-3.65, -2.95, 3.65, 2.65],
+    triangles: [944, 89],
+  },
+  'concrete-pole': {
+    box: [
+      [-0.18, -0.3, -0.32],
+      [0.18, 7.98, 0.32],
+    ],
+    feel: 'firm',
+    triangles: [98, 26],
+  },
 } satisfies LibraryJson['things'];
 
 export const EQUIPMENT = {

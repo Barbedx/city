@@ -1,11 +1,18 @@
 // Flat painted faces of one model: every face keeps its own corners, so edges stay crisp.
 import { Document, NodeIO } from '@gltf-transform/core';
-import { areaNormal, cross, sub, unit, type Triangle, type Vec3 } from '../../cars/soup';
+import { areaNormal, cross, dot, sub, unit, type Triangle, type Vec3 } from '../../cars/soup';
 import { skyAccess } from '../../cars/visibility';
 
 /** A face of the canvas takes the paint of the instance: its own colour is only light and dark. */
 export const CANVAS = 'canvas';
-export type Paint = number | typeof CANVAS;
+/** A scanned surface of the town by its name in the model kit, laid on in metres. */
+export interface Scan {
+  scan: string;
+}
+export type Paint = number | typeof CANVAS | Scan;
+
+const UP: Vec3 = [0, 1, 0];
+const isScan = (paint: Paint): paint is Scan => typeof paint === 'object';
 
 /** Light that reaches a corner the sky does not see. */
 const DARKEST = 0.43;
@@ -99,7 +106,7 @@ export class Mesh {
     }
   }
 
-  async glb(name: string, canvas: string): Promise<Uint8Array> {
+  async glb(title: string, canvas: string): Promise<Uint8Array> {
     const corners = this.#triangles.flatMap(t => t.corners);
     const light = skyAccess(
       this.#triangles,
@@ -108,20 +115,22 @@ export class Mesh {
     );
     const doc = new Document();
     const buffer = doc.createBuffer();
-    const mesh = doc.createMesh(name);
-    for (const onCanvas of [true, false]) {
-      const [positions, normals, colours, indices]: [number[], number[], number[], number[]] = [
-        [],
-        [],
-        [],
-        [],
-      ];
+    const mesh = doc.createMesh(title);
+    const nameOf = (paint: Paint): string =>
+      isScan(paint) ? paint.scan : paint === CANVAS ? canvas : 'paint';
+    for (const name of new Set(this.#paints.map(nameOf))) {
+      const positions: number[] = [];
+      const normals: number[] = [];
+      const colours: number[] = [];
+      const places: number[] = [];
+      const indices: number[] = [];
+      const scanned = this.#paints.some(paint => isScan(paint) && paint.scan === name);
       const seen = new Map<string, number>();
       corners.forEach(({ p, n }, i) => {
         const paint = this.#paints[Math.floor(i / 3)]!;
-        if ((paint === CANVAS) !== onCanvas) return;
+        if (nameOf(paint) !== name) return;
         const shade = DARKEST + (1 - DARKEST) * light[i]!;
-        const colour = (paint === CANVAS ? ([1, 1, 1] as Vec3) : linear(paint)).map(v =>
+        const colour = (typeof paint === 'number' ? linear(paint) : [1, 1, 1]).map(v =>
           Math.round(255 * v * shade),
         );
         const key = [...p, ...n].map(v => v.toFixed(4)).join() + colour.join();
@@ -131,32 +140,41 @@ export class Mesh {
           positions.push(...p);
           normals.push(...n);
           colours.push(...colour, 255);
+          // Along the wall and up it; a roof is measured along its slope.
+          const right = Math.abs(n[1]) > 0.999 ? ([1, 0, 0] as Vec3) : unit(cross(UP, n));
+          places.push(dot(p, right), dot(p, cross(n, right)));
         }
         indices.push(at);
       });
       if (!indices.length) continue;
       const material = doc
-        .createMaterial(onCanvas ? canvas : 'paint')
+        .createMaterial(name)
         .setMetallicFactor(0)
         .setRoughnessFactor(0.8)
         .setDoubleSided(true);
-      if (onCanvas)
-        material.setBaseColorFactor([...linear(parseInt(canvas.split('__')[1]!, 16)), 1]);
+      const hex = name.split('__')[1];
+      if (hex) material.setBaseColorFactor([...linear(parseInt(hex, 16)), 1]);
       const attribute = (
         array: Float32Array<ArrayBuffer> | Uint8Array<ArrayBuffer> | Uint16Array<ArrayBuffer>,
-        type: 'VEC3' | 'VEC4' | 'SCALAR',
+        type: 'VEC2' | 'VEC3' | 'VEC4' | 'SCALAR',
       ) => doc.createAccessor().setBuffer(buffer).setType(type).setArray(array);
-      mesh.addPrimitive(
-        doc
-          .createPrimitive()
-          .setMaterial(material)
-          .setAttribute('POSITION', attribute(new Float32Array(positions), 'VEC3'))
-          .setAttribute('NORMAL', attribute(new Float32Array(normals), 'VEC3'))
-          .setAttribute('COLOR_0', attribute(new Uint8Array(colours), 'VEC4').setNormalized(true))
-          .setIndices(attribute(new Uint16Array(indices), 'SCALAR')),
-      );
+      const primitive = doc
+        .createPrimitive()
+        .setMaterial(material)
+        .setAttribute('POSITION', attribute(new Float32Array(positions), 'VEC3'))
+        .setAttribute('NORMAL', attribute(new Float32Array(normals), 'VEC3'))
+        .setIndices(attribute(new Uint16Array(indices), 'SCALAR'));
+      // The game takes a part with colours for a painted one: scans bring their place instead.
+      if (scanned)
+        primitive.setAttribute('TEXCOORD_0', attribute(new Float32Array(places), 'VEC2'));
+      else
+        primitive.setAttribute(
+          'COLOR_0',
+          attribute(new Uint8Array(colours), 'VEC4').setNormalized(true),
+        );
+      mesh.addPrimitive(primitive);
     }
-    doc.createScene().addChild(doc.createNode(name).setMesh(mesh));
+    doc.createScene().addChild(doc.createNode(title).setMesh(mesh));
     return new NodeIO().writeBinary(doc);
   }
 }

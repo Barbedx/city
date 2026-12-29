@@ -1,12 +1,13 @@
 // bun tools/things/cafe/build.ts
-// The summer café of a small town: a peaked tent with its tables and a low brick fence with
-// ironwork. Drawn here from scratch, with lettering of our own; writes public/assets/things/cafe.
+// The summer café of a small town: a peaked tent with its tables, a low brick fence with ironwork,
+// the brick house behind them and a whitewashed pole. Drawn here from scratch, with lettering of our own; writes public/assets/things/cafe.
 // Counts of triangles belong into EQUIPMENT (src/render/city/things/equipment.ts).
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Vec3 } from '../../cars/soup';
 import { EQUIPMENT } from '../../../src/render/city/things/equipment';
 import type { LibraryJson } from '../../../src/render/city/things/library-types';
+import { cafe, pole } from './house';
 import { strokesOf } from './letters';
 import { CANVAS, Mesh } from './mesh';
 
@@ -240,7 +241,13 @@ function endPost(far: boolean): Mesh {
   return m;
 }
 
-const MODELS = { 'summer-tent': tent, 'brick-fence': fence, 'brick-post': endPost };
+const MODELS = {
+  'summer-tent': tent,
+  'brick-fence': fence,
+  'brick-post': endPost,
+  'brick-cafe': cafe,
+  'concrete-pole': pole,
+};
 for (const [name, draw] of Object.entries(MODELS)) {
   const about: LibraryJson['things'][string] = EQUIPMENT[name as keyof typeof MODELS];
   const counts: number[] = [];
