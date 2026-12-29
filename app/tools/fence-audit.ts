@@ -211,9 +211,9 @@ export function auditFences({
       if (!best || (atPillar(end) && atPillar(best.p))) continue;
       const hole = between(end, best.p, 0.5);
       if (onRoad(hole) || inHouse(hole)) continue;
-      // Both ends stand at the wall of one house: the house closes the run.
-      const far = best.p;
-      if (housesAt(end).some(ring => touches(end, ring) && touches(far, ring))) continue;
+      // One house stands all the way from end to end: it closes the run.
+      const way = [0, 0.1, 0.3, 0.5, 0.7, 0.9, 1].map(t => between(end, best.p, t));
+      if (housesAt(end).some(ring => way.every(p => touches(p, ring)))) continue;
       // Another fence, or a leaf of an open gate, stands in it.
       if (others.some(o => crosses(end, best.p, o))) continue;
       const aside = Math.abs((best.p[1] - end[1]) * ux - (best.p[0] - end[0]) * uz);

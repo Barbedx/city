@@ -64,6 +64,9 @@ describe('fence audit', () => {
     const corner: P[] = [[5, 0.1], [7, 0.1], [7, 6], [5, 6]]; // prettier-ignore
     expect(count(run, { houses: [corner] })).toEqual({});
     expect(count(run, { houses: [corner.map(([x, z]): P => [x, z + 1])] })).toEqual({ gap: 1 });
+    // A way in between two wings of one house stays a gap.
+    const wings: P[] = [[4, 0], [5.1, 0], [5.1, 5], [6.9, 5], [6.9, 0], [8, 0], [8, 9], [4, 9]]; // prettier-ignore
+    expect(count(run, { houses: [wings] })).toMatchObject({ gap: 1 });
   });
 
   test('a drawn panel without its collision box', () => {
