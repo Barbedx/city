@@ -189,6 +189,69 @@ void dressWindow(Opening o, Wall w, inout Surface s, vec3 trim, float shutters) 
     s.shade *= 1.0 - 0.35 * within(leaf + vec2(0.0, 0.06), vec2(0.42, 0.06), w.px);
   }
 }
+/** Has this house plain shutters of one board? */
+bool isShuttered(float seed) { return pick(seed, 25.0) >= 0.6; }
+/** Has this house carved surrounds? Plastered and painted walls only: bare brick is of a later time.
+ *  Houses with plain shutters keep them. */
+bool isCarved(float seed) { return pick(seed, 20.0) >= 0.4 && !isShuttered(seed); }
+/** The boards round an old window under a little gable, and shutters of two framed fields: drawn
+ *  after houses in Shyroka and Hoholia streets (photos by Dmytro Petishkin, CC BY 4.0). */
+void carvedWindow(Opening o, Wall w, inout Surface s, float seed) {
+  vec2 q = o.at;
+  float c = q.x - o.size.x * 0.5;
+  float wide = o.size.x * 0.5;
+  // Nothing of it lies further out: most of the wall is done here.
+  if (abs(c) > wide + 0.62 || q.y < -0.36 || q.y > o.size.y + 0.44) return;
+  float n = pick(seed, 27.0);
+  vec3 paint = n < 0.34 ? vec3(0.03, 0.17, 0.07) : n < 0.56 ? vec3(0.13, 0.145, 0.17)
+    : n < 0.78 ? vec3(0.03, 0.19, 0.18) : n < 0.9 ? vec3(0.06, 0.15, 0.33) : vec3(0.27, 0.1, 0.055);
+  vec3 white = vec3(0.68, 0.68, 0.64);
+  float side = abs(c);
+
+  // Shutters stand open on both sides, a little off the wall.
+  vec2 leaf = vec2(side - wide - 0.13, q.y);
+  vec2 leafSize = vec2(0.4, o.size.y + 0.02);
+  float cover = within(leaf, leafSize, w.px);
+  float drop = within(leaf + vec2(-0.03, 0.07), leafSize, w.px) * (1.0 - cover);
+  // Both fields are the same: fold the leaf at its middle.
+  vec2 field = vec2(leafSize.x - 0.13, leafSize.y * 0.5 - 0.11);
+  float upper = step(leafSize.y * 0.5, leaf.y);
+  vec2 f = leaf - vec2(0.065, 0.07 + upper * (leafSize.y * 0.5 - 0.03));
+  float outer = within(f, field, w.px);
+  float inner = within(f - 0.045, field - 0.09, w.px);
+  vec3 board = mix(paint, white, outer);
+  board = mix(board, pick(seed, 28.0) < 0.5 ? white * 0.72 : paint * 1.35, inner);
+  float groove = within(f - 0.03, field - 0.06, w.px) - inner;
+
+  // The crown: a flat board whose upper edge rises to a low gable between two ears.
+  float reach = wide + 0.2;
+  float rise = clamp(1.0 - side / (reach * 0.74), 0.0, 1.0);
+  float edge = o.size.y + 0.23 + 0.15 * rise * (1.4 - 0.4 * rise) + 0.03 * smoothstep(reach - 0.09, reach, side);
+  float under = clamp((edge - q.y) / w.px.y + 0.5, 0.0, 1.0);
+  float crown = under * clamp((reach - side) / w.px.x + 0.5, 0.0, 1.0)
+    * clamp((q.y - o.size.y - 0.02) / w.px.y + 0.5, 0.0, 1.0);
+  float bead = line(edge - q.y - 0.065, 0.032, w.px.y) * crown;
+  float lip = line(edge - q.y - 0.022, 0.045, w.px.y) * crown;
+  float eave = line(edge - q.y - 0.1, 0.045, w.px.y) * crown;
+
+  float around = within(q + 0.12, o.size + 0.24, w.px);
+  float inset = around - within(q + 0.035, o.size + 0.07, w.px);
+  float foot = within(q + vec2(0.16, 0.24), vec2(o.size.x + 0.32, 0.13), w.px);
+  float shelf = within(q + vec2(0.2, 0.13), vec2(o.size.x + 0.4, 0.05), w.px);
+  float wood = max(max(around, crown), max(foot, shelf));
+  float below = within(q + vec2(0.16, 0.32), vec2(o.size.x + 0.32, 0.08), w.px);
+
+  s.shade *= 1.0 - 0.5 * drop * (1.0 - wood) - 0.35 * below;
+  s.albedo = mix(s.albedo, board, cover);
+  s.albedo = mix(s.albedo, mix(white, paint, clamp(max(inset, max(crown, foot)), 0.0, 1.0)), wood);
+  s.albedo = mix(s.albedo, white, max(bead, shelf));
+  s.albedo *= 1.0 + 0.3 * lip * (1.0 - bead) + 0.2 * shelf;
+  s.shade *= 1.0 - 0.45 * groove * cover * (1.0 - wood) - 0.5 * eave
+    - 0.3 * within(q + vec2(0.16, 0.17), vec2(o.size.x + 0.32, 0.04), w.px);
+  float all = max(cover, wood);
+  smoothOver(s, w, all);
+  s.rough = mix(s.rough, 0.6, all);
+}
 #ifndef LEAN
 /** Folded metal flashing on apartment windows. A sunlit lip, a dark return
  *  and a shadow that falls away from the sun across the plaster. */

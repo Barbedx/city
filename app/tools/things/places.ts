@@ -25,7 +25,7 @@ function hasBack({ town }: Site, x: number, z: number, yaw: number): boolean {
 }
 
 /** Tries places around a point, spiralling outwards, until one takes the thing. */
-function putNear(
+export function putNear(
   site: Site,
   name: string,
   [x, z]: readonly [number, number],
@@ -132,7 +132,7 @@ export function furnishBlocks(site: Site, houses: readonly HouseRow[]): void {
 }
 
 /** Squares where people wait and meet: middle, reach, what stands there. */
-const SQUARES: readonly {
+export const SQUARES: readonly {
   at: readonly [number, number];
   from: number;
   reach: number;

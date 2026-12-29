@@ -157,20 +157,7 @@ def sports_gym(cx, cz, ux, uz):
         sports_obstacle(px, pz, ux, uz, 1.2, 0.4, 2.3)
 
 
-def sports_fence(cx, cz, ux, uz, half_len, half_wid, height=1.1):
-    """Low mesh fence round the ground, one quad per 2.5 m."""
-    wx, wz = -uz, ux
-    edges = (((-half_len, -half_wid), (half_len, -half_wid)), ((half_len, -half_wid), (half_len, half_wid)),
-             ((half_len, half_wid), (-half_len, half_wid)), ((-half_len, half_wid), (-half_len, -half_wid)))
-    for (a0, b0), (a1, b1) in edges:
-        length = math.hypot(a1 - a0, b1 - b0)
-        steps = max(1, math.ceil(length / 2.5))
-        dx, dz = (a1 - a0) / length, (b1 - b0) / length
-        for i in range(steps):
-            t = (i + 0.5) / steps
-            x, z = cx + ux * (a0 + (a1 - a0) * t) + wx * (b0 + (b1 - b0) * t), cz + uz * (a0 + (a1 - a0) * t) + wz * (b0 + (b1 - b0) * t)
-            base = terrain_at(x, z, heights, cell_x, cell_z)
-            add_vertical_quad('fence_mesh', x, z, -dz, dx, length / steps, height, base + height / 2)
+sports_fences = []   # (cx, cz, ux, uz, half length, half width), drawn by 28_fences.py
 
 
 def sports_build_ground(ground):
@@ -192,7 +179,7 @@ def sports_build_ground(ground):
     if 'court' in parts and surface:
         sports_court(cx, cz, ux, uz, ground['length'], ground['width'], surface)
     if 'fence' in parts:
-        sports_fence(cx, cz, ux, uz, hl, hw)
+        sports_fences.append((cx, cz, ux, uz, hl, hw))
     sports_stats['grounds'] += 1
 
 

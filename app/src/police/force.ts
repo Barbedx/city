@@ -55,6 +55,9 @@ const SPAWN_EVERY_S = 0.5;
 const WAY_S = 4;
 const WAY_GOAL_M = 15;
 const WAYPOINT_M = 2;
+/** This near to the first stretch of a way one joins it there, and is on it when so near, m. */
+const ON_WAY_M = 4;
+const ONTO_WAY_M = 0.5;
 /** The straight way is looked at this often, s, in steps that no railing slips between, m. */
 const LINE_EVERY_S = 0.5;
 const LINE_STEP_M = 0.6;
@@ -114,7 +117,11 @@ export function createForce(ports: ForcePorts): Force {
     return slots;
   };
 
-  const ways = new WeakMap<Officer, { way: Point[]; next: number; goal: Point; untilS: number }>();
+  /** `onto`: the first point is where the officer steps onto the way, not a crossroads. */
+  const ways = new WeakMap<
+    Officer,
+    { way: Point[]; next: number; goal: Point; untilS: number; onto: boolean }
+  >();
 
   const lines = new WeakMap<Officer, { open: boolean; untilS: number }>();
   const straight = (officer: Officer, goal: Point): boolean => {
@@ -127,6 +134,23 @@ export function createForce(ports: ForcePorts): Force {
     return line.open;
   };
 
+  /**
+   * Ways begin at the nearest crossroads, often behind. Who is beside the first stretch already,
+   * with nothing between them and it, steps onto it here instead and follows it from there.
+   */
+  const joined = (way: Point[], at: Point): Point[] => {
+    const [a, b] = way;
+    if (!a || !b) return way;
+    const long = distance(a, b) || 1;
+    const ux = (b.x - a.x) / long;
+    const uz = (b.z - a.z) / long;
+    const along = (at.x - a.x) * ux + (at.z - a.z) * uz;
+    if (along <= 0 || along > long) return way;
+    const road = { x: a.x + ux * along, z: a.z + uz * along };
+    if (distance(at, road) >= ON_WAY_M || !dryLine(ports.barred, at, road, LINE_STEP_M)) return way;
+    return [road, ...way.slice(1)];
+  };
+
   /** Straight while nothing is in the way, else by road. */
   const goTo = (officer: Officer, goal: Point, mps: number, dt: number): void => {
     if (straight(officer, goal)) {
@@ -136,12 +160,20 @@ export function createForce(ports: ForcePorts): Force {
     }
     let known = ways.get(officer);
     if (!known || timeS > known.untilS || distance(known.goal, goal) > WAY_GOAL_M) {
-      const way = ports.way(officer, goal) ?? [];
-      known = { way, next: 0, goal: { x: goal.x, z: goal.z }, untilS: timeS + WAY_S };
+      const found = ports.way(officer, goal) ?? [];
+      const way = joined(found, officer);
+      known = {
+        way,
+        next: 0,
+        goal: { x: goal.x, z: goal.z },
+        untilS: timeS + WAY_S,
+        onto: way !== found,
+      };
       ways.set(officer, known);
     }
-    while (known.way[known.next] && distance(officer, known.way[known.next]!) < WAYPOINT_M)
-      known.next++;
+    const reached = (i: number): boolean =>
+      distance(officer, known.way[i]!) < (i === 0 && known.onto ? ONTO_WAY_M : WAYPOINT_M);
+    while (known.way[known.next] && reached(known.next)) known.next++;
     const to = known.way[known.next] ?? goal;
     officer.walkTo(to.x, to.z, mps, dt);
   };
@@ -181,7 +213,10 @@ export function createForce(ports: ForcePorts): Force {
       else if (reach < 3) goTo(officer, player, mps, dt);
       else {
         const x = player.x + Math.cos(side) * BESIDE_M;
-        goTo(officer, { x, z: player.z + Math.sin(side) * BESIDE_M }, mps, dt);
+        const z = player.z + Math.sin(side) * BESIDE_M;
+        // Next to a wall or a fence their side may be in it or behind it: then to the player.
+        const open = dryLine(ports.barred, player, { x, z }, LINE_STEP_M);
+        goTo(officer, open ? { x, z } : player, mps, dt);
       }
       return;
     }

@@ -7,6 +7,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { LibraryJson } from '../../src/render/city/things/library-types';
 import { EQUIPMENT } from '../../src/render/city/things/equipment';
+import { furnishCafes } from './cafe';
 import { furnishCargo, type Land } from './cargo';
 import { furnishEquipment } from './equipment';
 import { onHighway } from './highway';
@@ -44,6 +45,7 @@ const osm = JSON.parse(readFileSync(join(worldRoot, 'map/inputs/osm.json'), 'utf
   elements: Land[];
 };
 furnishCargo(site, drive, osm.elements);
+furnishCafes(site);
 const things = Object.fromEntries(Object.entries(site.rows).sort(([a], [b]) => (a < b ? -1 : 1)));
 const world = readFileSync(join(PUBLIC, 'okhtyrka/world.version'), 'utf8').trim();
 const text = `{"version":1,"world":${JSON.stringify(world)},"things":{\n${Object.entries(things)

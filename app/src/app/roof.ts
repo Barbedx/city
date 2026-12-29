@@ -4,6 +4,7 @@ import { playRoof } from '../audio/street';
 import { hasFoldingRoof } from '../traffic/car-roof';
 import { carRenderer, type CarBody } from '../traffic/car-renderer';
 import { isTextField } from '../ui/escape';
+import type { RoofAction } from '../ui/touch-controls';
 import type { Session } from './session';
 import { createSpawnCar } from './spawn-cars';
 
@@ -38,6 +39,7 @@ export function createRoof(s: Session): Roof {
   /** Roofs on their way, where they go and where they started: 0 closed, 1 open. */
   const moving = new Map<CarBody, { to: 0 | 1; from: 0 | 1 }>();
   let seat: CarBody['mesh'] | null = null;
+  let seated: CarBody | undefined;
   let told = false;
   const parkOne = createSpawnCar(s, {
     kind: 'hatchback',
@@ -45,6 +47,12 @@ export function createRoof(s: Session): Roof {
     fromSpawn: FROM_SPAWN,
     ready: () => !!s.carLibrary?.spec(MODEL),
   });
+
+  const actionOf = (car: CarBody): RoofAction => {
+    const way = moving.get(car);
+    if (way) return way.to ? 'roofOpening' : 'roofClosing';
+    return car.roof ? 'roofOpen' : 'roofClosed';
+  };
 
   const toggle = (): void => {
     const car = convertible(s);
@@ -85,11 +93,13 @@ export function createRoof(s: Session): Roof {
         if (car.roof === to || car.mesh.isDisposed()) moving.delete(car);
       }
       const driven = s.driveActive ? (s.drivenCar?.mesh ?? null) : null;
-      if (driven === seat) return;
-      seat = driven;
-      const folds = convertible(s) !== undefined;
-      s.touchControls.setRoof(folds);
-      if (!folds || told) return;
+      const sat = driven !== seat;
+      if (sat) {
+        seat = driven;
+        seated = convertible(s);
+      }
+      s.touchControls.setRoof(seated ? actionOf(seated) : null);
+      if (!sat || !seated || told) return;
       told = true;
       const how = s.touchControls.visible ? 'Кнопка «Дах»' : 'B';
       s.economy?.say(`${how} — скласти або закрити дах`);

@@ -17,8 +17,9 @@ const DETAIL =
   /^(wire|pole_|lamp_|traffic_|sign_|bus_|street_face|bench_|bin_|gate_|fence_|grave_|rail_|plate_|ac_|metal_antenna|balcony_rail|chimney_|door_|window_frame|awning|gas_|grille|river_wood|pier_post)/;
 
 const LEVELS: readonly (readonly [RegExp, (typeof GROUND_LAYERS)[number]])[] = [
-  [/^(road_marking|bump_)/, 'marking'],
-  [/^(region_)?road_major$/, 'major'],
+  // The black bands of a speed bump lie 5 mm over its yellow top, less than one step of a height.
+  [/^(road_marking|bump_black)/, 'marking'],
+  [/^((region_)?road_major|bump_yellow)$/, 'major'],
   [/^(region_)?road_minor$/, 'minor'],
   [/^((region_)?road_service|road_concrete)$/, 'service'],
   [/^(path|road_dirt|road_gravel|rail_ballast$|region_rail$)/, 'path'],

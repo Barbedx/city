@@ -80,6 +80,7 @@ for road_index, (road_kind, road_pts, road_width_m) in enumerate(road_segments):
         private_road_segments.add(road_index)
 
 # sidewalks: a wider ribbon under the asphalt (dirt shoulder on private lanes)
+paved_sidewalks = []
 for road_index, (road_kind, road_pts, road_width_m) in enumerate(road_segments):
     if road_kind not in SIDEWALK_KINDS:
         continue
@@ -89,6 +90,8 @@ for road_index, (road_kind, road_pts, road_width_m) in enumerate(road_segments):
         poly = LineString(road_pts).buffer(road_width_m / 2 + extra, cap_style=2, join_style=2)
         if asphalt is not None:
             poly = poly.difference(asphalt)
+        if material == 'sidewalk':
+            paved_sidewalks.append(poly)
         drape_polygon(material, poly, 0.09,
                       polyline_uv(road_pts, 2.4, 2.4, centre_shift=road_width_m / 2))
     except Exception:

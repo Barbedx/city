@@ -20,6 +20,56 @@ function machine(
   };
 }
 
+/** Paints of the canvas of a tent; the first one is the paint of the model. */
+const CANVASES = ['1f7d63', '2b5f94', '9c3b32', 'c9912f'];
+
+/** Our own café in the street: tools/things/cafe/build.ts. Its feet reach into the ground. */
+const CAFE = {
+  'summer-tent': {
+    box: [
+      [-2.51, -0.25, -2.51],
+      [2.51, 4.5, 2.51],
+    ],
+    feel: 'firm',
+    triangles: [1724, 88],
+    paint: `plaster_smooth__${CANVASES[0]}`,
+    paints: CANVASES,
+  },
+  'brick-fence': {
+    box: [
+      [-1.2, -0.25, -0.23],
+      [1.2, 1, 0.23],
+    ],
+    feel: 'solid',
+    triangles: [588, 130],
+  },
+  'brick-post': {
+    box: [
+      [-0.23, -0.25, -0.23],
+      [0.23, 1, 0.23],
+    ],
+    feel: 'solid',
+    triangles: [192, 30],
+  },
+  'brick-cafe': {
+    box: [
+      [-4.02, -0.6, -4.01],
+      [4.02, 5.18, 3.13],
+    ],
+    feel: 'solid',
+    solid: [-3.65, -2.95, 3.65, 2.65],
+    triangles: [944, 89],
+  },
+  'concrete-pole': {
+    box: [
+      [-0.18, -0.3, -0.32],
+      [0.18, 7.98, 0.32],
+    ],
+    feel: 'firm',
+    triangles: [88, 26],
+  },
+} satisfies LibraryJson['things'];
+
 export const EQUIPMENT = {
   'tire-changer': machine(1.44, 1.78, 1.4, [3198, 84]),
   'floor-jack': machine(0.6, 1.12, 0.32, [1394, 48], 'light'),
@@ -32,7 +82,13 @@ export const EQUIPMENT = {
   crate: machine(0.61, 0.26, 0.41, [1600, 24], 'light'),
   ibc: machine(1.05, 1.21, 1.26, [2094, 84]),
   fridge: machine(0.48, 0.87, 0.48, [1042, 60]),
+  ...CAFE,
 };
+
+/** Both levels of every model, from public/assets/things. */
+export const EQUIPMENT_FILES = Object.keys(EQUIPMENT).flatMap(name =>
+  ['', '_far'].map(level => `${name in CAFE ? 'cafe' : 'simready'}/${name}${level}.glb`),
+);
 
 /** Append both levels before packing: the look indices in each GLB start at zero. */
 export function addEquipment(source: TileSource, json: LibraryJson, machines: TileSource[]): void {

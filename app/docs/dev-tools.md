@@ -10,6 +10,7 @@ Use one only when its answer helps with the current question.
 | What makes a tile heavy?                                              | `bun run glb:breakdown <file.glb>`                                               |
 | New or changed car model?                                             | `bun tools/cars/build.ts <folder with the original GLBs> [id…]` (needs ffmpeg)   |
 | Frame time on routes through the city?                                | `bun run bench:city`, see [city-bench.md](city-bench.md)                         |
+| Holes, steps and doubled panels in the fences of a built map?         | `bun tools/fence-audit.ts [map package] [--list]`                                |
 | New landmark models in the running town, before the map is rebuilt?   | `bun tools/landmarks/preview.ts <models> <map package> <new folder> [id,id…]`    |
 
 The Inspector and Spector load only in dev or on request; the production bundle has neither.

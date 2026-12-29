@@ -44,6 +44,10 @@
 .bell-touch-button[data-action='turbo'] svg {
   stroke: var(--hud-gold);
 }
+/* The folding roof is on its way. */
+.bell-touch-button:is([data-action='roofOpening'], [data-action='roofClosing']) {
+  border-color: var(--hud-mint);
+}
 .bell-touch-button[aria-pressed='true'],
 .bell-touch-button:not([aria-pressed]):active {
   border-color: var(--hud-mint);

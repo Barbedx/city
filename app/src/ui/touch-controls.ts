@@ -20,6 +20,7 @@ export { FLY_TOUCH_HINT_TEXT } from './touch-fly-hint';
 export type TouchMode = 'auto' | 'on' | 'off';
 type EntryAction =
   'enter' | 'climb' | 'descend' | 'photo' | 'candle' | 'tickets' | 'kiosk' | 'machine' | 'quiz';
+export type RoofAction = 'roofClosed' | 'roofOpening' | 'roofOpen' | 'roofClosing';
 type CameraMode = 'first' | 'third' | 'orbit' | 'close' | 'wide' | 'cockpit';
 
 export interface TouchControls {
@@ -31,8 +32,8 @@ export interface TouchControls {
   readonly visible: boolean;
   /** In a car the labels follow the seat: «Вийти», «Нітро». */
   setDriving(driving: boolean): void;
-  /** The driven car has a roof that folds: its button takes the place of the gestures. */
-  setRoof(folds: boolean): void;
+  /** What the folding roof of the driven car does; null in a car without one hides its button. */
+  setRoof(action: RoofAction | null): void;
   /** In the helicopter the side holds fly up/down instead of drift/nitro. */
   setHelicopter(helicopter: boolean): void;
   /** On foot, the action within reach shares the G button. */
@@ -73,7 +74,7 @@ export function createTouchControls(options: TouchControlOptions): TouchControls
   let driving = false;
   let helicopter = false;
   let canEnter = false;
-  let roofFolds = false;
+  let roofAction: RoofAction | null = null;
   let entry: EntryAction = 'enter';
 
   const root = document.createElement('div');
@@ -174,7 +175,7 @@ export function createTouchControls(options: TouchControlOptions): TouchControls
     buttons.append(emotes);
   }
 
-  const roof = options.onRoof ? button('roof', () => options.onRoof?.()) : null;
+  const roof = options.onRoof ? button('roofClosed', () => options.onRoof?.()) : null;
   if (roof) {
     roof.style.gridArea = 'moves';
     buttons.append(roof);
@@ -223,7 +224,10 @@ export function createTouchControls(options: TouchControlOptions): TouchControls
     guideText.data = showPedals ? 'Кермо' : 'Проведіть';
     showButton(jump, !driving);
     if (emotes) showButton(emotes, !driving);
-    if (roof) showButton(roof, driving && roofFolds);
+    if (roof) {
+      showButton(roof, driving && roofAction !== null);
+      if (roofAction) setTouchAction(roof, roofAction);
+    }
     if (vehicle) {
       showButton(vehicle, driving || canEnter);
       vehicle.style.gridArea = driving ? 'main' : 'side';
@@ -289,9 +293,9 @@ export function createTouchControls(options: TouchControlOptions): TouchControls
       refreshCamera();
       applyMode();
     },
-    setRoof(folds) {
-      if (roofFolds === folds) return;
-      roofFolds = folds;
+    setRoof(action) {
+      if (roofAction === action) return;
+      roofAction = action;
       applyMode();
     },
     setHelicopter(inHeli) {

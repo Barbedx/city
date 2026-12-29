@@ -4,6 +4,7 @@ const CAMERA = 'M3 7h4l2-3h6l2 3h4v13H3z M16 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0';
 const ORBIT = 'M4 8C1 9 1 14 6 16s15 1 16-4q0-2-2-3M4 4v5H9M16 12a4 4 0 1 1-8 0 4 4 0 1 1 8 0';
 const DOOR = 'M12 3H4v18h8';
 const LADDER = 'M6 2v20M18 2v20M6 5h12M6 10h12M6 15h12M6 20h12';
+const OPEN_CAR = 'M2 17h20M4 17v-4l4-1 3-5M8 12h12v5';
 const BOOST = 'M5 8l7-5 7 5M5 14l7-5 7 5M5 20l7-5 7 5';
 
 const actions = {
@@ -25,7 +26,10 @@ const actions = {
   climb: ['Лізти', LADDER, 'Залізти на драбину'],
   descend: ['Спуск', LADDER, 'Спуститися по драбині'],
   drift: ['Дрифт', 'M5 10l2-6h10l2 6M4 10h16v6H4zM7 13h1m8 0h1M7 16c3 3-5 3-2 6m12-6c3 3-5 3-2 6'],
-  roof: ['Дах', 'M2 17h20M4 17v-4l4-1 3-5h7l2 6v4M8 12h11', 'Скласти або закрити дах'],
+  roofClosed: ['Дах', 'M2 17h20M4 17v-4l4-1 3-5h7l2 6v4M8 12h11', 'Відкрити дах'],
+  roofOpening: ['Дах', OPEN_CAR + 'M13 4q6-1 7 5m-3-2 3 2 2-3', 'Дах відкривається. Закрити'],
+  roofOpen: ['Дах', OPEN_CAR, 'Закрити дах'],
+  roofClosing: ['Дах', OPEN_CAR + 'M20 9q-1-6-7-5m2-3-2 3 3 2', 'Дах закривається. Відкрити'],
   gas: ['Газ', 'M9 2h7q2 0 2 2v16q0 2-2 2H9q-2 0-2-2V4q0-2 2-2M11 6v12m3-12v12', 'Газ'],
   brake: [
     'Гальмо / R',

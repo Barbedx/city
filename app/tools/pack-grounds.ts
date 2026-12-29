@@ -32,6 +32,11 @@ function kindOf(tags: Record<string, string>): string | null {
   return null;
 }
 
+/** Paved by the game itself: under the summer café of Armiiska street (tools/things/cafe.ts). */
+const PLAZAS = [
+  [277.5, 908.8, 283.4, 909.9, 284.8, 902.8, 287.7, 903.3, 288.2, 900.8, 279.3, 899.2],
+];
+
 const root = new URL('../../', import.meta.url).pathname.replace(/^\/([A-Z]:)/, '$1');
 const seen = new Set<number>();
 const grounds: { kind: string; points: number[] }[] = [];
@@ -59,6 +64,7 @@ for (const file of ['map/inputs/osm.json', 'map/region-inputs/osm-region.json'])
     if (points.length >= 6 && Math.abs(doubled) / 2 >= SMALLEST_M2) grounds.push({ kind, points });
   }
 }
+for (const points of PLAZAS) grounds.push({ kind: 'plaza', points });
 mkdirSync(root + 'app/public/assets/ground', { recursive: true });
 const text = JSON.stringify(grounds).replaceAll('},{', '},\n{') + '\n';
 writeFileSync(root + 'app/public/assets/ground/grounds.json', text);
