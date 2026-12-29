@@ -143,12 +143,10 @@ export function auditFences({
         insideRing(p, ring) &&
         ring.every((q, i) => toSegment(p, q, ring[(i + 1) % ring.length]!) > TOUCH_M),
     );
-  const atHouse = (p: P): boolean =>
-    housesAt(p).some(
-      ring =>
-        insideRing(p, ring) ||
-        ring.some((q, i) => toSegment(p, q, ring[(i + 1) % ring.length]!) < TOUCH_M),
-    );
+  const touches = (p: P, ring: readonly P[]): boolean =>
+    insideRing(p, ring) ||
+    ring.some((q, i) => toSegment(p, q, ring[(i + 1) % ring.length]!) < TOUCH_M);
+  const atHouse = (p: P): boolean => housesAt(p).some(ring => touches(p, ring));
   const atPillar = (p: P): boolean =>
     pillarsAt(p).some(({ a, b }) => gapOf(between(a, b, 0.5), p) < JOINT_M);
 
@@ -213,6 +211,9 @@ export function auditFences({
       if (!best || (atPillar(end) && atPillar(best.p))) continue;
       const hole = between(end, best.p, 0.5);
       if (onRoad(hole) || inHouse(hole)) continue;
+      // Both ends stand at the wall of one house: the house closes the run.
+      const far = best.p;
+      if (housesAt(end).some(ring => touches(end, ring) && touches(far, ring))) continue;
       // Another fence, or a leaf of an open gate, stands in it.
       if (others.some(o => crosses(end, best.p, o))) continue;
       const aside = Math.abs((best.p[1] - end[1]) * ux - (best.p[0] - end[0]) * uz);
