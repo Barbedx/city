@@ -12,6 +12,21 @@ export const MAX_TILT_RAD = (8 * Math.PI) / 180;
 export type SurfaceHeightFn = (x: number, z: number) => number | null;
 export type FallbackHeightFn = (x: number, z: number) => number;
 
+// The sampled centreline is a fallback, not a second pavement. At a banked
+// approach use the actual rendered cross-section; a different level still needs its deck.
+const SAME_LEVEL_M = 0.5;
+export function wheelSupport(
+  deck: number | null,
+  rendered: number | null,
+  kind?: string | null,
+): number | null {
+  if (rendered === null || !Number.isFinite(rendered)) return deck;
+  const road = rendered + SURFACE_CLEARANCE_M;
+  return deck === null || (kind && kind !== 'mud' && deck - road < SAME_LEVEL_M)
+    ? road
+    : Math.max(deck, road);
+}
+
 export interface CarPose {
   y: number;
   /** Rotation around the car's lateral axis, positive when the rear is higher, rad. */

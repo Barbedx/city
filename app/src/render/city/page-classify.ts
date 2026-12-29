@@ -21,7 +21,7 @@ const LEVELS: readonly (readonly [RegExp, (typeof GROUND_LAYERS)[number]])[] = [
   [/^(region_)?road_major$/, 'major'],
   [/^(region_)?road_minor$/, 'minor'],
   [/^((region_)?road_service|road_concrete)$/, 'service'],
-  [/^(path|road_dirt|road_gravel)/, 'path'],
+  [/^(path|road_dirt|road_gravel|rail_ballast$|region_rail$)/, 'path'],
   [/^sidewalk$/, 'sidewalk'],
   [/^(yard_|asphalt_plain|house_path|shoulder_)/, 'yard'],
 ];

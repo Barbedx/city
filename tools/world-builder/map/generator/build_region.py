@@ -35,6 +35,8 @@ from pathlib import Path
 
 import mapbox_earcut
 import numpy as np
+import rail_bed
+import region_surface
 import road_trees
 import shoreline
 import school_site
@@ -491,6 +493,7 @@ def main():
     print('loading inputs…', flush=True)
 
     inner = json.loads(Path(args.inner_data).read_text(encoding='utf-8'))
+    city_edge = region_surface.CityEdge(inner['groups'], INNER_HALF)
     inner_h = inner['terrain']['heights']
     inner_grid = inner['terrain']['grid']
     assert inner_grid == 280 and len(inner_h) == 281 and len(inner_h[0]) == 281
@@ -1235,7 +1238,9 @@ def main():
                     bucket[kind].append(item)
 
     for rec in roads:
-        add_bucket('roads', rec['pts'].bounds, rec)
+        shape = region_surface.footprint(rec['pts'], rec['width'])
+        if not shape.is_empty:
+            add_bucket('roads', shape.bounds, (rec['material'], shape))
     if True:
         for kind, tris in emb_parts.items():
             for tri in tris:
@@ -1244,7 +1249,8 @@ def main():
                 if (i, j) in tile_buckets:
                     tile_buckets[(i, j)]['embankment'].append((kind, tri))
     for line in rails:
-        add_bucket('rails', line.bounds, line)
+        bed = line.buffer(1.9, cap_style=2, join_style=2)
+        add_bucket('rails', bed.bounds, bed)
     for poly in water_polys:
         add_bucket('water_polys', poly.bounds, poly)
     for line, width in water_lines:
@@ -1439,6 +1445,25 @@ def main():
                     add_terrain_cell(meshes, gx0 + lx, gz0 + lz, terrain_mesh, terrain_mesh, vcache)
             # sanity: terrain indices are upward; add_terrain_cell used explicit order
 
+            # Use the actual triangles, including the refined seam with the inner city.
+            if bucket['rails']:
+                bed = unary_union(bucket['rails']).intersection(tile_box)
+                for tri in rail_bed.drape_region(bed, terrain_mesh.pos, terrain_mesh.idx):
+                    mesh = meshes.setdefault('region_rail', MeshData())
+                    add_up_tri(mesh, *tri)
+
+            # Clip after widening. Otherwise a diagonal crossing ends half a lane short.
+            surfaces = defaultdict(list)
+            for material, footprint in bucket['roads']:
+                surfaces[material].append(footprint.intersection(tile_box))
+            for material, polygons in surfaces.items():
+                mesh = meshes.setdefault(material, MeshData())
+                lift = {'region_road_major': 0.34, 'region_road_minor': 0.28,
+                        'region_road_service': 0.22}[material]
+                for tri, _, _ in region_surface.drape_region(
+                        unary_union(polygons), terrain_mesh.pos, terrain_mesh.idx, lift):
+                    add_up_tri(mesh, *(city_edge.match(*p) for p in tri))
+
             for sx, sz, dx, dz, (u0, v0, u1, v1) in bucket['signs']:
                 right = (-dz, dx)
                 # on the shoulder of the deck: the highest drive row right there
@@ -1474,46 +1499,6 @@ def main():
                 else:  # walls and posts keep their own winding
                     add_flat_tri(mesh, *tri, face_normal(*tri))
 
-            # roads
-            for rec in bucket['roads']:
-                clipped = rec['pts'].intersection(tile_box)
-                for part in geom_lines(clipped):
-                    if part.length < 2.5:
-                        continue
-                    part = part.segmentize(75.0)
-                    pts = list(part.coords)
-                    edges = ribbon_segments(pts, rec['width'])
-                    mesh = meshes.setdefault(rec['material'], MeshData())
-                    lift = {'region_road_major': 0.34, 'region_road_minor': 0.28,
-                            'region_road_service': 0.22}[rec['material']]
-                    prev = None
-                    for idx_p, (l, r) in enumerate(edges):
-                        pl = (l[0], mesh_height(l[0], l[1]) + lift, l[1])
-                        pr = (r[0], mesh_height(r[0], r[1]) + lift, r[1])
-                        if prev is not None:
-                            pl0, pr0 = prev
-                            add_up_tri(mesh, pl0, pr0, pr)
-                            add_up_tri(mesh, pl0, pr, pl)
-                        prev = (pl, pr)
-            # rails
-            for line in bucket['rails']:
-                clipped = line.intersection(tile_box)
-                for part in geom_lines(clipped):
-                    if part.length < 2.0:
-                        continue
-                    part = part.segmentize(70.0)
-                    pts = list(part.coords)
-                    edges = ribbon_segments(pts, 3.8)
-                    mesh = meshes.setdefault('region_rail', MeshData())
-                    prev = None
-                    for idx_p, (l, r) in enumerate(edges):
-                        pl = (l[0], mesh_height(l[0], l[1]) + 0.24, l[1])
-                        pr = (r[0], mesh_height(r[0], r[1]) + 0.24, r[1])
-                        if prev is not None:
-                            pl0, pr0 = prev
-                            add_up_tri(mesh, pl0, pr0, pr)
-                            add_up_tri(mesh, pl0, pr, pl)
-                        prev = (pl, pr)
             # water polygons
             for poly in bucket['water_polys']:
                 for part in clip_polygons_to_tile(poly, tile_box):

@@ -50,7 +50,8 @@ const generatorTasks: Task[] = [
   {
     name: 'map generator tests',
     cwd: MAP,
-    cmd: [...uv, '--with', 'pytest==8.4.2', '--with', 'pytest-xdist==3.8.0', 'python', '-B', '-m', 'pytest', '-q', '-n', '4', '-p', 'no:cacheprovider', 'tests'],
+    // The railway tests also load the survey reader (osmium and scipy).
+    cmd: [...uv, '--with-requirements', 'poltava/requirements.txt', '--with', 'pytest==8.4.2', '--with', 'pytest-xdist==3.8.0', 'python', '-B', '-m', 'pytest', '-q', '-n', '4', '-p', 'no:cacheprovider', 'tests'],
   },
 ];
 

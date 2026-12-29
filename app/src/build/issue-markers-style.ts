@@ -54,6 +54,7 @@ const BOUNDS: MarkerStyle = {
 };
 
 export const MARKER_STYLE: Readonly<Record<Issue['kind'], MarkerStyle>> = {
+  'map-quality': { fill: [1, 0.02, 0.02], shape: SHAPE.diamond, rank: 5, group: 'Якість мапи' },
   generator: BUILDING,
   'generator-missing': BOUNDS,
   'building-road': BUILDING,

@@ -9,6 +9,7 @@ import type { Street } from './road-source';
 import type { EditSession, TreeEdit } from './session';
 
 export const ISSUE_LABEL = {
+  'map-quality': 'Дефект покриття',
   generator: 'Генератор відхилив правку',
   'generator-missing': 'Генератор не знайшов об’єкт',
   'building-road': 'Будинок на дорозі',

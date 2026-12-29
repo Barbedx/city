@@ -3,6 +3,7 @@
 import argparse
 import hashlib
 import json
+import os
 from pathlib import Path
 import re
 import struct
@@ -19,7 +20,7 @@ VERSION = 1
 TILE_KEY = re.compile(r"-?(?:0|[1-9][0-9]*)_-?(?:0|[1-9][0-9]*)$")
 MATERIALS = {"land": {12, 31}, "roads": {9, 10, 11}, "buildings": set(range(14, 19)),
              "vegetation": {13}, "fields": {24, 25, 26, 27}, "street": {28, 29, 30},
-             "railways": {32, 33}}
+             "railways": {32, 33}, "facades": {34}, "yards": {35, 36}, "walks": {37}}
 
 
 def digest(blob):
@@ -40,21 +41,24 @@ def base_version(package, raw):
     return seed.hexdigest()
 
 
-def vertices_for(name, layers, origin, terrain, streets, objects, land, railway, key):
+def vertices_for(name, layers, origin, terrain, streets, objects, land, railway, key, facades=None, greenery=None):
     if name == "land":
         underlay = []
         return {12: backdrop(layers, origin, terrain, underlay), 31: underlay}
     if name == "roads":
         return art_rules.roads(layers, origin, streets.get(key, ()))
     if name == "buildings":
-        return art_rules.buildings(layers, origin)
+        return art_rules.buildings(layers, origin, facades)
+    if name == "facades":
+        codes = facades.walls(layers["house"], origin)
+        return {34: codes} if codes.any() else {}
     if name == "fields":
         return art_rules.fields(layers, origin, land)
     if name == "railways":
         return art_railways.geometry(layers, origin, railway, terrain)
     if name == "street":
         return art_rules.street(layers, origin, objects.get(key, ()))
-    return {13: art_rules.vegetation(layers, origin)}
+    return {13: art_rules.vegetation(layers, origin, greenery)}
 
 
 def pack(rule, groups):
@@ -62,9 +66,14 @@ def pack(rule, groups):
     for kind, rows in sorted(groups.items()):
         if not len(rows):
             continue
-        fields = 5 if rule == "vegetation" else 3
+        if rule == 'facades':
+            result.extend(struct.pack('<II', kind, len(rows)))
+            result.extend(rows.astype('<u2').tobytes())
+            continue
+        fields = {13: 5, 35: 8, 37: 16}.get(kind, 3)
         points = np.array(rows, dtype=float).reshape(-1, fields)
-        scale = [*SCALE, 100, 1000] if fields == 5 else SCALE
+        scale = {5: [*SCALE, 100, 1000], 8: [*SCALE, *SCALE, 100, 1],
+                 16: [*SCALE, *SCALE, 1, 1] * 2}.get(fields, SCALE)
         encoded = np.rint(points * scale)
         if not np.all(np.isfinite(encoded)) or np.any(encoded < 0) or np.any(encoded > 65535):
             raise ValueError(f"{rule}: art coordinates exceed the encoding")
@@ -73,9 +82,9 @@ def pack(rule, groups):
     return result
 
 
-def verify_art(root, manifest):
+def verify_art(root, manifest, cached=None):
     for rule, tiles in manifest["rules"].items():
-        if rule not in RULES:
+        if rule not in MATERIALS:
             raise ValueError(f"Unknown artwork rule: {rule}")
         for key, stamp in tiles.items():
             if not TILE_KEY.fullmatch(key) or not re.fullmatch("[0-9a-f]{16}", stamp):
@@ -86,9 +95,18 @@ def verify_art(root, manifest):
             offset = 0
             while offset < len(data):
                 kind, count = struct.unpack_from("<II", data, offset)
-                fields = 5 if kind == 13 else 3
+                fields = {13: 5, 34: 1, 35: 8, 37: 16}.get(kind, 3)
                 if kind not in MATERIALS[rule] or not count or (fields == 3 and count % 3):
                     raise ValueError(f"Invalid {rule} record: {key}")
+                if kind == 37:
+                    from art_walks import check_profiles
+                    yard_stamp = manifest['rules'].get('yards', {}).get(key)
+                    yards = ((root / 'yards' / f'{key}.{yard_stamp}.bin').read_bytes()
+                             if yard_stamp else cached(key) if cached and 'yards' not in manifest['rules'] else b'')
+                    check_profiles(data, yards, key)
+                if kind == 35:
+                    from art_yards import check_gates
+                    check_gates(data, offset + 8, count, key)
                 offset += 8 + count * fields * 2
             if offset != len(data):
                 raise ValueError(f"Invalid {rule} tile size: {key}")
@@ -106,6 +124,36 @@ def build(package, data, rules):
         if manifest and set(rules) != set(RULES):
             raise ValueError("The survey geometry or artwork format changed. Run all rules once.")
         manifest = {"version": VERSION, "base": base, "rules": {}}
+    facades = None
+    if 'buildings' in rules and (os.environ.get('SURVEY_URBAN_DIR') or 'facades' in manifest['rules']):
+        if not os.environ.get('SURVEY_URBAN_DIR'):
+            raise ValueError('Rebuilding urban roofs requires SURVEY_URBAN_DIR')
+        from art_facades import Facades
+        facades = Facades.load(package, data / 'local.osm.pbf')
+        rules = (*rules, 'facades')
+    greenery = None
+    if 'vegetation' in rules and os.environ.get('SURVEY_URBAN_DIR'):
+        from art_green import Greenery
+        greenery = Greenery.load(package.name, data / 'local.osm.pbf')
+    yards = None
+    if greenery or 'yards' in rules:
+        if not os.environ.get('SURVEY_URBAN_DIR'):
+            raise ValueError('Yards require SURVEY_URBAN_DIR')
+        from art_yards import Yards
+        yards = Yards.load(package.name, data / 'local.osm.pbf')
+        rules = tuple(r for r in rules if r != 'yards') + ('yards',)
+    elif 'vegetation' in rules and 'yards' in manifest['rules']:
+        raise ValueError('Urban vegetation and yards require SURVEY_URBAN_DIR')
+    walks = None
+    if yards or 'walks' in rules:
+        if not os.environ.get('SURVEY_URBAN_DIR'):
+            raise ValueError('Street profiles require SURVEY_URBAN_DIR')
+        from walk_plan import Streets
+        from art_walks import Walks
+        walks = Walks(Streets.load(package.name, data / 'local.osm.pbf'))
+        rules = tuple(r for r in rules if r != 'walks') + ('walks',)
+    elif 'vegetation' in rules and 'walks' in manifest['rules']:
+        raise ValueError('Rebuilding urban sidewalks requires SURVEY_URBAN_DIR')
     land_keys = keys | {
         f"{i + di}_{j + dj}"
         for i, j in map(coord, keys)
@@ -121,13 +169,34 @@ def build(package, data, rules):
     with tempfile.TemporaryDirectory(prefix=".art-", dir=package.parent) as work:
         staged = Path(work)
         work_keys = sorted(land_keys if "land" in rules else keys, key=coord)
+        def installed(rule, key):
+            stamp = manifest['rules'].get(rule, {}).get(key)
+            return (root / rule / f'{key}.{stamp}.bin').read_bytes() if stamp else b''
+
         for n, key in enumerate(work_keys, 1):
             layers = read_tile(package, key)
             origin = tuple(i * TILE for i in coord(key))
+            plants = yard_data = None
             for rule in rules:
                 if rule != "land" and key not in keys:
                     continue
-                blob = pack(rule, vertices_for(rule, layers, origin, terrain, streets, objects, land, railway, key))
+                if rule in ('yards', 'walks'):
+                    if plants is None:
+                        plants = installed('vegetation', key)
+                    trees = (np.frombuffer(plants, dtype='<u2', offset=8).reshape(-1, 5) /
+                             [*SCALE, 100, 1000]) if plants else []
+                    if rule == 'yards':
+                        blob = yard_data = pack(rule, yards.geometry(layers, origin, trees))
+                    else:
+                        if yard_data is None:
+                            yard_data = installed('yards', key)
+                        blob = pack(rule, walks.geometry(layers, origin, trees, yard_data))
+                else:
+                    groups = vertices_for(rule, layers, origin, terrain, streets, objects, land,
+                                          railway, key, facades, greenery)
+                    blob = pack(rule, groups)
+                    if rule == 'vegetation':
+                        plants = blob
                 if blob:
                     stamp = digest(blob)[:16]
                     made[rule][key] = stamp
@@ -136,7 +205,15 @@ def build(package, data, rules):
                     (directory / f"{key}.{stamp}.bin").write_bytes(blob)
             if n % 100 == 0:
                 print(f"Artwork: {n}/{len(work_keys)} tiles processed", flush=True)
-        verify_art(staged, {"rules": made})
+        if facades is not None:
+            print('Service buildings:', facades.counts(), flush=True)
+        if greenery is not None:
+            print('Urban planting:', dict(sorted(greenery.counts.items())), flush=True)
+        if yards is not None:
+            print('Urban yards:', dict(sorted(yards.counts.items())), flush=True)
+        if walks is not None:
+            print('Street profiles (m):', {k: round(v) for k, v in walks.counts.items()}, flush=True)
+        verify_art(staged, {"rules": made}, lambda key: installed('yards', key))
         for rule, tiles in made.items():
             destination = root / rule
             destination.mkdir(exist_ok=True)
@@ -168,8 +245,8 @@ def main():
     parser.add_argument("--only", default="all", help="Comma-separated rules or all")
     args = parser.parse_args()
     rules = RULES if args.only == "all" else tuple(dict.fromkeys(args.only.split(",")))
-    if not rules or set(rules).difference(RULES):
-        parser.error("available rules: " + ", ".join(RULES))
+    if not rules or set(rules).difference((*RULES, 'yards', 'walks')):
+        parser.error("available rules: " + ", ".join((*RULES, "yards", "walks")))
     build(args.package, args.data, rules)
 
 

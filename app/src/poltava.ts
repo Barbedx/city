@@ -98,7 +98,7 @@ export async function survey(canvas: HTMLCanvasElement, config: SurveyConfig = P
         void fetchSurveyTile(config.base, available.has(name), artIndex, name, abort.signal)
           .then(([data, art]) => {
             if (abort.signal.aborted) return;
-            const tile = decode(data, name, palette);
+            const tile = decode(data, name, palette, undefined, art);
             addSurveyArt(tile.mesh, palette, art);
             loaded.set(name, tile);
           })

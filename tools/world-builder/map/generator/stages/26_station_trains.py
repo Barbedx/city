@@ -34,7 +34,7 @@ def add_train_car(line, s, kind):
     length = math.hypot(dx, dz) or 1.0
     ux, uz = dx / length, dz / length
     rx, rz = -uz, ux
-    rail = terrain_at(p.x, p.y, heights, cell_x, cell_z) + 0.3
+    rail = mesh_height(p.x, p.y) + rail_bed.HEAD_M
     body = 'train_freight' if kind == 'freight' else ('train_loco' if kind == 'loco' else 'train_body')
     half = 6.6 if kind != 'loco' else 6.0
     y0, y1 = rail + 0.55, rail + 3.2

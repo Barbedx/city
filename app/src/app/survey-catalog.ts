@@ -5,7 +5,15 @@ import packages from './survey-packages.json';
 export interface SurveyPackage {
   name: string;
   road: string;
-  seam: { axis: 'x' | 'z'; edge: number; outward: -1 | 1; terrainShift: number; roadShift: number };
+  seam: {
+    axis: 'x' | 'z';
+    edge: number;
+    outward: -1 | 1;
+    terrainShift: number;
+    roadShift: number;
+    /** Measured cross-section of the joining carriageway on the region boundary. */
+    profile?: { centre: number; height: number; slope: number };
+  };
   datumShift: number;
   start: { x: number; z: number; yaw: number };
 }

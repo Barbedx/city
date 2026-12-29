@@ -24,6 +24,7 @@ export class AnalysisLayers {
   private hud?: AnalysisPanel;
   private lastHeat?: TileBudgetHeatmap;
   private lastRoads?: readonly Street[];
+  private quality: Issue[] = [];
   private lastIssues?: readonly Issue[];
   private count = -1;
   private disposed = false;
@@ -31,7 +32,7 @@ export class AnalysisLayers {
     private scene: Scene,
     private store: SessionStore,
     private camera: CameraController,
-    loaded?: LoadedPackage,
+    private loaded?: LoadedPackage,
     host?: HTMLElement,
   ) {
     this.budget = new BudgetPreview(store, loaded);
@@ -63,7 +64,10 @@ export class AnalysisLayers {
       if (on) this.syncTraffic(0);
     } else if (id === 'issues') {
       this.markers.setEnabled(on);
-      if (on) this.syncMarkers();
+      if (on) {
+        this.syncMarkers();
+        if (import.meta.env?.DEV) void this.readQuality();
+      }
     } else return;
     this.hud?.setEnabled(id, on);
   }
@@ -80,12 +84,32 @@ export class AnalysisLayers {
     this.heat.hover(x, z);
   }
 
+  private async readQuality() {
+    const report = await fetch('/__map-quality.json')
+      .then(r => r.json())
+      .catch(() => null);
+    if (this.disposed || !this.markers.isEnabled) return;
+    this.quality = [];
+    if (
+      report?.version === 1 &&
+      report.world === this.loaded?.worldVersion &&
+      Array.isArray(report.issues)
+    ) {
+      for (const { critical, x, z, code, tile } of report.issues) {
+        if (critical && Number.isFinite(x) && Number.isFinite(z))
+          this.quality.push({ kind: 'map-quality', id: `${code}/${tile}/${x}/${z}`, at: [x, z] });
+      }
+    }
+    this.lastIssues = undefined;
+    this.syncMarkers();
+  }
+
   private syncMarkers(): void {
     const issues = this.store.plan.diagnostics.issues;
     if (issues === this.lastIssues) return;
     this.lastIssues = issues;
-    this.markers.setIssues(issues);
-    this.hud?.setIssues(issues.length, this.markers.stats.markers);
+    this.markers.setIssues([...this.quality, ...issues]);
+    this.hud?.setIssues(issues.length + this.quality.length, this.markers.stats.markers);
   }
 
   private syncTraffic(dt: number): void {

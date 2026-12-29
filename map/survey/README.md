@@ -67,3 +67,123 @@ artwork generated from the exact geometry being published.
 Keep the World output locks, City pins and both atlas files together when adopting a new build.
 The map uses `app/src/app/corridor-atlas.json` immediately. Street labels load from the adjacent
 `corridor-streets.json` as the player approaches the edge of Okhtyrka.
+
+## Inspect building estimates before meshing
+
+From City, use `bun run map:analyze --pilot` for the six fixed street samples, or
+`bun run map:analyze` for the full extracts. To analyse just one target, put `poltava` or
+`sumy` before any flag. The command uses the committed OSM inputs, not installed tiles.
+It runs offline and needs Python 3.12 and the survey dependencies already cached by `uv`.
+Set `HEAVY_LOCK` to the same file as for builds. It neither installs nor publishes maps.
+
+Look in `.survey/urban/<target>/` (or `$SURVEY_DATA/urban/<target>/`). `city.jsonl` has one
+record per OSM building area, keyed by way or relation. `city.json` summarises the results.
+The pilot writes `pilot.jsonl`, `pilot.json` and a `pilot.svg` plan instead, using the same context but only
+exporting centroids within 160 m of the [cameras](../../tools/world-builder/map/survey/urban_sites.json).
+Both modes evaluate the **whole extract**, not just the city limits or the clipped game map.
+For each known integer storey count (1–60), the estimate hides the building's height and
+levels and excludes donors in its 200 m square. The reported error is in storeys. The sample
+of tagged buildings may not represent untagged ones. Microsoft-only footprints are not analysed.
+
+`tags` preserves selected observations. `district` describes nearby uses, not administrative
+boundaries. `useSource` and `heightSource` distinguish facts from estimates. A `front` is a
+candidate street-facing wall, not an observed door. The clear strip and rear depth are plan-view
+estimates, not property boundaries. Trees and parking are alternative fits alongside a sidewalk,
+not permissions to place objects. No visible wall within 65 m gives `front: null`.
+
+Normal builds ignore the analysis. For an **opt-in full rebuild and installation**, run e.g.
+`SURVEY_URBAN_DIR="$PWD/.survey/urban" bun run map:build sumy` after full analysis. This updates
+the usual output locks. A partial artwork pass cannot change geometry. The builder verifies the
+input and profile hashes and uses estimates only for missing heights and levels. Rerun analysis
+when changing rules. The analysis itself does not modify the game.
+
+### Urban facades and roofs
+
+```sh
+bun run map:analyze
+SURVEY_URBAN_DIR="$PWD/.survey/urban" bun run map:build survey
+```
+
+With `SURVEY_URBAN_DIR` the `buildings` pass also matches wall segments to whole OSM
+outlines. It selects brick apartments, panel blocks, detached homes, older low-rise streets
+or storefronts. A candidate entrance belongs only to the street wall. The roof pass honours
+mapped flat, gabled and hipped roofs and supported colours where a cottage roof fits.
+On a cached urban build, use the same environment with `--only=buildings` to refresh both
+roofs and facades. This does not update storey heights. Keep the variable set for `--check`
+when reproducing an urban build.
+
+`art/facades` stores one little-endian 16-bit code per vertical triangle in layer 7. The two
+halves of each wall share a code. Unmatched walls and older packages keep the original
+material. The shared NB3 atlas `app/public/assets/survey/facades.webp` is a static input,
+not generated during builds. The first eight rows of its 4 × 12 grid hold windows, balconies
+and entrances. The last four hold blank walls, high windows, doors and gates in red brick,
+timber, pale brick and corrugated metal. These are textures, not accessible doors or solid balconies.
+
+The `buildings` pass also reads the local Microsoft parts from `ms/`. It matches packed corners,
+rejects overlap with OSM footprints and verifies each wall against the outline. The use of an
+untagged footprint is an estimate: for example, a 4 × 6 m rectangle in a mapped garage zone
+can get a garage gate; near a detached home (within 18 m) outside that zone it can get a shed door.
+Without either clue it stays unclassified. Explicit homes, shops and amenities are not candidates.
+`service_buildings.py` selects a clear front, preferring a long side for garage rows.
+The reserved storey value 61 selects a service layout, not a height. The build reports matched
+outlines by source, not a count of confirmed businesses.
+
+### Urban planting
+
+After a full analysis, `SURVEY_URBAN_DIR="$PWD/.survey/urban" bun run map:build sumy --only=vegetation`
+refreshes the vegetation of a cached package and installs it. Substitute `poltava` for the other
+route. Without the variable the pass produces only the original woods and orchards.
+
+`art_green.py` adds mapped trees (`actual`), street rows (`avenue`), narrow verges beside
+existing paths (`verge`), apartment courtyards (`court`), private gardens (`garden`) and
+shrubs (`shrub`). Only `actual` positions come from OSM tree nodes. Totals in the build log
+cover the whole extract, not municipal boundaries. Candidates are snapped to the 2 cm grid
+before checking the finished terrain and obstacles. Frontage access, junctions and mapped
+street objects reserve space. A missing path needs a 1.8 m walking strip. Material 13 uses
+heights below 2 m for ground-level foliage, without trunks. No collision shapes are added.
+
+### Private yards
+
+The opt-in urban vegetation pass also builds `yards`. To install only fences and driveway
+aprons over a cached package with vegetation, run:
+
+```sh
+SURVEY_URBAN_DIR="$PWD/.survey/urban" bun run map:build sumy --only=yards
+```
+
+`yard_plan.py` prefers mapped fences around detached housing and reserves gates and access
+rays to front walls. Inferred frontage and side lines are estimates, **not cadastral data**.
+`art_yards.py` cuts them around the final road, path, building, water and planting geometry.
+A short setback can have an opening without leaves. Only a clear approach with both jambs
+gets a pair of permanently open leaves when there is enough depth. Gravel aprons follow the
+terrain and do not change its elevation for wheels.
+
+The optional `yards` group 35 stores eight little-endian uint16s per panel: two local XYZ
+endpoints (2 cm horizontally, 1 cm vertically), height in cm and atlas strip (0–8, bit 4
+marks a gate leaf). Group 36 contains apron triangles. The survey uses a stable copy of
+Okhtyrka's nine-strip fence atlas in `app/public/assets/survey/fences.webp`. The same segment
+records feed the renderer and solid, non-breakable fence index; both leave with the tile.
+Older packages without this layer remain supported.
+
+### Street profiles
+
+Urban `vegetation` rebuilds `yards`, and `yards` rebuilds `walks` last. After full analysis,
+refresh the street edges against cached planting and driveway records alone with:
+
+```sh
+SURVEY_URBAN_DIR="$PWD/.survey/urban" bun run map:build poltava --only=walks
+```
+
+`walk_plan.py` matches the outer edges of the packed asphalt to OSM street sides near
+building fronts. Check Old Podil in Poltava: the existing parallel path keeps a grass
+verge; the opposite side can receive new paving. A mapped earth street such as Okhtyrska
+in Sumy gets gravel shoulders, not concrete kerbs. The underlying road material does not
+change. These are estimates, not a continuous pedestrian routing network.
+
+`art_walks.py` checks space against the tile, slopes, buildings, rail corridors, water,
+trees and fences. It shortens spans across grade changes, narrows the profile or omits
+it if necessary. Group 37 uses two sections per span, each eight little-endian uint16s:
+road-edge XYZ and outer ground XYZ (2 cm horizontally, 1 cm vertically), kerb rise in cm
+(10 or 0), profile (1 paving, 2 grass verge, 3 gravel). Keep `survey-walks.ts` in sync.
+The renderer and wheel support use the same expanded triangles. A raised kerb over a
+packed driveway fails verification. Packages without `walks` still load.

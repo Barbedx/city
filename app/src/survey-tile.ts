@@ -1,3 +1,5 @@
+import { facadeCodes, dressWalls } from './survey-facades';
+import type { SurveyArt } from './survey-art';
 import type { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { surveyMesh, type SurveyGeometry, type SurveyPalette } from './survey-materials';
 
@@ -43,7 +45,18 @@ export function decode(
   key: string,
   palette: SurveyPalette,
   adapt?: (layer: number, positions: number[]) => number[],
+  art: SurveyArt = [],
 ): Tile {
+  const { groups, ...rest } = decodeLayers(buffer, adapt);
+  const codes = facadeCodes(art);
+  const uv = codes ? dressWalls(groups, codes) : undefined;
+  return { mesh: surveyMesh(key, palette, groups, uv), ...rest };
+}
+
+export function decodeLayers(
+  buffer: ArrayBuffer | null,
+  adapt?: (layer: number, positions: number[]) => number[],
+) {
   const groups: SurveyGeometry = new Map();
   const surface: Uint16Array[] = [];
   let ground = new Uint16Array(0),
@@ -55,6 +68,7 @@ export function decode(
       const count = view.getUint32(offset, true);
       offset += 4;
       const data = new Uint16Array(buffer, offset, count * 3);
+      if (count % 3) throw new Error('Incomplete survey triangle');
       offset += count * 6;
       if (layer === 0) ground = data;
       if (layer === 0 || layer === 4 || layer === 5 || layer === 6) surface.push(data);
@@ -77,6 +91,7 @@ export function decode(
         groups.set(23, roofs);
       }
     }
+    if (offset !== buffer.byteLength) throw new Error('Trailing survey bytes');
   }
-  return { mesh: surveyMesh(key, palette, groups), ground, bed, surface };
+  return { groups, ground, bed, surface };
 }

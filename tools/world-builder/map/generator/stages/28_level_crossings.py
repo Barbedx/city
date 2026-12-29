@@ -21,7 +21,7 @@ def add_crossing_deck(road, rail_samples, cx, cz, dx, dz, half_width, motor):
         x = cx + dx * distance - dz * side
         z = cz + dz * distance + dx * side
         t = ((x - a.x) * ux + (z - a.y) * uz) / length
-        y = first_y + t * (last_y - first_y) + 0.30
+        y = first_y + t * (last_y - first_y) + rail_bed.HEAD_M
         return x, crossing_ground(x, z) + road_lift + 0.035 if ramp else y, z
 
     crossing_deck_footprints.append(Polygon([
@@ -245,7 +245,7 @@ def build_rail_crossings():
             for _, _, line in rail_ways:
                 if line.distance(point) > 31:
                     continue
-                samples = resample(line, 5.0)
+                samples = rail_samples(line)
                 if len(samples) < 2:
                     continue
                 hits = shapely.get_parts(road_line.intersection(LineString(samples)))
@@ -316,10 +316,10 @@ def rail_manifest():
         parts = [part for part in shapely.get_parts(line.intersection(bounds))
                  if part.geom_type == 'LineString' and part.length >= 5]
         for index, part in enumerate(parts):
-            dense = shapely.segmentize(part, 20.0)
+            dense = shapely.segmentize(part, rail_bed.STEP_M)
             rails.append(dict(
                 id=str(way_id) if len(parts) == 1 else f'{way_id}-{index}',
-                points=[[round(x, 1), round(terrain_at(x, z, heights, cell_x, cell_z) + 0.3, 2), round(z, 1)]
+                points=[[round(x, 1), round(mesh_height(x, z) + rail_bed.HEAD_M, 2), round(z, 1)]
                         for x, z in dense.coords]))
     return rails
 

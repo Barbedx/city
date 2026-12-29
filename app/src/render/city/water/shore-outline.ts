@@ -3,7 +3,7 @@
 const WELD_M = 0.02;
 
 /** Edges that belong to one triangle only, with the side the water is not on. */
-export function outlineOf(triangles: Float32Array): Float32Array {
+export function outlineOf(triangles: Float32Array | Float64Array): Float32Array {
   const corner = (o: number): string =>
     `${Math.round(triangles[o]! / WELD_M)},${Math.round(triangles[o + 2]! / WELD_M)}`;
   const edges = new Map<string, number[] | null>();

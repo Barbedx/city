@@ -6,7 +6,7 @@ export type SurfaceKind = (typeof SURFACE_KINDS)[number];
 
 /** First match wins; anything else (asphalt, concrete, pavements, yards, paint) is paved. */
 const RULES: readonly (readonly [RegExp, SurfaceKind])[] = [
-  [/^(road_gravel|path_river_gravel)$/, 'gravel'],
+  [/^(road_gravel|path_river_gravel|rail_ballast|region_rail)$/, 'gravel'],
   [/^(road_dirt|shoulder_dirt|path|path_river_dirt|ground_sand)$/, 'dirt'],
   [/^(ground_field_|green_meadow)/, 'field'],
   [/^ground_wet_bank$/, 'mud'],

@@ -5,7 +5,7 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { join, relative } from 'node:path';
-import { download, files, REPO, ROOT, run, sha } from './releases';
+import { download, directoryHash, REPO, ROOT, run, sha } from './releases';
 import { surveyPackages } from '../app/src/app/survey-catalog';
 
 const LOCK = join(ROOT, 'map.lock.json');
@@ -48,10 +48,7 @@ const portable = (path: string): string => path.replaceAll('\\', '/');
 /** One hash over every path and file body: independent of timestamps and tar metadata. */
 function contentHash(dir: string): string | null {
   if (!existsSync(dir)) return null;
-  const list = files(dir)
-    .map(f => `${portable(relative(dir, f))}\0${sha(readFileSync(f))}`)
-    .sort();
-  return sha(list.join('\n'));
+  return directoryHash(dir);
 }
 
 /** Every version that was ever pinned. A local map that equals one of them is old, not somebody's work. */
@@ -120,6 +117,13 @@ function publish(names: string[]): void {
     changed.push(join(CACHE, archive));
   }
   if (!changed.length) return console.log('map: nothing changed');
+  // Validate the exact combination that the new lock will install. Never let an
+  // unpublished neighbour hide a broken seam when publishing just one package.
+  for (const [name, path] of Object.entries(PARTS)) {
+    if (name !== 'art' && contentHash(join(ROOT, path)) !== lock[name]?.content)
+      throw new Error(`${path} differs from the proposed lock; include ${name} in map:publish`);
+  }
+  run(['bun', 'run', 'map:quality']);
   const surveyOnly = selected.every(name => Object.hasOwn(surveyPackages, name));
   const notes = surveyOnly ? 'Survey map packages.' : 'City map packages.';
   const releaseOptions = surveyOnly ? ['--latest=false'] : [];

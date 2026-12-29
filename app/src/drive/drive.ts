@@ -16,7 +16,7 @@ import {
 } from './city-collision';
 import { mountHud, unmountHud } from '../ui/hud-regions';
 import { createRoadTilt } from './road-tilt';
-import { SURFACE_CLEARANCE_M } from './car-ground';
+import { wheelSupport } from './car-ground';
 import type { SurfaceHeightSource } from './surface-index';
 import { createCameraShake } from '../camera/shake';
 import type { CameraPath } from './camera-path';
@@ -297,12 +297,12 @@ export function createDriveMode(
   const collision = sharedCollision ?? createCityCollision(surface);
   const heightAt = (x: number, z: number): number => collision.heightAt(x, z);
   /** Rendered road/track surface under the car, falling back to DEM + ROAD_LIFT. */
-  const supportAt = (x: number, z: number): number => {
-    const rendered = groundSurface?.heightAt(x, z) ?? null;
-    return rendered !== null
-      ? rendered + SURFACE_CLEARANCE_M
-      : Math.max(heightAt(x, z) + ROAD_LIFT, iceAt(x, z) ?? -Infinity);
-  };
+  const supportAt = (x: number, z: number, deck: number | null = null): number =>
+    wheelSupport(
+      deck,
+      groundSurface?.heightAt(x, z) ?? null,
+      deck !== null ? groundSurface?.kindAt?.(x, z) : null,
+    ) ?? Math.max(heightAt(x, z) + ROAD_LIFT, iceAt(x, z) ?? -Infinity);
   const holeRide = holes ? createHoleRide(holes) : null;
   const tilt = createRoadTilt(holes ? (x, z) => supportAt(x, z) - holes.depthAt(x, z) : supportAt);
   let nearProbe: NearProbe | null = null;
@@ -312,7 +312,7 @@ export function createDriveMode(
   // A fresh pose is visible before the suspension has taken its first step.
   const deckAt = (x: number, z: number, beyond = collision.beyondBrokenRail(x, z)) =>
     beyond ? null : bridgeHeightAt(x, z);
-  const restAt = (x: number, z: number, deck = deckAt(x, z)) => deck ?? supportAt(x, z);
+  const restAt = (x: number, z: number, deck = deckAt(x, z)) => supportAt(x, z, deck);
   const bumps = createBumpRide(surface.bumps ?? [], tables);
 
   let x = surface.spawn.x;

@@ -7,7 +7,12 @@
       "edge": 15640,
       "outward": 1,
       "terrainShift": -90.573,
-      "roadShift": -92.376
+      "roadShift": -92.376,
+      "profile": {
+        "centre": -9322.345,
+        "height": 23.379,
+        "slope": 0.0409
+      }
     },
     "datumShift": -93.333,
     "start": {
@@ -24,7 +29,12 @@
       "edge": -15640,
       "outward": -1,
       "terrainShift": -97.007,
-      "roadShift": -99.269
+      "roadShift": -99.269,
+      "profile": {
+        "centre": 4851.007,
+        "height": 57.642,
+        "slope": -0.0525
+      }
     },
     "datumShift": -93.333,
     "start": {

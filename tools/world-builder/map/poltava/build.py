@@ -20,6 +20,7 @@ DX, DZ = 111320 * math.cos(math.radians(LAT)), 110574
 SIZE, STEP = 1000, 25
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "survey"))
 import intercity  # noqa: E402
+from urban_plan import area_id, planned_heights  # noqa: E402
 from road_clearance import LAYERS, open_asphalt  # noqa: E402
 
 OUT = Path(os.environ.get("SURVEY_OUTPUT", "poltava"))
@@ -53,13 +54,13 @@ def number(value, default):
     return default
 
 
-def classify(tags, area):
+def classify(tags, area, estimate=None):
     if area:
         if tags.get("building", "no") != "no":
             levels = number(tags.get("building:levels", ""), None)
             height = number(tags.get("height", ""), None)
             counts["height" if height else "levels" if levels else "estimated"] += 1
-            return "house", height or (levels or 1) * 3 + 1
+            return "house", height or (levels * 3 + 1 if levels else estimate or 4)
         if (
             tags.get("natural") == "water"
             or tags.get("waterway") == "riverbank"
@@ -90,6 +91,7 @@ def classify(tags, area):
 
 
 def features(skip=frozenset()):
+    heights = planned_heights("poltava", "local.osm.pbf")
     factory = osmium.geom.WKBFactory()
     for obj in osmium.FileProcessor("local.osm.pbf").with_areas():
         area = obj.is_area()
@@ -97,7 +99,7 @@ def features(skip=frozenset()):
             continue
         if obj.is_way() and obj.id in skip:
             continue
-        item = classify(obj.tags, area)
+        item = classify(obj.tags, area, heights.get(area_id(obj)) if area and heights else None)
         if not item:
             continue
         try:

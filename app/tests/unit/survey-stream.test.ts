@@ -74,6 +74,10 @@ test('the northern road clips at the reverse edge and matches the Okhtyrka deck'
   expect(vertices.filter((_, i) => i % 3 === 2).every(z => z <= 360)).toBe(true);
   const edgeHeights = vertices.filter((_, i) => i % 3 === 1 && vertices[i + 1] === 360);
   expect(edgeHeights).toHaveLength(3);
-  for (const y of edgeHeights) expect(y).toBeCloseTo(57.604, 3);
+  for (let i = 0; i < vertices.length; i += 3)
+    if (vertices[i + 2] === 360) {
+      const offset = 4000 + vertices[i]! - 4851.007;
+      expect(vertices[i + 1]).toBeCloseTo(57.642 - offset * 0.0525, 3);
+    }
   expect(surveyLandCutout(sumy, 4000, -16000)).toEqual([4000, -16000, 5000, -15640]);
 });

@@ -1,7 +1,20 @@
+import { WALK, WALK_FIELDS, streetProfiles } from './survey-walks';
+import { PANEL_FIELDS, YARD_PANEL, yardPanels } from './survey-yards';
 import type { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { surveyMesh, type SurveyGeometry, type SurveyPalette } from './survey-materials';
 
-const RULES = ['land', 'roads', 'buildings', 'vegetation', 'fields', 'street', 'railways'] as const;
+const RULES = [
+  'land',
+  'roads',
+  'buildings',
+  'vegetation',
+  'fields',
+  'street',
+  'railways',
+  'facades',
+  'yards',
+  'walks',
+] as const;
 type Rule = (typeof RULES)[number];
 export type SurveyArtIndex = Partial<Record<Rule, Record<string, string>>>;
 export type SurveyArt = Awaited<ReturnType<typeof fetchSurveyArt>>;
@@ -33,6 +46,10 @@ export async function fetchSurveyArt(
   );
 }
 
+// The survey builder reserves low vegetation for shrubs. Use the same leaf
+// materials and UVs as trees, but grow outwards from ground level without a bole.
+const SHRUB_HEIGHT_M = 2;
+
 function plant(
   groups: SurveyGeometry,
   x: number,
@@ -41,11 +58,26 @@ function plant(
   height: number,
   seed: number,
 ) {
+  const kind = 20 + Math.floor(seed * 3);
+  const crown = groups.get(kind) ?? [];
+  groups.set(kind, crown);
+  if (height < SHRUB_HEIGHT_M) {
+    for (let i = 0; i < 4; i++) {
+      const angle = ((i + seed) * Math.PI) / 4;
+      const dx = Math.cos(angle) * height * 0.64;
+      const dz = Math.sin(angle) * height * 0.64;
+      const top = y + height * (1 - (i % 2) * 0.15);
+      const left = [x - dx, y, z - dz];
+      const right = [x + dx, y, z + dz];
+      const upper = [x + dx, top, z + dz];
+      const other = [x - dx, top, z - dz];
+      crown.push(...left, ...right, ...upper, ...left, ...upper, ...other);
+    }
+    return;
+  }
   const trunk = groups.get(19) ?? [];
   groups.set(19, trunk);
   const radius = height * (0.2 + (seed % 0.28) * 0.35);
-  const crown = groups.get(20 + Math.floor(seed * 3)) ?? [];
-  groups.set(20 + Math.floor(seed * 3), crown);
   const r = height * 0.025;
   for (let i = 0; i < 5; i++) {
     const a = ((i + seed) * Math.PI * 2) / 5,
@@ -87,19 +119,35 @@ export function addSurveyArt(
   palette: SurveyPalette,
   art: SurveyArt,
   adapt?: (kind: number, positions: number[]) => number[],
+  solids?: number[][],
 ): void {
+  const groups = decodeSurveyArt(art, adapt, solids);
+  if (groups.size) surveyMesh(`${parent.name}/art`, palette, groups).parent = parent;
+}
+
+export function decodeSurveyArt(
+  art: SurveyArt,
+  adapt?: (kind: number, positions: number[]) => number[],
+  solids?: number[][],
+) {
   const groups: SurveyGeometry = new Map();
-  for (const [, buffer] of art) {
+  const panels: Uint16Array[] = [];
+  for (const [rule, buffer] of art) {
+    if (rule === 'facades') continue;
     const view = new DataView(buffer);
     for (let offset = 0; offset < buffer.byteLength;) {
       const kind = view.getUint32(offset, true),
         count = view.getUint32(offset + 4, true);
       offset += 8;
-      const fields = kind === 13 ? 5 : 3;
+      if ((rule === 'walks') !== (kind === WALK) || !count) throw Error('Invalid survey rule');
+      const fields =
+        kind === WALK ? WALK_FIELDS : kind === 13 ? 5 : kind === YARD_PANEL ? PANEL_FIELDS : 3;
       if (offset + fields * count * 2 > buffer.byteLength)
         throw new Error('Invalid survey artwork');
       const values = new Uint16Array(buffer, offset, fields * count);
-      if (kind === 13) {
+      if (kind === WALK) streetProfiles(groups, values);
+      else if (kind === YARD_PANEL) panels.push(values);
+      else if (kind === 13) {
         for (let i = 0; i < values.length; i += fields)
           plant(
             groups,
@@ -118,7 +166,8 @@ export function addSurveyArt(
     }
   }
   if (adapt) for (const [kind, points] of groups) groups.set(kind, adapt(kind, points));
-  if (groups.size) surveyMesh(`${parent.name}/art`, palette, groups).parent = parent;
+  for (const rows of panels) yardPanels(groups, rows, adapt, solids);
+  return groups;
 }
 
 export async function fetchSurveyTile(

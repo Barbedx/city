@@ -81,13 +81,14 @@ verify() {
   py "$G/budgets.py" --package "$MERGED" --tier low
 }
 install() {
+  [[ -d $CITY_ROOT/app/node_modules ]] || (cd "$CITY_ROOT/app" && bun install --frozen-lockfile)
+  (cd "$CITY_ROOT" && bun run map:quality "okhtyrka=$MERGED")
   local app=$CITY_ROOT/app/public/okhtyrka
   rm -rf "$app.new"
   cp -r "$MERGED" "$app.new"
   rm -rf "$app"
   mv "$app.new" "$app"
   # The editor shows tile budgets from an index that must belong to the installed map.
-  [[ -d $CITY_ROOT/app/node_modules ]] || (cd "$CITY_ROOT/app" && bun install --frozen-lockfile)
   (cd "$CITY_ROOT/app" && bun tools/city-tile-budget-index.ts --budgets "$WORLD_ROOT/map/budgets.json" && bunx prettier --write src/build/tile-budget-index.json)
 }
 

@@ -121,7 +121,7 @@ export async function corridor(canvas: HTMLCanvasElement) {
         void fetchSurveyTile(pack.base, pack.tiles.has(name), pack.art, name, abort.signal)
           .then(([data, art]) => {
             if (abort.signal.aborted) return;
-            const tile = decode(data, name, palette);
+            const tile = decode(data, name, palette, undefined, art);
             addSurveyArt(tile.mesh, palette, art);
             loaded.set(name, tile);
           })

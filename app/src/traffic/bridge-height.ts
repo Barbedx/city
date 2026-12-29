@@ -105,7 +105,9 @@ export function readBridges(value: unknown): BridgeProfile {
 function highestDeck(spans: readonly BridgeSpan[], x: number, z: number, best: number | null) {
   for (const span of spans) {
     if (x < span.minX || x > span.maxX || z < span.minZ || z > span.maxZ) continue;
-    const limit = span.halfWidth + DECK_MARGIN_M;
+    // Use the nearest segment within each ribbon. Only distinct decks compete by height.
+    let nearest = (span.halfWidth + DECK_MARGIN_M) ** 2;
+    let height: number | null = null;
     for (let i = 1; i < span.xs.length; i++) {
       const ax = span.xs[i - 1]!;
       const az = span.zs[i - 1]!;
@@ -113,11 +115,16 @@ function highestDeck(spans: readonly BridgeSpan[], x: number, z: number, best: n
       const ez = span.zs[i]! - az;
       const lengthSq = ex * ex + ez * ez;
       if (lengthSq < 1e-6) continue;
-      const t = Math.min(Math.max(((x - ax) * ex + (z - az) * ez) / lengthSq, 0), 1);
-      if (Math.hypot(x - (ax + ex * t), z - (az + ez * t)) > limit) continue;
-      const h = span.hs[i - 1]! + (span.hs[i]! - span.hs[i - 1]!) * t;
-      if (best === null || h > best) best = h;
+      const along = ((x - ax) * ex + (z - az) * ez) / lengthSq;
+      const t = Math.min(Math.max(along, 0), 1);
+      const distanceSq = (x - (ax + ex * t)) ** 2 + (z - (az + ez * t)) ** 2;
+      if (distanceSq > nearest) continue;
+      nearest = distanceSq;
+      // A ribbon has flat landings, not a semicircle extending into the next street.
+      const outside = (i === 1 && along < 0) || (i === span.xs.length - 1 && along > 1);
+      height = outside ? null : span.hs[i - 1]! + (span.hs[i]! - span.hs[i - 1]!) * t;
     }
+    if (height !== null && (best === null || height > best)) best = height;
   }
   return best;
 }

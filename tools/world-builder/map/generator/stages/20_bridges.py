@@ -215,7 +215,7 @@ for rec in way_records + virtual_bridge_roads:
                 body = candidate
         if body is None or best > 8:
             continue
-        lift = ROAD_LIFT.get(rec['kind'], 0.1)
+        lift = road_surface_lift(rec['kind'], ROAD_MAT.get(rec['kind'], 'road_minor'))
         extended = extend_path(rec)
         ext_line = LineString(extended)
         s_center = ext_line.project(cp)
@@ -248,19 +248,10 @@ for rec in way_records + virtual_bridge_roads:
             zones = (min(zone_half, max(half_water + 1.0, s_center - s0)),
                      min(zone_half, max(half_water + 1.0, s1 - s_center)))
             samples = []
-            # the river ramp is cut into equal steps so both ends are samples: with a fixed 2.5 m
-            # step the last sample fell short of the end and sat above the road
-            n_steps = max(1, math.ceil((s1 - s0) / 2.5)) if channelled else None
-            stops = ([s0 + (s1 - s0) * k / n_steps for k in range(n_steps + 1)] if channelled
-                     else [])
-            s = s0
-            while True:
-                if channelled:
-                    if not stops:
-                        break
-                    s = stops.pop(0)
-                elif s > s1 + 0.01:
-                    break
+            # Both landings are exact samples, even on short or non-river approaches.
+            n_steps = math.ceil((s1 - s0) / 2.5)
+            for k in range(n_steps + 1):
+                s = s0 + (s1 - s0) * k / n_steps
                 p = ext_line.interpolate(s)
                 t = abs(s - s_center)
                 edge = mesh_height(p.x, p.y) + lift
@@ -272,7 +263,7 @@ for rec in way_records + virtual_bridge_roads:
                 else:
                     u = (t - half_water) / max(side_zone - half_water, 1.0)
                     smooth = u * u * (3 - 2 * u)
-                    far = ends[0] if s < s_center else ends[1] if channelled else edge
+                    far = (ends[0] if s < s_center else ends[1]) if channelled else edge
                     h = deck * (1 - smooth) + far * smooth
                 q0 = ext_line.interpolate(max(0.0, s - 0.5))
                 q1 = ext_line.interpolate(min(ext_line.length, s + 0.5))
@@ -281,8 +272,6 @@ for rec in way_records + virtual_bridge_roads:
                 tx, tz = tx / length, tz / length
                 rx, rz = -tz, tx
                 samples.append((p.x, p.y, h, rx, rz, t))
-                if not channelled:
-                    s += 2.5
             if not channelled or len(samples) < 2:
                 break
             if max(abs(samples[i][2] - samples[i - 1][2]) for i in range(1, len(samples))) <= RAMP_STEP_M:
@@ -313,24 +302,15 @@ for rec in way_records + virtual_bridge_roads:
 
 # Remove the old road/sidewalk/markings under every deck and ramp. The bridge
 # below is the only drivable surface there; no asphalt may remain on the riverbed.
-def under_bridges(triangles):
-    """For every triangle: does its middle lie inside the corridor of a bridge?"""
-    middle_x = np.array([(a[0] + b[0] + c[0]) / 3 for a, b, c in triangles], dtype=np.float64)
-    middle_z = np.array([(a[2] + b[2] + c[2]) / 3 for a, b, c in triangles], dtype=np.float64)
-    under = np.zeros(len(triangles), dtype=bool)
-    for record in bridge_records:
-        shapely.prepare(record['corridor'])
-        under |= shapely.contains_xy(record['corridor'], middle_x, middle_z)
-    return under.tolist()
+import bridge_cut
 
-
-for material in ('road_major', 'road_minor', 'road_service', 'path', 'sidewalk', 'road_marking'):
-    if material not in groups:
-        continue
-    under = under_bridges(groups[material])
-    groups[material] = [triangle for triangle, hidden in zip(groups[material], under) if not hidden]
-    if material in group_uvs:
-        group_uvs[material] = [uv for uv, hidden in zip(group_uvs[material], under) if not hidden]
+bridge_surface = bridge_cut.footprint(bridge_records)
+for material in ('road_major', 'road_minor', 'road_service', 'road_concrete', 'road_gravel', 'road_dirt',
+                 'path', 'sidewalk', 'road_marking'):
+    if material in groups:
+        groups[material], clipped_uvs = bridge_cut.subtract(bridge_surface, groups[material], group_uvs.get(material))
+        if clipped_uvs is not None:
+            group_uvs[material] = clipped_uvs
 
 road_through = road_openings.openings(
     [(r['kind'], r['pts'], r['drawWidth'] if 'drawWidth' in r else r['width'])
@@ -404,7 +384,7 @@ for record in bridge_records:
     for p in samples:
         profile.extend([round(p[0], 2), round(p[1], 2), round(p[2] + 0.03, 2)])
     # Flat row: [halfWidth, x,z,h, x,z,h, ...] (the client samples this directly).
-    drive_bridges.append([round(half_w + 1.0, 2), *profile])
+    drive_bridges.append([round(half_w, 2), *profile])
     for side in (1, -1):
         carriage = record['carriage'] if record['drivable'] else (
             record['half_w'] - bridge_deck.CURB_W_M - bridge_deck.PAVEMENT_W_M)
@@ -427,7 +407,7 @@ for record in bridge_records:
     samples = record['samples']
     for end in (samples[0], samples[-1]):
         edge = mesh_height(end[0], end[1]) + record['lift']
-        if abs(end[2] - edge) > 0.35:
+        if abs(end[2] - edge) > 0.01:
             errors.append(f"bridge {record['center']}: ramp end height {end[2]:.2f} != road {edge:.2f}")
     for i in range(1, len(samples)):
         if abs(samples[i][2] - samples[i - 1][2]) > 0.55:

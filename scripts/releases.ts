@@ -1,7 +1,7 @@
 // Data archives in GitHub Releases: hashing, packing, downloading. Used by map.ts and sources.ts.
 // `--offline` (scripts/offline.ts) turns a missing archive into an error before anything is fetched.
 import { createHash } from 'node:crypto';
-import { createReadStream, existsSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { createReadStream, existsSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 import { offline } from './offline';
 
@@ -21,6 +21,14 @@ export function files(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap(e =>
     e.isDirectory() ? files(join(dir, e.name)) : [join(dir, e.name)],
   );
+}
+
+/** A portable content hash, independent of file times and archive metadata. */
+export function directoryHash(dir: string): string {
+  const list = files(dir)
+    .map(f => `${relative(dir, f).replaceAll('\\', '/')}\0${sha(readFileSync(f))}`)
+    .sort();
+  return sha(list.join('\n'));
 }
 
 export function run(cmd: string[], cwd = ROOT): void {

@@ -33,7 +33,14 @@ const GATE_HIGH_M = 1;
 export const blocksPeople = ({ kind, minY, maxY }: FenceThing): boolean =>
   kind === 'fence' || kind === 'masonry' || (kind === 'bench' && maxY - minY > GATE_HIGH_M);
 
-export function createFences(rows: readonly (readonly number[])[]) {
+export type FenceSource = (
+  x: number,
+  z: number,
+  radius: number,
+  visit: (box: GroundBox) => void,
+) => void;
+
+export function createFences(rows: readonly (readonly number[])[], streamed?: FenceSource) {
   const cells = new Map<number, GroundBox[]>();
   const cellOf = (ix: number, iz: number): number => ix * 2 ** 20 + iz;
   for (const [ax, az, bx, bz] of rows) {
@@ -147,6 +154,7 @@ export function createFences(rows: readonly (readonly number[])[]) {
               handle(box);
             }
       }
+      streamed?.(x, z, radius, handle);
       if (panels && !car)
         things?.(x, z, radius, thing => {
           if (

@@ -10,6 +10,8 @@ import osmium
 import shapely as s
 
 from intercity import clip_to_square
+from urban_form import TYPE_HEIGHT
+from urban_plan import area_id, planned_heights
 from road_clearance import LAYERS, open_asphalt
 
 # Shared Okhtyrka world frame (must match map/poltava/build.py and build_region.py).
@@ -39,14 +41,6 @@ WIDTH = {
     "path": 1,
     "steps": 1.5,
 }
-BUILDING_HEIGHT = {
-    "apartments": 16.0,
-    "church": 14.0, "cathedral": 14.0,
-    "office": 10.0, "hospital": 10.0, "school": 10.0, "public": 10.0, "university": 10.0, "college": 10.0,
-    "industrial": 8.0, "warehouse": 8.0, "commercial": 8.0,
-    "retail": 6.0, "kindergarten": 6.0,
-    "garage": 3.0, "garages": 3.0, "shed": 3.0, "hut": 3.0, "cabin": 3.0, "roof": 3.0,
-}
 
 
 def project(lon, lat):
@@ -71,7 +65,7 @@ def number(value, default):
     return default
 
 
-def classify(tags, area, counts):
+def classify(tags, area, counts, estimate=None):
     if area:
         btype = tags.get("building", "no")
         if btype != "no":
@@ -84,9 +78,12 @@ def classify(tags, area, counts):
             if levels:
                 counts["levels"] += 1
                 return "house", levels * 3 + 1
-            if btype in BUILDING_HEIGHT:
+            if estimate is not None:
+                counts["urban_estimated"] += 1
+                return "house", estimate
+            if btype in TYPE_HEIGHT:
                 counts["type_estimated"] += 1
-                return "house", BUILDING_HEIGHT[btype]
+                return "house", TYPE_HEIGHT[btype]
             counts["estimated"] += 1
             return "house", 4.0
         if (
@@ -119,6 +116,7 @@ def classify(tags, area, counts):
 
 
 def features(pbf_path, counts, skip=frozenset()):
+    heights = planned_heights("sumy", pbf_path)
     factory = osmium.geom.WKBFactory()
     for obj in osmium.FileProcessor(str(pbf_path)).with_areas():
         area = obj.is_area()
@@ -128,7 +126,7 @@ def features(pbf_path, counts, skip=frozenset()):
             continue
         if obj.is_way() and obj.id in skip:
             continue
-        item = classify(obj.tags, area, counts)
+        item = classify(obj.tags, area, counts, heights.get(area_id(obj)) if area and heights else None)
         if not item:
             continue
         try:

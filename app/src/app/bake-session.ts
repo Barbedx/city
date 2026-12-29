@@ -39,7 +39,9 @@ export function connectBakeSession(
     prepare(next, surface, changed) {
       // All mesh reads, graph indexing and hero configuration can still reject a bad package
       // here without invalidating a single live probe or obstacle.
-      const collision = createCityCollision(surface, s.nearProbe);
+      const collision = createCityCollision(surface, s.nearProbe, (x, z, r, visit) =>
+        s.survey?.visitFences(x, z, r, visit),
+      );
       const installProbes = stageChangedCitySurfaces(changed, s.surfaceIndex, s.water);
       const nextHeroes = createHeroes(s, loaded, next);
       return nextCrossings => {

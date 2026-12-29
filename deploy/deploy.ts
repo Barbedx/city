@@ -67,6 +67,7 @@ function build(): string {
   const map = output(['bun', 'scripts/map.ts', 'status']);
   console.log(map);
   if (/missing|differs/.test(map)) fail('the local map is not the pinned one: map:pull or map:publish');
+  run(['bun', 'run', 'map:quality']);
   if (!flag('--skip-checks')) run(['bun', 'run', 'check']);
   if (!(dryRun && flag('--skip-build'))) run(['bun', 'run', 'build']);
 

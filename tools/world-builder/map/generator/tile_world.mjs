@@ -844,6 +844,10 @@ async function buildTile(io, template, meshes, t, far = false, opt = {}) {
       .setMaterial(first.material)
       .setIndices(doc.createAccessor().setType('SCALAR').setArray(idx).setBuffer(buffer))
       .setAttribute('POSITION', doc.createAccessor().setType('VEC3').setArray(P).setBuffer(buffer));
+    // Adjacent meshes quantize against different bounding boxes. Carry shared road
+    // vertices through reordering unchanged; a millimetre crack exposes the terrain below.
+    if (/^road_(major|minor|service|gravel|dirt|concrete)$/.test(first.material?.getName()))
+      prim.setAttribute('_ROAD_POSITION', prim.getAttribute('POSITION').clone());
     if (NN) prim.setAttribute('NORMAL', doc.createAccessor().setType('VEC3').setArray(NN).setBuffer(buffer));
     if (UVs) prim.setAttribute('TEXCOORD_0', doc.createAccessor().setType('VEC2').setArray(UVs).setBuffer(buffer));
     const mesh = doc.createMesh(first.meshName).addPrimitive(prim);
@@ -874,6 +878,16 @@ async function buildTile(io, template, meshes, t, far = false, opt = {}) {
     reorder({ encoder: MeshoptEncoder }),
     meshopt({ encoder: MeshoptEncoder, level: 'high', quantizePosition: 16 }),
   );
+  for (const node of doc.getRoot().listNodes()) {
+    for (const prim of node.getMesh()?.listPrimitives() ?? []) {
+      const original = prim.getAttribute('_ROAD_POSITION');
+      if (!original) continue;
+      const packed = prim.getAttribute('POSITION');
+      prim.setAttribute('POSITION', original).setAttribute('_ROAD_POSITION', null);
+      node.setScale([1, 1, 1]).setTranslation([0, 0, 0]);
+      if (packed.listParents().length === 1) packed.dispose();
+    }
+  }
   // JPEG textures that survive pruning (the detail texture is not counted).
   const jpegTextures = doc.getRoot().listTextures().filter((x) => /^aerial_|^\d+_\d+/.test(x.getName()) || (x.getMimeType() === 'image/jpeg' && !/^ground-/.test(x.getName())));
   const jpegBytes = jpegTextures.reduce((s, x) => s + x.getImage().length, 0);

@@ -8,7 +8,7 @@ import { iceAt } from '../season/ice';
 import { readBridges } from '../traffic/bridge-height';
 import { carDimensions, type CarKind } from '../traffic/car-model';
 import { indexSupports, type Support } from './context/support';
-import { createFences, type ThingSource } from './fences';
+import { createFences, type FenceSource, type ThingSource } from './fences';
 import { RAIL_BREAK_MPS, RAIL_POST_M, railRows } from './rail-colliders';
 import { parseBuildingParts, resolveQuad } from './drive-parts';
 import {
@@ -296,6 +296,7 @@ export interface CityCollision {
 export function createCityCollision(
   surface: CollisionSurface,
   initialProbe: NearProbe | null = null,
+  surveyFences?: FenceSource,
 ): CityCollision {
   const { terrain } = surface;
   const regionTerrain = surface.regionTerrain;
@@ -406,7 +407,7 @@ export function createCityCollision(
     grid.add(box);
   }
   const supports = surface.supports?.length ? indexSupports(surface.supports) : null;
-  const fences = createFences((surface.regionFences ?? []) as number[][]);
+  const fences = createFences((surface.regionFences ?? []) as number[][], surveyFences);
   /** Row of a parked car → its place in `colliders`. */
   const parkedColliders = new Map<number, number>();
   const parkedCars: (ParkedCarInfo | null)[] = Array.isArray(surface.cars)

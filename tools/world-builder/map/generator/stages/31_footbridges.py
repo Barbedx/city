@@ -90,8 +90,10 @@ for item in FOOTBRIDGES:
             add_oriented('road_gravel', p[0], q[1], p[1])
 
     profile = [(x, z, _bank_height(x, z)) for x, z in reversed(lanes[0][1:])]
+    # Match every plank edge; a fixed span count cuts corners on the curved ramps.
+    plank_count = int(item['length'] / footbridge.PLANK_M)
     profile += [(*footbridge.at(frame, s, 0), deck_height(s) + 0.02)
-                for s in (-half + item['length'] * i / 12 for i in range(13))]
+                for s in (-half + item['length'] * i / plank_count for i in range(plank_count + 1))]
     profile += [(x, z, _bank_height(x, z)) for x, z in lanes[1][1:]]
     drive_bridges.append([item['width'] / 2, *[round(v, 2) for p in profile for v in p]])
 

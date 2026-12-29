@@ -11,9 +11,15 @@ import { SURFACE_KINDS, surfaceKindOf, type SurfaceKind } from './surface-kind';
 
 export const SURFACE_CELL_M = 8;
 export const WATER_CELL_M = 32;
+// Float32 rounding can separate a T-junction from its long edge by a fraction of a millimetre.
+const PAVING_EDGE_M = 0.0005;
+// Distinguish road asphalt from the default grip of unclassified faces and yards.
+const ROAD_ASPHALT = SURFACE_KINDS.length;
+const ROAD_PAVING =
+  /^(?:outdoor-batch\/)?(?:\[ground:asphalt-road\]\/)?(?:region_)?road_(?:major|minor|service|concrete)(?:\/|$)/;
 const MIN_PROJECTED_AREA_M2 = 1e-7;
 const EXTRA_SURFACE =
-  /(?:^|\/)(region_road_(?:major|minor|service)|road_concrete|path_river_(?:dirt|gravel)|house_path)(?:\/|$)/;
+  /(?:^|\/)(region_road_(?:major|minor|service)|rail_ballast|region_rail|road_concrete|path_river_(?:dirt|gravel)|house_path)(?:\/|$)/;
 const WATER = /(^|\/)water($|\/|-)/i;
 
 export function isGroundSurface(name: string, textureLabel = '') {
@@ -40,13 +46,13 @@ export interface SurfaceGeometry {
 export interface PreparedSurface {
   kind: 'ground' | 'water';
   bounds: SurfaceBounds;
-  triangles: Float32Array;
+  triangles: Float32Array | Float64Array;
   /** Sorted cell keys; offsets delimit each row in refs. */
   keys: Float64Array;
   offsets: Uint32Array;
   refs: Uint32Array;
   overflow: Uint32Array;
-  /** Ground only: index into `SURFACE_KINDS` per triangle. */
+  /** Ground only: index into `SURFACE_KINDS` or the road asphalt tag per triangle. */
   kinds?: Uint8Array;
 }
 
@@ -71,7 +77,10 @@ function include(
 function extract(meshes: Iterable<SurfaceGeometry>, ground?: SurfaceBounds, kinds?: number[]) {
   const out: number[] = [];
   for (const { positions: p, indices, world: w, material } of meshes) {
-    const kind = SURFACE_KINDS.indexOf(surfaceKindOf(material ?? ''));
+    const kind =
+      material && ROAD_PAVING.test(material)
+        ? ROAD_ASPHALT
+        : SURFACE_KINDS.indexOf(surfaceKindOf(material ?? ''));
     if (p.length < 9 || (ground && !indices)) continue;
     const world = ground ? new Float64Array(p.length) : new Float32Array(p.length);
     if (!w) world.set(p);
@@ -103,18 +112,21 @@ function extract(meshes: Iterable<SurfaceGeometry>, ground?: SurfaceBounds, kind
       out.push(ax, world[a + 1]!, az, bx, world[b + 1]!, bz, cx, world[c + 1]!, cz);
     }
   }
-  return Float32Array.from(out);
+  return out;
 }
 
-export function buildGroundTile(meshes: Iterable<SurfaceGeometry>) {
+// Survey roads can be 80 km from the origin. Keep their centimetre grid exact:
+// Float32 rounding at a bridge end can land a wheel on the lower of two decks.
+export function buildGroundTile(meshes: Iterable<SurfaceGeometry>, precise = false) {
   const bounds = emptyBounds();
   const kinds: number[] = [];
-  const tile = build(extract(meshes, bounds, kinds), bounds);
+  const data = extract(meshes, bounds, kinds);
+  const tile = build(precise ? Float64Array.from(data) : Float32Array.from(data), bounds);
   if (tile) tile.kinds = Uint8Array.from(kinds);
   return tile;
 }
 export function waterTriangles(meshes: Iterable<SurfaceGeometry>) {
-  return extract(meshes);
+  return Float32Array.from(extract(meshes));
 }
 export function buildWaterTile(triangles: Float32Array) {
   return build(
@@ -126,7 +138,10 @@ export function buildWaterTile(triangles: Float32Array) {
 
 // Faces spanning too many cells are tested directly.
 const MAX_FACE_CELLS = 16384;
-function build(triangles: Float32Array, ground?: SurfaceBounds): PreparedSurface | null {
+function build(
+  triangles: PreparedSurface['triangles'],
+  ground?: SurfaceBounds,
+): PreparedSurface | null {
   if (!triangles.length) return null;
   const bounds = ground ?? emptyBounds();
   const size = ground ? SURFACE_CELL_M : WATER_CELL_M;
@@ -196,7 +211,10 @@ export function isPreparedSurface(
     ![b.minX, b.minZ, b.maxX, b.maxZ].every(Number.isFinite) ||
     b.minX > b.maxX ||
     b.minZ > b.maxZ ||
-    !(triangles instanceof Float32Array) ||
+    !(
+      triangles instanceof Float32Array ||
+      (kind === 'ground' && triangles instanceof Float64Array)
+    ) ||
     !triangles.length ||
     triangles.length % 9 ||
     !(keys instanceof Float64Array) ||
@@ -260,7 +278,12 @@ export function surfaceTopAt(
 ): { y: number; kind: SurfaceKind } | null {
   const hit = { index: -1 };
   const y = surfaceHeightAt(tile, x, z, hit);
-  return y === null ? null : { y, kind: SURFACE_KINDS[tile.kinds?.[hit.index] ?? 0] ?? 'asphalt' };
+  if (y === null) return null;
+  const tag = tile.kinds?.[hit.index];
+  return {
+    y,
+    kind: tag === undefined || tag === ROAD_ASPHALT ? 'asphalt' : (SURFACE_KINDS[tag] ?? 'asphalt'),
+  };
 }
 
 export function surfaceHeightAt(
@@ -293,9 +316,23 @@ export function surfaceHeightAt(
       if (Math.abs(den) < 1e-12) continue;
       const px = x - x0;
       const pz = z - z0;
-      const u = (px * v1z - v1x * pz) / den;
-      const v = (v0x * pz - px * v0z) / den;
-      if (u < -1e-7 || v < -1e-7 || u + v > 1 + 1e-7) continue;
+      let u = (px * v1z - v1x * pz) / den;
+      let v = (v0x * pz - px * v0z) / den;
+      if (u < -1e-7 || v < -1e-7 || u + v > 1 + 1e-7) {
+        if (
+          triangles instanceof Float64Array ||
+          u < -0.01 ||
+          v < -0.01 ||
+          u + v > 1.01 ||
+          tile.kinds?.[o / 9] !== ROAD_ASPHALT
+        )
+          continue;
+        // Clamp onto the actual face, then bound the correction in metres, not barycentric units.
+        const sum = Math.max(1, Math.max(0, u) + Math.max(0, v));
+        u = Math.max(0, u) / sum;
+        v = Math.max(0, v) / sum;
+        if (Math.hypot(px - u * v0x - v * v1x, pz - u * v0z - v * v1z) > PAVING_EDGE_M) continue;
+      }
       const y = y0 + u * (triangles[o + 4]! - y0) + v * (triangles[o + 7]! - y0);
       if (!Number.isFinite(y)) continue;
       if (best === null || y > best) {

@@ -109,6 +109,7 @@ def road_width(tags, kind, width):
 
 
 roads = 0
+road_ends = []
 road_pieces = []   # (material, lift, plan polygon, road UV fn or None): draped after the loop, see D6
 for element in osm['elements']:
     tags = element.get('tags') or {}
@@ -145,6 +146,7 @@ for element in osm['elements']:
         road_uv = (polyline_uv(draw_pts, 4.0, 4.0)
                    if material in ('road_major', 'road_minor', 'road_service') else None)
         road_pieces.append((material, road_surface_lift(kind, material), poly, road_uv))
+        road_ends.append((draw_pts[0], draw_pts[-1], draw_width / 2))
         roads += 1
     except Exception:
         continue
@@ -172,5 +174,7 @@ def drape_road_pieces(pieces):
     return cut
 
 
+import road_joins
+road_pieces.extend(list(road_joins.joined_pieces(road_pieces, road_ends)))
 print('road surface overlaps cut', drape_road_pieces(road_pieces), flush=True)
 print('roads', roads, flush=True)

@@ -30,6 +30,9 @@ if [[ ! -f "$WORLD_SURVEY/sources.lock.json" ]]; then
 fi
 DATA_ROOT=$(realpath -m "${SURVEY_DATA:-$ROOT/.survey}")
 DATA="$DATA_ROOT/$TARGET"
+if [[ -n ${SURVEY_URBAN_DIR:-} ]]; then
+  export SURVEY_URBAN_DIR=$(realpath -m "$SURVEY_URBAN_DIR")
+fi
 HEAVY_LOCK=$(realpath -m "${HEAVY_LOCK:-$DATA_ROOT/heavy.lock}")
 mkdir -p "$DATA_ROOT"
 
@@ -62,6 +65,9 @@ else
 fi
 
 LOCK_OUT="$WORLD_SURVEY/outputs/$TARGET.json"
+if [[ $MODE != --check && -n ${SURVEY_LOCK_STAGE:-} ]]; then
+  LOCK_OUT="$SURVEY_LOCK_STAGE/$TARGET.json"
+fi
 python3 - "$PACKAGE" "$LOCK_OUT" "$MODE" <<'PY'
 import hashlib, json, sys
 from pathlib import Path

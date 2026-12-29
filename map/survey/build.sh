@@ -26,17 +26,21 @@ case ${1:-} in
   *) echo "Usage: map:build poltava|sumy|survey [--check|--only=RULES]" >&2; exit 2 ;;
 esac
 shift
-for target in "${targets[@]}"; do
-  "$ROOT/map/survey/make.sh" "$target" "$@"
-done
-
 # Stage the complete set before making it visible to the dev server.
 mkdir -p "$ROOT/.survey"
 stage=$(mktemp -d "$ROOT/.survey/install.XXXXXX")
 trap 'rm -rf -- "$stage"' EXIT
 for target in "${targets[@]}"; do
+  SURVEY_LOCK_STAGE="$stage/locks" "$ROOT/map/survey/make.sh" "$target" "$@"
+done
+for target in "${targets[@]}"; do
   cp -a "$SURVEY_DATA/$target/$target" "$stage/$target"
 done
+
+# Check the final artwork too, including partial --only updates. No installed files changed yet.
+quality_args=()
+for target in "${targets[@]}"; do quality_args+=("$target=$stage/$target"); done
+(cd "$ROOT" && bun run map:quality "${quality_args[@]}")
 
 catalog="$ROOT/app/src/app/survey-packages.json"
 atlas_args=()
@@ -51,6 +55,12 @@ if (( ${#atlas_args[@]} )); then
     python -B "$BUILDER/map/survey/navigation.py" --world "$WORLD_ROOT" \
     --previous "$ROOT/app/src/app/corridor-atlas.json" --out "$stage/corridor-atlas.json" "${atlas_args[@]}"
   python3 -B "$ROOT/map/survey/split-atlas.py" "$stage/corridor-atlas.json" "$ROOT/app/src/app/corridor-streets.json"
+fi
+# Commit the new per-target checksums only after the combined quality gate succeeds.
+if [[ -d "$stage/locks" ]]; then
+  for target in "${targets[@]}"; do
+    mv -- "$stage/locks/$target.json" "$WORLD_ROOT/map/survey/outputs/$target.json"
+  done
 fi
 (cd "$WORLD_ROOT" && sha256sum map/survey/outputs/*.json) > "$stage/packages.sha256"
 

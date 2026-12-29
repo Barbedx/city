@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { defineConfig, normalizePath, type Connect, type Plugin } from 'vite';
 import { MODE_ROUTE_PATHS } from './src/app/params';
@@ -18,7 +19,17 @@ function modeRoutesPlugin(): Plugin {
   };
   return {
     name: 'city-mode-routes',
-    configureServer: server => void server.middlewares.use(rewrite),
+    configureServer(server) {
+      server.middlewares.use(rewrite);
+      // Local diagnostic data is not copied into the client or the published package.
+      server.middlewares.use('/__map-quality.json', async (_req, res) => {
+        res.setHeader('Content-Type', 'application/json');
+        res.setHeader('Cache-Control', 'no-store');
+        res.end(
+          await readFile(new URL('../.cache/quality.json', import.meta.url)).catch(() => 'null'),
+        );
+      });
+    },
     configurePreviewServer: server => void server.middlewares.use(rewrite),
   };
 }

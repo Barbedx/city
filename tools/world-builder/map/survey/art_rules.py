@@ -191,7 +191,7 @@ def roof_groups(layer):
             yield shape, float(layer[start, 0, 1])
 
 
-def buildings(layers, origin):
+def buildings(layers, origin, facades=None):
     output = defaultdict(list)
     deck = s.STRtree(np.concatenate([plan(layers[k]) for k in ("road", "bridge")]))
     dirt = Surface(layers["ground"])
@@ -216,14 +216,38 @@ def buildings(layers, origin):
         slope = max(0.8, min(3.6, frame.hw * (0.62 + houses.pick(*seed, 11) * 0.33)))
         emit = houses.Emit()
         material = houses._roof_material(houses.pick(*seed, 7))
-        houses._roof(emit, frame, material, material, y + 0.23, slope,
-                     houses.pick(*seed, 13) < 0.45, overhang=0.16)
+        hipped = houses.pick(*seed, 13) < 0.45
+        if facades is not None:
+            from art_facades import SHOP
+            from service_buildings import GARAGE, ROW, SERVICE, STORE, WORKS
+            tags, code = facades.roof(shape, origin)
+            form = tags.get('roof:shape')
+            service = (code >> 4) & 63 == SERVICE
+            if service and not form:
+                if code & 7 in (GARAGE, ROW, STORE, WORKS):
+                    continue
+                slope = min(1.1, slope * 0.65)
+                hipped = False
+                material = 'roof_slate'
+            if form == 'flat' or (not form and code & 7 == SHOP):
+                continue
+            if form in ('hipped', 'gabled'):
+                hipped = form == 'hipped'
+            colours = {'red': 'metal_red', 'brown': 'metal_brown', 'green': 'metal_green',
+                       'blue': 'metal_blue', 'grey': 'slate', 'gray': 'slate'}
+            colour = tags.get('roof:colour')
+            if colour in colours:
+                material = 'roof_' + colours[colour]
+        # Layer 7 already supplies the wall top. Keep legacy packages reproducible,
+        # but seat urban gables on the wall instead of leaving a daylight gap.
+        eaves = y if facades is not None else y + 0.23
+        houses._roof(emit, frame, material, material, eaves, slope, hipped, overhang=0.16)
         for name, tris in emit.parts.items():
             output[ROOF_STYLE[name]].extend(t[:3] for t in tris)
     return output
 
 
-def vegetation(layers, origin):
+def vegetation(layers, origin, greenery=None):
     """Jittered forest cover and the existing Okhtyrka orchard rule, excluded from hard surfaces."""
     output = []
     ox, oz = origin
@@ -252,9 +276,7 @@ def vegetation(layers, origin):
                 if s.intersects_xy(canopy, px, pz):
                     add(px, pz, 5 + 9 * houses.pick(x + ox, z + oz, 29))
     roads = s.STRtree(plan(layers["road"]))
-    if not len(roads):
-        return output
-    for shape, _ in roof_groups(layers["house"]):
+    for shape, _ in roof_groups(layers["house"]) if len(roads) else ():
         if not 30 <= shape.area <= 160:
             continue
         c = shape.centroid
@@ -264,4 +286,6 @@ def vegetation(layers, origin):
         for x, z, height in yards.orchard(c.x + ox, c.y + oz, (near.x + ox, near.y + oz),
                                             math.sqrt(shape.area) * 0.5, lambda x, z: True):
             add(x - ox, z - oz, height)
+    if greenery is not None:
+        greenery.add(layers, origin, output, ground, blocked)
     return output

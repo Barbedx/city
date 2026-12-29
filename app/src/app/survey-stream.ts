@@ -1,10 +1,8 @@
+import { createFences, type Fences, type FenceSource } from '../drive/fences';
+import { surveyGround, surveyEdgeHeight } from './survey-ground';
+export { fitSurveyTile } from './survey-ground';
 import type { Scene } from '@babylonjs/core/scene';
-import {
-  buildGroundTile,
-  surfaceHeightAt,
-  type PreparedSurface,
-  type SurfaceGeometry,
-} from '../drive/surface-arrays';
+import { surfaceHeightAt, type PreparedSurface } from '../drive/surface-arrays';
 import type { SurfaceIndex } from '../drive/surface-index';
 import { decode, keyAt, tileM, type Index } from '../survey-tile';
 import { addSurveyArt, fetchSurveyTile, readSurveyArt, type SurveyArtIndex } from '../survey-art';
@@ -20,17 +18,7 @@ export const SURVEY_STREAM_RADIUS_TILES = 1;
 export const SURVEY_FLIGHT_RADIUS_TILES = 2;
 const RETRY_MS = 1500;
 const ARRIVAL_M = 100;
-const RAMP_M = 160;
 const NOSE_M = 3;
-/** Support across the quantisation margin left by the asphalt cut, m. */
-const EDGE_PROBE_M = 0.07;
-const GROUND_NAMES: Record<number, string | undefined> = {
-  0: 'terrain',
-  4: 'road_gravel',
-  5: 'region_road_major',
-  6: 'region_road_major',
-};
-
 /** World-space rectangle where a loaded survey tile replaces the far land. */
 export function surveyLandCutout(
   { seam }: SurveyPackage,
@@ -44,52 +32,10 @@ export function surveyLandCutout(
   return box;
 }
 
-type Vertex = [number, number, number];
-
-/** Clip against the existing map and blend into the shared vertical datum beyond the seam. */
-export function fitSurveyTile(
-  pack: SurveyPackage,
-  layer: number,
-  points: number[],
-  x0: number,
-  z0: number,
-): number[] {
-  const { seam, datumShift } = pack;
-  const axis = seam.axis === 'x' ? 0 : 2;
-  const edge = seam.edge - (axis === 0 ? x0 : z0);
-  const distance = (p: Vertex) => (p[axis] - edge) * seam.outward;
-  const seamShift = layer === 4 || layer === 5 || layer === 6 ? seam.roadShift : seam.terrainShift;
-  const adjusted = (p: Vertex): Vertex => {
-    const t = Math.min(1, Math.max(0, distance(p) / RAMP_M));
-    const weight = t * t * (3 - 2 * t);
-    return [p[0], p[1] + seamShift + (datumShift - seamShift) * weight, p[2]];
-  };
-  const result: number[] = [];
-  for (let i = 0; i < points.length; i += 9) {
-    const triangle = [0, 3, 6].map(k => points.slice(i + k, i + k + 3) as Vertex);
-    const clipped: Vertex[] = [];
-    triangle.forEach((a, k) => {
-      const b = triangle[(k + 1) % 3]!;
-      const aInside = distance(a) >= 0;
-      const bInside = distance(b) >= 0;
-      if (aInside) clipped.push(a);
-      if (aInside !== bInside) {
-        const t = (edge - a[axis]) / (b[axis] - a[axis]);
-        const vertex: Vertex = [0, 1, 2].map(i => a[i]! + (b[i]! - a[i]!) * t) as Vertex;
-        vertex[axis] = edge;
-        clipped.push(vertex);
-      }
-    });
-    const fitted = clipped.map(adjusted);
-    for (let k = 1; k + 1 < fitted.length; k++)
-      result.push(...fitted[0]!, ...fitted[k]!, ...fitted[k + 1]!);
-  }
-  return result;
-}
-
 export interface SurveyStream {
   readonly id: string;
   readonly preparing: boolean;
+  visitFences: FenceSource;
   covers(x: number, z: number): boolean;
   update(x: number, z: number, radius?: number): void;
   heightAt(x: number, z: number): number | null;
@@ -129,6 +75,7 @@ function createSurveyStream(
       mesh: ReturnType<typeof decode>['mesh'];
       ground: PreparedSurface | null;
       cutout: readonly number[];
+      fences?: Fences;
     }
   >();
   const hud = document.createElement('div');
@@ -204,30 +151,18 @@ function createSurveyStream(
           const [i, j] = key.split('_').map(Number) as [number, number];
           const x0 = i * tileM,
             z0 = j * tileM;
-          const layers: SurfaceGeometry[] = [];
-          const { mesh } = decode(bytes, tileId(key), palette, (layer, points) => {
-            const clipped = fitSurveyTile(pack, layer, points, x0, z0);
-            const name = GROUND_NAMES[layer];
-            if (name && clipped.length) {
-              const positions = clipped.map((value, k) =>
-                k % 3 === 0 ? value + x0 : k % 3 === 2 ? value + z0 : value,
-              );
-              layers.push({
-                positions,
-                indices: Uint32Array.from({ length: positions.length / 3 }, (_, k) => k),
-                material: name,
-              });
-            }
-            return clipped;
-          });
-          addSurveyArt(mesh, palette, art, (kind, points) => {
-            const layer = kind === 9 || kind === 31 ? 5 : kind === 10 || kind === 11 ? 4 : 0;
-            return fitSurveyTile(pack, layer, points, x0, z0);
-          });
+          const tile = surveyGround(pack, x0, z0);
+          const { mesh } = decode(bytes, tileId(key), palette, tile.base, art);
+          const segments: number[][] = [];
+          addSurveyArt(mesh, palette, art, tile.art, segments);
+          const fences = segments.length
+            ? createFences(segments.map(([a, b, c, d]) => [a! + x0, b! + z0, c! + x0, d! + z0]))
+            : undefined;
           mesh.position.set(x0, 0, z0);
-          const ground = buildGroundTile(layers);
+          const ground = tile.build();
           surface.installPreparedTile?.(tileId(key), ground);
           loaded.set(key, {
+            fences,
             mesh,
             ground,
             cutout: ground || art.length ? boundsOf(key) : [],
@@ -271,18 +206,10 @@ function createSurveyStream(
     if (!ground || outside(x, z) < 0) return null;
     const direct = surfaceHeightAt(ground, x, z);
     if (direct !== null) return direct;
-    let edge: number | null = null;
-    for (const [dx, dz] of [
-      [-EDGE_PROBE_M, 0],
-      [EDGE_PROBE_M, 0],
-      [0, -EDGE_PROBE_M],
-      [0, EDGE_PROBE_M],
-    ] as const) {
-      const across = loaded.get(keyAt(x + dx, z + dz))?.ground;
-      const height = across && surfaceHeightAt(across, x + dx, z + dz);
-      if (height != null && (edge === null || height > edge)) edge = height;
-    }
-    return edge;
+    return surveyEdgeHeight(x, z, (u, v) => {
+      const across = loaded.get(keyAt(u, v))?.ground;
+      return across ? surfaceHeightAt(across, u, v) : null;
+    });
   }
 
   return {
@@ -315,6 +242,11 @@ function createSurveyStream(
         if (travelFocus === requested) travelFocus = null;
       }
     },
+    visitFences(x, z, r, visit) {
+      for (let i = Math.floor((x - r) / tileM); i <= Math.floor((x + r) / tileM); i++)
+        for (let j = Math.floor((z - r) / tileM); j <= Math.floor((z + r) / tileM); j++)
+          loaded.get(`${i}_${j}`)?.fences?.forEach(x, z, r, false, false, visit);
+    },
     canMove(x, z, yaw) {
       const frontX = x - Math.sin(yaw) * NOSE_M;
       const frontZ = z - Math.cos(yaw) * NOSE_M;
@@ -338,6 +270,7 @@ function createSurveyStream(
         surface.removeTile(tileId(key));
         mesh.dispose();
       }
+      loaded.clear();
       cutouts = new Float32Array(0);
       signs.dispose();
       palette.materials.dispose(false, true, true);

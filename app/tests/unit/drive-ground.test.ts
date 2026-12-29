@@ -7,6 +7,7 @@ import { Scene } from '@babylonjs/core/scene';
 import { boxFromPose, createCityCollision } from '../../src/drive/city-collision';
 import { FLOAT_DRAFT_M } from '../../src/drive/water-rules';
 import { SURFACE_CLEARANCE_M } from '../../src/drive/car-ground';
+import { createRoadHeight } from '../../src/traffic/traffic-height';
 import { createSurfaceIndex } from '../../src/drive/surface-index';
 
 mock.module('../../src/drive/drive-hud', () => ({
@@ -143,4 +144,41 @@ describe('placing the car on a bridge', () => {
     car.place(10, 10, 0);
     expect(car.pose().y).toBeCloseTo(10.3 + SURFACE_CLEARANCE_M, 5);
   });
+});
+
+test('Nezalezhnosti: the bridge does not lower a car into the asphalt beyond the ramp', () => {
+  const scene = sceneFor();
+  const map = { ...surface, bridges: [[12.3, 496.52, 392.16, 16.75, 498, 390.2, 16.75]] };
+  const index = createSurfaceIndex();
+  const road = roadMesh(scene, 17.235);
+  road.position.set(503.7, 0, 381.8);
+  index.addTile('approach', [road]);
+  const traffic = createRoadHeight(map, index);
+  const car = createDriveMode(scene, map, undefined, undefined, index);
+  car.setActive(true);
+  for (const [x, z] of [
+    [503.7, 381.8],
+    [497.9, 390.3],
+  ] as const) {
+    car.place(x, z, 0);
+    expect(car.pose().y).toBeCloseTo(17.235 + SURFACE_CLEARANCE_M, 5);
+    expect(traffic(x, z)).toBeCloseTo(car.pose().y, 5);
+    for (let i = 0; i < 60; i++) car.update(1 / 60, 0, 0, false);
+    expect(car.pose().y).toBeCloseTo(17.235 + SURFACE_CLEARANCE_M, 5);
+  }
+});
+
+test('wheels rest on the gravel bed, not the terrain beneath or individual rail heads', () => {
+  const scene = sceneFor();
+  for (const name of ['rail_ballast', 'region_rail']) {
+    const index = createSurfaceIndex();
+    const bed = roadMesh(scene, 10.12);
+    bed.material!.name = name;
+    const rail = roadMesh(scene, 10.3);
+    rail.material!.name = 'rail_metal';
+    index.addTile('yard', [bed, rail]);
+    expect(index.kindAt?.(0, 0)).toBe('gravel');
+    const car = createDriveMode(scene, surface, undefined, undefined, index);
+    expect(car.pose().y).toBeCloseTo(10.12 + SURFACE_CLEARANCE_M, 5);
+  }
 });

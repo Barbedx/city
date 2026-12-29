@@ -1,5 +1,8 @@
+import { WALK, KERB, VERGE, SHOULDER } from './survey-walks';
 // The survey uses the same material scans and ground treatment as the city.
 // Mesh UVs stay in the tile's metre frame even when the viewer rebases the camera.
+import { isPanel, panelUV, YARD_DRIVE, YARD_PANEL } from './survey-yards';
+import { AtlasFacade, FACADE } from './survey-facades';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { MaterialPluginBase } from '@babylonjs/core/Materials/materialPluginBase';
 import { Material } from '@babylonjs/core/Materials/material';
@@ -13,6 +16,13 @@ import type { Scene } from '@babylonjs/core/scene';
 import { GroundPlugin, GROUND_PLUGIN_NAME } from './render/ground-plugin';
 
 const looks: Record<number, [string, string, string?]> = {
+  [WALK]: ['sidewalk', '#dfd6c8', 'paving_slabs'],
+  [KERB]: ['survey-kerb', '#efece0', 'concrete_ground'],
+  [VERGE]: ['ground_grass_1', '#a5b184', 'grass_wild'],
+  [SHOULDER]: ['road_gravel', '#c7b496', 'gravel'],
+  [YARD_PANEL]: ['survey-fence', '#ffffff'],
+  [YARD_DRIVE]: ['survey-drive', '#cebfa9', 'gravel'],
+  [FACADE]: ['survey-urban', '#ffffff'],
   0: ['ground_grass_1', '#a5b184', 'grass_wild'],
   1: ['green_forest', '#677b52', 'grass_wild'],
   2: ['survey-stream', '#638183'],
@@ -53,6 +63,11 @@ class SurveyFacade extends MaterialPluginBase {
     this._enable(true);
   }
 
+  // Babylon keys its effect cache by plugin class, not the material name.
+  override getClassName(): string {
+    return 'SurveyFacade';
+  }
+
   override getCustomCode(shaderType: string): Record<string, string> | null {
     if (shaderType !== 'fragment') return null;
     return {
@@ -89,6 +104,7 @@ export function createSurveyPalette(scene: Scene): SurveyPalette {
     scene,
     materials,
     slot(kind) {
+      if (isPanel(kind)) kind = YARD_PANEL;
       const existing = slots.get(kind);
       if (existing !== undefined) return existing;
       const [name, colour, scan] = looks[kind] ?? looks[0]!;
@@ -122,6 +138,18 @@ export function createSurveyPalette(scene: Scene): SurveyPalette {
       }
       if (!material.pluginManager?.getPlugin(GROUND_PLUGIN_NAME)) new GroundPlugin(material);
       if (kind === 7) new SurveyFacade(material);
+      if (kind === YARD_PANEL) {
+        const atlas = new Texture('/assets/survey/fences.webp', scene);
+        atlas.hasAlpha = true;
+        atlas.wrapV = Texture.CLAMP_ADDRESSMODE;
+        material.diffuseTexture = atlas;
+        material.transparencyMode = Material.MATERIAL_ALPHATEST;
+        material.useAlphaFromDiffuseTexture = true;
+      }
+      if (kind === FACADE) {
+        material.diffuseTexture = new Texture('/assets/survey/facades.webp', scene);
+        new AtlasFacade(material);
+      }
       const slot = materials.subMaterials.length;
       materials.subMaterials.push(material);
       slots.set(kind, slot);
@@ -132,7 +160,12 @@ export function createSurveyPalette(scene: Scene): SurveyPalette {
 
 export type SurveyGeometry = Map<number, number[]>;
 
-export function surveyMesh(name: string, palette: SurveyPalette, groups: SurveyGeometry): Mesh {
+export function surveyMesh(
+  name: string,
+  palette: SurveyPalette,
+  groups: SurveyGeometry,
+  facadeUV?: number[],
+): Mesh {
   const mesh = new Mesh(name, palette.scene);
   const positions: number[] = [],
     normals: number[] = [],
@@ -170,7 +203,12 @@ export function surveyMesh(name: string, palette: SurveyPalette, groups: SurveyG
           z = points[vertex + 2]!;
         positions.push(x, y, z);
         normals.push(nx / magnitude, ny / magnitude, nz / magnitude);
-        if (kind === 7) {
+        if (kind === FACADE && facadeUV) {
+          const j = (vertex / 3) * 2;
+          uvs.push(facadeUV[j]!, facadeUV[j + 1]!);
+        } else if (isPanel(kind)) {
+          panelUV(kind, points, vertex, uvs);
+        } else if (kind === 7) {
           const along = (x * nz - z * nx) / magnitude;
           uvs.push(along / 3.2, (y - Math.min(ay, ay + by, ay + cy)) / 3);
         } else if (kind >= 20 && kind <= 22) {

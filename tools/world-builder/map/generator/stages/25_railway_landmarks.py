@@ -30,11 +30,14 @@ def add_cross(material, x, z, y):
     add_box(material, x, y, z, 0.14, 1.45, 0.14)
     add_box(material, x, y + 0.95, z, 0.72, 0.14, 0.14)
 
-def resample(line, step):
+import rail_bed
+
+
+def rail_samples(line):
     length = line.length
     if length < 0.5:
         return []
-    count = max(2, int(length / step) + 1)
+    count = max(2, math.ceil(length / rail_bed.STEP_M) + 1)
     return [line.interpolate(length * i / (count - 1)) for i in range(count)]
 
 # Railway tracks.
@@ -51,45 +54,31 @@ for element in osm['elements']:
 for tags, pts, line in rail_ways:
     rail_length += line.length
     ballast = line.buffer(2.1, cap_style=2, join_style=2)
-    for triangle in triangulate_geometry(ballast):
-        a, b, c = triangle
-        add_triangle('rail_ballast',
-            (a[0], terrain_at(a[0], a[1], heights, cell_x, cell_z) + 0.12, a[1]),
-            (b[0], terrain_at(b[0], b[1], heights, cell_x, cell_z) + 0.12, b[1]),
-            (c[0], terrain_at(c[0], c[1], heights, cell_x, cell_z) + 0.12, c[1]))
-    samples = resample(line, 5.0)
-    for i in range(len(samples) - 1):
-        p0 = samples[i]
-        p1 = samples[i + 1]
-        dx, dz = p1.x - p0.x, p1.y - p0.y
+    # Never triangulate a whole line across a valley. Follow every terrain face.
+    drape_polygon('rail_ballast', ballast, rail_bed.BALLAST_M)
+    samples = rail_samples(line)
+    for i, point in enumerate(samples):
+        prev = samples[max(0, i - 1)]
+        nxt = samples[min(len(samples) - 1, i + 1)]
+        dx, dz = nxt.x - prev.x, nxt.y - prev.y
         length = math.hypot(dx, dz)
         if length < 0.01:
             continue
         ux, uz = dx / length, dz / length
-        rx, rz = -uz, ux
+        a, b, c, d = rail_bed.sleeper(point.x, point.y, ux, uz, mesh_height)
+        add_oriented('rail_sleeper', a, b, c)
+        add_oriented('rail_sleeper', a, c, d)
+    for p0, p1 in zip(samples, samples[1:]):
+        dx, dz = p1.x - p0.x, p1.y - p0.y
+        length = math.hypot(dx, dz)
+        if length < 0.01:
+            continue
+        rx, rz = -dz / length, dx / length
         for side in (-0.76, 0.76):
-            a = (p0.x + rx * (side - 0.05), terrain_at(p0.x, p0.y, heights, cell_x, cell_z) + 0.3, p0.y + rz * (side - 0.05))
-            b = (p0.x + rx * (side + 0.05), terrain_at(p0.x, p0.y, heights, cell_x, cell_z) + 0.3, p0.y + rz * (side + 0.05))
-            c = (p1.x + rx * (side + 0.05), terrain_at(p1.x, p1.y, heights, cell_x, cell_z) + 0.3, p1.y + rz * (side + 0.05))
-            d = (p1.x + rx * (side - 0.05), terrain_at(p1.x, p1.y, heights, cell_x, cell_z) + 0.3, p1.y + rz * (side - 0.05))
+            a, b, c, d = [(p.x + rx * off, mesh_height(p.x, p.y) + rail_bed.HEAD_M, p.y + rz * off)
+                          for p, off in ((p0, side - 0.05), (p0, side + 0.05),
+                                         (p1, side + 0.05), (p1, side - 0.05))]
             add_oriented('rail_metal', a, b, c)
             add_oriented('rail_metal', a, c, d)
-    for i in range(0, len(samples), 1 if line.length < 200 else 1):
-        p = samples[i]
-        if i % 1 == 0:
-            ux, uz = 1.0, 0.0
-            if i + 1 < len(samples):
-                dx, dz = samples[i + 1].x - p.x, samples[i + 1].y - p.y
-                length = math.hypot(dx, dz) or 1.0
-                ux, uz = dx / length, dz / length
-            rx, rz = -uz, ux
-            y = terrain_at(p.x, p.y, heights, cell_x, cell_z) + 0.21
-            add_oriented('rail_sleeper',
-                (p.x - ux * 1.3 - rx * 0.12, y, p.y - uz * 1.3 - rz * 0.12),
-                (p.x - ux * 1.3 + rx * 0.12, y, p.y - uz * 1.3 + rz * 0.12),
-                (p.x + ux * 1.3 + rx * 0.12, y, p.y + uz * 1.3 + rz * 0.12))
-            add_oriented('rail_sleeper',
-                (p.x - ux * 1.3 - rx * 0.12, y, p.y - uz * 1.3 - rz * 0.12),
-                (p.x + ux * 1.3 + rx * 0.12, y, p.y + uz * 1.3 + rz * 0.12),
-                (p.x + ux * 1.3 - rx * 0.12, y, p.y + uz * 1.3 - rz * 0.12))
+rail_bed.check_ballast(groups.get('rail_ballast', []), mesh_height, math.hypot(cell_x, cell_z))
 print('railway', len(rail_ways), 'ways', round(rail_length), 'm', flush=True)

@@ -5,7 +5,7 @@ city tiles, world.version, ...) and the output of build_region.py, copies the ci
 to --out, adds the 264 region tiles (with explicit bounds and no separate far variant),
 extends the manifest/report, and updates world.json (bounds, horizon, places, region info),
 drive.json (regionTerrain, regionBuildings, regionRoads, regionStreets, minimap bounds) and
-minimap.jpg. The world.version is content-derived from the city version plus every region
+minimap.jpg. The world.version is content-derived from the city version plus every near
 tile so clients bust their cached tiles whenever the region changes.
 
 Run:
@@ -182,11 +182,11 @@ def main():
     manifest['totalBytes'] = sum(c['bytes'] for c in all_chunks)
     manifest['totalTriangles'] = sum(c['triangles'] for c in all_chunks)
 
-    # Content-derived version: city world.version + every region tile's id/bytes/sha256.
+    # Content-derived version: source city version + the installed tile bytes, including packing changes.
     inner_version = (out / 'world.version').read_text(encoding='utf-8').strip()
     digest = hashlib.sha256()
     digest.update(inner_version.encode('utf-8'))
-    for entry in sorted(region_manifest['chunks'], key=lambda c: c['id']):
+    for entry in sorted(all_chunks, key=lambda c: c['id']):
         raw = (out / entry['glb']).read_bytes()
         digest.update(entry['id'].encode('ascii'))
         digest.update(len(raw).to_bytes(8, 'little'))
