@@ -68,6 +68,23 @@ test('what covers is drawn before what it covers, and the shader is told', () =>
   expect(street!).toBeLessThan(lawn!);
 });
 
+test('the black bands of a speed bump stay over its yellow top, however heights are rounded', () => {
+  const tile = inventedTile();
+  const road = tile.parts.find(({ material }) => material === 'road_major')!;
+  const at = (name: string, lift: number) => ({
+    ...road,
+    material: name,
+    look: tile.looks.push({ ...tile.looks[road.look]!, name }) - 1,
+    positions: road.positions.map((v, i) => (i % 3 === 1 ? v + lift : v)),
+  });
+  tile.parts = [at('bump_black', 0.24), at('bump_yellow', 0.235)];
+  const bump = pack(tile);
+  const tops = readRanges(bump).map(({ first }) => readVertex(bump, readIndices(bump)[first]!));
+  expect(tops.map(({ material }) => material)).toEqual(['bump_black', 'bump_yellow']);
+  expect(tops[0]!.y).toBe(tops[1]!.y);
+  expect(tops.map(({ flags }) => flags & FLAG_DEPTH_MASK)).toEqual([0, 1]);
+});
+
 test('small pieces come last in their range: a far range is a prefix', () => {
   const classOf = (material: string): number => {
     for (const { first, ends } of readRanges(page))
