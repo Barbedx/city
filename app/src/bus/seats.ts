@@ -52,6 +52,7 @@ export interface Place {
   readonly floor: number;
 }
 
+export const CUSHION_M = 0.452;
 export const ROW_M = 0.82;
 const AXLE_PLATFORM_M = 0.328;
 const SIDE_X = 0.82;

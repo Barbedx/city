@@ -46,6 +46,8 @@ export interface SceneView {
 }
 
 interface PassengerSeat {
+  /** A standing rider's signed aisle speed relative to the floor (m/s). */
+  walking?: number;
   eyeY?: number;
   x: number;
   y: number;
@@ -323,6 +325,7 @@ export function createPlayerCamera(scene: Scene) {
         return;
       }
       passenger = true;
+      body.setObscured(false);
       const eyes = (borrowed ?? chosen) === 'first';
       // The car has moved since the walker's interpolation. Keep the free look even
       // while the seated pose loads, and never show the standing body in its place.
@@ -333,6 +336,18 @@ export function createPlayerCamera(scene: Scene) {
           seat.eyeY,
           seat.z - lean * Math.cos(seat.yaw),
         );
+      }
+      if (seat.walking !== undefined) {
+        body.hold(null);
+        body.setEyes(eyes);
+        body.setVisible(!hidden);
+        const dt = Math.min(LONGEST_FRAME_S, camera.getEngine().getDeltaTime() / 1000);
+        placeBody(body.root, seat, bodyHeight, seat.yaw + (seat.walking < 0 ? Math.PI : 0), 0);
+        body.step(
+          { dt, metres: Math.abs(seat.walking) * dt, airborne: false, windup: false },
+          seat.y,
+        );
+        return;
       }
       const clip = 'sit_bench';
       const pelvis = body.placeIn(clip, 0);

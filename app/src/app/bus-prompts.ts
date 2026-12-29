@@ -29,9 +29,12 @@ export function createBusPrompts(s: Session, world: BusWorld) {
     const entry = ride.line.route.stops[state.next]!;
     const head = `№${ride.line.route.number} → ${entry.towards}`;
     const seated = placesOf(busKind(ride))[ride.place]!.seated;
-    const keys = `Пробіл — ${seated ? 'встати' : 'сісти'} · A / D — інше місце · V — вид`;
+    const keys =
+      !seated && busKind(ride) === 'city'
+        ? 'W / S — пройти салоном · A / D — бік · Пробіл — сісти · V — вид'
+        : `Пробіл — ${seated ? 'встати' : 'сісти'} · A / D — інше місце · V — вид`;
     if (mayAlight(state))
-      return `${head} · «${stopName(entry.stop)}» · G — вийти · відправлення ${waitText(state.left)}`;
+      return `${head} · «${stopName(entry.stop)}» · G — вийти · ${keys} · відправлення ${waitText(state.left)}`;
     if (state.stop !== null) return `${head} · «${stopName(entry.stop)}» · ${keys}`;
     return `${head} · далі «${stopName(entry.stop)}» ${waitText(state.left)} · ${keys}`;
   };

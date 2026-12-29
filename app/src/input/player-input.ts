@@ -316,7 +316,7 @@ export function createPlayerInput(
       if (options.getClimbing?.()) {
         k.forward = forward;
         k.strafe = 0;
-      } else if (!driving && (mode === 'orbit' || mode === 'third')) {
+      } else if (!riding && !driving && (mode === 'orbit' || mode === 'third')) {
         // External views: walk along the camera look, turn the body to the input direction.
         const magnitude = Math.min(1, Math.hypot(strafe, forward));
         k.forward = magnitude;

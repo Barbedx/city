@@ -5,8 +5,9 @@ import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { forwardFromYawPitch } from '../camera/pose';
 import { floorHeight } from '../bus/ground';
 import { createBusPrompts } from './bus-prompts';
-import { boarding, freePlace, mayAlight, otherPlace, turnPlace, type Passenger } from '../bus/ride';
-import { placesOf, SHAPES } from '../bus/seats';
+import { boarding, freePlace, mayAlight, type Passenger } from '../bus/ride';
+import { Cabin } from '../bus/cabin';
+import { SHAPES, CUSHION_M } from '../bus/seats';
 import { boardsAsPassenger } from '../drive/boarding-choice';
 import { findExitPlacement, type Ride } from '../drive/onfoot';
 import { BUTTON } from '../game/state';
@@ -54,12 +55,12 @@ interface Tick {
 }
 
 interface Riding extends BusAt {
-  place: number;
+  cabin: Cabin;
   previous: Tick;
   current: Tick;
   shownYaw: number;
   buttons: number;
-  strafe: number;
+
   outside: boolean;
 }
 
@@ -73,8 +74,8 @@ export function createBusRide(s: Session, world: BusWorld): BusRide {
     z: bus.z - x * Math.sin(bus.yaw) + z * Math.cos(bus.yaw),
   });
 
-  const feetOf = (bus: Pose, at: BusAt, place: number): Tick['feet'] & { y: number } => {
-    const { x, z, seated, floor } = placesOf(busKind(at))[place]!;
+  const feetOf = (bus: Pose, cabin: Cabin): Tick['feet'] & { y: number } => {
+    const { x, z, seated, floor } = cabin.position;
     const eye = seated ? SEATED_EYE_M : STANDING_EYE_M;
     const y = floorHeight(bus, floor, x, z) + eye - EYE_M;
     return { ...inBus(bus, x, z), y };
@@ -96,41 +97,41 @@ export function createBusRide(s: Session, world: BusWorld): BusRide {
     return null;
   };
 
-  const tick: Ride = (input, _dt) => {
+  const tick: Ride = (input, dt) => {
     const ride = riding!;
-    const kind = busKind(ride);
     const pressed = input.buttons & ~ride.buttons;
-    const strafe = Math.sign(input.strafe);
-    if (pressed & BUTTON.JUMP) ride.place = turnPlace(kind, ride.place);
-    if (strafe !== 0 && strafe !== ride.strafe)
-      ride.place = otherPlace(
-        kind,
-        ride.place,
-        strafe as 1 | -1,
-        placesOf(kind)[ride.place]!.seated,
-      );
+    ride.cabin.step(dt, input.forward, input.strafe, !!(pressed & BUTTON.JUMP));
     ride.buttons = input.buttons;
-    ride.strafe = strafe;
     const bus = world.pose(ride)!;
-    const feet = feetOf(bus, ride, ride.place);
+    const feet = feetOf(bus, ride.cabin);
     ride.previous = ride.current;
     ride.current = { bus, feet };
     return { ...feet, yaw: input.yaw };
   };
 
   const outsideView = (on: boolean, bus?: Pose): void => {
-    s.playerCamera.setHidden(on);
     if (!on || !bus) return s.playerCamera.setScene(null);
     const { yaw, pitch } = s.input.getLook();
     const way = forwardFromYawPitch(yaw, Math.min(0.15, pitch - 0.18));
-    const aim = new Vector3(bus.x, bus.y + OUTSIDE_AIM_M, bus.z);
-    const eye = aim.subtract(new Vector3(way[0], way[1], way[2]).scale(OUTSIDE_M));
+    const close = riding && s.playerCamera.shown === 'third' ? riding.cabin : null;
+    let aim = new Vector3(bus.x, bus.y + OUTSIDE_AIM_M, bus.z);
+    let distance = OUTSIDE_M;
+    if (close) {
+      const { x, z, floor, seated } = close.position;
+      const point = inBus(bus, x, z);
+      aim = new Vector3(point.x, floorHeight(bus, floor, x, z) + (seated ? 1 : 1.25), point.z);
+      // Keep the eye beyond either end when looking down the length of the bus.
+      distance =
+        4.1 + (SHAPES[close.kind].length / 2 + Math.abs(z)) * Math.abs(Math.cos(yaw - bus.yaw));
+    }
+    const eye = aim.subtract(new Vector3(way[0], way[1], way[2]).scale(distance));
     s.playerCamera.setScene({ eye, aim });
   };
 
   /** Ends the ride; `to` is where the player stands then, unless somebody placed them already. */
   const end = (to?: { x: number; z: number; yaw: number }): void => {
     riding = null;
+    s.playerCamera.setPassengerSeat(null);
     outsideView(false);
     if (to && s.walker?.riding()) {
       s.walker.place(to.x, to.z, to.yaw);
@@ -158,25 +159,27 @@ export function createBusRide(s: Session, world: BusWorld): BusRide {
     if (refusal === 'money')
       return say(`Квиток на №${route.number} коштує ${route.fare} ₴, а у вас ${money} ₴`);
     if (refusal || (s.economy && !s.economy.ticket(route.fare))) return;
-    const feet = feetOf(pose, at, place!);
+    const cabin = new Cabin(busKind(at), place!);
+    const feet = feetOf(pose, cabin);
     const now: Tick = { bus: pose, feet };
     s.emotes?.stop();
     s.walker!.place(feet.x, feet.z, pose.yaw);
     s.walker!.mount(tick);
     riding = {
       ...at,
-      place: place!,
+      cabin,
       previous: now,
       current: now,
       shownYaw: pose.yaw,
       buttons: BUTTON.JUMP,
-      strafe: 0,
+
       outside: false,
     };
     s.snapToWalker();
     s.previous = s.current = { ...s.current!, ...feet };
-    const side = placesOf(busKind(at))[place!]!.x < 0 ? WINDOW_YAW : -WINDOW_YAW;
-    s.input.setLook(pose.yaw + side, -0.05);
+    const side = cabin.here.x < 0 ? WINDOW_YAW : -WINDOW_YAW;
+    if (s.playerCamera.shown === 'third') s.input.setLook(pose.yaw - Math.sign(side) * 1.72, 0.09);
+    else s.input.setLook(pose.yaw + side, -0.05);
     say(`Квиток №${route.number}: ${route.fare} ₴. Щасливої дороги!`);
   };
 
@@ -233,6 +236,15 @@ export function createBusRide(s: Session, world: BusWorld): BusRide {
         bus.steer,
         ride.line.path.reversing(state.s) ? -state.speed : state.speed,
       );
+    const { x, z, seated, floor } = ride.cabin.position;
+    const base = floorHeight(bus, floor, x, z);
+    s.playerCamera.setPassengerSeat({
+      ...inBus(bus, x, z),
+      yaw: bus.yaw,
+      y: base + (seated ? CUSHION_M + 0.09 : 0),
+      eyeY: base + (seated ? SEATED_EYE_M : STANDING_EYE_M),
+      ...(seated ? {} : { walking: ride.cabin.speed }),
+    });
     // The view comes round with the bus.
     const look = s.input.getLook();
     const round = yaw - ride.shownYaw;
@@ -247,7 +259,7 @@ export function createBusRide(s: Session, world: BusWorld): BusRide {
   return {
     aboard: () => riding !== null,
     passenger: () =>
-      riding && { route: riding.line.route.id, bus: riding.bus, place: riding.place },
+      riding && { route: riding.line.route.id, bus: riding.bus, place: riding.cabin.place },
     seat() {
       if (
         !riding ||
@@ -258,8 +270,8 @@ export function createBusRide(s: Session, world: BusWorld): BusRide {
         s.law?.detained()
       )
         return null;
-      const kind = busKind(riding);
-      const { x, z, seated, floor } = placesOf(kind)[riding.place]!;
+
+      const { x, z, seated, floor } = riding.cabin.position;
       const { bus } = riding.current;
       return {
         seated,
@@ -283,7 +295,13 @@ export function createBusRide(s: Session, world: BusWorld): BusRide {
     },
     frame,
     prompt(hint, target) {
-      if (hint) show(hint, riding, target, target !== undefined && atDoor(target) !== null);
+      if (hint)
+        show(
+          hint,
+          riding && { ...riding, place: riding.cabin.place },
+          target,
+          target !== undefined && atDoor(target) !== null,
+        );
     },
   };
 }

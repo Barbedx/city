@@ -2,7 +2,7 @@
 // aisle seat has the same view as the passenger who sits there.
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import type { Scene } from '@babylonjs/core/scene';
-import { cabOffset, placesOf, ROW_M, SHAPES, type BusShape } from '../bus/seats';
+import { cabOffset, placesOf, CUSHION_M, ROW_M, SHAPES, type BusShape } from '../bus/seats';
 import type { BusKind } from '../bus/types';
 import { BusDetails } from './bus-details';
 import { sharedPart, type Colour } from './bus-parts';
@@ -30,7 +30,7 @@ function seats(m: BusDetails, kind: BusKind) {
     if (!seated) continue;
     if (f > base && Math.abs(x) > 0.65)
       m.boxes.push([FRAME, 0.51, f - base, ROW_M, Math.sign(x) * 0.435, (base + f) / 2, z]);
-    const top = f + 0.452;
+    const top = f + CUSHION_M;
     const rim = top + h;
     m.pad(face, FRAME, [x, top - 0.058, z], 0.421, 0.443, PAD_DEPTH_M, Math.PI / 2 + 0.065, CLOTH);
     m.pad(face, back, [x, top + h / 2, z + 0.239], 0.421, h, PAD_DEPTH_M, 0.117, CLOTH);
