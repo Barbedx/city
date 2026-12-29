@@ -12,6 +12,7 @@ import {
   type LibraryJson,
   type ThingModel,
 } from '../../src/render/city/things/library-types';
+import { EQUIPMENT } from '../../src/render/city/things/equipment';
 import { FIRSTS_WIDTH } from '../../src/render/city/things/thing-shaders';
 import {
   createThingPlaces,
@@ -53,6 +54,7 @@ test('near things get the close model, far ones the light one, tiny ones none', 
   store.add(at(300, 0));
   select(EVERYTHING, { near: 10, reach: 50, farthest: 1000 }, runs);
   expect(runs.runs).toBe(2);
+  expect(runs.offsets[1]).toBe(300 * Uint32Array.BYTES_PER_ELEMENT);
   expect(Array.from(runs.counts.subarray(0, 2))).toEqual([300, 30]);
   expect(Array.from(runs.instances.subarray(0, 2))).toEqual([2, 1]);
   expect(new Set(runs.list.subarray(0, 2))).toEqual(new Set([near, second]));
@@ -286,6 +288,7 @@ test('street objects belong to the library and all model levels fit in the run t
       readFileSync(join(import.meta.dir, '../../public/assets/things', name), 'utf8'),
     ) as unknown;
   const library = read('things.json') as LibraryJson;
+  Object.assign(library.things, EQUIPMENT);
   expect(Object.keys(library.things).length * LEVEL_COUNT).toBeLessThanOrEqual(FIRSTS_WIDTH);
   const { things } = read('street.json') as { things: Record<string, number[][]> };
   expect(Object.keys(things).length).toBeGreaterThan(25);

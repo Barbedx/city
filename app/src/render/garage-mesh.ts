@@ -1,4 +1,4 @@
-// A garage of the street: a painted bay, a sign on a post, a stack of tyres and a tool chest. The
+// A garage of the street: a painted bay, a sign on a post, a stack of tyres and street equipment. The
 // paint lies on the ground it is given, however that slopes.
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTexture';
@@ -9,7 +9,7 @@ import { CreatePlane } from '@babylonjs/core/Meshes/Builders/planeBuilder';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import type { Scene } from '@babylonjs/core/scene';
-import { BAY, GARAGE_NAME, type Garage } from '../drive/garages';
+import { BAY, GARAGE_NAME, TOOL_PAD, type Garage } from '../drive/garages';
 
 const PAINT = new Color3(0.95, 0.72, 0.1);
 const RUBBER = new Color3(0.06, 0.06, 0.07);
@@ -19,8 +19,7 @@ const STEEL = new Color3(0.5, 0.52, 0.55);
 const LIFT_M = 0.035;
 const STRIPE_M = 0.14;
 const PATCH_M = 0.5;
-/** Things stand this far to the right of the middle of the bay, m. */
-const ASIDE_M = BAY.width / 2 + 1.1;
+const CONCRETE = new Color3(0.48, 0.47, 0.44);
 const SIGN = { width: 1.9, height: 1.1, bottom: 2 } as const;
 const SIGN_PX = 256;
 const TYRE = { height: 0.2, diameter: 0.64, count: 4 } as const;
@@ -38,6 +37,7 @@ export function createGarageMesh(
   scene: Scene,
   garage: Garage,
   groundAt: (x: number, z: number) => number,
+  equipment: boolean,
 ): { dispose(): void } {
   const cos = Math.cos(garage.yaw);
   const sin = Math.sin(garage.yaw);
@@ -85,13 +85,20 @@ export function createGarageMesh(
   bay.parent = root;
 
   const stand = (mesh: Mesh, v: number, up: number, material: StandardMaterial): Mesh => {
-    const [x, z] = world(ASIDE_M, v);
-    mesh.position.set(x, groundAt(x, z) + up, z);
+    const [x, z] = world(TOOL_PAD.aside, v);
+    mesh.position.set(x, (equipment ? garage.padY : groundAt(x, z)) + up, z);
     mesh.rotation.y = garage.yaw;
     mesh.material = material;
     mesh.parent = root;
     return mesh;
   };
+  if (equipment)
+    stand(
+      CreateBox('garage/pad', TOOL_PAD, scene),
+      TOOL_PAD.back,
+      -TOOL_PAD.height / 2,
+      paint('pad', CONCRETE),
+    );
   const steel = paint('steel', STEEL);
   const top = SIGN.bottom + SIGN.height;
   stand(CreateCylinder('garage/post', { height: top, diameter: 0.1 }, scene), -2.4, top / 2, steel);
@@ -104,11 +111,14 @@ export function createGarageMesh(
       height * (i + 0.5),
       rubber,
     );
-  const chest = { width: 0.45, height: 0.8, depth: 0.7 };
-  stand(CreateBox('garage/chest', chest, scene), 1.5, chest.height / 2, paint('chest', CHEST));
-  const seam = { width: chest.width + 0.02, height: 0.025, depth: chest.depth + 0.02 };
-  for (const up of [0.22, 0.42, 0.62]) stand(CreateBox('garage/seam', seam, scene), 1.5, up, steel);
-
+  // Classic has no street layer. Keep its original little tool chest instead.
+  if (!equipment) {
+    const chest = { width: 0.45, height: 0.8, depth: 0.7 };
+    stand(CreateBox('garage/chest', chest, scene), 1.5, chest.height / 2, paint('chest', CHEST));
+    const seam = { width: chest.width + 0.02, height: 0.025, depth: chest.depth + 0.02 };
+    for (const up of [0.22, 0.42, 0.62])
+      stand(CreateBox('garage/seam', seam, scene), 1.5, up, steel);
+  }
   const texture = new DynamicTexture(
     'garage/sign',
     { width: SIGN_PX * 2, height: Math.round((SIGN_PX * 2 * SIGN.height) / SIGN.width) },

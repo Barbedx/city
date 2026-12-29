@@ -1,0 +1,24 @@
+NVIDIA — SimReady Assets, CC BY 4.0
+https://creativecommons.org/licenses/by/4.0/
+https://huggingface.co/datasets/nvidia/simready-assets/tree/c87614185fef57102b9c9dc1d44b5fa7a2a5d844
+
+Adapted for City: composed USD instances, removed simulation data, glass and
+some decals, simplified geometry, replaced materials with shaded vertex colours,
+sampled the generator albedo, grounded and converted to Y-up GLB in metres.
+The crate slats and cargo cartons were rebuilt from component bounds.
+Each *_far.glb is a new low-detail silhouette based on the same source.
+
+GLB stem          NVIDIA package at the revision above
+tire-changer      tireTool_tire_changer_a01
+floor-jack        vehicleSupport_floor_jack_a01
+compressor        equipment_airCompressor_a01
+tool-cart         equipment_tools_trolley_a01
+generator         appliance_powerGenerator_taiwanese_a01
+ibc               ibcTank_a02
+pallet-jack       palletJack_lowProfile_a01
+cargo             pallet_assembly_a02
+pallet            pallet_a01
+crate             crate_green_a01
+coffee            machine_coffee_vending_a01
+fridge            facilityEquipment_beverageFridge_display_a01
+snacks            machine_vending_snacksDrinks_a01

@@ -27,7 +27,7 @@ export interface SelectLimits {
   farthest: number;
 }
 
-const INDEX_BYTES = 2;
+const INDEX_BYTES = Uint32Array.BYTES_PER_ELEMENT;
 
 export function createThingRuns(models: readonly ThingModel[], capacity: number): ThingRuns {
   const runs = models.length * LEVEL_COUNT;

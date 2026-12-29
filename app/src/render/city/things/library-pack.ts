@@ -14,7 +14,6 @@ import {
 } from './library-types';
 
 const FAR = '_far';
-const MOST_VERTICES = 65536;
 
 const wearOf = (material: string): number =>
   /^(metal|roof_seam|roof_metal)/.test(material)
@@ -51,10 +50,9 @@ export function packLibrary({ parts, looks }: TileSource, json: LibraryJson): Th
   // Corners are shared inside a part only, so parts simply follow each other.
   const used = parts.map(part => usedVertices(part));
   const total = used.reduce((sum, { order }) => sum + order.length, 0);
-  if (total > MOST_VERTICES) throw new Error(`The library has ${total} corners, 65536 fit`);
   const vertices = new ArrayBuffer(total * VERTEX_BYTES);
   const view = new DataView(vertices);
-  const indices = new Uint16Array(parts.reduce((sum, part) => sum + part.indices.length, 0));
+  const indices = new Uint32Array(parts.reduce((sum, part) => sum + part.indices.length, 0));
   let vertex = 0;
   let index = 0;
 
@@ -73,6 +71,14 @@ export function packLibrary({ parts, looks }: TileSource, json: LibraryJson): Th
       );
       view.setInt8(o + 8, u);
       view.setInt8(o + 9, v);
+      // Painted equipment has no scan UVs or separate visibility. Keep the same 16-byte stride.
+      if (part.rgb) {
+        view.setUint8(o + 10, Math.round(part.rgb[from * 3]! * 255));
+        view.setUint8(o + 11, WEAR.paint);
+        view.setInt16(o + 12, Math.round(part.rgb[from * 3 + 1]! * 32767), true);
+        view.setInt16(o + 14, Math.round(part.rgb[from * 3 + 2]! * 32767), true);
+        continue;
+      }
       view.setUint8(o + 10, part.ambient?.[from] ?? 255);
       view.setUint8(o + 11, wear);
       view.setInt16(o + 12, Math.round((part.uv?.[from * 2] ?? 0) * UV_STEPS), true);

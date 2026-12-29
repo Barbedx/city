@@ -16,6 +16,12 @@ interface Lip extends Centre {
   width: number;
   height: number;
 }
+export interface ShopWindow {
+  x: number;
+  z: number;
+  tx: number;
+  tz: number;
+}
 interface Front extends Centre {
   // The right-hand direction of someone on the street facing this shop.
   tx: number;
@@ -159,7 +165,12 @@ function splitDisplay(f: Side, at: Centre, bounds: PackOptions['bounds']): boole
   );
 }
 
-function matchShop(fronts: Front[], bounds: PackOptions['bounds'], metal: ShopHardware): MatchPane {
+function matchShop(
+  fronts: Front[],
+  bounds: PackOptions['bounds'],
+  metal: ShopHardware,
+  windows?: ShopWindow[],
+): MatchPane {
   return (part, side) => {
     const w = side.right - side.left;
     const h = side.high - side.low;
@@ -189,7 +200,10 @@ function matchShop(fronts: Front[], bounds: PackOptions['bounds'], metal: ShopHa
       const right = x * f.tx + z * f.tz > 0;
       const mount = { x: at.x, y: side.low, z: at.z, tx: f.tx, tz: f.tz };
       if (door) metal.door(mount, w, right);
-      else metal.sill(mount, w);
+      else {
+        metal.sill(mount, w);
+        windows?.push(mount);
+      }
       return {
         column: SHOP_COLUMN + 2 * f.design + Number(right),
         row: door ? ENTRY_ROW : DISPLAY_ROW,
@@ -203,6 +217,7 @@ export function dressWalls(
   parts: SourcePart[],
   looks: PageLook[],
   bounds: PackOptions['bounds'],
+  windows?: ShopWindow[],
 ): SourcePart[] {
   const cases = shopHardware('board');
   const frames = shopHardware('glazing');
@@ -222,7 +237,7 @@ export function dressWalls(
       rough: 0.38,
       metal: 0,
     });
-  const find = matchShop(fronts, bounds, frames);
+  const find = matchShop(fronts, bounds, frames, windows);
   const match: MatchPane = (part, side) => {
     if (looks[part.look]?.image) return;
     const shop = find(part, side);

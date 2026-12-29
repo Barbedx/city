@@ -13,6 +13,7 @@ import {
 import { bucketOf } from '../../src/render/city/page-classify';
 import { BUCKET } from '../../src/render/city/page-format';
 import { readTile, type SourcePart } from '../../src/render/city/page-source';
+import { dressWalls, type ShopWindow } from '../../src/render/city/shop-fronts';
 import { decodeMeshoptGlb } from '../../src/render/tile-decode';
 import { repairTileBuffer } from '../../src/render/tile-repair-buffer';
 
@@ -25,6 +26,7 @@ export interface TownScan {
   kindAt(x: number, z: number): number;
   heightAt(x: number, z: number): number | null;
   isTaken(x: number, z: number): boolean;
+  windows: ShopWindow[];
   /** Middles of the bus shelters the map has already. */
   shelters: [number, number][];
 }
@@ -58,6 +60,7 @@ export async function scanTown(root: string): Promise<TownScan> {
   const taken = new Set<number>();
   const keyOf = (x: number, z: number): number =>
     Math.floor(x / TAKEN_M + 40000) * 80000 + Math.floor(z / TAKEN_M + 40000);
+  const windows: ShopWindow[] = [];
   const shelters: SourcePart[] = [];
   const tiles: {
     bounds: Chunk['bounds'];
@@ -67,7 +70,7 @@ export async function scanTown(root: string): Promise<TownScan> {
   for (const { glb, bounds } of chunks) {
     const file = readFileSync(join(root, glb));
     const bytes = file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength);
-    const { parts } = readTile(
+    const { parts, looks } = readTile(
       repairTileBuffer(await decodeMeshoptGlb(bytes as ArrayBuffer, MeshoptDecoder)),
     );
     const flat = parts.filter(({ material }) => bucketOf(material) === BUCKET.ground);
@@ -79,6 +82,9 @@ export async function scanTown(root: string): Promise<TownScan> {
       if (bucket === BUCKET.ground || bucket === BUCKET.water) continue;
       for (let i = 0; i < indices.length; i += 3) markTriangle(positions, indices, i);
     }
+    // Only the glass, boards and awnings are needed to distinguish displays from doors.
+    const shops = parts.filter(p => /^(shop_sign$|landmark_glass$|awning_)/.test(p.material));
+    dressWalls(shops, looks, bounds, windows);
     tiles.push({ bounds, kinds, ground });
 
     function markTriangle(p: Float32Array, index: ArrayLike<number>, i: number): void {
@@ -115,6 +121,7 @@ export async function scanTown(root: string): Promise<TownScan> {
       return ground ? surfaceHeightAt(ground, x, z) : null;
     },
     isTaken: (x, z) => taken.has(keyOf(x, z)),
+    windows,
     shelters: groups(shelters, 4),
   };
 }

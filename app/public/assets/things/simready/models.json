@@ -1,0 +1,158 @@
+[
+  {
+    "name": "tire-changer",
+    "source": 1701478,
+    "near": {
+      "triangles": 3198,
+      "bytes": 179676
+    },
+    "far": {
+      "triangles": 84,
+      "bytes": 6372
+    }
+  },
+  {
+    "name": "floor-jack",
+    "source": 423532,
+    "near": {
+      "triangles": 1394,
+      "bytes": 84088
+    },
+    "far": {
+      "triangles": 48,
+      "bytes": 4136
+    }
+  },
+  {
+    "name": "compressor",
+    "source": 537696,
+    "near": {
+      "triangles": 2297,
+      "bytes": 120648
+    },
+    "far": {
+      "triangles": 72,
+      "bytes": 5596
+    }
+  },
+  {
+    "name": "tool-cart",
+    "source": 3198585,
+    "near": {
+      "triangles": 3500,
+      "bytes": 188680
+    },
+    "far": {
+      "triangles": 48,
+      "bytes": 4128
+    }
+  },
+  {
+    "name": "generator",
+    "source": 198049,
+    "near": {
+      "triangles": 2599,
+      "bytes": 157152
+    },
+    "far": {
+      "triangles": 96,
+      "bytes": 7108
+    }
+  },
+  {
+    "name": "ibc",
+    "source": 135566,
+    "near": {
+      "triangles": 2094,
+      "bytes": 106840
+    },
+    "far": {
+      "triangles": 84,
+      "bytes": 6352
+    }
+  },
+  {
+    "name": "pallet-jack",
+    "source": 180737,
+    "near": {
+      "triangles": 1576,
+      "bytes": 97416
+    },
+    "far": {
+      "triangles": 72,
+      "bytes": 5624
+    }
+  },
+  {
+    "name": "cargo",
+    "source": 103036,
+    "near": {
+      "triangles": 960,
+      "bytes": 51600
+    },
+    "far": {
+      "triangles": 36,
+      "bytes": 3384
+    }
+  },
+  {
+    "name": "pallet",
+    "source": 2052,
+    "near": {
+      "triangles": 390,
+      "bytes": 21072
+    },
+    "far": {
+      "triangles": 48,
+      "bytes": 4128
+    }
+  },
+  {
+    "name": "crate",
+    "source": 60744,
+    "near": {
+      "triangles": 1600,
+      "bytes": 81368
+    },
+    "far": {
+      "triangles": 24,
+      "bytes": 2636
+    }
+  },
+  {
+    "name": "coffee",
+    "source": 193433,
+    "near": {
+      "triangles": 1464,
+      "bytes": 69156
+    },
+    "far": {
+      "triangles": 36,
+      "bytes": 3384
+    }
+  },
+  {
+    "name": "fridge",
+    "source": 95718,
+    "near": {
+      "triangles": 1042,
+      "bytes": 50584
+    },
+    "far": {
+      "triangles": 60,
+      "bytes": 4872
+    }
+  },
+  {
+    "name": "snacks",
+    "source": 994038,
+    "near": {
+      "triangles": 2395,
+      "bytes": 128088
+    },
+    "far": {
+      "triangles": 96,
+      "bytes": 7080
+    }
+  }
+]

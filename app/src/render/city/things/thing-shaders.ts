@@ -92,6 +92,11 @@ void main() {
   vMore = vec4(aMore.x, model.y, more.z, aMore.y * 255.0);
   vAmbient = ambientLight(n);
   vTint = vec4(look.tint, look.layer);
+  if (vMore.w > ${WEAR.paint}.0 - 0.5) {
+    vTint.rgb *= vec3(aMore.x, aUv);
+    vMore.xw = vec2(1.0, 0.0);
+    vScan = (model.xy + model.z) * look.repeats;
+  }
   vLook = vec4(look.rough, look.kind, look.relief, 0.0);
   vGlow = look.glow;
 #endif

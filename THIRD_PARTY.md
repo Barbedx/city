@@ -22,6 +22,7 @@ city ground is generated from map data and open canopy heights, not from photogr
 
 | What | Source and licence |
 | --- | --- |
+| Workshop, delivery, power and shop props (`app/public/assets/things/simready`) | Adapted from [NVIDIA SimReady Assets](https://huggingface.co/datasets/nvidia/simready-assets), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). [Sources and changes](app/public/assets/things/simready/CREDITS.txt) |
 | Cars and buses (`app/public/assets/cars`) | Licensed models CC BY 4.0, original models CC BY-NC 4.0. See [authors and sources](app/public/assets/cars/CARS-CREDITS.txt) |
 | Engine loops (`app/public/assets/engines`) | CC BY 3.0, CC BY 4.0, CC BY-SA 3.0 and CC0. See [individual credits, adaptations and licences](app/public/assets/engines/CREDITS.txt) |
 | Marsh frogs (`app/public/assets/effects/frogs.mp3`) | [Pelophylax ridibundus at Mali lag, Botevgrad, Bulgaria](https://commons.wikimedia.org/wiki/File:Pelophylax_ridibundus_at_Mali_lag,_Botevgrad,_Bulgaria.ogg) by Dimitǎr Boevski, excerpt filtered and looped. Original and adaptation under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) |

@@ -5,6 +5,7 @@ import { publicUrl } from '../render/public-url';
 import { joinTowns } from '../destruction/join-towns';
 import type { PropTown } from '../destruction/prop-stage';
 import type { GroundMap } from '../render/city/ground-map/ground-map';
+import { EQUIPMENT } from '../render/city/things/equipment';
 import type { LibraryReply, LibraryRequest } from '../render/city/things/library-worker';
 import type { ThingLibrary } from '../render/city/things/library-types';
 import { createThingLayer, type ThingLayer } from '../render/city/things/thing-layer';
@@ -19,6 +20,9 @@ import type { WorldJson } from './world-json';
 const LIBRARY = {
   glbUrl: publicUrl('/assets/things/things.glb'),
   jsonUrl: publicUrl('/assets/things/things.json'),
+  equipmentUrls: Object.keys(EQUIPMENT).flatMap(name =>
+    ['', '_far'].map(suffix => publicUrl(`/assets/things/simready/${name}${suffix}.glb`)),
+  ),
 } as const;
 /** Things of the streets, planned for the present map package by `tools/things/plan-street.ts`. */
 const STREET_URL = '/assets/things/street.json';

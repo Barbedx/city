@@ -3,9 +3,11 @@ import { expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { readTile } from '../../src/render/city/page-source';
+import { EQUIPMENT, addEquipment } from '../../src/render/city/things/equipment';
 import { packLibrary } from '../../src/render/city/things/library-pack';
 import {
   PAINTED_BIT,
+  WEAR,
   PLACE_STEPS,
   VERTEX_BYTES,
   type LibraryJson,
@@ -15,17 +17,27 @@ import { kindOf } from '../../src/render/city/things/thing-town';
 const ROOT = join(import.meta.dir, '../../public/assets/things');
 const json = JSON.parse(readFileSync(join(ROOT, 'things.json'), 'utf8')) as LibraryJson;
 const file = readFileSync(join(ROOT, 'things.glb'));
-const library = packLibrary(
-  readTile(file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength) as ArrayBuffer),
-  json,
+const source = readTile(
+  file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength) as ArrayBuffer,
 );
+const equipment = Object.keys(EQUIPMENT).flatMap(name =>
+  ['', '_far'].map(suffix => {
+    const glb = readFileSync(join(ROOT, 'simready', `${name}${suffix}.glb`));
+    return readTile(
+      glb.buffer.slice(glb.byteOffset, glb.byteOffset + glb.byteLength) as ArrayBuffer,
+      true,
+    );
+  }),
+);
+addEquipment(source, json, equipment);
+const library = packLibrary(source, json);
 const { models, indices, looks } = library;
 const view = new DataView(library.vertices);
 
 test('the file stays within its budget', () => {
   expect(file.byteLength).toBeLessThan(1.5e6);
   for (const [name, { triangles }] of Object.entries(json.things)) {
-    expect(triangles[0], name).toBeLessThanOrEqual(950);
+    expect(triangles[0], name).toBeLessThanOrEqual(name in EQUIPMENT ? 3500 : 950);
     expect(triangles[1], name).toBeLessThanOrEqual(200);
     expect(triangles[1], name).toBeLessThan(triangles[0]!);
   }
@@ -47,6 +59,8 @@ test('corners lie in the box of their model and name a look that exists', () => 
         const at = view.getInt16(o + k * 2, true) / PLACE_STEPS;
         if (at < box[k]! - 0.02 || at > box[k + 3]! + 0.02) throw new Error(`${name}: ${at}`);
       }
+      if (name in EQUIPMENT && view.getUint8(o + 11) !== WEAR.paint)
+        throw new Error(`${name}: missing vertex paint`);
       const look = view.getInt16(o + 6, true) & (PAINTED_BIT - 1);
       if (look >= looks.length) throw new Error(`${name}: look ${look}`);
     }

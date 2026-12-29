@@ -135,7 +135,7 @@ export function createThingLayer(
         gl.TRIANGLES,
         runs.counts,
         0,
-        gl.UNSIGNED_SHORT,
+        gl.UNSIGNED_INT,
         runs.offsets,
         0,
         runs.instances,
@@ -150,7 +150,7 @@ export function createThingLayer(
       gl.drawElementsInstanced(
         gl.TRIANGLES,
         runs.counts[i]!,
-        gl.UNSIGNED_SHORT,
+        gl.UNSIGNED_INT,
         runs.offsets[i]!,
         runs.instances[i]!,
       );

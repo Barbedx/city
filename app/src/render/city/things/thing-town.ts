@@ -22,9 +22,9 @@ export class ThingToken {
 /** Slow cars push these over; the names say how they fall, not what they are. */
 const KINDS: readonly (readonly [RegExp, PropKind, Prop['hit']])[] = [
   [/^bench/, 'bench', 'wood'],
-  [/^(table|arbour|kennel|beehives|compost|seesaw|notice)/, 'bench', 'wood'],
-  [/^(bicycle|stop_sign|cafe|wheelbarrow|scarecrow)/, 'sign', 'metal'],
-  [/^(bin|barrel|swan|flower)/, 'bin', 'metal'],
+  [/^(table|pallet$|arbour|kennel|beehives|compost|seesaw|notice)/, 'bench', 'wood'],
+  [/^(bicycle|stop_sign|cafe|pallet-jack|wheelbarrow|scarecrow)/, 'sign', 'metal'],
+  [/^(bin|barrel|swan|flower|crate|floor-jack)/, 'bin', 'metal'],
   [/^(swing|slide|sandbox|climbing|carousel|pullup|carpet|drying|summer)/, 'woodPole', 'metal'],
 ];
 /** Longest half size of a thing that falls, m. */

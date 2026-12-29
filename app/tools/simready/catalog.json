@@ -1,0 +1,96 @@
+{
+  "revision": "c87614185fef57102b9c9dc1d44b5fa7a2a5d844",
+  "models": [
+    {
+      "name": "tire-changer",
+      "package": "tireTool_tire_changer_a01",
+      "near": 3200,
+      "far": 220,
+      "sha256": "f489803a0cb9c37595c4b0ea2162dbebba0c841088496088e41744dc55382ed4"
+    },
+    {
+      "name": "floor-jack",
+      "package": "vehicleSupport_floor_jack_a01",
+      "near": 1400,
+      "far": 120,
+      "sha256": "b74c58a5e438b1e89aba6a44f1debbee686a9804d032c6669d823032d5ccf21e"
+    },
+    {
+      "name": "compressor",
+      "package": "equipment_airCompressor_a01",
+      "near": 2300,
+      "far": 180,
+      "sha256": "37961e5d68b8676459d3257d39eecbe802e5dba6472f5af28a5125589c24dc31"
+    },
+    {
+      "name": "tool-cart",
+      "package": "equipment_tools_trolley_a01",
+      "near": 3500,
+      "far": 180,
+      "sha256": "7fb117b21403ae1ca389cc5a76f235ca8008f4f4242918c9355afa60a255009c"
+    },
+    {
+      "name": "generator",
+      "package": "appliance_powerGenerator_taiwanese_a01",
+      "near": 2600,
+      "far": 200,
+      "sha256": "769c16965c9b002be2a57c166746ae22cf9323da82426456a7a2590bad211f73"
+    },
+    {
+      "name": "ibc",
+      "package": "ibcTank_a02",
+      "near": 2100,
+      "far": 120,
+      "sha256": "277db72d28adf759057e837838709ecbcf755d168d10e01d3d60e57c6f1b7f9f"
+    },
+    {
+      "name": "pallet-jack",
+      "package": "palletJack_lowProfile_a01",
+      "near": 1600,
+      "far": 140,
+      "sha256": "7cd850dbb779abcc1581093a831a9ce4246e2aea3ea0aca683a0f0239c8c467a"
+    },
+    {
+      "name": "cargo",
+      "package": "pallet_assembly_a02",
+      "near": 960,
+      "far": 100,
+      "sha256": "7e39a07af9fb815dd0e7c5444fa45a89381c6a2846084eac2b035ddd977e8480"
+    },
+    {
+      "name": "pallet",
+      "package": "pallet_a01",
+      "near": 390,
+      "far": 70,
+      "sha256": "85f942eca1a8760f851b9e9c5a651a4e21681241fdeb4d4fe1f93ed1474b9350"
+    },
+    {
+      "name": "crate",
+      "package": "crate_green_a01",
+      "near": 1600,
+      "far": 90,
+      "sha256": "edf297818663e594ce5b1f6a3c14800078efcb47956d284d11717ae184772142"
+    },
+    {
+      "name": "coffee",
+      "package": "machine_coffee_vending_a01",
+      "near": 1500,
+      "far": 110,
+      "sha256": "dde9cf872fa8363fb27574180bc3f2b2c0d9d0c88f4cc6ed034c865769064b4d"
+    },
+    {
+      "name": "fridge",
+      "package": "facilityEquipment_beverageFridge_display_a01",
+      "near": 1050,
+      "far": 100,
+      "sha256": "97b5d1f2962284ec1ec335dc54fa1aaf2490717f32c01f442dbc9e8ab606f449"
+    },
+    {
+      "name": "snacks",
+      "package": "machine_vending_snacksDrinks_a01",
+      "near": 2400,
+      "far": 140,
+      "sha256": "81620f9affaf8e40ded5671619aeb50ec265d6d13dda44aff06cfad19273195d"
+    }
+  ]
+}

@@ -88,7 +88,7 @@ export function createSuspension(s: Session, storage: Storage | null): Suspensio
       const ground = s.surfaceIndex.heightAt(garage.x, garage.z);
       if (near && ground !== null && !shown.has(garage)) {
         const groundAt = (x: number, z: number) => s.surfaceIndex.heightAt(x, z) ?? ground;
-        shown.set(garage, createGarageMesh(s.scene, garage, groundAt));
+        shown.set(garage, createGarageMesh(s.scene, garage, groundAt, s.city !== null));
       } else if (!near) {
         shown.get(garage)?.dispose();
         shown.delete(garage);

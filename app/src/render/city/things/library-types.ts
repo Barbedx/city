@@ -10,7 +10,7 @@ export const UV_STEPS = 512;
 /** Added to the look of corners that take the paint of the instance. */
 export const PAINTED_BIT = 1 << 12;
 /** What weather does to a surface; `film` is the skin of a greenhouse. */
-export const WEAR = { none: 0, metal: 1, wood: 2, film: 3 } as const;
+export const WEAR = { none: 0, metal: 1, wood: 2, film: 3, paint: 4 } as const;
 
 /** 0 = close, 1 = from afar. */
 export const LEVEL_COUNT = 2;
@@ -34,7 +34,7 @@ export interface ThingModel {
 
 export interface ThingLibrary {
   vertices: ArrayBuffer;
-  indices: Uint16Array;
+  indices: Uint32Array;
   models: ThingModel[];
   looks: PageLook[];
 }

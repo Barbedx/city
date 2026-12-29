@@ -6,6 +6,9 @@ import { worldRoot } from '../../../scripts/world-paths';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { LibraryJson } from '../../src/render/city/things/library-types';
+import { EQUIPMENT } from '../../src/render/city/things/equipment';
+import { furnishCargo, type Land } from './cargo';
+import { furnishEquipment } from './equipment';
 import { onHighway } from './highway';
 import { furnishBlocks, furnishLand, furnishPlaces, type Ground, type HouseRow } from './places';
 import { createSite } from './site';
@@ -18,12 +21,14 @@ const read = <T>(path: string): T => JSON.parse(readFileSync(join(PUBLIC, path),
 const library = read<LibraryJson>('assets/things/things.json');
 const drive = read<{
   buildings: HouseRow[];
+  cars: number[][];
   roads: Road[];
   regionRoads: Road[];
   bridges: number[][];
 }>('okhtyrka/drive.json');
 const grounds = read<Ground[]>('assets/ground/grounds.json');
 
+Object.assign(library.things, EQUIPMENT);
 const site = createSite(await scanTown(join(PUBLIC, 'okhtyrka')), library);
 furnishPlaces(site, grounds);
 furnishBlocks(site, drive.buildings);
@@ -34,6 +39,11 @@ furnishLand(
 );
 
 onHighway(site.rows, drive.bridges, join(worldRoot, 'map/sources/embankments'));
+furnishEquipment(site);
+const osm = JSON.parse(readFileSync(join(worldRoot, 'map/inputs/osm.json'), 'utf8')) as {
+  elements: Land[];
+};
+furnishCargo(site, drive, osm.elements);
 const things = Object.fromEntries(Object.entries(site.rows).sort(([a], [b]) => (a < b ? -1 : 1)));
 const world = readFileSync(join(PUBLIC, 'okhtyrka/world.version'), 'utf8').trim();
 const text = `{"version":1,"world":${JSON.stringify(world)},"things":{\n${Object.entries(things)

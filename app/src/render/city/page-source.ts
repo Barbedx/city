@@ -15,6 +15,8 @@ export interface SourcePart {
   positions: Float32Array;
   normals: Float32Array;
   uv: Float32Array | null;
+  /** Linear RGB instead of a single visibility channel on vertex-painted equipment. */
+  rgb?: Float32Array;
   /** Baked ambient visibility per vertex, 255 = open. */
   ambient: Uint8Array | null;
   /** Flat parts only: what the ribbon of a vertex is (ground/ribbons.ts). */
@@ -105,7 +107,7 @@ function vectors({ data, step, count, unit }: Column, size: number): Float32Arra
 }
 
 /** Reads a GLB whose buffer views are plain (after `decodeMeshoptGlb`). */
-export function readTile(glb: ArrayBuffer): TileSource {
+export function readTile(glb: ArrayBuffer, vertexPaint = false): TileSource {
   const jsonBytes = new DataView(glb).getUint32(12, true);
   const json = JSON.parse(
     new TextDecoder().decode(new Uint8Array(glb, JSON_OFFSET, jsonBytes)),
@@ -129,7 +131,7 @@ export function readTile(glb: ArrayBuffer): TileSource {
         positions[i + 1] = positions[i + 1]! * scale + ty;
         positions[i + 2] = positions[i + 2]! * scale + tz;
       }
-      const shade = COLOR_0 === undefined ? null : vectors(column(COLOR_0), 1);
+      const shade = COLOR_0 === undefined || vertexPaint ? null : vectors(column(COLOR_0), 1);
       const look = primitive.material ?? 0;
       const name = looks[look]?.name ?? '';
       parts.push({
@@ -139,6 +141,7 @@ export function readTile(glb: ArrayBuffer): TileSource {
         positions,
         normals: vectors(column(NORMAL), 3),
         uv: TEXCOORD_0 === undefined ? null : vectors(column(TEXCOORD_0), 2),
+        ...(vertexPaint && COLOR_0 !== undefined ? { rgb: vectors(column(COLOR_0), 3) } : {}),
         ambient: shade && Uint8Array.from(shade, v => Math.round(v * 255)),
         indices: column(primitive.indices).data as Uint16Array | Uint32Array,
       });
