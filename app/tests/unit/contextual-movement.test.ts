@@ -264,16 +264,39 @@ test('a low beam or a car obstructs the jump; a late obstruction does not snap t
   expect(a.y).toBeGreaterThan(0);
 });
 
-test('rejects a flat roof whose deck sits behind a parapet', () => {
-  // A 30 cm parapet in flat-roofs.json, centred at (-1351.2, 25.7).
+test('sits on the drawn roof rim, then stands on the lower deck', () => {
+  // A 1 m rail above a deck 30 cm below the collider top in flat-roofs.json, centred at (-1351.2, 25.7).
   const world = createHelicopterWorld({
     surface: { buildings: [[-1356.2, 20.7, -1346.2, 20.7, -1346.2, 30.7, -1356.2, 30.7, 0, 15]] },
     groundAt: flat,
   });
   expect(world.roofAt(-1351.2, 21)?.flat).toBeTrue();
-  let count = 0;
-  world.deckEdges!(-1351.2, 21, 2, () => count++);
-  expect(count).toBe(0);
+  const w = walker(
+    ground({
+      terrain: {
+        x0: -1400,
+        z0: 0,
+        n: 1,
+        cell: 100,
+        heights: [
+          [0, 0],
+          [0, 0],
+        ],
+      },
+    }),
+  );
+  w.placeAloft(-1351.2, 14.7, 21.7, 0, {
+    deckEdges: world.deckEdges!,
+    floorAt: (x, z, y) => world.roofAt(x, z, y)?.top ?? null,
+    push: world.walkPush,
+  });
+  expect(w.sit()).toBeTrue();
+  const p = advance(w);
+  expect(p.sitting).toEqual({ share: 1, height: 1, dangling: true });
+  expect(p.z).toBeCloseTo(20.86);
+  w.stand();
+  expect(advance(w).z).toBeGreaterThan(21);
+  expect(w.aloft()).toBeTrue();
 });
 
 test('step back from a close board before sitting', () => {

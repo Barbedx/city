@@ -3,6 +3,7 @@ import type { CollisionSurface } from './city-collision';
 import { parseBuildingParts, quadOfCorners, validQuadArea, type ConvexQuad } from './drive-parts';
 import FLAT_ROOFS from './flat-roofs.json';
 import { ladderRoof } from './ladder-roofs';
+import RIMS from './roof-rims.json';
 import ROOF_ROOMS from './roof-rooms.json';
 
 const CELL_M = 64;
@@ -36,7 +37,7 @@ export interface Roof {
 }
 
 interface Block {
-  parapet?: boolean;
+  rim?: number;
   quad: ConvexQuad;
   base: number;
   top: number;
@@ -48,12 +49,32 @@ const FLAT_UNDER_M = new Map(
   (FLAT_ROOFS as number[][]).map(([x, z, under]) => [`${x},${z}`, under! / 100]),
 );
 
+// The rendered rail may rise above the collider, or the collider above a bare deck.
+const RIM_M = new Map(RIMS.map(([x, z, h]) => [`${x},${z}`, h! / 100]));
+// Python's round() and JS Math.round disagree at half-decimetres, and the
+// drive package rounds the corners to cm. Resolve both against one deck key.
+function deckKey(row: readonly number[]) {
+  const x = (row[0]! + row[2]! + row[4]! + row[6]!) * 2.5;
+  const z = (row[1]! + row[3]! + row[5]! + row[7]!) * 2.5;
+  const key = `${Math.round(x)},${Math.round(z)}`;
+  if (FLAT_UNDER_M.has(key)) return key;
+  for (let i = Math.ceil(x - 0.56); i <= x + 0.56; i++)
+    for (let j = Math.ceil(z - 0.56); j <= z + 0.56; j++) {
+      const near = `${i},${j}`;
+      if (FLAT_UNDER_M.has(near)) return near;
+    }
+  return key;
+}
+function rimHeight(row: readonly number[]) {
+  return RIM_M.get(deckKey(row)) ?? (Math.abs(row[9]! - row[8]! - HERO_BLOCK_M) < 0.05 ? 0.5 : 0);
+}
+
 /** Height of the roof of a collider row above the sea of the map, and whether it is a flat deck. */
 export function roofOf(row: readonly number[]): Roof {
   const base = row[8]!;
   const cx = (row[0]! + row[2]! + row[4]! + row[6]!) / 4;
   const cz = (row[1]! + row[3]! + row[5]! + row[7]!) / 4;
-  const under = FLAT_UNDER_M.get(`${Math.round(cx * 10)},${Math.round(cz * 10)}`);
+  const under = FLAT_UNDER_M.get(deckKey(row));
   if (under !== undefined) return { top: row[9]! - under, flat: true };
   const raised = RAISED_ROOFS.find(
     r => Math.abs(r.x - cx) < RAISED_REACH_M && Math.hypot(r.x - cx, r.z - cz) < RAISED_REACH_M,
@@ -97,7 +118,7 @@ export function createBuildingLookup(surface: Buildings) {
       const { top, flat } = roofOf(row);
       const walkTop = flat ? undefined : ladderRoof(row, quads);
       for (const quad of quads)
-        addBlock({ quad, base: row[8]!, top, flat, walkTop, parapet: row[9]! - top > 0.1 });
+        addBlock({ quad, base: row[8]!, top, flat, walkTop, rim: flat ? rimHeight(row) : 0 });
       return;
     }
     if (!validQuadArea(row)) return;
@@ -129,7 +150,7 @@ export function createBuildingLookup(surface: Buildings) {
     const { top, flat } = roofOf(row);
     // Skids still use the whole obstacle. Feet follow the slope up from the ladder.
     const walkTop = flat ? undefined : ladderRoof(row, [quad]);
-    return { quad, base: row[8]!, top, flat, walkTop, parapet: row[9]! - top > 0.1 };
+    return { quad, base: row[8]!, top, flat, walkTop, rim: flat ? rimHeight(row) : 0 };
   }
 
   // Once visited a cell can iterate its blocks directly, even on a long flight.

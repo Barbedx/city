@@ -128,10 +128,9 @@ export function createHelicopterWorld(options: HelicopterWorldOptions): Helicopt
     wallLimit: buildingSweep(nearBlocks),
     deckEdges(x, z, r, visit) {
       const seen = new Set<ConvexQuad>();
-      nearBlocks(x, z, r, ({ quad, flat, top, parapet }) => {
+      nearBlocks(x, z, r, ({ quad, flat, top, rim = 0 }) => {
         if (
           !flat ||
-          parapet ||
           seen.has(quad) ||
           quad.minX > x + r ||
           quad.maxX < x - r ||
@@ -151,6 +150,7 @@ export function createHelicopterWorld(options: HelicopterWorldOptions): Helicopt
           visit({
             key: `roof:${c[i]}:${c[i + 1]}:${i}`,
             kind: 'deck',
+            rim,
             width,
             depth: 0.6,
             x: c[i]! + dx / 2 - (0.3 * dz) / width,

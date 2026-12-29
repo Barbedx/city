@@ -114,7 +114,11 @@ export function sit(w: Ground, a: Body, scale: number, r: number): Plan | null {
       a.y = floor;
       a.yaw = c.yaw;
       if (t === 0) return finish();
-      a.sitting = { share, height: c.y - floor, dangling: deck || c.y - floor > 0.53 * scale };
+      a.sitting = {
+        share,
+        height: c.y - floor + (c.support.rim ?? 0),
+        dangling: deck || c.y - floor > 0.53 * scale,
+      };
       return true;
     },
   };

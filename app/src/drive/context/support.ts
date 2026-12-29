@@ -11,6 +11,8 @@ export type Support = {
   yaw: number;
   width: number;
   depth: number;
+  /** Height of a coping or rail above the standing surface, m. */
+  rim?: number;
   kind: 'backed' | 'slab' | 'disk' | 'deck';
 };
 export type VisitDeck = (

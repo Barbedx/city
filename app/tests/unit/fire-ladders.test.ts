@@ -222,6 +222,18 @@ test.skipIf(!existsSync(DRIVE))(
           expect(state.grounded).toBeTrue();
         }
       expect(walker.get().y).toBeCloseTo(y);
+      if (held.flat) {
+        const idle = { seq: 0, yaw, forward: 0, strafe: 0, buttons: 0 };
+        expect(walker.sit()).toBeTrue();
+        for (let i = 0; i < 90; i++) walker.step(idle, 1 / 30);
+        expect(walker.get().sitting).toMatchObject({ share: 1, dangling: true });
+        walker.stand();
+        for (let i = 0; i < 24; i++) walker.step(idle, 1 / 30);
+        expect(walker.aloft()).toBeTrue();
+        expect(walker.get().sitting).toBeFalsy();
+        const at = walker.get();
+        expect(set.atTop(at.x, at.y, at.z)).toBe(held);
+      }
       traverse('top');
       expect(walker.aloft()).toBeFalse();
       expect(walker.get().y).toBeCloseTo(walker.groundAt(foot.x, foot.z), 1);

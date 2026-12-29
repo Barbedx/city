@@ -51,6 +51,15 @@ for part in data['driveBuildingParts']:
     areas[part[0]] += abs(float(np.dot(q[:, 0], np.roll(q[:, 1], -1))
                                 - np.dot(q[:, 1], np.roll(q[:, 0], -1)))) / 2
 
+# Collider tops also include a margin on bare decks. Only a drawn strip at the
+# perimeter raises the seat; balcony rails lower down do not belong to the roof.
+rails = np.asarray([t for g in data['groups'] if g['material'] == 'balcony_rail'
+                    for t in g['triangles']], float).reshape(-1, 3, 3)
+long_rail = (np.ptp(rails[:, :, 1], axis=1) > 0.4) & (np.ptp(rails[:, :, 1], axis=1) < 0.5)
+rails = rails[long_rail]
+rail_mid = rails.mean(1)[:, [0, 2]]
+rail_y = rails[:, :, 1].max(1)
+rims = []
 out = []
 for index, row in enumerate(data['driveBuildings']):
     corners = np.array(row[:8]).reshape(4, 2)
@@ -90,7 +99,14 @@ for index, row in enumerate(data['driveBuildings']):
     # A deck far under the top is a floor or a yard, not the roof.
     if top - deck > 1.8:
         continue
-    out.append([int(round(centre[0] * 10)), int(round(centre[1] * 10)), int(round((top - deck) * 100))])
+    key = [int(round(coord * 10)) for coord in centre]
+    out.append([*key, int(round((top - deck) * 100))])
+    if top - base >= 8.4:
+        delta = rail_mid - centre
+        near_edge = np.maximum(np.abs(delta @ u) - lu / 2, np.abs(delta @ v) - lv / 2)
+        on_roof = (abs(near_edge) < 0.3) & (rail_y > deck + 0.1) & (rail_y < deck + 1.2)
+        if on_roof.any():
+            rims.append([*key, int(round((max(rail_y[on_roof]) - deck) * 100))])
 
 def write(name, rows):
     with open(f'{sys.argv[2]}/{name}', 'w') as file:
@@ -150,5 +166,6 @@ def hero_rooms():
 
 ROOMS = rooms() + hero_rooms()
 write('flat-roofs.json', out)
+write('roof-rims.json', rims)
 write('roof-rooms.json', ROOMS)
 print(len(out), 'flat roofs of', len(data['driveBuildings']), 'rows,', len(ROOMS), 'roof rooms')
