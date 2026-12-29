@@ -241,7 +241,8 @@ export function stepTyres(
     let along = -side * sin * live;
     if (pulls > 0) {
       const busy = clamp((Math.abs(frontSlip) / car.frontPeak - EASE_SLIP) / (1 - EASE_SLIP), 0, 1);
-      along -= pulls * EASE_GAS * busy * (1 - Math.max(s.slide, s.spin ** 3)) * eased;
+      // Ease the signed pull: taking away reverse thrust adds to longitudinal speed.
+      along -= pull * EASE_GAS * busy * (1 - Math.max(s.slide, s.spin ** 3)) * eased;
     }
     if (locked) {
       // A locked wheel only rubs: its whole grip points against its own travel.

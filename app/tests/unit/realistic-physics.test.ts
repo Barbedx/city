@@ -106,6 +106,25 @@ describe('the realistic car keeps the figures of its table', () => {
     expect(turn(-1)).toBeGreaterThan(turn(0));
   });
 
+  test('front tyre slip eases the pull in reverse instead of accelerating the car', () => {
+    for (const [id, spec] of ALL) {
+      const reverseGain = (slip: number) => {
+        const { state, input } = car(spec, { throttle: -1 }, -6.5);
+        state.reversing = true;
+        state.slip = slip;
+        const before = state.speed;
+        stepVehicle(state, input, DT);
+        return before - state.speed;
+      };
+      const straight = reverseGain(0);
+      for (const slip of [-2, 2]) {
+        const sliding = reverseGain(slip);
+        expect(sliding, id).toBeGreaterThan(0);
+        expect(sliding, id).toBeLessThan(straight);
+      }
+    }
+  });
+
   test('sprint within 3 %', () => {
     for (const [id, spec] of ALL) {
       const [kmh, seconds] = spec.sprint;
