@@ -11,7 +11,11 @@ export type Paint = number | typeof CANVAS;
 const DARKEST = 0.43;
 
 const linear = (hex: number): Vec3 =>
-  [16, 8, 0].map(shift => (((hex >> shift) & 255) / 255) ** 2.2) as Vec3;
+  [16, 8, 0].map(shift => {
+    // Exactly sRGB: the game reads the name of the canvas back from its colour.
+    const v = ((hex >> shift) & 255) / 255;
+    return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+  }) as Vec3;
 
 export class Mesh {
   readonly #triangles: Triangle[] = [];

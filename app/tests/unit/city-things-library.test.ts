@@ -75,6 +75,18 @@ test('other paints are looks of the same surface', () => {
   ).toBe(true);
 });
 
+test('the canvas of a tent comes in every paint of its list', () => {
+  const tent = models.find(({ name }) => name === 'summer-tent')!;
+  const { paint, paints } = EQUIPMENT['summer-tent'];
+  expect(looks.some(({ name }) => name === paint)).toBe(true);
+  expect(tent.paints.map(row => looks[row]!.name.split('__')[1]!)).toEqual(paints.slice(1));
+  expect(
+    Array.from(indices.subarray(tent.first[0], tent.first[0]! + tent.count[0]!)).some(
+      v => view.getInt16(v * VERTEX_BYTES + 6, true) & PAINTED_BIT,
+    ),
+  ).toBe(true);
+});
+
 test('a thing either stops a car, falls over or is soft', () => {
   for (const model of models) {
     expect(model.solid !== null, model.name).toBe(model.feel === 'solid');
