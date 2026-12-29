@@ -4,7 +4,8 @@
 
 A building has three floors or more when its walls (deck of a flat roof, eave of a pitched one)
 are MIN_WALL_M high. The ladder goes on the narrow end wall farthest from the road, on the other
-end when that one is blocked. ladders.json: [x, z, nx, nz, top, flat]: the point on the wall,
+end when that one is blocked. Both rails must clear all storeys of windows and doors.
+ladders.json: [x, z, nx, nz, top, flat]: the point on the wall,
 decimetres; the outward normal, hundredths; the top of the wall, decimetres; 1 on a flat roof.
 Reads flat-roofs.json and roof-rooms.json of the same folder (tools/roofs). Needs a new run after
 a map rebuild that moves or reshapes houses.
@@ -21,8 +22,13 @@ CELL_M = 40
 ROAD_HALF_M = {'primary': 5.0, 'secondary': 4.5, 'tertiary': 4.0, 'unclassified': 3.0,
                'residential': 3.0, 'living_street': 2.5, 'pedestrian': 2.0}
 # Offsets along the end wall tried from its middle, m.
-ALONG_M = (0, 1.5, -1.5, 3, -3, 4.5, -4.5)
+# Keep the standard sites first, then try the gaps on narrow or recessed ends.
+ALONG_M = (0, 1.5, -1.5, 3, -3, 4.5, -4.5, 0.5, -0.5, 1, -1, 2, -2, 2.5, -2.5, 3.5, -3.5, 4, -4)
 SIDE_MARGIN_M = 0.6
+# Rail centre + half the bar width (fire-ladder-geometry.ts) + free space to the frame.
+OPENING_MARGIN_M = 0.28 + 0.03 + 0.20
+# The kit projects panes 6 cm off the wall; allow for wall and placement rounding.
+WALL_BAND_M = 0.3
 # How far inside the bounding rectangle the real wall may be, m.
 NOTCH_M = 1.5
 # Free room in front of the wall, m.
@@ -107,7 +113,42 @@ def roof_triangles():
     return table
 
 
+def opening_triangles():
+    # The same 8x8 cells as wall-atlas.ts. Before GLB export V runs upwards.
+    table = collections.defaultdict(list)
+    for group in data['groups']:
+        material = group['material']
+        if material not in ('kit_atlas', 'window_frame', 'window_glass', 'door_wood'):
+            continue
+        for i, triangle in enumerate(group['triangles']):
+            if material == 'kit_atlas':
+                u, v = group['uvs'][i][0]
+                slot = int((1 - v) * 8) * 8 + int(u * 8)
+                if not (19 <= slot <= 28 or slot in (60, 61)):
+                    continue
+            t = np.asarray(triangle, float)
+            table[cell(t.mean(0)[[0, 2]])].append(t)
+    return table
+
+
 pitched = roof_triangles()
+openings = opening_triangles()
+
+
+def covers_opening(wall, along, out, base, top):
+    # Test the decimetre position that the game actually draws, not just the ideal axis.
+    point = np.round(wall * 10) / 10
+    for t in around(openings, point):
+        if t[:, 1].max() <= base or t[:, 1].min() >= top:
+            continue
+        delta = t[:, [0, 2]] - point
+        depth = delta @ out
+        if depth.min() > WALL_BAND_M or depth.max() < -WALL_BAND_M:
+            continue
+        side = delta @ along
+        if side.min() < OPENING_MARGIN_M and side.max() > -OPENING_MARGIN_M:
+            return True
+    return False
 
 
 def wall_top(index):
@@ -152,6 +193,9 @@ def place(index, top, flat):
                 continue
             wall = start - out * depth
             if not all(any(inside(q, wall + along * w - out * 0.2) for q in own) for w in (-0.3, 0.3)):
+                continue
+            if covers_opening(wall, along, out, rows[index][8], top):
+                reason = 'a window or door in the way'
                 continue
             front = [wall + out * d + along * w for d in CLEAR_M for w in (-0.3, 0.3)]
             if any(inside(q, p) for p in front for _, q in around(blocks, p)):
