@@ -1,7 +1,7 @@
 import { Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector';
 import type { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { detailedMesh, sharedPart } from './bus-parts';
-import { DRIVER_X_M, SEAT_FROM_NOSE_M, type BusShape } from '../bus/seats';
+import { cabOffset, DRIVER_X_M, SEAT_FROM_NOSE_M, type BusShape } from '../bus/seats';
 import { BusDetails } from './bus-details';
 import type { Colour } from './bus-parts';
 import { DASH, gaugeBezels } from './bus-instruments';
@@ -88,10 +88,11 @@ export function steeringSpokes(root: Mesh, shape: BusShape) {
       );
     return detailedMesh(scene, 'bus/spokes', m.data());
   });
+  const offset = cabOffset(shape);
   mesh.position.set(
-    DRIVER_X_M,
-    shape.floor + RIM_ABOVE_FLOOR_M,
-    -shape.length / 2 + RIM_FROM_NOSE_M,
+    DRIVER_X_M + offset.x,
+    shape.floor + RIM_ABOVE_FLOOR_M + offset.y,
+    -shape.length / 2 + RIM_FROM_NOSE_M + offset.z,
   );
   mesh.parent = root;
   mesh.addLODLevel(GRIP_RANGE_M, null);
@@ -111,10 +112,11 @@ export function cabFittings(m: BusDetails, shape: BusShape) {
     f = shape.floor;
   const x = DRIVER_X_M,
     z = front + SEAT_FROM_NOSE_M;
+  const scuttle = front + (shape.van ? 0.179 : 0);
   m.boxes.push(
-    [BLACK, 0.98, 0.613, 0.275, x, f + 0.394, front + 0.241],
-    [GRAPHITE, 2.29, 0.168, 0.325, 0, f + 0.683, front + 0.246],
-    [BLACK, 2.285, 0.036, 0.319, 0, f + 0.767, front + 0.254],
+    [BLACK, 0.8, 0.613, 0.275, x, f + 0.394, front + 0.241],
+    [GRAPHITE, shape.width - 0.19, 0.168, 0.325, -cabOffset(shape).x, f + 0.683, scuttle + 0.246],
+    [BLACK, shape.width - 0.195, 0.036, 0.319, -cabOffset(shape).x, f + 0.767, scuttle + 0.254],
     [GRAPHITE, 0.826, 0.138, 0.212, x, f + 0.659, front + 0.474],
     [BLACK, 0.336, 0.401, 0.372, x, f + 0.192, z],
   );
@@ -170,6 +172,7 @@ export function cabFittings(m: BusDetails, shape: BusShape) {
     );
     m.boxes.push([BLACK, 0.079, 0.023, 0.159, x + sign * 0.116, f + 0.107, front + 0.44]);
   }
+  if (shape.van) return steering(m, shape);
   // Ticket machine, display and slot on the high partition.
   m.boxes.push(
     [GRAPHITE, 0.137, 0.963, 0.754, -0.139, f + 0.481, front + 0.841],

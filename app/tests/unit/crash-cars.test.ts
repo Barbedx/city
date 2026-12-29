@@ -409,7 +409,7 @@ describe('traffic', () => {
 
 test('a sideways slide stops sooner than a roll', () => {
   const travel = (vx: number, vz: number): number => {
-    const car = { x: 0, z: 0, yaw: 0, vx, vz, spin: 0 };
+    const car = { x: 0, z: 0, yaw: 0, vx, vz, spin: 0, length: 4, width: 1.8 };
     while (slideCar(car, 1 / 60, null));
     return Math.hypot(car.x, car.z);
   };

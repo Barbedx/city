@@ -21,28 +21,44 @@ export function rearBumper(mesh: Fittings) {
   }
 }
 
-// The sidelight behind the front wing has to meet the headlight bezel at
-// the same rake and follow the fender onto the side of the car.
+// Swept headlamp: the inboard point meets the bottom grille slat. The
+// eyebrow and lower LED guide follow different curves around the fender.
 const CORNER: readonly [Point, Point][] = [
   [
-    [0.683, 0.577, -2.25],
-    [0.698, 0.705, -2.19],
+    [0.413, 0.555, -2.296],
+    [0.472, 0.715, -2.213],
   ],
   [
-    [0.733, 0.575, -2.232],
-    [0.753, 0.711, -2.162],
+    [0.479, 0.559, -2.284],
+    [0.518, 0.716, -2.205],
   ],
   [
-    [0.779, 0.578, -2.18],
-    [0.793, 0.718, -2.109],
+    [0.57, 0.564, -2.266],
+    [0.575, 0.718, -2.194],
   ],
   [
-    [0.823, 0.58, -2.125],
-    [0.832, 0.728, -2.044],
+    [0.683, 0.572, -2.245],
+    [0.698, 0.722, -2.17],
   ],
   [
-    [0.853, 0.622, -2.028],
-    [0.856, 0.731, -1.978],
+    [0.732, 0.575, -2.232],
+    [0.753, 0.726, -2.15],
+  ],
+  [
+    [0.763, 0.581, -2.205],
+    [0.789, 0.732, -2.112],
+  ],
+  [
+    [0.795, 0.59, -2.169],
+    [0.82, 0.738, -2.076],
+  ],
+  [
+    [0.835, 0.61, -2.104],
+    [0.845, 0.74, -2.02],
+  ],
+  [
+    [0.851, 0.655, -2.037],
+    [0.85, 0.724, -1.995],
   ],
 ];
 
@@ -51,23 +67,33 @@ export function cornerLights(mesh: Fittings) {
     const p = (i: number, v: number, h: number): Point => {
       const [a, b] = CORNER[i]!;
       return [
-        s * (a[0] + (b[0] - a[0]) * v + h),
+        s * (a[0] + (b[0] - a[0]) * v + h * 0.35),
         a[1] + (b[1] - a[1]) * v,
         a[2] + (b[2] - a[2]) * v - h,
       ];
     };
+    const guide = [0.119, 0.121, 0.126, 0.124, 0.129, 0.21, 0.77, 0.78, 0.79];
     for (let i = 0; i < CORNER.length - 1; i++) {
-      const l = s > 0 ? i + 1 : i,
-        r = s > 0 ? i : i + 1;
-      const stripe = (a: number, b: number, h: number, part: PartClass, rgb: number) => {
-        mesh.face(part, rgb, p(l, a, h), p(r, a, h), p(r, b, h), p(l, b, h));
+      const stripe = (a: number, b: number, h: number, part: PartClass, rgb: number, delta = 0) => {
+        const l = p(i, a, h),
+          r = p(i + 1, a + delta, h),
+          u = p(i + 1, b + delta, h),
+          v = p(i, b, h);
+        if (s < 0) mesh.face(part, rgb, l, r, u, v);
+        else mesh.face(part, rgb, r, l, v, u);
       };
-      stripe(0, 1, 0, 'trim', 0x12161a);
-      stripe(0.05, 0.94, 0.002, 'gloss', 0x434e55);
-      stripe(0.83, 0.91, 0.003, 'chrome', 0xadb8be);
-      if (i > 1) stripe(0.16, 0.77, 0.004, 'frontLamp', 0xdf6509);
-      if (i === 1) stripe(0.17, 0.74, 0.003, 'chrome', 0x45535e);
-      if (i > 0) stripe(0.1, 0.15, 0.004, 'chrome', 0x8a989c);
+      stripe(0, 1, 0, 'trim', 0x0b1017);
+      stripe(0.052, 0.945, 0.003, 'gloss', i === 0 ? 0x475663 : 0x1c2734);
+      stripe(0.824, 0.916, 0.006, 'chrome', 0x96aabd);
+      stripe(0.788, 0.822, 0.006, 'chrome', 0xe9f6ff);
+      if (i < 6) {
+        const d = guide[i + 1]! - guide[i]!;
+        stripe(guide[i]! - 0.041, guide[i]! + 0.066, 0.008, 'chrome', 0xacbfd0, d);
+        stripe(guide[i]! - 0.019, guide[i]! + 0.041, 0.009, 'frontLamp', 0xecfaff, d);
+      } else {
+        stripe(0.19, 0.733, 0.005, 'gloss', 0xb44606);
+        stripe(0.23, 0.62, 0.007, 'frontLamp', 0xff910b);
+      }
     }
   }
 }

@@ -14,10 +14,14 @@ const WHEEL_INSET_M = 0.164;
 /** Half the suspension travel, inside a 75 mm gap in the arch. */
 const TRAVEL_M = 0.055;
 
-export const busAxles = (length: number): readonly [number, number] => [
-  -length / 2 + FRONT_OVERHANG_M,
-  length / 2 - REAR_OVERHANG_M,
-];
+export const busAxles = (length: number): readonly [number, number] => {
+  if (length < 8) {
+    const front = length > 7.4 ? 2.23 : 1.03;
+    const base = length > 7.4 ? 3.86 : length > 7 ? 4.325 : length > 6 ? 3.75 : 2.9;
+    return [front - length / 2, front + base - length / 2];
+  }
+  return [-length / 2 + FRONT_OVERHANG_M, length / 2 - REAR_OVERHANG_M];
+};
 export const halfTrack = (width: number) => width / 2 - WHEEL_INSET_M;
 
 export interface BusSupport {

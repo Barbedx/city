@@ -63,8 +63,8 @@ const OPTICS: Record<string, Pair> = {
   ],
   jetta: [
     [
-      [0.513, 0.636, 0.045, 0.045, -2.261, 0.21, 0.45],
-      [0.635, 0.636, 0.042, 0.042, -2.235, 0.21, 0.45],
+      [0.525, 0.64, 0.053, 0.039, -2.244, 0.196, 0.46],
+      [0.661, 0.647, 0.049, 0.045, -2.217, 0.207, 0.463],
     ],
     [],
   ],
@@ -135,6 +135,25 @@ const HEAD: Step[] = [
   [0.26, 21, 'frontLamp', 0xb7d4ee],
   [0, 23, 'frontLamp', 0xecfaff],
 ];
+// Mk6: a broad, faceted high-beam reflector beside a round dipped-beam projector.
+const PROJECTOR: Step[] = [
+  HEAD[0]!,
+  HEAD[1]!,
+  HEAD[2]!,
+  HEAD[4]!,
+  HEAD[5]!,
+  [0.42, 15, 'frontLamp', 0x32597a],
+  [0, 21, 'frontLamp', 0xadcfea],
+];
+const REFLECTOR: Step[] = [
+  HEAD[0]!,
+  HEAD[1]!,
+  [0.93, 14, 'chrome', 0x879aaa],
+  [0.72, 10, 'chrome', 0xdceafb],
+  [0.53, 6, 'chrome', 0x70879c],
+  [0.31, 8, 'chrome', 0x192b3b],
+  [0, 14, 'frontLamp', 0xf8ffff],
+];
 // Broad fluted glass over a single reflector.
 const FLUTED: Step[] = [
   [1, -42, 'trim', 0x18191b],
@@ -143,13 +162,6 @@ const FLUTED: Step[] = [
   [0.83, 8, 'frontLamp', 0x8b9aaa],
   [0.53, 12, 'frontLamp', 0xd7dfea],
   [0, 15, 'frontLamp', 0xfff8d7],
-];
-const SURROUND: Step[] = [
-  [1, -12, 'trim', 0x121921],
-  [1, 8, 'trim', 0x10141b],
-  [0.964, 12, 'chrome', 0x72889a],
-  [0.92, 12, 'gloss', 0x2a3444],
-  [0.88, 4, 'trim', 0x111823],
 ];
 const TAIL: Step[] = [
   [1, -28, 'trim', 0x270710],
@@ -173,10 +185,13 @@ function optic(
   count = 12,
 ): void {
   const sign = rear ? 1 : -1;
+  const projector = steps === HEAD || steps === PROJECTOR;
   const curve = (u: number) =>
-    steps === HEAD || steps === SMALL_HEAD ? u : Math.sign(u) * Math.abs(u) ** (rear ? 0.38 : 0.23);
+    projector || steps === SMALL_HEAD
+      ? u
+      : Math.sign(u) * Math.abs(u) ** (steps === REFLECTOR ? 0.64 : rear ? 0.38 : 0.23);
   for (const side of [-1, 1]) {
-    const glass = rear ? 0.91 : steps === HEAD ? 0.52 : 0.94;
+    const glass = rear ? 0.91 : projector ? 0.52 : 0.94;
     const aperture = [side * x, y, rx * glass, ry * glass] as const;
     const point = (i: number, [r, h]: Step): Point => {
       const angle = (side * sign * i * Math.PI * 2) / count;
@@ -194,7 +209,8 @@ function optic(
         const lens = step[2] === 'frontLamp' || step[2] === 'rearLamp';
         mesh.face(
           step[2],
-          step[3],
+          // Alternating cuts catch light on the high-beam reflector.
+          steps === REFLECTOR && j === 3 && i % 2 === 0 ? 0x748398 : step[3],
           a,
           b,
           c,
@@ -217,8 +233,13 @@ export function addOptics(mesh: Fittings, id: string, lean = false): void {
     for (const lens of pair[1]) optic(mesh, true, lens, SMALL_TAIL, 8);
     return;
   }
-  if (id === 'jetta') optic(mesh, false, [0.577, 0.636, 0.137, 0.057, -2.24, 0.21, 0.45], SURROUND);
-  for (const lens of pair[0])
-    optic(mesh, false, lens, pair[2] ? FLUTED : HEAD, pair[0].length === 1 && !pair[2] ? 16 : 12);
+  if (id === 'jetta') {
+    optic(mesh, false, pair[0][0]!, REFLECTOR, 14);
+    optic(mesh, false, pair[0][1]!, PROJECTOR, 20);
+    return;
+  }
+  const steps = pair[2] ? FLUTED : HEAD;
+  const sides = pair[0].length === 1 && !pair[2] ? 16 : 12;
+  for (const lens of pair[0]) optic(mesh, false, lens, steps, sides);
   for (const lens of pair[1]) optic(mesh, true, lens);
 }

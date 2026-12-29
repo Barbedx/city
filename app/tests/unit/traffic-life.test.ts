@@ -1,3 +1,4 @@
+import { createCityCollision, type CityCollision } from '../../src/drive/city-collision';
 import { describe, expect, test } from 'bun:test';
 import { BodyTable } from '../../src/traffic/traffic-bodies';
 import { followSpeed } from '../../src/traffic/traffic-driver';
@@ -215,9 +216,7 @@ describe('traffic round the player', () => {
 });
 
 describe('a crashed car', () => {
-  const lonely = (
-    collide?: (x: number, z: number, r: number) => { x: number; z: number; hit: boolean },
-  ) => {
+  const lonely = (collide?: CityCollision['collideBody']) => {
     const path = createTrafficPath(
       { terrain: FLAT, roads: [way('primary', [0, 0], [2000, 0])] },
       2,
@@ -260,14 +259,18 @@ describe('a crashed car', () => {
 
   test('does not slide into a house', () => {
     const wall = 8;
-    const path = lonely((x, z, r) =>
-      z + r > wall ? { x, z: wall - r, hit: true } : { x, z, hit: false },
-    );
+    const city = createCityCollision({
+      terrain: FLAT,
+      buildings: [[450, wall, 550, wall, 550, wall + 2, 450, wall + 2, 0, 3]],
+    });
+    const path = lonely(city.collideBody);
     const car = path.cars[0]!;
     path.crash(0, { vx: 4, vz: 25, spin: 1, damage: 1 });
     for (let i = 0; i < 4 * 60; i++) {
       path.update(STEP_S, { x: 500, z: 0 });
-      expect(car.z + car.width / 2).toBeLessThan(wall + 0.05);
+      const extent =
+        (Math.abs(Math.cos(car.yaw)) * car.length + Math.abs(Math.sin(car.yaw)) * car.width) / 2;
+      expect(car.z + extent).toBeLessThan(wall + 1e-6);
     }
   });
 

@@ -2,12 +2,12 @@
 // time see the same buses, and a bus nobody sees costs nothing.
 import { greenDelay, SIGNAL_CYCLE_S } from '../traffic/signal-phase';
 import { createPath, type Path } from './path';
-import type { BusKind, BusRoute, RouteSignal, RouteStop } from './types';
+import type { RouteKind, BusRoute, RouteSignal, RouteStop } from './types';
 
 export const DWELL_S = 16;
 export const TERMINAL_DWELL_S = 40;
 /** A bus is wanted this often, s. */
-export const HEADWAY_S: Record<BusKind, number> = { city: 150, intercity: 180 };
+export const HEADWAY_S: Record<RouteKind, number> = { city: 150, intercity: 180 };
 /** The doors open this long after stopping and shut this long before leaving, s. */
 export const DOOR_DELAY_S = 1;
 export const DOOR_S = 1.2;

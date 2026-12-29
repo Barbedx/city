@@ -1,5 +1,5 @@
 // The stops and routes of the town: what tools/bus/routes.ts builds routes.json from.
-import type { BusKind, SettlementKind } from '../../src/bus/types';
+import type { RouteKind, SettlementKind } from '../../src/bus/types';
 
 export interface StopPlan {
   name: string;
@@ -13,7 +13,7 @@ export interface StopPlan {
 
 export interface RoutePlan {
   number: string;
-  kind: BusKind;
+  kind: RouteKind;
   name: string;
   fare: number;
   stops: readonly string[];

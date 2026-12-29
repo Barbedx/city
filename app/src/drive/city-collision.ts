@@ -1,6 +1,8 @@
 // Shared 2D collision and terrain queries for the Okhtyrka city: the driving car, the walker
 // and the exit placement search all read the same building OBBs, tight convex parts,
 // parked-car rows and terrain grid.
+import { boxContact, createContact } from '../destruction/box-contact';
+import { CONTACT_EPS_M, resolveBodyQuad } from './body-contact';
 import { PERSON_HEIGHT, type ImpactPose } from './impact-geometry';
 import { iceAt } from '../season/ice';
 import { readBridges } from '../traffic/bridge-height';
@@ -240,13 +242,8 @@ export interface CityCollision {
     /** Bridge railing counts: not for sight and cameras, which look over it. */
     rails?: boolean,
   ): { x: number; z: number; hit: boolean };
-  /** The same for a car: a fence with a drawn panel does not stop it, it breaks. */
-  collideCar(
-    x: number,
-    z: number,
-    radius: number,
-    buildingsOnly?: boolean,
-  ): { x: number; z: number; hit: boolean };
+  /** Resolve the whole oriented vehicle, ignoring shoveable cars when handled separately. */
+  collideBody(box: GroundBox, buildingsOnly?: boolean): { x: number; z: number; hit: boolean };
   /** True when a fence that still stands is within `radius` of (x, z). */
   fenced(x: number, z: number, radius: number): boolean;
   /** Where the standing breakable things come from. */
@@ -259,6 +256,8 @@ export interface CityCollision {
    * `visit` must not ask the collision itself.
    */
   forEachCar(x: number, z: number, reach: number, visit: CarVisitor): void;
+  /** Replace the parking slot dimensions with the scaled model's footprint. */
+  fitParked(index: number, length: number, width: number): void;
   /** A parked car was shoved: it blocks, and is entered, at its new place from now on. */
   moveParked(index: number, x: number, z: number, yaw: number): void;
   /** True when a circle at (x, z) overlaps no solid building or parked car. */
@@ -278,8 +277,8 @@ export interface CityCollision {
   setRuntime(id: number, box: GroundBox): void;
   removeRuntime(id: number): void;
   runtime(id: number): RuntimeBox | null;
-  /** Takes away the railing the circle meets with at least the breaking speed. */
-  breakRails(x: number, z: number, radius: number, vx: number, vz: number): RailBreak[];
+  /** Takes away the railing the body meets with at least the breaking speed. */
+  breakRails(body: GroundBox, vx: number, vz: number): RailBreak[];
   mendRail(id: number): void;
   /** True just outside a piece of railing that is broken: no deck carries a car there. */
   beyondBrokenRail(x: number, z: number): boolean;
@@ -466,27 +465,45 @@ export function createCityCollision(
     return true;
   };
 
-  const collideCircle = (
+  const contact = createContact();
+  // Circles (people, cameras) and vehicles share candidate order, tile gates and fence rules.
+  const resolve = (
     startX: number,
     startZ: number,
     radius: number,
     skipRuntimeId?: number,
     buildingsOnly = false,
     withRails = !buildingsOnly,
-    car = false,
+    body?: GroundBox,
   ): { x: number; z: number; hit: boolean } => {
     let x = startX;
     let z = startZ;
+    const atCenter = (box: GroundBox) => {
+      box.cx = x;
+      box.cz = z;
+      return box;
+    };
+    const touch = (box: GroundBox): boolean => {
+      if (!body) return resolveBox(x, z, radius, box);
+      if (!overlapsBoxBounds(box, x - box.cx, z - box.cz, radius)) return false;
+      if (!boxContact(atCenter(body), box, 0, 0, contact) || contact.depth <= CONTACT_EPS_M)
+        return false;
+      pushed.x = x + contact.depth * contact.nx;
+      pushed.z = z + contact.depth * contact.nz;
+      return true;
+    };
     let hitAny = false;
     for (let pass = 0; pass < 2; pass++) {
       let hit = false;
-      // The list stays the one around the start of the pass, though pushes move the circle.
+      // The list stays the one around the start of the pass, though pushes move the centre.
       for (const index of grid.nearby(x, z, radius)) {
         const entry = colliders[index]!;
         if (entry.kind === 'quad') {
           if (
             overlapsQuadBounds(entry.quad, x, z, radius) &&
-            resolveQuad(entry.quad, x, z, radius, pushed)
+            (body
+              ? resolveBodyQuad(atCenter(body), entry.quad, pushed)
+              : resolveQuad(entry.quad, x, z, radius, pushed))
           ) {
             x = pushed.x;
             z = pushed.z;
@@ -496,9 +513,9 @@ export function createCityCollision(
         }
         if ((entry.rail && (!withRails || entry.broken)) || (buildingsOnly && entry.parked))
           continue;
-        if (entry.carOnly && !car) continue;
+        if (entry.carOnly && !body) continue;
         // The probe walks over all tiles, so only a car that is touched asks it.
-        if (!resolveBox(x, z, radius, entry)) continue;
+        if (!touch(entry)) continue;
         if (entry.parked) {
           if (taken.has(entry.carIndex)) continue;
           if (entry.gated && nearProbe && !nearProbe(entry.cx, entry.cz)) continue;
@@ -507,15 +524,15 @@ export function createCityCollision(
         z = pushed.z;
         hit = true;
       }
-      fences.forEach(x, z, radius, car, !buildingsOnly, box => {
-        if (!resolveBox(x, z, radius, box)) return;
+      fences.forEach(x, z, radius, !!body, !buildingsOnly, box => {
+        if (!touch(box)) return;
         x = pushed.x;
         z = pushed.z;
         hit = true;
       });
       for (const [id, box] of runtimeBoxes) {
         if (buildingsOnly || id === skipRuntimeId) continue;
-        if (!resolveBox(x, z, radius, box)) continue;
+        if (!touch(box)) continue;
         x = pushed.x;
         z = pushed.z;
         hit = true;
@@ -523,7 +540,7 @@ export function createCityCollision(
       const skip = skipRuntimeId === undefined ? undefined : solidBoxes.get(skipRuntimeId);
       for (const box of solidBoxes.values()) {
         if (box === skip) continue;
-        if (!resolveBox(x, z, radius, box)) continue;
+        if (!touch(box)) continue;
         x = pushed.x;
         z = pushed.z;
         hit = true;
@@ -533,6 +550,8 @@ export function createCityCollision(
     }
     return { x, z, hit: hitAny };
   };
+
+  const collideCircle: CityCollision['collideCircle'] = resolve;
 
   const collideVehicles: CityCollision['collideVehicles'] = (startX, y, startZ, radius) => {
     let x = startX;
@@ -609,8 +628,10 @@ export function createCityCollision(
           }
       }
     },
-    collideCar: (x, z, radius, buildingsOnly = false) =>
-      collideCircle(x, z, radius, undefined, buildingsOnly, true, true),
+    collideBody: (box, buildingsOnly = false) =>
+      resolve(box.cx, box.cz, Math.hypot(box.hu, box.hv), undefined, buildingsOnly, true, {
+        ...box,
+      }),
     fenced(x, z, radius) {
       let found = false;
       fences.forEach(x, z, radius, false, true, () => void (found = true));
@@ -619,35 +640,31 @@ export function createCityCollision(
     setThings: fences.setThings,
     openGap: fences.openGap,
     closeGap: fences.closeGap,
-    breakRails(x, z, radius, vx, vz) {
+    breakRails(body, vx, vz) {
       const found: RailBreak[] = [];
-      /** Where the car meets the iron first, and the way out. */
-      let at: { x: number; z: number; outX: number; outZ: number } | null = null;
-      const candidates = grid.nearbyRails(x, z, radius + RAIL_CONTACT_M);
+      const reach = Math.hypot(body.hu, body.hv);
+      const candidates = grid.nearbyRails(body.cx, body.cz, reach + RAIL_CONTACT_M);
+      if (!candidates.length) return found;
+      const probe = { ...body, hu: body.hu + RAIL_CONTACT_M, hv: body.hv + RAIL_CONTACT_M };
       for (const index of candidates) {
         const entry = colliders[index]!;
         if (entry.kind !== 'box' || !entry.rail || entry.broken) continue;
-        // A little wider than the car: break before the push-out stops it.
-        if (!resolveBox(x, z, radius + RAIL_CONTACT_M, entry)) continue;
-        const dx = pushed.x - x;
-        const dz = pushed.z - z;
-        const depth = Math.hypot(dx, dz);
-        if (depth < 1e-6 || -(vx * dx + vz * dz) / depth < RAIL_BREAK_MPS) continue;
-        const reach = Math.max(0, radius + RAIL_CONTACT_M - depth);
-        const outX = -dx / depth;
-        const outZ = -dz / depth;
-        at = { x: x + outX * reach, z: z + outZ * reach, outX, outZ };
+        if (!boxContact(probe, entry, vx, vz, contact)) continue;
+        const { nx, nz, x, z } = contact;
+        if (-(vx * nx + vz * nz) < RAIL_BREAK_MPS) continue;
+        // Allow the full projection along the railing through the hole.
+        const span =
+          body.hu * Math.abs(body.ux * nz - body.uz * nx) +
+          body.hv * Math.abs(body.vx * nz - body.vz * nx);
+        for (const id of candidates) {
+          const piece = colliders[id]!;
+          if (piece.kind !== 'box' || !piece.rail || piece.broken) continue;
+          if (!resolveBox(x, z, span + RAIL_HOLE_M, piece)) continue;
+          piece.broken = { x: -nx, z: -nz };
+          brokenRails.add(id);
+          found.push({ id, x: piece.cx, z: piece.cz });
+        }
         break;
-      }
-      if (!at) return found;
-      // The hole must let the whole car through.
-      for (const index of candidates) {
-        const entry = colliders[index]!;
-        if (entry.kind !== 'box' || !entry.rail || entry.broken) continue;
-        if (!resolveBox(at.x, at.z, radius + RAIL_HOLE_M, entry)) continue;
-        entry.broken = { x: at.outX, z: at.outZ };
-        brokenRails.add(index);
-        found.push({ id: index, x: entry.cx, z: entry.cz });
       }
       return found;
     },
@@ -703,6 +720,15 @@ export function createCityCollision(
         if (nearProbe && !nearProbe(entry.cx, entry.cz)) continue;
         visit('parked', entry.carIndex, entry);
       }
+    },
+    fitParked(index, length, width) {
+      const info = parkedCars[index];
+      const place = parkedColliders.get(index);
+      if (!info || place === undefined) return;
+      info.length = length;
+      info.width = width;
+      info.box = { ...info.box, hu: length / 2, hv: width / 2 };
+      grid.moveParked(place, info.box);
     },
     moveParked(index, x, z, yaw) {
       const info = parkedCars[index];

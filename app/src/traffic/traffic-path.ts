@@ -32,7 +32,7 @@ import {
   pushOthers,
   slideWreck,
   startWreck,
-  type CollideCircle,
+  type CollideBody,
   type TrafficHit,
 } from './traffic-wreck';
 
@@ -85,7 +85,7 @@ export interface TrafficPathOptions {
   /** Rendered ground surface; absent falls back to DEM + ROAD_LIFT_M. */
   surface?: SurfaceHeightSource | null;
   /** Walls for sliding wrecks. */
-  collide?: CollideCircle | null;
+  collide?: CollideBody | null;
   /** A driver lost patience at (x, z). */
   onHorn?: (x: number, z: number, index: number) => void;
 }

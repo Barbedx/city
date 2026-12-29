@@ -1,3 +1,4 @@
+import { BUS_KINDS } from '../../bus/seats';
 // Cars on the pages of the town: starts the worker that makes the models, hands their catalogue to
 // traffic, parked cars and the player's garage, and gives the renderer a layer that draws them.
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
@@ -35,6 +36,7 @@ const FAR_WHEEL_M = 0.33;
 
 export interface PageCars {
   readonly layer: CarLayer;
+  triangles(id: string): number[];
   /** The catalogue; its meshes are only places in the world. */
   readonly library: Promise<CarLibrary>;
 }
@@ -76,11 +78,14 @@ function silhouette(kind: CarKind): PackedCar {
 }
 
 /** The game's own car first: the player may already sit in it. */
+export const BUILT_IN_CARS = [
+  { id: 'hero/sedan', hero: 'sedan', size: CAR_DIMENSIONS.sedan },
+  { id: CYBERTRUCK_MODEL, hero: 'cybertruck', size: CYBERTRUCK_SIZE },
+] as const;
 function ordersOf(specs: readonly CarModelSpec[]): CarOrder[] {
   const root = CAR_MANIFEST_URL.replace(/\/[^/]*$/, '');
   return [
-    { id: 'hero/sedan', hero: 'sedan', size: CAR_DIMENSIONS.sedan },
-    { id: CYBERTRUCK_MODEL, hero: 'cybertruck', size: CYBERTRUCK_SIZE },
+    ...BUILT_IN_CARS,
     // The player's own car before the others.
     ...[...specs]
       .sort((a, b) => Number(b.role === 'hero') - Number(a.role === 'hero'))
@@ -119,7 +124,7 @@ export function createPageCars(options: PageCarsOptions): PageCars {
   context.memory.add('layers', 'машини', () => stock.bytes + pictureBytes);
   setCarRenderer(scene, lists);
   const shapes = CAR_KINDS.map(silhouette);
-  if (buses) shapes.push(rearBusModel('city'), rearBusModel('intercity'));
+  if (buses) shapes.push(...BUS_KINDS.map(rearBusModel));
   raw(() => stock.addMany(shapes));
 
   const controller = new AbortController();
@@ -208,5 +213,11 @@ export function createPageCars(options: PageCarsOptions): PageCars {
       },
     },
     library: load(),
+    triangles(id) {
+      const model = stock.find(id);
+      return (
+        model?.levels.filter(level => level.row === model.row).map(level => level.count / 3) ?? []
+      );
+    },
   };
 }

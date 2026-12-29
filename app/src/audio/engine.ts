@@ -1,5 +1,5 @@
 // The one shared audio engine: a lazily created AudioContext (made and resumed on the player's
-// first gesture, never before), a white-noise buffer, master volume and mute (persisted).
+// first gesture or an explicit benchmark autoplay attempt), a white-noise buffer, master volume and mute (persisted).
 // Every procedural sound goes through `play`, which also logs to `played` (the `__bell.audio` test surface) when no AudioContext exists at all
 // (unit tests, headless), so tests never depend on the audio device.
 import { clampVolume, loadSettings, saveSettings, type StorageLike } from './settings';
@@ -57,7 +57,8 @@ export interface AudioEngine {
   play(request: PlayRequest, render?: (voice: Voice) => void): boolean;
   /** Begin decoding a local clip after unlock. Only a later play can start it. */
   sample(path: string): AudioBuffer | undefined;
-  /** Called on the first player gesture: creates and resumes the AudioContext. */
+  /** The browser may suspend autoplay until the next gesture. */
+  readonly running: boolean;
   unlock(): void;
   readonly muted: boolean;
   readonly volume: number;
@@ -264,6 +265,9 @@ export function createAudioEngine(deps: EngineDeps = {}): AudioEngine {
       return sampleFor(ctx, ctx, path).buffer;
     },
     unlock,
+    get running() {
+      return ctx?.state === 'running';
+    },
     get muted() {
       return settings.muted;
     },

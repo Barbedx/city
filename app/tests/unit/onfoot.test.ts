@@ -138,7 +138,7 @@ describe('city walker', () => {
     walker.place(-3, 0, yaw);
     for (let i = 0; i < 100; i++) walker.step(input({ forward: 1, yaw }), 1 / 30);
     expect(walker.get().x).toBeCloseTo(-1 - WALKER_RADIUS_M, 4);
-    expect(collision.collideCar(0, 0, 0.4).hit).toBe(false);
+    expect(collision.collideBody(boxFromPose(0, 0, 0, 2, 1)).hit).toBe(false);
     expect(collision.collideVehicles(0, 5, 0, 0.4).hit).toBe(false);
     collision.setWalkingVehicles([]);
     for (let i = 0; i < 100; i++) walker.step(input({ forward: 1, yaw }), 1 / 30);

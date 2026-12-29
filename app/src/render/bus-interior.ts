@@ -2,7 +2,7 @@
 // aisle seat has the same view as the passenger who sits there.
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import type { Scene } from '@babylonjs/core/scene';
-import { placesOf, ROW_M, SHAPES, type BusShape } from '../bus/seats';
+import { cabOffset, placesOf, ROW_M, SHAPES, type BusShape } from '../bus/seats';
 import type { BusKind } from '../bus/types';
 import { BusDetails } from './bus-details';
 import { sharedPart, type Colour } from './bus-parts';
@@ -22,7 +22,7 @@ const PAD_DEPTH_M = 0.12;
 
 function seats(m: BusDetails, kind: BusKind) {
   const base = SHAPES[kind].floor;
-  const coach = kind === 'intercity';
+  const coach = kind === 'intercity' || kind === 'sprinter';
   const face = coach ? COACH : CITY;
   const back: Colour = coach ? [0.63, 0.304, 0.15] : [0.165, 0.212, 0.242];
   const h = coach ? 0.754 : 0.566;
@@ -70,10 +70,22 @@ function seats(m: BusDetails, kind: BusKind) {
   }
 }
 
-function ceiling(m: BusDetails, { floor: f, length, height: h }: BusShape, coach: boolean) {
+function ceiling(
+  m: BusDetails,
+  { floor: f, length, height: h, width: shapeWidth }: BusShape,
+  coach: boolean,
+) {
   const run = length - 1.82;
   const rackY = f + 2.033;
-  m.boxes.push([CEILING, 2.37, 0.051, length - 0.254, 0, h - 0.069, 0.057]);
+  m.boxes.push([
+    CEILING,
+    Math.min(2.37, shapeWidth - 0.1),
+    0.051,
+    length - 0.254,
+    0,
+    h - 0.069,
+    0.057,
+  ]);
   for (const s of [-1, 1]) {
     for (const z of [-run / 3, 0, run / 3]) {
       m.boxes.push(
@@ -82,8 +94,16 @@ function ceiling(m: BusDetails, { floor: f, length, height: h }: BusShape, coach
       );
     }
     m.boxes.push(
-      [CEILING, 0.17, h - f - 2.067, length - 0.264, s * 1.126, (h + f + 1.975) / 2, 0.057],
-      [FRAME, 0.056, 0.042, length - 0.272, s * 1.06, f + 2.049, 0.057],
+      [
+        CEILING,
+        0.17,
+        h - f - 2.067,
+        length - 0.264,
+        s * (shapeWidth / 2 - 0.124),
+        (h + f + 1.975) / 2,
+        0.057,
+      ],
+      [FRAME, 0.056, 0.042, length - 0.272, s * (shapeWidth / 2 - 0.19), f + 2.049, 0.057],
     );
     if (coach) {
       m.boxes.push(
@@ -163,8 +183,8 @@ function lining(m: BusDetails, shape: BusShape) {
   }
   for (const z of doors)
     m.boxes.push(
-      [FRAME, 0.182, 0.13, 1.21, 1.127, f - 0.064, z],
-      [RAIL, 0.039, 0.009, 1.197, 1.17, f + 0.003, z],
+      [FRAME, 0.182, 0.13, 1.21, shape.width / 2 - 0.123, f - 0.064, z],
+      [RAIL, 0.039, 0.009, 1.197, shape.width / 2 - 0.08, f + 0.003, z],
     );
 }
 
@@ -173,12 +193,22 @@ export function busInterior(scene: Scene, kind: BusKind) {
     const m = new BusDetails();
     const shape = SHAPES[kind];
     seats(m, kind);
-    ceiling(m, shape, kind === 'intercity');
+    if (!shape.van) ceiling(m, shape, kind === 'intercity');
     lining(m, shape);
     if (kind === 'city') rails(m, shape);
-    cabFittings(m, shape);
+    const cabin = new BusDetails();
+    cabFittings(cabin, shape);
+    const data = cabin.data();
+    const p = data.positions!;
+    const offset = cabOffset(shape);
+    for (let i = 0; i < p.length; i += 3) {
+      p[i] = p[i]! + offset.x;
+      p[i + 1] = p[i + 1]! + offset.y;
+      p[i + 2] = p[i + 2]! + offset.z;
+    }
+    data.merge(m.data(), true);
     const part = new Mesh('bus/interior', scene);
-    m.data().applyToMesh(part);
+    data.applyToMesh(part);
     part.material = cabinMaterial(scene);
     return part;
   });

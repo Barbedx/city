@@ -24,6 +24,10 @@ const engines = new Map<string, EngineProfile>([
   ['bogdan', { clip: 'isuzu-4hk1', pitch: 1.04, harmonics: [1, 1.5, 2, 3] }],
   ['police-duster', { clip: 'duster', pitch: 1.02, harmonics: [1, 3, 4, 5] }],
   ['police-corolla', { clip: 'corolla', pitch: 0.98, harmonics: [1, 2, 4, 5] }],
+  ['route-bus-sprinter', { pitch: 0.86, harmonics: [1, 2, 3, 4] }],
+  ['route-bus-ruta', { pitch: 0.82, harmonics: [1, 2, 3, 6] }],
+  ['route-bus-gazelle', { pitch: 0.92, harmonics: [1, 2, 3, 6] }],
+  ['route-bus-bogdan', { clip: 'isuzu-4hk1', pitch: 1.04, harmonics: [1, 1.5, 2, 3] }],
   ['route-bus-city', { clip: 'bus-city', pitch: 1.31, harmonics: [1, 1.5, 2, 3] }],
   ['route-bus-intercity', { clip: 'bus-coach', pitch: 1.24, harmonics: [1, 1.5, 2, 3] }],
 ]);

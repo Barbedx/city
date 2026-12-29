@@ -1,3 +1,4 @@
+import { CAR_DIMENSIONS } from '../../src/traffic/car-model';
 import { afterEach, beforeEach, describe, expect, mock, test } from 'bun:test';
 import { NullEngine } from '@babylonjs/core/Engines/nullEngine';
 import { Scene } from '@babylonjs/core/scene';
@@ -84,18 +85,16 @@ describe('parked cars', () => {
   test('a car parked in the lane stops the moving car in front of it', () => {
     const { car, maxSpeed } = drive(surface([parkedAlongZ(2, -20)]), 2, 25, 6);
     const pose = car.pose();
-    const stop = -20 + CAR_LENGTH / 2 + 1.35;
+    const stop = -20 + CAR_LENGTH / 2 + CAR_DIMENSIONS.sedan.length / 2;
     expect(maxSpeed).toBeGreaterThan(10);
-    expect(pose.z).toBeGreaterThanOrEqual(stop - 1e-6);
-    expect(pose.z).toBeLessThan(stop + 0.4);
+    expect(pose.z).toBeCloseTo(stop, 5);
   });
 
   test('a car across the lane blocks at its narrow half-width, not half-length', () => {
     // Direction (1, 0): 4.3 m along x, 1.86 m along z.
     const { car } = drive(surface([[2, -20, 1, 0, CAR_LENGTH, CAR_WIDTH]]), 2, 25, 6);
-    const stop = -20 + CAR_WIDTH / 2 + 1.35;
-    expect(car.pose().z).toBeGreaterThanOrEqual(stop - 1e-6);
-    expect(car.pose().z).toBeLessThan(stop + 0.4);
+    const stop = -20 + CAR_WIDTH / 2 + CAR_DIMENSIONS.sedan.length / 2;
+    expect(car.pose().z).toBeCloseTo(stop, 5);
   });
 
   test('cars parked outside the lane do not block the drive', () => {
@@ -127,10 +126,9 @@ describe('parked cars', () => {
     const rows = [...invalid, parkedAlongZ(2, -40)] as unknown as number[][];
     const { car } = drive(surface(rows), 2, 25, 8);
     const pose = car.pose();
-    const stop = -40 + CAR_LENGTH / 2 + 1.35;
-    // Had any row at z = −20 been accepted, the car would have stopped near −16.5.
-    expect(pose.z).toBeGreaterThanOrEqual(stop - 1e-6);
-    expect(pose.z).toBeLessThan(stop + 0.4);
+    const stop = -40 + CAR_LENGTH / 2 + CAR_DIMENSIONS.sedan.length / 2;
+    // Had any row at z = −20 been accepted, the car would have stopped near −15.76.
+    expect(pose.z).toBeCloseTo(stop, 5);
   });
 
   test('3200 parked cars stay queryable and leave an open lane passable', () => {

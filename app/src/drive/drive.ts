@@ -8,6 +8,7 @@ import type { TargetCamera } from '@babylonjs/core/Cameras/targetCamera';
 import type { Scene } from '@babylonjs/core/scene';
 import { createDriveHud, type DriveHudOptions } from './drive-hud';
 import {
+  boxFromPose,
   createCityCollision,
   createNearProbe,
   type CityCollision,
@@ -36,7 +37,8 @@ import {
   type VehicleState,
 } from './vehicle-dynamics';
 import type { VehicleContacts } from './vehicle-contacts';
-import { bodyContact } from './long-body';
+import { wallPoint } from './body-contact';
+import { CAR_DIMENSIONS } from '../traffic/car-model';
 import type { StuckIn } from './bog';
 import { createHop, HOP_MIN_MPS, type Hop } from './stunts/hop';
 import { FLOAT_MAX_MPS, rideHeight } from './water-rules';
@@ -137,10 +139,10 @@ export interface DriveMode {
   setOffroad(offroad: boolean): void;
   /** Number of punctured tyres on the vehicle in use, 0 to 4. */
   setPunctures(count: number): void;
-  /** Pull, top speed, turning and size of the boarded model. */
+  /** Pull, top speed, and turning of the boarded model. */
   setHandling(handling: Handling): void;
-  /** Additional collision probes on the nose and tail of a long vehicle. */
-  setLongBody(length: number, width?: number, probeEnds?: boolean): void;
+  /** Bumper-to-bumper length and body width without mirrors, m. */
+  setBody(length: number, width: number): void;
   /** How worn the suspension is, 0…1: the car weaves and sways. */
   setSlack(slack: number): void;
   /** Realistic figures of the boarded car; null = the arcade physics. */
@@ -163,7 +165,6 @@ export interface DriveMode {
   dispose(): void;
 }
 
-const CAR_RADIUS = 1.35;
 /** The collision sweep resolves ~0.7 m of travel; faster frames are split into substeps. */
 const MAX_STEP_M = 0.7;
 /** Longest physics step, s: the car drives the same at 30 and at 144 frames per second. */
@@ -333,9 +334,10 @@ export function createDriveMode(
   /** Downward speed after leaving a bridge through its railing, m/s. */
   let fallMps = 0;
   let floating = false;
-  let radius = CAR_RADIUS;
-  let endOffset = 0;
-  let endRadius = 0;
+  let halfLength = CAR_DIMENSIONS.sedan.length / 2;
+  let halfWidth = CAR_DIMENSIONS.sedan.width / 2;
+  const bodyAt = (x: number, z: number, yaw: number) =>
+    boxFromPose(x, z, yaw, halfLength, halfWidth);
   let slack = 0;
   /** Road covered on worn springs, m, and how far they turn the nose now, rad. */
   let rolled = 0;
@@ -368,13 +370,6 @@ export function createDriveMode(
     mode.place(spot.x, spot.z, spot.yaw);
   };
 
-  const overlap = (cx: number, cz: number, heading: number, offset: number): number => {
-    const px = cx + Math.sin(heading) * offset;
-    const pz = cz + Math.cos(heading) * offset;
-    const touch = collision.collideCar(px, pz, endRadius, false);
-    return Math.hypot(touch.x - px, touch.z - pz);
-  };
-
   /** One substep with every collision; false when `canMove` refused it. */
   const move = (dt: number): boolean => {
     const yaw = car.yaw;
@@ -402,22 +397,26 @@ export function createDriveMode(
     worldVelocity(car, velocity);
     const toX = x + velocity.x * dt;
     const toZ = z + velocity.z * dt;
+    const body = bodyAt(toX, toZ, car.yaw);
     if (contacts) {
-      const broken = collision.breakRails(toX, toZ, radius, velocity.x, velocity.z);
+      const broken = collision.breakRails(body, velocity.x, velocity.z);
       if (broken.length) {
         contacts.rails(broken, velocity.x, velocity.z);
         scaleVelocity(car, RAIL_KEEP);
         crashed = true;
       }
     }
-    const pushed = collision.collideCar(toX, toZ, radius, !!contacts);
+    const pushed = collision.collideBody(body, !!contacts);
     if (pushed.hit) {
       const depth = Math.hypot(pushed.x - toX, pushed.z - toZ);
       if (depth > 1e-9) {
         const nx = (pushed.x - toX) / depth;
         const nz = (pushed.z - toZ) / depth;
         const into = -(velocity.x * nx + velocity.z * nz);
-        contacts?.wall(pushed.x - nx * radius, pushed.z - nz * radius, nx, nz, into);
+        if (contacts) {
+          const offset = wallPoint(body, nx, nz);
+          contacts.wall(pushed.x - offset.x, pushed.z - offset.z, nx, nz, into);
+        }
         hitWall(car, nx, nz, dt);
         if (into > CRASH_MPS) {
           crashed = true;
@@ -445,17 +444,6 @@ export function createDriveMode(
     // Only the part of the speed that pushes into the arm is lost; reversing stays free.
     if (arms.stopped) crashed = true;
     if (arms.stopped) scaleVelocity(car, travelSpeed(car) < ARM_STOP_MPS ? 0 : ARM_KEEP);
-    if (
-      endOffset > 0 &&
-      [-endOffset, endOffset].some(
-        offset => overlap(arms.x, arms.z, car.yaw, offset) > overlap(x, z, yaw, offset) + 0.001,
-      )
-    ) {
-      stopVehicle(car);
-      car.yaw = yaw;
-      crashed = true;
-      return false;
-    }
     if (canMove && !canMove(arms.x, arms.z, car.yaw)) {
       stopVehicle(car);
       car.yaw = yaw;
@@ -509,12 +497,11 @@ export function createDriveMode(
     setHandling(handling) {
       punctures = 0;
       input.handling = handling;
-      radius = handling.radius;
     },
-    setLongBody(length, width = 0, probeEnds = true) {
+    setBody(length, width) {
       arm.fit(length, width);
-      endRadius = width / 2;
-      endOffset = probeEnds ? Math.max(0, length / 2 - endRadius) : 0;
+      halfLength = length / 2;
+      halfWidth = width / 2;
     },
     setSlack(next) {
       slack = next;
@@ -542,13 +529,13 @@ export function createDriveMode(
       return report;
     },
     followLane(target, speed, steer) {
-      if (!active || !endRadius) return false;
+      if (!active) return false;
       const dx = target.x - x,
         dz = target.z - z;
       const angle = target.yaw - car.yaw;
       const turn = Math.atan2(Math.sin(angle), Math.cos(angle));
       // The outside corner travels farther than the centre, particularly in reverse.
-      const distance = Math.hypot(dx, dz) + Math.abs(turn) * endOffset;
+      const distance = Math.hypot(dx, dz) + Math.abs(turn) * Math.hypot(halfLength, halfWidth);
       const steps = Math.max(1, Math.ceil(distance / MAX_STEP_M));
       let px = x,
         pz = z;
@@ -557,7 +544,7 @@ export function createDriveMode(
         const nx = x + dx * t,
           nz = z + dz * t;
         if (
-          bodyContact(collision, nx, nz, car.yaw + turn * t, endOffset, endRadius) ||
+          collision.collideBody(bodyAt(nx, nz, car.yaw + turn * t)).hit ||
           arm.collide(px, pz, nx, nz, car.yaw + turn * t).stopped
         ) {
           stopVehicle(car);

@@ -1,5 +1,6 @@
 // A traffic car that was hit: it leaves its lane, slides and spins until friction stops it, bounces
 // off houses and keeps its dents. Pure; `collide` is the city collision, if there is one.
+import { boxFromPose, type CityCollision } from '../drive/city-collision';
 import type { BodyTable } from './traffic-bodies';
 import type { TrafficCar } from './traffic-car';
 
@@ -14,12 +15,7 @@ export interface TrafficHit {
   dentZ?: number;
 }
 
-/** Pushes a circle out of buildings and parked cars. */
-export type CollideCircle = (
-  x: number,
-  z: number,
-  radius: number,
-) => { x: number; z: number; hit: boolean };
+export type CollideBody = CityCollision['collideBody'];
 
 /** Deceleration of tyres dragged along their axis and across it, m/s². */
 const ROLL_BRAKE_MPS2 = 3.6;
@@ -59,18 +55,13 @@ export function startWreck(car: TrafficCar, hit: TrafficHit): void {
   car.dentZ = hit.dentZ;
 }
 
-/** Keeps one end of the car (`side` ±1 along the heading) out of the walls. */
-function keepOut(car: TrafficCar, side: 1 | -1, collide: CollideCircle): void {
-  const radius = car.width / 2;
-  const arm = (car.length / 2 - radius) * side;
-  const hx = -Math.sin(car.yaw);
-  const hz = -Math.cos(car.yaw);
-  const x = car.x + hx * arm;
-  const z = car.z + hz * arm;
-  const free = collide(x, z, radius);
+/** The point of contact determines which end of a wreck turns away. */
+function keepOut(car: TrafficCar, collide: CollideBody): void {
+  const box = boxFromPose(car.x, car.z, car.yaw, car.length / 2, car.width / 2);
+  const free = collide(box);
   if (!free.hit) return;
-  const px = free.x - x;
-  const pz = free.z - z;
+  const px = free.x - car.x;
+  const pz = free.z - car.z;
   const push = Math.hypot(px, pz);
   car.x += px;
   car.z += pz;
@@ -82,13 +73,15 @@ function keepOut(car: TrafficCar, side: 1 | -1, collide: CollideCircle): void {
     car.vx -= nx * into * (1 + BOUNCE);
     car.vz -= nz * into * (1 + BOUNCE);
     // Yaw grows towards the left of the heading: the push turns the car round its other end.
-    const lever = side * (hz * nx - hx * nz);
+    const along = box.ux * nx + box.uz * nz;
+    const side = Math.abs(along) < 1e-6 ? 0 : -Math.sign(along);
+    const lever = side * (box.uz * nx - box.ux * nz);
     car.spin += Math.max(Math.min(lever * -into * WALL_TWIST, 2), -2);
   }
 }
 
 /** One step of the slide; true while the wreck moves. */
-export function slideWreck(car: TrafficCar, dt: number, collide: CollideCircle | null): boolean {
+export function slideWreck(car: TrafficCar, dt: number, collide: CollideBody | null): boolean {
   const speed = Math.hypot(car.vx, car.vz);
   if ((speed === 0 && car.spin === 0) || !(dt > 0)) return false;
   const steps = Math.max(1, Math.ceil((speed * dt) / MAX_STEP_M));
@@ -97,10 +90,7 @@ export function slideWreck(car: TrafficCar, dt: number, collide: CollideCircle |
     car.x += car.vx * step;
     car.z += car.vz * step;
     car.yaw += car.spin * step;
-    if (collide) {
-      keepOut(car, 1, collide);
-      keepOut(car, -1, collide);
-    }
+    if (collide) keepOut(car, collide);
     const hx = -Math.sin(car.yaw);
     const hz = -Math.cos(car.yaw);
     const now = Math.hypot(car.vx, car.vz);

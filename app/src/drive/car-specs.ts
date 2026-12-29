@@ -88,6 +88,10 @@ export const CAR_SPECS: Readonly<Record<string, CarSpec>> = {
   // mass: en.avtotachki.com (5500 kg); the rest ~
   bogdan: row(16, 3.86, 1.9, 5500, 72.5, [60, 20], 90, 70, 0.6, 'rwd'),
   // Route bus wheel power is tuned to the existing 0–60 km/h sprint estimates.
+  'route-bus-sprinter': row(15.3, 4.325, 1.67, 3600, 91, [100, 22], 135, 53, 0.8, 'rwd'),
+  'route-bus-ruta': row(13.6, 3.75, 1.8, 3900, 63, [60, 16], 100, 60, 0.7, 'rwd'),
+  'route-bus-gazelle': row(11, 2.9, 1.7, 2600, 53.5, [100, 28], 120, 58, 0.75, 'rwd'),
+  'route-bus-bogdan': row(16, 3.86, 1.9, 5500, 72.5, [60, 20], 90, 70, 0.6, 'rwd'),
   'route-bus-city': row(19, 5.2, 2.04, 11000, 123.9, [60, 24], 85, 72, 0.72, 'rwd'),
   'route-bus-intercity': row(21, 5.7, 2.06, 12600, 141.8, [60, 24], 105, 70, 0.74, 'rwd'),
   // circle: Tesla owner's manual; mass: kbb.com; sprint, top: kbb.com; braking ~

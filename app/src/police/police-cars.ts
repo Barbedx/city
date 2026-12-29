@@ -1,9 +1,9 @@
 // The police cars that chase the player.
 import type { Scene } from '@babylonjs/core/scene';
-import { type CityCollision } from '../drive/city-collision';
+import { boxFromPose, type CityCollision } from '../drive/city-collision';
 import { frontWheelAngle } from '../drive/hero/hero-car';
 import { type ImpactPoint, type MovingBody } from '../drive/impact-geometry';
-import { handlingOf } from '../drive/handling';
+import { bodyWidth, carDimensions } from '../traffic/car-model';
 import { type PhysicsChoice } from '../drive/realistic';
 import type { DynamicObstacles } from '../drive/drive-arms';
 import { type DriveSurface } from '../drive/drive';
@@ -76,13 +76,15 @@ export function createPoliceCars(scene: Scene, ports: PoliceCarPorts): PoliceCar
     const collision = ports.collision();
     if (!fleet || !surface || !collision) return null;
     const preferred = PATROL_MODELS[nextModel % PATROL_MODELS.length];
-    const handling = handlingOf(preferred);
+    const size = carDimensions('sedan', preferred);
     const free = (p: Heading) => {
-      const r = handling.radius;
-      if (ports.wet(p.x, p.z) || collision.fenced(p.x, p.z, r)) return false;
-      for (const d of [-1.23, 0, 1.23])
-        if (!collision.isClear(p.x + d * Math.sin(p.yaw), p.z + d * Math.cos(p.yaw), r))
-          return false;
+      const box = boxFromPose(p.x, p.z, p.yaw, size.length / 2, size.width / 2);
+      if (
+        ports.wet(p.x, p.z) ||
+        collision.fenced(p.x, p.z, box.hv) ||
+        collision.collideBody(box).hit
+      )
+        return false;
       let busy = false;
       ports.nearbyCars(p.x, p.z, CONTACT_REACH_M, body => {
         if (Math.hypot(body.to.x - p.x, body.to.z - p.z) < body.length * 0.5 + 3) busy = true;
@@ -111,10 +113,11 @@ export function createPoliceCars(scene: Scene, ports: PoliceCarPorts): PoliceCar
     const car = createPoliceCar(scene, fleet, ports.models(), 'police', preferred);
     if (!car) return null;
     nextModel++;
+    const spec = { ...car.spec, width: bodyWidth(car.spec) };
     return {
       ...car,
-      ...chaseCar(scene, ports, surface, collision, start, car.spec, nextSolid--, road),
-      spec: car.spec,
+      ...chaseCar(scene, ports, surface, collision, start, spec, nextSolid--, road),
+      spec,
     };
   };
 

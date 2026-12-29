@@ -138,7 +138,9 @@ function wheelSoup(
   detailed: boolean,
 ): WheelSoup {
   const soup = new WheelSoup();
-  const around = detailed ? 60 : AROUND[Math.min(level, AROUND.length - 1)]!;
+  // Spend the Jetta's close-up budget on the visible split spokes, not tread under the arches.
+  const compact = model === 'jetta' && level === 0;
+  const around = compact ? 28 : detailed ? 60 : AROUND[Math.min(level, AROUND.length - 1)]!;
   const half = width / 2;
   const alloy = /^(jetta|octavia|octavia-combi|enyaq|inster|smart|jimny|police-corolla)$/.test(
     model,
@@ -155,7 +157,7 @@ function wheelSoup(
   soup.band(around, [-half, rim], [-half, r - shoulder], 'tyre', INSIDE);
   soup.band(around, [-half, r - shoulder], [-half + shoulder, r], 'tyre', TYRE);
   let start = -half + shoulder;
-  if (level === 0) {
+  if (level === 0 && !compact) {
     for (const groove of [-0.46, 0, 0.46]) {
       const at = groove * (half - shoulder);
       soup.band(around, [start, r], [at - 0.005, r], 'tyre', TREAD);
@@ -166,7 +168,7 @@ function wheelSoup(
   }
   soup.band(around, [start, r], [half - shoulder, r], 'tyre', TREAD);
   soup.band(around, [half - shoulder, r], [half, r - shoulder], 'tyre', TYRE);
-  if (detailed) {
+  if (detailed && !compact) {
     // Rounded sidewall, recessed bead and machined rim lip.
     const middle = (r - shoulder + rim) / 2;
     soup.band(around, [half, r - shoulder], [half + 0.004, middle], 'tyre', TYRE);

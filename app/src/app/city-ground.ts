@@ -292,6 +292,7 @@ function registerTile(s: Session, id: string, meshes: readonly AbstractMesh[]): 
 export function attachParkedCars(s: Session): void {
   if (s.parkedCars || !s.collision || !s.surface || !s.carLibrary) return;
   s.parkedCars = createParkedCars(s.scene, s.surface, s.carLibrary, {
+    fitBody: s.collision.fitParked,
     baseHeight: (x, z) => s.collision?.heightAt(x, z) ?? 0,
     surface: s.surfaceIndex,
     onProblem: message => console.warn(message),

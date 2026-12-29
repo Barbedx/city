@@ -35,3 +35,12 @@ export const BUS_BLADE = {
   lowerM: 0.417,
   upperM: 0.505,
 } as const;
+
+// Two parallel radial blades on vans, rather than a coach's upright links.
+export const VAN_BLADE = {
+  spacingM: 0.85,
+  reachM: 0.832,
+  pivotM: 0.037,
+  parkRad: 0.042,
+  sweepRad: 1.47,
+} as const;

@@ -12,10 +12,12 @@ import { busInterior } from './bus-interior';
 import { busSigns } from './bus-signs';
 import { doorOf } from '../traffic/car-doors';
 import { wheelMesh } from './bus-wheel';
-import { sharedPart } from './bus-parts';
+import { sharedPart, detailedMesh } from './bus-parts';
 import { busShell } from './bus-shell';
 import { busDoors } from './bus-doors';
-import { WHEEL_M } from './bus-panels';
+import { vanShell } from './minibus';
+import { vanDoors } from './minibus-doors';
+import { WHEEL_M, wheelRadius } from './bus-panels';
 
 export interface BusModel {
   readonly root: Mesh;
@@ -51,12 +53,25 @@ export function createBusModel(
     return mesh;
   };
   const driver = doorOf(routeBusModel(kind))!;
-  const body = add(busShell(scene, kind, shape, driver));
+  const radius = wheelRadius(shape);
+  let van: ReturnType<typeof vanShell> | undefined;
+  const shell = () => (van ??= vanShell(kind));
+  const body = add(
+    shape.van
+      ? sharedPart(scene, 'bus/body', kind, () => detailedMesh(scene, 'bus/body', shell().body))
+      : busShell(scene, kind, shape, driver),
+  );
+  if (shape.van)
+    add(
+      sharedPart(scene, 'bus/glass', kind, () =>
+        detailedMesh(scene, 'bus/glass', shell().glass, true),
+      ),
+    );
   groundShades(scene)?.follow(root, shape);
   const interior = add(busInterior(scene, kind));
   const turnWheel = steeringSpokes(root, shape);
 
-  const entrances = busDoors(root, kind, driver);
+  const entrances = (shape.van ? vanDoors : busDoors)(root, kind, driver);
   const wheels: Mesh[] = [];
   for (const z of busAxles(length)) {
     for (const wx of [-halfTrack(width), halfTrack(width)]) {
@@ -64,8 +79,9 @@ export function createBusModel(
         wheels[0]?.clone('bus/wheel', root, true) ??
           sharedPart(scene, 'bus/wheel', 'steel', () => wheelMesh(scene, 'bus/wheel')),
       );
-      wheel.scaling.x = Math.sign(wx);
-      wheel.position.set(wx, WHEEL_M, z);
+      wheel.scaling.setAll(radius / WHEEL_M);
+      wheel.scaling.x *= Math.sign(wx);
+      wheel.position.set(wx, radius, z);
       wheels.push(wheel);
     }
   }
@@ -82,9 +98,9 @@ export function createBusModel(
       turnWheel(steer);
       for (let index = 0; index < wheels.length; index++) {
         const wheel = wheels[index]!;
-        wheel.rotation.x = -metres / WHEEL_M;
+        wheel.rotation.x = -metres / radius;
         wheel.rotation.y = index < 2 ? steer : 0;
-        wheel.position.y = WHEEL_M + (wheel.position.x * wheel.position.z > 0 ? twist : -twist);
+        wheel.position.y = radius + (wheel.position.x * wheel.position.z > 0 ? twist : -twist);
       }
     },
     setShown: on => root.setEnabled(on),

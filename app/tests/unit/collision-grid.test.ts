@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { carDimensions } from '../../src/traffic/car-model';
 import { boxFromPose, createCityCollision } from '../../src/drive/city-collision';
 
 const terrain = {
@@ -126,9 +127,9 @@ test('a cached miss expires after moving a car inside one cell or adding a solid
   expect(probe()).toBe(true);
   expect(city.collideCircle(55, 20, 0.3).hit).toBe(true);
   expect(city.nearestParkedCar(55, 20, 3)?.index).toBe(0);
-  expect(city.collideCar(20, 40, 1.35).hit).toBe(false);
+  expect(city.collideBody(boxFromPose(20, 40, 0, 2, 1)).hit).toBe(false);
   city.addSolid(boxFromPose(20, 40, 0, 2, 2));
-  expect(city.collideCar(20, 40, 1.35).hit).toBe(true);
+  expect(city.collideBody(boxFromPose(20, 40, 0, 2, 1)).hit).toBe(true);
 });
 
 test('probes in one square still use their own position, radius and building corners', () => {
@@ -144,4 +145,21 @@ test('probes in one square still use their own position, radius and building cor
   expect(city.collideCircle(-0.2, 2, 0.3).hit).toBe(true);
   expect(city.collideVehicles(16, 0, 20, 0.3).hit).toBe(false);
   expect(city.nearestParkedCar(16, 20, 2)?.index).toBe(0);
+});
+
+test('Inster touches a route bus with either bumper, flank or corner, not the mirrors', () => {
+  const city = createCityCollision({ terrain, buildings: [] });
+  const bus = carDimensions('van', 'route-bus-city');
+  const { length, width } = carDimensions('hatchback', 'inster');
+  // The side of the bus runs along z = 0.
+  city.setSolid(1, boxFromPose(0, -bus.width / 2, Math.PI / 2, bus.length / 2, bus.width / 2));
+  const corner = (1.927 + 0.82) / Math.SQRT2;
+  for (const [i, reach] of [1.927, corner, 0.82, corner, 1.927, corner, 0.82, corner].entries()) {
+    const at = (z: number) =>
+      city.collideBody(boxFromPose(0, z, (i * Math.PI) / 4, length / 2, width / 2), true);
+    expect(at(reach + 0.001).hit).toBe(false);
+    const contact = at(reach - 0.001);
+    expect(contact.hit).toBe(true);
+    expect(contact.z).toBeCloseTo(reach, 6);
+  }
 });

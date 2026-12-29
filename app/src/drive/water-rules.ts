@@ -24,6 +24,7 @@ export const isWet = (ground: number, water: number | null): boolean =>
 export const isOnWater = (y: number, water: number | null): boolean =>
   water !== null && y < water + ON_WATER_M;
 
+export const CYBERTRUCK_SIZE = { length: 4.9, width: 2.0, height: 1.82 } as const;
 export const CYBERTRUCK_MODEL = 'hero/cybertruck';
 
 export const floats = (model: string | undefined): boolean => model === CYBERTRUCK_MODEL;

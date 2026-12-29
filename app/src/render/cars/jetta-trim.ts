@@ -223,6 +223,26 @@ export function jettaTrim(mesh: Fittings, close: boolean) {
   mesh.box('trim', GASKET, 0, 0.766, 2.31, 0.544, 0.132, 0.022);
   mesh.box('trim', GASKET, 0, 0.42, -2.331, 0.544, 0.13, 0.024);
   if (!close) return;
+  // Segmented light guides just below the boot seam; leave a break at the panel joint.
+  for (const side of [-1, 1]) {
+    for (let i = 0; i < 12; i++) {
+      if (i === 6) continue;
+      const point = (u: number, y: number): Point => {
+        const x = side * (0.378 + 0.03 * u);
+        return [x, y, 2.325 - 0.255 * (y - 0.82) - 0.123 * x * x];
+      };
+      const a = side > 0 ? i : i + 0.79,
+        b = side > 0 ? i + 0.79 : i;
+      mesh.face(
+        'rearLamp',
+        0xff7160,
+        point(a, 0.913),
+        point(b, 0.913),
+        point(b, 0.932),
+        point(a, 0.932),
+      );
+    }
+  }
   // Upper deck lip, return, handle shadow and lower edge of the boot lid.
   rearStrip(mesh, -0.718, 0.718, [1.077, 2.23, 0.154], [1.055, 2.273, 0.143], 'body', 0xffffff);
   rearStrip(mesh, -0.718, 0.718, [1.055, 2.273, 0.143], [1.029, 2.238, 0.142], 'body', 0x95969a);

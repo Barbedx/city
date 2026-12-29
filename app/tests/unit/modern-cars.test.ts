@@ -93,7 +93,7 @@ describe('modern cars', () => {
     expect(tiny.length).toBeGreaterThan(10);
     expect(tiny.length).toBeLessThan(100);
     expect(parkedScale(spec('smart'), 4.2, 1.7)).toEqual({ x: 1, y: 1, z: 1 });
-    expect(carDimensions('hatchback', 'microlino').length).toBeCloseTo(2.52, 2);
+    expect(carDimensions('hatchback', 'microlino').length).toBe(spec('microlino').length);
   });
 
   test('each drives as its kind of car', () => {

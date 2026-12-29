@@ -3,6 +3,7 @@ import type { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import type { BusShape } from '../bus/seats';
 import type { BusDetails } from './bus-details';
 import type { Colour } from './bus-parts';
+import { vanBulb, vanLightDepth } from './minibus-nose';
 import { HEAD_M } from './bus-windows';
 
 const DARK: Colour = [0.058, 0.062, 0.068];
@@ -24,12 +25,24 @@ const RELEASE_S = 0.14;
 type Circuit = 'dipped' | 'main' | 'stop' | 'reverse' | 'marker';
 
 function positions(
-  { floor }: BusShape,
+  shape: BusShape,
   visit: (x: number, y: number, d: number, r: number, c: Circuit) => void,
 ) {
+  const { floor, van, width } = shape;
   for (const s of [-1, 1]) {
     for (const d of [-1, 1]) {
       const rear = d > 0;
+      if (van) {
+        const edge = width / 2;
+        if (rear) {
+          visit((edge - 0.075) * s, 1.1, d, 0.075, 'stop');
+          visit((edge - 0.075) * s, 0.98, d, 0.06, 'reverse');
+        } else {
+          const bulb = vanBulb(shape);
+          visit(bulb.x * s, bulb.y, d, 0.053, 'dipped');
+        }
+        continue;
+      }
       const y = floor + (rear ? 0.167 : 0.218);
       visit(0.952 * s, y, d, 0.077, rear ? 'stop' : 'dipped');
       visit(0.787 * s, y, d, 0.064, rear ? 'reverse' : 'main');
@@ -91,15 +104,14 @@ export function filaments(data: VertexData, shape: BusShape, u: number, v: numbe
     if (light === 'main') return;
     const base = pos.length / 3;
     circuits.push({ base, light, d });
-    const depth = light === 'marker' ? 0.026 : LENS_M;
+    const depth = shape.van ? 0.022 : light === 'marker' ? 0.026 : LENS_M;
     for (let i = -1; i < CORE_STEPS; i++) {
       const radius = i < 0 ? 0 : r * 0.582;
       const angle = (Math.PI * 2 * i) / CORE_STEPS;
-      pos.push(
-        x + radius * Math.cos(angle) * d,
-        y + radius * Math.sin(angle),
-        d * (shape.length / 2 + depth + (i < 0 ? 0.009 : 0)),
-      );
+      const dx = radius * Math.cos(angle) * d,
+        dy = radius * Math.sin(angle);
+      const face = shape.van && d < 0 ? -vanLightDepth(shape, x + dx, y + dy) : depth;
+      pos.push(x + dx, y + dy, d * (shape.length / 2 + face + (i < 0 ? 0.009 : 0)));
       norm.push(0, 0, d);
       uv.push(u, v);
       if (i >= 0) idx.push(base, base + 1 + ((i + 1) % CORE_STEPS), base + 1 + i);

@@ -1,3 +1,4 @@
+import { busKind } from '../bus/fleet';
 // Passenger instructions and departures use the same local or room clock as dispatch.
 import { busTime, NETWORK } from '../bus/network';
 import { mayAlight, waitText } from '../bus/ride';
@@ -27,7 +28,7 @@ export function createBusPrompts(s: Session, world: BusWorld) {
   const onBoardText = (ride: Seat, state: BusState): string => {
     const entry = ride.line.route.stops[state.next]!;
     const head = `№${ride.line.route.number} → ${entry.towards}`;
-    const seated = placesOf(ride.line.route.kind)[ride.place]!.seated;
+    const seated = placesOf(busKind(ride))[ride.place]!.seated;
     const keys = `Пробіл — ${seated ? 'встати' : 'сісти'} · A / D — інше місце · V — вид`;
     if (mayAlight(state))
       return `${head} · «${stopName(entry.stop)}» · G — вийти · відправлення ${waitText(state.left)}`;

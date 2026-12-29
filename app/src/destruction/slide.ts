@@ -1,4 +1,4 @@
-import type { GroundBox } from '../drive/city-collision';
+import { boxFromPose, type CityCollision, type GroundBox } from '../drive/city-collision';
 // A shoved car without a driver: it rolls a little along its wheels, scrubs sideways and stops.
 
 /** Deceleration of a braked car along and across its wheels, m/s². */
@@ -43,8 +43,7 @@ export function stepSlide(car: SlidingCar, dt: number): boolean {
 /** Longest slide step, s and m: a fast car must not jump through a wall. */
 const MAX_STEP_S = 1 / 60;
 const MAX_STEP_M = 0.5;
-/** A sliding car as the walls see it, m, and the part of the speed they give back. */
-const WALL_RADIUS_M = 1;
+/** Part of the speed given back by the wall. */
 const WALL_BOUNCE = 0.25;
 
 /** The part of the city collision a slide needs. */
@@ -56,23 +55,18 @@ export interface Walls {
     skipRuntimeId?: number,
     buildingsOnly?: boolean,
   ): { x: number; z: number; hit: boolean };
-  /** For a car: a fence it can break does not stop it. */
-  collideCar?(
-    x: number,
-    z: number,
-    radius: number,
-    buildingsOnly?: boolean,
-  ): { x: number; z: number; hit: boolean };
   /** A broken fence panel lets people through until it stands again. */
   openGap?(key: string, box: GroundBox): void;
   closeGap?(key: string): void;
 }
 
 /** Pushes the car out of the buildings; returns the speed it hit them with, m/s. */
-function meetWalls(car: SlidingCar, walls: Walls): number {
-  const free = walls.collideCar
-    ? walls.collideCar(car.x, car.z, WALL_RADIUS_M, true)
-    : walls.collideCircle(car.x, car.z, WALL_RADIUS_M, undefined, true);
+type SlidingBody = SlidingCar & { length: number; width: number };
+function meetWalls(car: SlidingBody, walls: Pick<CityCollision, 'collideBody'>): number {
+  const free = walls.collideBody(
+    boxFromPose(car.x, car.z, car.yaw, car.length / 2, car.width / 2),
+    true,
+  );
   const depth = free.hit ? Math.hypot(free.x - car.x, free.z - car.z) : 0;
   if (depth < 1e-6) return 0;
   const nx = (free.x - car.x) / depth;
@@ -88,9 +82,9 @@ function meetWalls(car: SlidingCar, walls: Walls): number {
 
 /** One frame of a slide; false once the car stands. `onStep` gets the speed of a wall hit. */
 export function slideCar(
-  car: SlidingCar,
+  car: SlidingBody,
   dt: number,
-  walls: Walls | null,
+  walls: Pick<CityCollision, 'collideBody'> | null,
   onStep?: (wallHit: number) => void,
 ): boolean {
   const travel = Math.hypot(car.vx, car.vz) * dt;

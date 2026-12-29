@@ -13,7 +13,7 @@ import {
   type CarCabin,
 } from '../traffic/car-cabin';
 import { type Matrix, Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector';
-import { DRIVER_X_M, driverSeat, SHAPES } from '../bus/seats';
+import { cabOffset, DRIVER_X_M, driverSeat, SHAPES } from '../bus/seats';
 import type { BusKind } from '../bus/types';
 import type { CrowdRig, CrowdPose } from './avatars/crowd-pose';
 import { seatedLegs } from './avatars/seat-pose';
@@ -111,13 +111,18 @@ function grip(driver: DriverPose, kind: Seat, steer: number, near: boolean) {
   const x = radius * Math.cos(a),
     rise = radius * Math.sin(a);
   const tilt = bus ? Math.PI / 2 - COLUMN_ANGLE_RAD : COLUMN_TILT_RAD;
-  const across = local.x - (bus ? DRIVER_X_M : -kind.x);
+  const offset = bus ? cabOffset(SHAPES[kind]) : null;
+  const across = local.x - (bus ? DRIVER_X_M + offset!.x : -kind.x);
   left.x = across + x;
   right.x = across - x;
-  const y = (bus ? SHAPES[kind].floor + RIM_ABOVE_FLOOR_M : kind.eye - WHEEL_BELOW_EYE_M) - local.y;
+  const y =
+    (bus ? SHAPES[kind].floor + RIM_ABOVE_FLOOR_M + offset!.y : kind.eye - WHEEL_BELOW_EYE_M) -
+    local.y;
   left.y = y - rise * Math.cos(tilt);
   right.y = y + rise * Math.cos(tilt);
-  const z = local.z + (bus ? SHAPES[kind].length / 2 - RIM_FROM_NOSE_M : WHEEL_FORWARD_M - kind.z);
+  const z =
+    local.z +
+    (bus ? SHAPES[kind].length / 2 - RIM_FROM_NOSE_M - offset!.z : WHEEL_FORWARD_M - kind.z);
   left.z = z - rise * Math.sin(tilt);
   right.z = z + rise * Math.sin(tilt);
   Quaternion.RotationYawPitchRollToRef(Math.PI, -tilt, a, steering);

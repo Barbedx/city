@@ -186,7 +186,7 @@ p,
 footer {
   color: #acb6c7;
 }
-#download {
+#download:not([hidden]) {
   display: block;
   text-align: center;
   text-decoration: none;
