@@ -86,6 +86,10 @@ export interface TrafficCar {
   /** Middle of the last blow in car axes, m. */
   dentX: number | undefined;
   dentZ: number | undefined;
+  /** Front bumper to the wheel fork, m. */
+  frontOverhang?: number;
+  police?: boolean;
+  incident?: import('./traffic-incident').Incident;
   wrecked: boolean;
   vx: number;
   vz: number;
@@ -169,6 +173,7 @@ export function resetTrafficCar(car: TrafficCar): void {
   car.damage = 0;
   car.dentX = undefined;
   car.dentZ = undefined;
+  car.incident = undefined;
   car.wrecked = false;
   car.vx = 0;
   car.vz = 0;

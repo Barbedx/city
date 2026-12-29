@@ -1,9 +1,10 @@
 // Moving Okhtyrka traffic on screen: the pure simulation (traffic-path.ts) drawn through one car
 // batch per licensed model. Any car (not a bus) within reach can be taken over: its driver is
-// removed and the car leaves the traffic layer. A crashed car stays where it slid to.
+// removed and the car leaves the traffic layer. A recovery crew clears watched wrecks.
 import type { Scene } from '@babylonjs/core/scene';
 import { MIN_IMPACT_SPEED_MPS, type ImpactPoint, type MovingBody } from '../drive/impact-geometry';
 import type { SurfaceHeightSource } from '../drive/surface-index';
+import { incidentRenderer } from './incident-renderer';
 import { createCarBatch, type CarBatch, type CarInstance } from './car-batch';
 import { movingFleet, type CarModelSpec } from './car-catalog';
 import { loadCarLibrary, type CarLibrary, type CarLibraryDeps } from './car-library';
@@ -128,6 +129,7 @@ export interface TrafficOptions {
   rules?: RoadRules | null;
   /** Whoever is on foot besides the player. */
   people?: (add: AddPerson) => void;
+  patrolNear?: (x: number, z: number, radius: number) => boolean;
   /** A driver honks at (x, z). */
   onHorn?: (x: number, z: number) => void;
   onProblem?: (message: string) => void;
@@ -183,6 +185,7 @@ export function createTraffic(
     roomSeed: options.roomSeed,
     fences: options.fences,
     collide: options.collide,
+    patrolNear: options.patrolNear,
     onHorn: options.onHorn,
   });
   const { cars } = path;
@@ -194,6 +197,7 @@ export function createTraffic(
   path.setPeople(options.people ?? null);
   const lamps = rules && createSignalLamps(scene, rules);
 
+  let crews: ReturnType<typeof incidentRenderer> | undefined;
   const batches: CarBatch[] = [];
   const batchOf = new Array<CarBatch | null>(cars.length).fill(null);
   const specOf = new Array<CarModelSpec | null>(cars.length).fill(null);
@@ -201,6 +205,7 @@ export function createTraffic(
   const sweeps = cars.map((_, index) => emptyBody(index));
   const moving = new Uint8Array(cars.length);
   const nearby = emptyBody(0);
+  const responder = emptyBody(0);
   const viewer: Required<TrafficViewer> = { x: 0, z: 0, hx: 0, hz: 0 };
   const drawn: CarInstance = {
     x: 0,
@@ -226,6 +231,7 @@ export function createTraffic(
 
   /** Gives every car its model and builds one batch per model. */
   const buildBatches = (library: CarLibrary): void => {
+    crews = incidentRenderer(scene, library);
     // The buses are among the cars that drive at every quality; their routes keep to main streets.
     const kinds = cars.map((_, index) => (index < TRAFFIC_LIMIT.low ? 'primary' : 'residential'));
     const assigned = movingFleet(kinds, library.specs);
@@ -244,6 +250,8 @@ export function createTraffic(
         car.width = bodyWidth(spec);
         car.height = spec.height;
         car.route.bus = spec.role === 'bus';
+        if (spec.wheels) car.frontOverhang = spec.length / 2 + spec.wheels.front.z;
+        car.police = spec.role === 'police';
       });
     }
   };
@@ -328,6 +336,7 @@ export function createTraffic(
     panic: path.panic,
     setCarLimit: path.setLimit,
     hide() {
+      crews?.clear();
       for (const batch of batches) {
         batch.begin(eye);
         batch.end();
@@ -367,13 +376,14 @@ export function createTraffic(
       eye.x = cameraPosition.x;
       eye.y = cameraPosition.y ?? 0;
       eye.z = cameraPosition.z;
+      crews?.update(cars, eye, clock);
       for (const batch of batches) batch.begin(eye);
       for (let i = 0; i < cars.length; i++) {
         const car = cars[i]!;
         const batch = batchOf[i];
         if (!car.active || !batch) continue;
         draw(car, i, batch, lit);
-        recordSweep(car, i, batch.spec, dt);
+        if (!car.incident?.attached) recordSweep(car, i, batch.spec, dt);
       }
       for (const batch of batches) batch.end();
     },
@@ -387,6 +397,18 @@ export function createTraffic(
         const car = cars[i]!;
         const spec = specOf[i];
         if (!spec || !car.active) continue;
+        const rig = car.incident?.vehicle;
+        if (rig && Math.abs(rig.x - x) <= radius && Math.abs(rig.z - z) <= radius) {
+          // Separate, non-boardable traffic slots beyond the civilian pool.
+          responder.index = cars.length + i;
+          responder.length = rig.length;
+          responder.width = rig.width;
+          responder.height = rig.tow ? 2.85 : 1.8;
+          responder.police = !rig.tow;
+          copyPose(rig, responder.to);
+          copyPose(rig, responder.from);
+          visit(responder);
+        }
         if (Math.abs(car.x - x) > radius || Math.abs(car.z - z) > radius) continue;
         copyPose(car, nearby.to);
         copyPose(sweeps[i]!.from, nearby.from);
@@ -405,7 +427,7 @@ export function createTraffic(
       for (let i = 0; i < cars.length; i++) {
         const car = cars[i]!;
         const spec = specOf[i];
-        if (!car.active || spec?.role === 'bus') continue;
+        if (!car.active || car.incident?.attached || spec?.role === 'bus') continue;
         const distance = footprintDistance(x, z, car);
         if (distance >= bestDistance) continue;
         bestDistance = distance;
@@ -417,7 +439,7 @@ export function createTraffic(
     },
     take(index) {
       const info = infoFor(index);
-      if (!info) return null;
+      if (!info || cars[index]?.incident?.attached) return null;
       const car = cars[index]!;
       car.absent = true;
       car.absentFor = 0;
@@ -436,6 +458,7 @@ export function createTraffic(
     count: () => cars.reduce((live, car) => live + (car.absent ? 0 : 1), 0),
     dispose() {
       disposed = true;
+      crews?.clear();
       lamps?.dispose();
       moving.fill(0);
       for (const batch of batches) batch.dispose();

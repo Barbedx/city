@@ -64,6 +64,14 @@ export class BodyTable {
   /** Speed along the way of the body `gapTo` found, m/s. */
   private meetingSpeed = 0;
   private traffic: readonly TrafficCar[] = [];
+  private readonly stopOwner: (TrafficCar | undefined)[] = [];
+
+  addStop(line: RoadBody, owner: TrafficCar): void {
+    if (this.count >= this.capacity) return;
+    this.add(line);
+    this.loose[this.count - 1] = 0;
+    this.stopOwner[this.count - 1] = owner;
+  }
 
   constructor(readonly capacity: number) {
     const column = (): Float64Array => new Float64Array(capacity);
@@ -134,6 +142,7 @@ export class BodyTable {
   /** Appends a body after the traffic cars; ignored when the table is full. */
   add(body: Readonly<RoadBody>, loose = true): void {
     if (this.count >= this.capacity) return;
+    this.stopOwner[this.count] = undefined;
     this.scheduled[this.count] = loose ? undefined : body;
 
     this.loose[this.count] = loose ? 1 : 0;
@@ -196,6 +205,7 @@ export class BodyTable {
       const dz = zs[slot]! - ownZ;
       const distanceSq = dx * dx + dz * dz;
       if (!(distanceSq < near * near)) continue;
+      if (this.stopOwner[slot] && this.stopOwner[slot] === this.traffic[self]) continue;
       const turn = this.scheduled[slot]?.reservedBy;
       if (turn) {
         if (this.overlap(self, slot)) continue;

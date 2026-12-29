@@ -9,6 +9,8 @@ import { createBusYield } from './bus-yield';
 import { BodyTable, type RoadBody } from './traffic-bodies';
 import { createPeopleGrid, type AddPerson } from './people-grid';
 import type { RoadRules } from './road-rules';
+import { Incident } from './traffic-incident';
+import { IncidentLane } from './incident-lane';
 import { createRecovery } from './traffic-detours';
 import { createTrafficCar, resetTrafficCar, type TrafficCar } from './traffic-car';
 import { createContactStep } from './traffic-contact';
@@ -85,6 +87,7 @@ export interface TrafficPathOptions {
   fences?: import('./traffic-fences').RoadFences | undefined;
   /** Walls for sliding wrecks. */
   collide?: CollideBody | null;
+  patrolNear?: (x: number, z: number, radius: number) => boolean;
   /** A driver lost patience at (x, z). */
   onHorn?: (x: number, z: number, index: number) => void;
 }
@@ -135,7 +138,7 @@ export function createTrafficPath(
   const cars = Array.from({ length: total }, (_, index) =>
     createTrafficCar(seed + index * 7919, index % TRAFFIC_COLOR_COUNT),
   );
-  const bodies = new BodyTable(total + 1 + EXTRA_BODIES + TRANSIT_BODIES);
+  const bodies = new BodyTable(total * 2 + 3 + EXTRA_BODIES + TRANSIT_BODIES);
   const people = createPeopleGrid();
   const { leaveRoom, reset } = createBusYield(total, bodies, people);
   const world: DriverWorld = {
@@ -196,6 +199,15 @@ export function createTrafficPath(
     }
   };
 
+  const incidents = {
+    cars,
+    bodies,
+    people,
+    height: heightAt,
+    collide,
+    patrolNear: options.patrolNear,
+  };
+  const lane = new IncidentLane();
   const turnBack = createRecovery(graph, pen, cars, bodies);
 
   const honk = (car: TrafficCar, index: number): void => {
@@ -232,10 +244,11 @@ export function createTrafficPath(
     moveBody(car, moved, (car.currentSpeed - before) / dt, dt);
     poseOnRibbon(car);
     honk(car, index);
-    if (turnBack(car)) extend(car);
+    if (car.travel >= car.ribbon.passEnd && turnBack(car)) extend(car);
   };
 
   const stepWreck = (car: TrafficCar, index: number, dt: number): void => {
+    if (car.incident?.attached && !car.vx && !car.vz && !car.spin) return;
     const sliding = slideWreck(car, dt, collide);
     settleWreck(car, dt, sliding, heightAt);
     if (sliding) {
@@ -313,6 +326,16 @@ export function createTrafficPath(
       people.clear();
       visitPeople?.(people.add);
       if (walker) people.add(walker.x, walker.y, walker.z, WALKER_MARGIN_M);
+      let passing = lane.guard(bodies);
+      for (let i = 0; i < cars.length; i++) {
+        const car = cars[i]!;
+        if (!car.active || !car.wrecked) continue;
+        const job = (car.incident ??= new Incident(incidents, i));
+        job.step(step, world.obstacles);
+        if (!passing && car.active && !job.vehicle && !car.vx && !car.vz && !car.spin) {
+          passing = lane.open(i, cars, bodies, graph, heightAt);
+        }
+      }
       for (let i = 0; i < cars.length; i++) {
         const car = cars[i]!;
         if (!car.active) continue;

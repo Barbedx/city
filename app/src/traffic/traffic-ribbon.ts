@@ -40,7 +40,19 @@ export class Ribbon {
   private readonly directions = new Int8Array(CAPACITY);
   private readonly alongs = new Float64Array(CAPACITY);
 
+  passEnd = 0;
+
+  /** A temporary offset to the left; no additional kerb manoeuvre on this stretch. */
+  divert(index: number, left: number, speed: number): void {
+    const i = index & MASK;
+    this.xs[i]! += this.hzs[i]! * left;
+    this.zs[i]! -= this.hxs[i]! * left;
+    this.limits[i] = Math.min(speed, this.limits[i]!);
+    this.rooms[i] = 0;
+  }
+
   clear(): void {
+    this.passEnd = 0;
     this.first = 0;
     this.end = 0;
   }

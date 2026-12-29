@@ -82,6 +82,13 @@ export function startTraffic(s: Session): void {
       for (const ped of s.pedestrians?.people() ?? [])
         add(ped.x, ped.y, ped.z, ped.crossing?.margin ?? 0);
     },
+    patrolNear: (x, z, radius) => {
+      for (const patrol of s.law?.policeCars() ?? []) {
+        const p = patrol.motor.pose();
+        if (Math.hypot(p.x - x, p.z - z) < radius) return true;
+      }
+      return false;
+    },
     onHorn: (x, z) => honk(s, x, z),
     onProblem: message => console.warn(message),
   });

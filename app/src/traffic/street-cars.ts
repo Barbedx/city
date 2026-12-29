@@ -10,6 +10,7 @@ import { startWreck } from './traffic-wreck';
 export type StreetCars = StreetLayer<Pick<Street, 'cars' | 'wrecks'>>;
 const cm = (m: number) => Math.round(m * 100);
 const REAR_M = 4.5;
+const SAME_WRECK_M = 2;
 export function streetCars(
   fleet: TrafficCar[],
   graph: TrafficGraph,
@@ -91,7 +92,14 @@ export function streetCars(
       }
       for (const [i, x, y, z, yaw, vx, vz, spin, damage] of wrecks) {
         const car = fleet[i]!;
+        // The same stopped wreck is broadcast every two seconds. Keep its crew
+        // and timer; the host still owns the actual position and removal.
+        const ongoing =
+          car.wrecked && Math.hypot(car.x - x / 100, car.z - z / 100) < SAME_WRECK_M
+            ? car.incident
+            : undefined;
         resetTrafficCar(car);
+        car.incident = ongoing;
         Object.assign(car, { x: x / 100, y: y / 100, z: z / 100, yaw: yaw / 1000 });
         startWreck(car, { vx: vx / 100, vz: vz / 100, spin: spin / 1000, damage: damage / 100 });
       }
