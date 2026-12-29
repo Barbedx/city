@@ -66,7 +66,7 @@ const CAFE = {
       [0.18, 7.98, 0.32],
     ],
     feel: 'firm',
-    triangles: [98, 26],
+    triangles: [88, 26],
   },
 } satisfies LibraryJson['things'];
 

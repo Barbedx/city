@@ -254,20 +254,6 @@ export function pole(far: boolean): Mesh {
   tube(LIME, -0.3, WHITEWASH_M, 0.004);
   tube(CONCRETE, WHITEWASH_M, POLE_M, 0);
   if (far) return m;
-  // Lime runs down in drops: the edge of the white is never a clean ring.
-  for (let i = 0; i < sides; i += 1) {
-    const a = (-2 * Math.PI * (i + 0.5)) / sides;
-    const r = (radius(WHITEWASH_M) + 0.004) * Math.cos(Math.PI / sides) + 0.001;
-    const high = 0.03 + 0.05 * ((i * 7) % 4);
-    const [cos, sin] = [Math.cos(a), Math.sin(a)];
-    const at = (u: number, y: number): Vec3 => [r * cos + u * sin, y, r * sin - u * cos];
-    m.face(
-      LIME,
-      at(-0.045, WHITEWASH_M - 0.02),
-      at(0.045, WHITEWASH_M - 0.02),
-      at(0.015, WHITEWASH_M + high),
-    );
-  }
   m.box(0x6f7477, [0, POLE_M - 0.16, 0], [0.07, 0.07, 0.62], { bottom: true });
   for (const z of [-0.17, 0.17]) m.box(0xe4e6e2, [0, POLE_M - 0.09, z], [0.07, 0.11, 0.07]);
   return m;
