@@ -23,6 +23,7 @@ from shapely.geometry import LineString, Point, box, Polygon
 from shapely.ops import unary_union
 from shapely.prepared import prep
 
+import shoreline
 import river_atlas
 import river_bank
 import river_paths
@@ -249,7 +250,7 @@ def _plant_shore(mesh, body, smp, side, ctx, stats):
         px = smp['x'] + side * smp['nx'] * (smp['half_w'] + d)
         pz = smp['z'] + side * smp['nz'] * (smp['half_w'] + d)
         pt = Point(px, pz)
-        if ctx['road_p'].contains(pt) or ctx['bridge_p'].contains(pt):
+        if shoreline.too_far(ctx['water'], px, pz) or ctx['road_p'].contains(pt) or ctx['bridge_p'].contains(pt):
             continue
         gy = float(river_bank.bank_ground(ctx['terr'](px, pz), smp['level'], d)) + river_bank.LIFT + 0.035
         cellpick = rp.h01(s, side, 6.1 + c)
@@ -266,7 +267,8 @@ def _plant_shore(mesh, body, smp, side, ctx, stats):
         d = 0.7 + 1.6 * rp.h01(s, side, 9.9)
         px = smp['x'] + side * smp['nx'] * (smp['half_w'] + d)
         pz = smp['z'] + side * smp['nz'] * (smp['half_w'] + d)
-        if not (ctx['road_p'].contains(Point(px, pz)) or ctx['bridge_p'].contains(Point(px, pz))):
+        if not (shoreline.too_far(ctx['water'], px, pz) or ctx['road_p'].contains(Point(px, pz))
+                or ctx['bridge_p'].contains(Point(px, pz))):
             gy = float(river_bank.bank_ground(ctx['terr'](px, pz), smp['level'], d)) + river_bank.LIFT + 0.03
             rp.clump(mesh, px, gy, pz, 0.9 + 0.5 * rp.h01(s, side, 8.2), 0.55 + 0.4 * rp.h01(s, side, 8.7),
                      'sedge', rp.h01(s, side, 8.9) * math.pi)
@@ -285,7 +287,8 @@ def _plant_meadow(mesh, body, smp, side, ctx, stats):
             along = (rp.h01(s, side, 11.2 + c) - 0.5) * 6.0
             px = smp['x'] + side * smp['nx'] * (smp['half_w'] + d) + smp['tx'] * along
             pz = smp['z'] + side * smp['nz'] * (smp['half_w'] + d) + smp['tz'] * along
-            if ctx['road_p'].contains(Point(px, pz)) or ctx['bridge_p'].contains(Point(px, pz)):
+            if (shoreline.too_far(ctx['water'], px, pz) or ctx['road_p'].contains(Point(px, pz))
+                    or ctx['bridge_p'].contains(Point(px, pz))):
                 continue
             gy = float(river_bank.bank_ground(ctx['terr'](px, pz), smp['level'], d)) + river_bank.LIFT + 0.035
             cell = 'flowers_white' if rp.h01(s, side, 12.3 + c) < 0.55 else 'flowers_purple'
@@ -296,7 +299,8 @@ def _plant_meadow(mesh, body, smp, side, ctx, stats):
         d = 2.4 + 3.2 * rp.h01(s, side, 15.1)
         px = smp['x'] + side * smp['nx'] * (smp['half_w'] + d)
         pz = smp['z'] + side * smp['nz'] * (smp['half_w'] + d)
-        if not (ctx['road_p'].contains(Point(px, pz)) or ctx['bridge_p'].contains(Point(px, pz))):
+        if not (shoreline.too_far(ctx['water'], px, pz) or ctx['road_p'].contains(Point(px, pz))
+                or ctx['bridge_p'].contains(Point(px, pz))):
             gy = float(river_bank.bank_ground(ctx['terr'](px, pz), smp['level'], d)) + river_bank.LIFT + 0.035
             rp.clump(mesh, px, gy, pz, 0.85 + 0.45 * rp.h01(s, side, 15.7), 0.5 + 0.32 * rp.h01(s, side, 16.2),
                      'grass_tuft', rp.h01(s, side, 16.9) * math.pi)
@@ -306,7 +310,8 @@ def _plant_meadow(mesh, body, smp, side, ctx, stats):
         d = 18.0 + 6.5 * rp.h01(s, side, 18.4)
         px = smp['x'] + side * smp['nx'] * (smp['half_w'] + d)
         pz = smp['z'] + side * smp['nz'] * (smp['half_w'] + d)
-        if ctx['forest_p'].contains(Point(px, pz)) and not ctx['road_p'].contains(Point(px, pz)):
+        if (not shoreline.too_far(ctx['water'], px, pz) and ctx['forest_p'].contains(Point(px, pz))
+                and not ctx['road_p'].contains(Point(px, pz))):
             gy = float(river_bank.bank_ground(ctx['terr'](px, pz), smp['level'], d)) + river_bank.LIFT + 0.03
             rp.clump(mesh, px, gy, pz, 1.5 + 0.6 * rp.h01(s, side, 19.1), 1.1 + 0.5 * rp.h01(s, side, 19.6),
                      'bush', rp.h01(s, side, 19.9) * math.pi)
@@ -325,6 +330,8 @@ def _plant_trees(mesh, body, smp, ctx, stats, placed):
         pz = smp['z'] + side * smp['nz'] * (smp['half_w'] + d)
         pt = Point(px, pz)
         if ctx['road_p'].contains(pt) or ctx['bridge_p'].contains(pt) or ctx['building_p'].contains(pt):
+            continue
+        if shoreline.too_far(ctx['water'], px, pz, shoreline.TREE_REACH_M):
             continue
         # WT-136: a session `clear` polygon removes generator trees, the bank willows and alders too.
         cleared = ctx.get('tree_cleared')
@@ -426,7 +433,8 @@ def build(inp, instanced_trees=None, instanced_only=False):
                               for kind, pts, width in road_lines if kind in inp['drive_kinds'] and len(pts) >= 2])
     bridge_geom = unary_union([rec['corridor'] for rec in inp['bridge_records']]) if inp['bridge_records'] else Point(1e9, 1e9).buffer(0.1)
     bridge_near_geom = bridge_geom.buffer(75.0)
-    water_geom = unary_union([unary_union([b['poly'] for b in inp['water_bodies']]).buffer(1.0)])
+    water = unary_union([b['poly'] for b in inp['water_bodies']])
+    water_geom = water.buffer(1.0)
     building_geom = inp['building_union'].buffer(2.2) if not inp['building_union'].is_empty else Point(1e9, 1e9).buffer(0.1)
     park_geom = unary_union([p for p in inp['surface_polys'].get('park', []) if not p.is_empty]).buffer(48.0) \
         if inp['surface_polys'].get('park') else Point(1e9, 1e9).buffer(0.1)
@@ -443,6 +451,7 @@ def build(inp, instanced_trees=None, instanced_only=False):
         'terrain_at': terrain_scalar, 'terr': terr, 'ground_at': None,
         'road_geom': road_geom, 'road_p': road_p, 'bridge_p': prepped(bridge_geom),
         'bridge_near_p': prepped(bridge_near_geom), 'props': [],
+        'water': prepped(water), 'supports': inp.get('supports', []),
         'water_p': prepped(water_geom), 'building_p': prepped(building_geom), 'park_p': prepped(park_geom),
         'forest_p': prepped(forest_geom), 'tone_cache': {},
         'instanced_trees': instanced_trees, 'instanced_only': instanced_only,

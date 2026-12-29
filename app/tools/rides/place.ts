@@ -33,9 +33,16 @@ for (const [kind, points] of roads)
         // Forward is (−sin yaw, −cos yaw): towards the road, the way (tz, −tx) · side.
         const yaw = Math.atan2(-tz * side, tx * side);
         const stand = { x, z, yaw };
-        const whole = STAND_ROW.every((_, n) => {
+        const whole = STAND_ROW.every((kind, n) => {
           const p = standPlace(stand, n);
-          return [-0.8, 0, 0.8].every(f => fits(p.x - Math.sin(yaw) * f, p.z - Math.cos(yaw) * f));
+          return (kind === 'ural' ? [0, 1.1] : [0]).every(right =>
+            [-1, 0, 1].every(f =>
+              fits(
+                p.x + Math.cos(yaw) * right - Math.sin(yaw) * f,
+                p.z - Math.sin(yaw) * right - Math.cos(yaw) * f,
+              ),
+            ),
+          );
         });
         // No traffic island: nothing drives behind the row either.
         const open = [4, 8, 12].every(back => {
@@ -55,7 +62,7 @@ const start = candidates
 const stands = spreadStands(start, candidates);
 const round = (v: number, k = 10): number => Math.round(v * k) / k;
 const rows = stands
-  .map(s => `  ${JSON.stringify({ x: round(s.x), z: round(s.z), yaw: round(s.yaw, 1000) })}`)
+  .map(s => `  { "x": ${round(s.x)}, "z": ${round(s.z)}, "yaw": ${round(s.yaw, 1000)} }`)
   .join(',\n');
 writeFileSync(`${APP}/src/drive/ride-stands.json`, `[\n${rows}\n]\n`);
 const far = candidates.filter(c =>

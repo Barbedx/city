@@ -1,4 +1,8 @@
 # Traffic lights from OSM.
+import signal_sites
+
+# Use the same polygons as the draped meshes, including divided and crossing streets.
+signal_roads = STRtree([piece[2] for piece in road_pieces])
 signal_points = []
 for element in osm['elements']:
     tags = element.get('tags') or {}
@@ -8,12 +12,8 @@ for point in signal_points:
     for _, dx, dz, width in signal_directions(point[0], point[1]):
         for sign in (1, -1):
             tx, tz = dx * sign, dz * sign
-            rx, rz = -tz, tx
-            add_traffic_light(
-                point[0] - tx * 3.0 + rx * (width / 2 + 1.15),
-                point[1] - tz * 3.0 + rz * (width / 2 + 1.15),
-                -tx, -tz,
-            )
+            sx, sz = signal_sites.roadside(point, tx, tz, width, signal_roads, building_guard, water_union)
+            add_traffic_light(sx, sz, -tx, -tz)
 print('signals', stats['lights'], flush=True)
 
 # Priority signs on the minor approach of primary/secondary junctions.

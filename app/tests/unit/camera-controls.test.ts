@@ -104,7 +104,7 @@ describe('player camera modes', () => {
     }
   });
 
-  test('fixed third person stays behind the body regardless of look yaw', () => {
+  test('third person keeps its raised camera on the look axis as the body turns', () => {
     const { engine, scene } = setup();
     try {
       const cam = createPlayerCamera(scene);
@@ -112,10 +112,10 @@ describe('player camera modes', () => {
       const player = state(0, 0, 0, Math.PI / 2);
       cam.update(player, player, 1, 0, 0);
       const pose = cam.get();
-      expect(pose.x).toBeCloseTo(BACK_M, 5);
+      expect(pose.x).toBeCloseTo(0, 5);
       expect(pose.y).toBeCloseTo(EYE_M + 1, 5);
-      expect(pose.z).toBeCloseTo(0, 5);
-      expect(pose.yaw).toBeCloseTo(Math.PI / 2, 5);
+      expect(pose.z).toBeCloseTo(BACK_M, 5);
+      expect(pose.yaw).toBeCloseTo(0, 5);
       expect(scene.getMeshByName('player-body')!.rotation.y).toBeCloseTo(Math.PI / 2, 5);
       cam.dispose();
     } finally {

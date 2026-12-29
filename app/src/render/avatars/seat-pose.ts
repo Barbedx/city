@@ -9,7 +9,7 @@ const SHOE_M = 0.113;
 const PEDAL_M = 0.022;
 const REACH_M = 0.565;
 
-export function seatedLegs(floor: number, scale: number) {
+export function seatedLegs(floor: number, scale: number, pedals = true) {
   let legs: Float64Array | undefined;
   let turns: Float64Array | undefined;
   return {
@@ -25,7 +25,7 @@ export function seatedLegs(floor: number, scale: number) {
         const foot = (thigh + 2) * 3;
         const before = Vector3.FromArray(place, foot);
         const ankle = before.clone();
-        ankle.y = (floor + (right ? PEDAL_M : 0)) / scale + SHOE_M;
+        ankle.y = (floor + (right && pedals ? PEDAL_M : 0)) / scale + SHOE_M;
         ankle.z = Math.min(ankle.z, place[BONE.pelvis * 3 + 2]! + REACH_M / scale);
         reach(thigh, ankle, 1, place, turn);
         // Keep the toes in the same frame as the shoe.

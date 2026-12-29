@@ -41,6 +41,11 @@ def drop_from_rows(rows, ranges, strips):
     rows: [x, base, z, ...]; ranges: {name: [start, end)}. Returns how many went.
     """
     hit = on_carriageway([(row[0], row[2]) for row in rows], strips)
+    return drop_mask(rows, ranges, hit)
+
+
+def drop_mask(rows, ranges, hit):
+    """Keep the half-open species/site ranges aligned with retained rows."""
     kept_before = [0]
     for gone in hit:
         kept_before.append(kept_before[-1] + (not gone))
@@ -108,10 +113,5 @@ def move_off_walkways(rows, ranges, paths, taken, ground):
                 break
         else:
             gone.add(i)
-    kept_before = [0]
-    for i in range(len(rows)):
-        kept_before.append(kept_before[-1] + (i not in gone))
-    for name, (start, end) in ranges.items():
-        ranges[name] = [kept_before[start], kept_before[end]]
-    rows[:] = [row for i, row in enumerate(rows) if i not in gone]
-    return len(stuck) - len(gone), len(gone)
+    dropped = drop_mask(rows, ranges, [i in gone for i in range(len(rows))])
+    return len(stuck) - dropped, dropped

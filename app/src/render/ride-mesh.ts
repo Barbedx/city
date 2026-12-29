@@ -1,7 +1,7 @@
 // The bicycle and the scooter of the Humans repository (public/people/rides) as vertex-coloured
 // meshes: one per part for the ridden one, one per kind with thin instances for those that wait.
 // Local forward is −z, y = 0 on the ground.
-import '@babylonjs/core/Meshes/thinInstanceMesh';
+import { WHEEL_M } from '../drive/ride-fit';
 import { LoadAssetContainerAsync } from '@babylonjs/core/Loading/sceneLoader';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
@@ -13,14 +13,23 @@ import type { Scene } from '@babylonjs/core/scene';
 import type { RideKind } from '../drive/ride-spots';
 import { publicUrl } from './public-url';
 
-const PARTS = ['body', 'steer', 'wheel_f', 'wheel_r', 'crank', 'pedal_l', 'pedal_r'] as const;
+const PARTS = [
+  'body',
+  'steer',
+  'wheel_f',
+  'wheel_r',
+  'wheel_side',
+  'crank',
+  'pedal_l',
+  'pedal_r',
+] as const;
 type Part = (typeof PARTS)[number];
 const PARENT: Partial<Record<Part, Part>> = {
   wheel_f: 'steer',
   pedal_l: 'crank',
   pedal_r: 'crank',
 };
-const WHEEL_M: Record<RideKind, number> = { bicycle: 0.335, scooter: 0.112 };
+
 /** One turn of the crank, m of road (the `bike_ride` clip). */
 export const METRES_PER_TURN = 4.4;
 
@@ -46,6 +55,8 @@ function material(scene: Scene): StandardMaterial {
 }
 
 async function read(scene: Scene, kind: RideKind): Promise<RideShape> {
+  if (kind !== 'bicycle' && kind !== 'scooter')
+    return (await import('./rides/motors')).buildRide(kind);
   const url = publicUrl(`/people/rides/${kind}.glb`);
   const response = await fetch(url);
   if (!response.ok) throw new Error(`${kind}.glb: HTTP ${response.status}`);
@@ -184,6 +195,7 @@ export function createRideModel(scene: Scene, kind: RideKind, shape: RideShape):
       if (nodes.steer) nodes.steer.rotation.y = -steer;
       if (nodes.wheel_f) nodes.wheel_f.rotation.x = roll;
       if (nodes.wheel_r) nodes.wheel_r.rotation.x = roll;
+      if (nodes.wheel_side) nodes.wheel_side.rotation.x = roll;
       if (nodes.crank) nodes.crank.rotation.x = crank;
       if (nodes.pedal_l) nodes.pedal_l.rotation.x = -crank;
       if (nodes.pedal_r) nodes.pedal_r.rotation.x = -crank;

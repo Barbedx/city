@@ -1,5 +1,5 @@
 import { UniversalCamera } from '@babylonjs/core/Cameras/universalCamera';
-import { Ray } from '@babylonjs/core/Culling/ray';
+import { createCameraArm, clearOfObstacles } from './camera-arm';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import type { Scene } from '@babylonjs/core/scene';
 import type { PlayerState } from '../game/state';
@@ -18,7 +18,6 @@ const EYE_M = 1.5,
   SEATED_LEAN_M = 0.17,
   BACK_M = 3,
   UP_M = 1,
-  HIT_MARGIN_M = 0.2,
   /** Share of the eye height the first-person view loses when the player lies down. */
   FP_FALL_DROP = 0.65,
   /** Longest step of the knockdown clock, s: the app clamps its frames the same way. */
@@ -66,20 +65,6 @@ export function thirdPersonBackFromYaw(yaw: number): [number, number, number] {
   return [Math.sin(yaw), 0, Math.cos(yaw)];
 }
 
-/** Camera position along the segment, stopped `HIT_MARGIN_M` before the first pickable hit. */
-function clearOfObstacles(scene: Scene, target: Vector3, desired: Vector3): Vector3 {
-  const offset = desired.subtract(target);
-  const length = offset.length();
-  if (length < 1e-6) return target;
-  const direction = offset.scale(1 / length);
-  const ray = new Ray(target, direction, length);
-  const hit = scene.pickWithRay(ray, mesh => mesh.isPickable && mesh.isEnabled());
-  if (!hit?.hit) return desired;
-  // A hit closer than the margin must not push the camera behind the pivot.
-  const distance = Math.min(length, Math.max(0, hit.distance - HIT_MARGIN_M));
-  return target.add(direction.scale(distance));
-}
-
 export function createPlayerCamera(scene: Scene) {
   const camera = new UniversalCamera('player', Vector3.Zero(), scene);
   camera.inputs.clear();
@@ -120,6 +105,7 @@ export function createPlayerCamera(scene: Scene) {
   /** Only a car knockdown is watched from above; 0 normal view .. 1 overhead. */
   let overhead = false;
   let overheadBlend = 0;
+  const arm = createCameraArm();
   const trafficView = createTrafficView();
   let nearbyCars: NearbyCars | null = null;
   const sight = new Vector3();
@@ -142,7 +128,10 @@ export function createPlayerCamera(scene: Scene) {
     const dt = Math.max(0, (now - lastSeenAt) / 1000);
     const distance = Math.hypot(x - lastX, z - lastZ);
     const behind = thrown.settle(dt);
-    const target = new Vector3(x + behind.x, y + eyeHeight, z + behind.z);
+    const seatDrop = b.sitting
+      ? b.sitting.share * ((body.hipM() ?? 0.85) - b.sitting.height - 0.09)
+      : 0;
+    const target = new Vector3(x + behind.x, y + eyeHeight - seatDrop, z + behind.z);
     lastX = x;
     lastZ = z;
     lastSeenAt = now;
@@ -168,22 +157,24 @@ export function createPlayerCamera(scene: Scene) {
           dt: Math.min(LONGEST_FRAME_S, dt),
           metres,
           airborne: !b.grounded,
+          sitting: b.sitting ?? null,
+          tuck: b.tuck ?? 0,
           windup: (b.windup ?? 0) > 0,
           vy: b.vy,
           swim: b.swimming === true,
         },
         groundY,
       );
-    // Aim yaw of this frame: third person follows the body, orbit follows the look.
+    // In both external views the body turns independently of the mouse.
     const orbit = mode === 'orbit';
-    const aimYaw = orbit ? (lookYaw ?? yaw) : yaw;
+    const aimYaw = mode !== 'first' ? (lookYaw ?? yaw) : yaw;
 
     const f = forwardFromYawPitch(aimYaw, pitch);
     const forward = new Vector3(f[0], f[1], f[2]);
     let desired = target;
     let aim = target.add(forward);
     if (mode === 'third') {
-      const back = thirdPersonBackFromYaw(yaw);
+      const back = thirdPersonBackFromYaw(aimYaw);
       desired = target
         .add(new Vector3(back[0], back[1], back[2]).scale(BACK_M))
         .add(new Vector3(0, UP_M, 0));
@@ -198,12 +189,13 @@ export function createPlayerCamera(scene: Scene) {
       desired.y -= drop;
       aim.y -= drop;
     }
+    if (mode === 'first' || indoors || distance > LONGEST_STEP_M) arm.reset();
     let pos =
       mode === 'first'
         ? desired
         : indoors
           ? indoors(target, desired)
-          : clearOfObstacles(scene, target, desired);
+          : arm.follow(target, clearOfObstacles(scene, target, desired), dt);
     // A collapsed orbit has no target segment. Keep a unit look direction so
     // Babylon updates orientation instead of retaining the previous frame's view.
     if (orbit && aim.subtract(pos).lengthSquared() < 1e-12) aim = pos.add(forward);
@@ -227,6 +219,7 @@ export function createPlayerCamera(scene: Scene) {
         middle.z + way.z * DOWN_VIEW_AHEAD_M + way.x * side * DOWN_VIEW_SIDE_M,
       );
       pos = Vector3.Lerp(pos, clearOfObstacles(scene, middle, high), overheadBlend);
+      if (!indoors) pos = arm.clip(target, pos);
       aim = Vector3.Lerp(aim, middle, overheadBlend);
     }
     if (nearbyCars && !indoors && mode !== 'first') {
@@ -239,7 +232,7 @@ export function createPlayerCamera(scene: Scene) {
         z + way.z * reach,
       );
       if (trafficView.apply(nearbyCars, sight, y, dt, pos, aim))
-        pos = clearOfObstacles(scene, sight, pos);
+        pos = arm.clip(target, clearOfObstacles(scene, sight, pos));
     } else trafficView.reset();
     // Out of the own head there is only a cut: on the way one would see it from inside.
     if (mode === 'first') sceneShare = Number(sceneOn);
@@ -249,6 +242,9 @@ export function createPlayerCamera(scene: Scene) {
       pos = Vector3.Lerp(pos, clearOfObstacles(scene, sceneView.aim, sceneView.eye), share);
       aim = Vector3.Lerp(aim, sceneView.aim, share);
     }
+    body.setObscured(
+      mode !== 'first' && !passenger && !indoors && !sceneShare && arm.tooClose(target, pos),
+    );
     camera.position.copyFrom(pos);
     camera.setTarget(aim);
     // Juice is applied after the aim is recorded: get() stays the true aim, only the view shakes.
@@ -382,6 +378,7 @@ export function createPlayerCamera(scene: Scene) {
       pitch: viewPitch,
     }),
     update,
+    setWalls: arm.setWalls,
     setClip(clip: ((target: Vector3, desired: Vector3) => Vector3) | null) {
       indoors = clip;
     },

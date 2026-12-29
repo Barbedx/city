@@ -49,6 +49,7 @@ export interface PageProps {
   indexStarts: Uint32Array;
   indices: Uint16Array;
   heads: Float32Array;
+  parkBenches?: Uint16Array;
 }
 
 export const NO_PROPS: PageProps = {

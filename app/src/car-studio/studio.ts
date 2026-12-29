@@ -62,7 +62,7 @@ async function boot(): Promise<void> {
     if (!event.persisted) studio.dispose();
   });
 
-  const cars = studioEntries(studio.specs, studio.triangles);
+  const cars = studioEntries(studio.specs, studio.triangles).concat(studio.rides);
   if (!cars.length) throw new Error('No City cars found');
   let selected = cars.find(({ id }) => id === location.hash.slice(1)) ?? cars[0]!;
   let spinning = false;

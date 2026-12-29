@@ -1,5 +1,10 @@
 const text: Record<'en' | 'uk', Record<string, string>> = {
   en: {
+    bicycle: 'Bicycle',
+    scooter: 'Kick scooter',
+    ebike: 'Electric MTB',
+    karpaty: 'Karpaty moped',
+    ural: 'Ural sidecar',
     title: 'Cars · 3D Car Studio',
     studio: 'CITY RENDERER',
     canvas: '3D car model',
@@ -63,6 +68,10 @@ const text: Record<'en' | 'uk', Record<string, string>> = {
     routeBusNote: 'City route model with original livery and interior.',
   },
   uk: {
+    bicycle: 'Велосипед',
+    scooter: 'Самокат',
+    ebike: 'Електровелосипед',
+    karpaty: 'Мопед «Карпати»',
     title: 'Cars · Автомобільна студія',
     studio: 'РЕНДЕР CITY',
     canvas: 'Тривимірна модель автомобіля',

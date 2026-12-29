@@ -1,4 +1,4 @@
-// How the bicycle and the scooter go: pedalling or motor, coasting, brakes, steering, what the
+// How rentals move: pedalling or motor, coasting, brakes, steering, what the
 // ground and the rain take, and what throws the rider off. Pure.
 import { followShare } from '../game/motion';
 import type { RideKind } from './ride-spots';
@@ -17,9 +17,35 @@ interface Spec {
   ground: Readonly<Record<SurfaceKind, number>>;
 }
 
+// Arcade tuning, not factory performance. Rough tyres trade road speed for grip.
+function powered(
+  top: number,
+  sprint: number,
+  accel: number,
+  wheelbase: number,
+  trail = false,
+): Spec {
+  return {
+    top,
+    sprint,
+    accel,
+    brake: 8,
+    coast: 0.8,
+    wheelbase,
+    ground: trail
+      ? { asphalt: 1, gravel: 0.93, dirt: 0.86, grass: 0.72, field: 0.6, mud: 0.42 }
+      : { asphalt: 1, gravel: 0.8, dirt: 0.68, grass: 0.48, field: 0.32, mud: 0.18 },
+  };
+}
 export const RIDE_SPECS: Readonly<Record<RideKind, Spec>> = {
+  ebike: powered(8, 10.5, 3.6, 1.1, true),
+  karpaty: powered(10, 13, 3.2, 1.2),
+  jog: powered(12, 15, 4.2, 1.16),
+  jawa: powered(16, 22, 5, 1.36),
+  ural: powered(14, 19, 4, 1.46, true),
+  harley: powered(18, 26, 6.5, 1.62),
   bicycle: {
-    top: 5.8, sprint: 7.8, accel: 2.2, brake: 5, coast: 0.3, wheelbase: 1.1,
+    top: 6.5, sprint: 9, accel: 3.2, brake: 5, coast: 0.3, wheelbase: 1.1,
     ground: { asphalt: 1, gravel: 0.8, dirt: 0.75, grass: 0.55, field: 0.4, mud: 0.25 },
   },
   // Small wheels and a speed limiter: smoother to start, worse off the road.
@@ -32,9 +58,12 @@ export const RIDE_SPECS: Readonly<Record<RideKind, Spec>> = {
 const STEER_PER_S = 8;
 /** Walking the vehicle backwards, m/s. */
 const BACK_MPS = 1;
+const BACK_ACCEL_MPS2 = 2;
 const MAX_STEER_RAD = 0.6;
 /** Sideways acceleration the tyres hold when dry, m/s². */
-const GRIP_MPS2 = 4;
+const GRIP_MPS2 = 7;
+const MAX_YAW_RAD_S = 1.9;
+const HIGH_SPEED_ASSIST = 0.55;
 const WET_BRAKE_LOSS = 0.4;
 const WET_GRIP_LOSS = 0.35;
 /** Softer ground takes more when wet. */
@@ -88,14 +117,18 @@ export function stepRide(
   } else if (input.throttle > 0 && state.speed <= top) {
     state.speed = Math.min(top, state.speed + spec.accel * input.throttle * dt);
   } else if (input.throttle < 0) {
-    state.speed = Math.max(-BACK_MPS, state.speed + spec.accel * input.throttle * dt);
+    state.speed = Math.max(-BACK_MPS, state.speed + BACK_ACCEL_MPS2 * input.throttle * dt);
   } else {
     // Rolling to a stand; soft ground holds the wheels, and holds them more above its top speed.
     const drag = spec.coast + (1 - factor) * 2 + (state.speed > top ? 2 : 0);
     state.speed = Math.sign(state.speed) * Math.max(0, Math.abs(state.speed) - drag * dt);
   }
-  const grip = GRIP_MPS2 * (1 - WET_GRIP_LOSS * wet);
-  const limit = Math.atan((grip * spec.wheelbase) / Math.max(1, state.speed * state.speed));
+  const speed = Math.abs((initialSpeed + state.speed) * 0.5);
+  const grip =
+    Math.min(Math.max(1, speed) * MAX_YAW_RAD_S, GRIP_MPS2 + speed * HIGH_SPEED_ASSIST) *
+    (kind === 'ural' ? 0.78 : 1) *
+    (1 - WET_GRIP_LOSS * wet);
+  const limit = Math.atan((grip * spec.wheelbase) / Math.max(1, speed * speed));
   const want = input.steer * Math.min(MAX_STEER_RAD, limit);
   const barChange = (want - state.steer) * followShare(STEER_PER_S, dt);
   const distance = (initialSpeed + state.speed) * 0.5 * dt;

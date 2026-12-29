@@ -98,7 +98,7 @@ for (const row of [...drive.buildings, ...drive.regionBuildings]) {
 }
 export const water = grid<{ ring: P[]; closed: boolean; half: number }>();
 for (const file of ['inputs/osm.json', 'region-inputs/osm-region.json']) {
-  const map = JSON.parse(readFileSync(`${APP}/../map/${file}`, 'utf8')) as {
+  const map = JSON.parse(readFileSync(`${APP}/../world/map/${file}`, 'utf8')) as {
     elements: {
       tags?: Record<string, string>;
       geometry?: { lat: number; lon: number }[];

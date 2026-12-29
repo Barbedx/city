@@ -41,6 +41,8 @@ out = {
     'driveRails': embankment_rails,
     'driveBridges': drive_bridges,
     'driveRailings': drive_railings,
+    'driveSupports': drive_supports,
+    'signalHeads': signal_heads,
     'driveCarStops': drive_car_stops,
     'crossings': crossings_manifest,
     'riverBanks': river_banks,
@@ -92,6 +94,10 @@ _aside = road_trees.move_off_walkways(
     + [poly.buffer(1.0) for poly in building_polys],
     lambda x, z: terrain_at(x, z, heights, cell_x, cell_z))
 print('trees moved off paths and pavements %d, dropped %d' % _aside, flush=True)
+import shoreline
+_off_water = road_trees.drop_mask(instanced_trees, tree_row_ranges,
+                                 shoreline.submerged_trees(instanced_trees, water_union))
+print('trees removed from open water', _off_water, flush=True)
 canopy_stats = {'total': len(instanced_trees), 'used': 0, 'fallback': len(instanced_trees)}
 if instanced_trees:
     canopy_chm = fetch_meta_canopy.load_canopy(CANOPY_CHM_PATH)

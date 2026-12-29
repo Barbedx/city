@@ -3,6 +3,7 @@
 river_banks = river_valley.build({
     'work': ROOT, 'heights': heights, 'cell_x': cell_x, 'cell_z': cell_z,
     'terrain_at': terrain_at, 'half_x': HALF_X, 'half_z': HALF_Z,
+    'supports': drive_supports,
     'water_bodies': water_bodies, 'add_triangle': add_triangle, 'group_uvs': group_uvs,
     'road_segments': road_segments, 'drive_kinds': drive_kinds,
     'bridge_records': bridge_records, 'building_union': building_union,

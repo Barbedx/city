@@ -36,6 +36,7 @@ from pathlib import Path
 import mapbox_earcut
 import numpy as np
 import road_trees
+import shoreline
 import school_site
 import embankment_build
 import embankments
@@ -1127,6 +1128,10 @@ def main():
         base_h = fetch_meta_canopy.TREE_SPECIES_BASE_HEIGHT_M[linden]
         region_trees += [[x, mesh_height(x, z), z, h / base_h, linden, instanced_tree_yaw(x, z)]
                          for x, z, h in fruit_trees]
+
+        water = unary_union(water_shapes)
+        off_water = road_trees.drop_mask(region_trees, {}, shoreline.submerged_trees(region_trees, water))
+        print('region trees removed from open water', off_water, flush=True)
 
     # --- geotagged photos atlas + boards --------------------------------------------------
     photo_payload = json.loads((work / 'region-photos.json').read_text(encoding='utf-8'))

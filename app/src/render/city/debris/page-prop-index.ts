@@ -49,6 +49,7 @@ function createThing(tile: PropTile, n: number): PageProp {
   const uz = boxes[b + PROP_BOX.uz]!;
   return {
     key: propId(tile.props, n),
+    ...(tile.props.parkBenches?.includes(n) && { parkBench: true }),
     kind: PROP_KINDS[kinds[n]!]!,
     hit: PROP_HITS[hits[n]!]!,
     box: {

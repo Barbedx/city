@@ -30,6 +30,9 @@ export function roadHoles(s: Session): RoadHoles {
 export function roadRules(s: Session): RoadRules {
   const surface = s.surface!;
   let rules = built.get(surface);
-  if (!rules) built.set(surface, (rules = createRoadRules(surface.roads, busTime)));
+  if (!rules) {
+    rules = createRoadRules(surface.roads, busTime, undefined, surface.signalHeads);
+    built.set(surface, rules);
+  }
   return rules;
 }

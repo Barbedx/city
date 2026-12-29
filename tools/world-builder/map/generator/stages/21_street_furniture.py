@@ -311,10 +311,10 @@ def add_vertical_quad(material, x, z, nx, nz, width, height, y_center, offset=0.
     add_triangle(material, bl, br, tr)
     add_triangle(material, bl, tr, tl)
 
-light_positions = []
+signal_heads = []
 
 def add_traffic_light(x, z, nx, nz):
-    if any(math.hypot(x - lx, z - lz) < 2.5 for lx, lz in light_positions):
+    if any(math.hypot(x - h['x'], z - h['z']) < 2.5 for h in signal_heads):
         return
     base = terrain_at(x, z, heights, cell_x, cell_z)
     add_box('traffic_pole', x, base, z, 0.14, 3.45, 0.14)
@@ -322,7 +322,7 @@ def add_traffic_light(x, z, nx, nz):
     add_vertical_quad('traffic_body', x, z, -nx, -nz, 0.42, 1.08, base + 3.02, -0.04)
     for material, level in (('traffic_red', 3.36), ('traffic_amber', 3.04), ('traffic_green', 2.72)):
         add_vertical_quad(material, x, z, nx, nz, 0.2, 0.2, base + level, 0.05)
-    light_positions.append((x, z))
+    signal_heads.append(dict(x=x, z=z, ground=base, nx=nx, nz=nz))
     stats['lights'] += 1
 
 SIGNAL_KINDS = {'primary', 'secondary', 'tertiary', 'residential', 'unclassified', 'living_street', 'pedestrian', 'primary_link', 'secondary_link', 'trunk_link'}

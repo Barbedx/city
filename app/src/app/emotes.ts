@@ -33,6 +33,7 @@ export function createEmotes(s: Session): Emotes {
   let facing = false;
   let shown: Emote | null = null;
   let age = 0;
+  let contextual = false;
   let listener: ((clip: ClipName | null) => void) | null = null;
 
   const available = (): boolean =>
@@ -52,6 +53,10 @@ export function createEmotes(s: Session): Emotes {
   };
   const stop = (): void => {
     if (!shown) return;
+    if (contextual) {
+      s.walker?.stand(!available() || !!s.impacts.kind());
+      contextual = false;
+    }
     if (playerCamera.body.acting() === shown.clip) playerCamera.body.stop();
     shown = null;
     turnBack();
@@ -60,16 +65,26 @@ export function createEmotes(s: Session): Emotes {
 
   const show = (emote: Emote): void => {
     if (!available()) return;
+    if (shown) stop();
+    if (s.walker?.sitting()) return;
+    if (emote.clip === 'sit' && !s.site && s.walker) {
+      if (s.walker.riding() || s.walker.climbing() || s.current?.swimming || !s.current?.grounded)
+        return;
+      contextual = s.walker.sit();
+      if (!contextual && s.walker.aloft()) return;
+    }
     shown = emote;
     age = 0;
     s.stats?.deed('emote');
-    playerCamera.body.act(emote.clip, { hold: emote.hold });
+    if (!contextual) playerCamera.body.act(emote.clip, { hold: emote.hold });
     if (playerCamera.mode !== 'orbit' && !facing) {
       facing = true;
       playerCamera.borrow('orbit');
-      s.input.setLook(s.current!.yaw + Math.PI + VIEW_ASIDE, VIEW_PITCH);
+      // The approach may end in a half turn. Look at the final pose, not into its backrest.
+      const facingYaw = contextual ? s.walker!.seatYaw() : s.current!.yaw;
+      s.input.setLook(facingYaw + Math.PI + VIEW_ASIDE, VIEW_PITCH);
     }
-    listener?.(emote.clip);
+    if (!contextual) listener?.(emote.clip);
   };
 
   let warned = false;
@@ -120,7 +135,9 @@ export function createEmotes(s: Session): Emotes {
       age += dt;
       // The player chose another camera: it stays.
       if (facing && playerCamera.shown !== 'orbit') facing = false;
-      const done = age > LATE_S && playerCamera.body.acting() !== shown.clip;
+      const done = contextual
+        ? !s.walker?.sitting()
+        : age > LATE_S && playerCamera.body.acting() !== shown.clip;
       if (done || !available() || s.impacts.kind()) stop();
     },
     steer(sample) {

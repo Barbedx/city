@@ -9,6 +9,7 @@ import {
 import type { TreesInBox } from '../destruction/tree-trunks';
 import type { CollisionSurface } from './city-collision';
 import { insideQuad, resolveQuad, type ConvexQuad } from './drive-parts';
+import { buildingSweep, type WallLimit } from './building-sweep';
 import { createBuildingLookup, type Roof } from './helicopter-buildings';
 
 export { quadOfCorners } from './drive-parts';
@@ -56,6 +57,8 @@ export interface Push {
 }
 
 export interface HelicopterWorld {
+  wallLimit?: WallLimit;
+  deckEdges?: import('./context/support').VisitDeck;
   groundAt(x: number, z: number): number;
   /** The highest thing under the skids that is not above `y` by more than a step. */
   floorAt(x: number, z: number, yaw: number, y: number): Floor;
@@ -122,6 +125,42 @@ export function createHelicopterWorld(options: HelicopterWorldOptions): Helicopt
 
   return {
     groundAt,
+    wallLimit: buildingSweep(nearBlocks),
+    deckEdges(x, z, r, visit) {
+      const seen = new Set<ConvexQuad>();
+      nearBlocks(x, z, r, ({ quad, flat, top, parapet }) => {
+        if (
+          !flat ||
+          parapet ||
+          seen.has(quad) ||
+          quad.minX > x + r ||
+          quad.maxX < x - r ||
+          quad.minZ > z + r ||
+          quad.maxZ < z - r
+        )
+          return;
+        seen.add(quad);
+        const c = quad.corners;
+        for (let i = 0; i < 8; i += 2) {
+          const j = (i + 2) % 8,
+            dx = c[j]! - c[i]!,
+            dz = c[j + 1]! - c[i + 1]!;
+          const width = Math.hypot(dx, dz);
+          if (width < 0.3) continue;
+          // CCW winding: the right normal points off the roof.
+          visit({
+            key: `roof:${c[i]}:${c[i + 1]}:${i}`,
+            kind: 'deck',
+            width,
+            depth: 0.6,
+            x: c[i]! + dx / 2 - (0.3 * dz) / width,
+            z: c[i + 1]! + dz / 2 + (0.3 * dx) / width,
+            y: top,
+            yaw: Math.atan2(-dz, dx),
+          });
+        }
+      });
+    },
     roofAt(x, z, limit = Infinity) {
       let best: Roof | null = null;
       nearBlocks(x, z, 0, block => {

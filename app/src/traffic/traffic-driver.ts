@@ -2,6 +2,7 @@
 // at junctions, level crossings, traffic lights and zebras and for people, slows down for bends, blinks before turning.
 // Pure; the step allocates nothing.
 import type { ImpactPoint } from '../drive/impact-geometry';
+import { createFenceScanner, type RoadFences } from './traffic-fences';
 import { createArmScanner, type TrafficObstacles } from './traffic-arms';
 import type { BodyAhead, BodyTable } from './traffic-bodies';
 import { NO_BLOCKER, OTHER_BLOCKER, STANDING_MPS, type TrafficCar } from './traffic-car';
@@ -102,7 +103,8 @@ export interface DriverWorld extends YieldView {
   now: number;
 }
 
-export function createDriver() {
+export function createDriver(fences?: RoadFences) {
+  const scan = fences && createFenceScanner(fences);
   const arms = createArmScanner();
   const ahead: BodyAhead = { slot: -1, gap: 0, speed: 0, shift: 0 };
 
@@ -153,6 +155,15 @@ export function createDriver() {
       if (follow < limit) {
         limit = follow;
         blocker = ahead.slot;
+      }
+    }
+    if (scan) {
+      const room = scan(car);
+      contact = Math.min(contact, room);
+      const stop = stopWithin(room, BRAKE_MPS2);
+      if (stop < limit) {
+        limit = stop;
+        blocker = OTHER_BLOCKER;
       }
     }
     if (world.obstacles) {

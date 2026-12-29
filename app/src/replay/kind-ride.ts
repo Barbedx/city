@@ -84,9 +84,14 @@ export const rideKind: ActorKind = {
             model.root.rotation.y = v.yaw!;
             if (!body) return;
             model.root.scaling.setAll((body.hipM() ?? MAN_HIP_M) / MAN_HIP_M);
-            model.turn(v.rolled ?? 0, v.bars ?? 0, info.kind === 'bicycle' ? (v.turns ?? 0) : 0);
+            model.turn(v.rolled ?? 0, v.bars ?? 0, v.turns ?? 0);
             const clip = RIDE_CLIPS[Math.round(v.clip ?? 0)] ?? 'ride_wait';
-            body.hold({ clip, timeS: v.time ?? 0 });
+            body.hold({
+              clip,
+              timeS: v.time ?? 0,
+              riding:
+                clip === 'bike_ride' ? { kind: info.kind, steer: v.bars ?? 0, lean: 0 } : undefined,
+            });
             placeBody(body.root, feet, HEIGHT_M, v.yaw!, 0, false);
             body.step({ dt, metres: 0, airborne: false }, feet.y);
           },

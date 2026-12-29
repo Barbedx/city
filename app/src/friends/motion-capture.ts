@@ -32,16 +32,17 @@ export function capture(
   else if (phase && HOUSE_PHASES.includes(phase)) flags |= MOTION_FLAG.INSIDE;
   else if (phase) flags |= MOTION_FLAG.CUFFED;
   if (s.impacts.kind()) flags |= MOTION_FLAG.FALLEN;
+  const rest = mode === 'foot' ? foot?.sitting : null;
   return {
     ...{ x, y, z, yaw, time, seq, mode, flags },
     vx: moving ? (x - last.x) / dt : 0,
     vy: moving ? (y - last.y) / dt : 0,
     vz: moving ? (z - last.z) / dt : 0,
     extra: [
-      car ? frontWheelAngle(car.motion()) : 0,
+      car ? frontWheelAngle(car.motion()) : mode === 'foot' ? (foot?.tuck ?? 0) : 0,
       !seat && !carSeat && foot?.swimming ? 1 : 0,
-      seat ? (seat.seated ? 1 : -1) : carSeat ? 1 : 0,
-      0,
+      seat ? (seat.seated ? 1 : -1) : carSeat ? 1 : (rest?.share ?? 0),
+      rest ? (rest.dangling ? -1 : 1) * (rest.height + 0.1) : 0,
     ],
   };
 }

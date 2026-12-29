@@ -1,4 +1,4 @@
-// The bicycle and the scooter in the running game: getting on at G, riding, falling off and getting
+// Rental rides in the running game: getting on at G, riding, falling off and getting
 // off. The vehicle is left where it stops.
 import { findExitPlacement, type Ride } from '../drive/onfoot';
 import { spotAt } from '../drive/potholes';
@@ -10,56 +10,26 @@ import {
   stepRide,
   type RideState,
 } from '../drive/ride-motion';
-import type { RideKind } from '../drive/ride-spots';
+import { RIDE_NAMES } from '../drive/ride-spots';
+import { rideContact } from '../drive/ride-contact';
 import type { SurfaceKind } from '../drive/surface-kind';
 import { RENTAL } from '../game/economy';
-import { followShare } from '../game/motion';
+import { animateRide, COAST_TURN, transition, type RideView } from './ride-action';
+import { MAN_HIP_M } from '../render/avatars/ride-pose';
+export { RIDE_CLIPS, type RideView } from './ride-action';
+export { MAN_HIP_M } from '../render/avatars/ride-pose';
 import { BUTTON, type PlayerInput } from '../game/state';
-import { createRideModel, METRES_PER_TURN, type RideModel } from '../render/ride-mesh';
+import { createRideModel, type RideModel } from '../render/ride-mesh';
 import { weatherNow } from '../weather/state';
 import { createRideStands, type Vehicle } from './ride-stands';
 import type { Session } from './session';
 
-/** Hips of the man the clips and the vehicles were drawn for, m (Humans, human_man). */
-export const MAN_HIP_M = 1.039;
 /** Reach to a waiting vehicle, m; near ones the body and its moves are fetched in advance. */
 const REACH_M = 1.4;
 const PRELOAD_M = 25;
-const RADIUS_M = 0.45;
+
 const DEEP_M = 0.25;
 const PLAY_RATE = 1.6;
-
-export const RIDE_CLIPS = [
-  'mount', 'dismount', 'ride_wait', 'bike_ride', 'scooter_start', 'scooter_stop', 'scooter_ride',
-] as const; // prettier-ignore
-type RideClip = (typeof RIDE_CLIPS)[number];
-/** Getting on and off: clip, the part of it that plays, s. */
-const ON: Record<RideKind, readonly [RideClip, number, number]> = {
-  bicycle: ['mount', 0, 2.5],
-  scooter: ['scooter_start', 0, 3.1],
-};
-const OFF: Record<RideKind, readonly [RideClip, number, number]> = {
-  bicycle: ['dismount', 0.5, 3.53],
-  scooter: ['scooter_stop', 2.35, 3.63],
-};
-/** One push of the foot in `scooter_start`; its first moment is a foot on the ground. */
-const PUSH_FROM_S = 1;
-const PUSH_S = 0.68;
-const PUSH_BELOW_MPS = 3.5;
-/** Pedals level: coasting. */
-const PEDAL_SETTLE_PER_S = 12;
-const COAST_S = 0.25;
-
-const NAMES: Record<RideKind, string> = { bicycle: 'велосипед', scooter: 'самокат' };
-
-export interface RideView {
-  kind: RideKind;
-  clip: RideClip;
-  timeS: number;
-  metres: number;
-  steer: number;
-  turns: number;
-}
 
 export interface Rides {
   riding(): boolean;
@@ -124,7 +94,7 @@ export function createRides(s: Session): Rides {
   /** Where getting off leaves the feet: at the end of the clip, or anywhere free beside. */
   const stepOff = (): { x: number; z: number; yaw: number } => {
     const { state, vehicle } = ridden!;
-    const [clip, , until] = OFF[vehicle.kind];
+    const [clip, , until] = transition(vehicle.kind, false);
     const offset = body().placeIn(clip, until);
     const { x, z, yaw } = state;
     if (offset) {
@@ -143,7 +113,7 @@ export function createRides(s: Session): Rides {
     const ride = ridden!;
     const { state, view, vehicle } = ride;
     const collision = s.collision!;
-    const before = { x: state.x, z: state.z };
+    const before = { x: state.x, z: state.z, yaw: state.yaw };
     const surface = kindAt(state.x, state.z);
     const skid = stepRide(
       vehicle.kind,
@@ -159,8 +129,8 @@ export function createRides(s: Session): Rides {
     );
     const speed = Math.abs(state.speed);
     view.steer = state.steer;
-    const clear = collision.collideCircle(state.x, state.z, RADIUS_M);
-    const closing = closingSpeed(state, clear.x - state.x, clear.z - state.z);
+    const clear = rideContact(collision, vehicle.kind, before, state, s.walker!.get().y);
+    const closing = closingSpeed(state, clear.pushX, clear.pushZ);
     state.x = clear.x;
     state.z = clear.z;
     const water = s.water?.surfaceAt(state.x, state.z) ?? null;
@@ -181,24 +151,7 @@ export function createRides(s: Session): Rides {
     if (skid) return spill(speed);
 
     const distance = Math.sign(state.speed) * Math.hypot(state.x - before.x, state.z - before.z);
-    view.metres += distance;
-    const pedalling = input.forward > 0;
-    if (vehicle.kind === 'bicycle') {
-      if (speed < 0.2) Object.assign(view, { clip: 'ride_wait', timeS: (view.timeS + dt) % 4 });
-      else {
-        if (pedalling) view.turns += distance / METRES_PER_TURN;
-        else {
-          const rest = Math.round(view.turns - COAST_S) + COAST_S;
-          view.turns += (rest - view.turns) * followShare(PEDAL_SETTLE_PER_S, dt);
-        }
-        view.clip = 'bike_ride';
-        view.timeS = ((view.turns % 1) + 1) % 1;
-      }
-    } else if (speed < 0.2) Object.assign(view, { clip: 'scooter_start', timeS: PUSH_FROM_S });
-    else if (pedalling && speed < PUSH_BELOW_MPS) {
-      const at = view.clip === 'scooter_start' ? view.timeS - PUSH_FROM_S : 0;
-      Object.assign(view, { clip: 'scooter_start', timeS: PUSH_FROM_S + ((at + dt) % PUSH_S) });
-    } else Object.assign(view, { clip: 'scooter_ride', timeS: (view.timeS + dt) % 4 });
+    animateRide(view, distance, speed, input.forward, dt);
   };
 
   const tick: Ride = (input, dt) => {
@@ -208,7 +161,7 @@ export function createRides(s: Session): Rides {
     ride.rideS += dt;
     s.economy?.charge(vehicle.kind, ride.rideS);
     if (ride.phase !== 'ride') {
-      const [clip, from, until] = (ride.phase === 'on' ? ON : OFF)[vehicle.kind];
+      const [clip, from, until] = transition(vehicle.kind, ride.phase === 'on');
       Object.assign(view, { clip, timeS: Math.min(until, from + ride.phaseS) });
       if (from + ride.phaseS >= until) {
         if (ride.phase === 'on') {
@@ -246,12 +199,13 @@ export function createRides(s: Session): Rides {
   // After the camera has put the body at its place between two ticks.
   s.scene.onBeforeRenderObservable.add(() => {
     if (!ridden) return;
-    const { model, view, vehicle } = ridden;
+    const { model, view } = ridden;
     const { x, y, z, yaw } = body().at();
     model.root.position.set(x, y, z);
     model.root.rotation.y = yaw;
     model.root.scaling.setAll((body().hipM() ?? MAN_HIP_M) / MAN_HIP_M);
-    model.turn(view.metres, view.steer, vehicle.kind === 'bicycle' ? view.turns : 0);
+    model.root.rotation.z = view.lean;
+    model.turn(view.metres, view.steer, view.turns);
   });
 
   return {
@@ -281,11 +235,12 @@ export function createRides(s: Session): Rides {
         phaseS: 0,
         view: {
           kind: vehicle.kind,
-          clip: ON[vehicle.kind][0],
+          clip: transition(vehicle.kind, true)[0],
           timeS: 0,
           metres: 0,
           steer: 0,
-          turns: COAST_S,
+          turns: COAST_TURN,
+          lean: 0,
         },
         inHole: false,
         rideS: 0,
@@ -299,6 +254,7 @@ export function createRides(s: Session): Rides {
     leave() {
       if (ridden?.phase !== 'ride') return;
       ridden.phase = 'off';
+      ridden.view.lean = ridden.view.steer = 0;
       ridden.phaseS = 0;
       ridden.state.speed = 0;
     },
@@ -310,7 +266,11 @@ export function createRides(s: Session): Rides {
       }
       if (ridden) {
         const { view, state } = ridden;
-        body().hold({ clip: view.clip, timeS: view.timeS });
+        body().hold({
+          clip: view.clip,
+          timeS: view.timeS,
+          riding: view.clip === 'bike_ride' ? view : undefined,
+        });
         const turned = state.yaw - s.input.getLook().yaw;
         // The view comes round with the ride.
         const way = Math.atan2(Math.sin(turned), Math.cos(turned));
@@ -324,10 +284,10 @@ export function createRides(s: Session): Rides {
       let text: string | null = null;
       if (ridden) {
         const kmh = Math.round(Math.abs(ridden.state.speed) * 3.6);
-        text = `${kmh} км/год · W — їхати · S — гальмо · A / D — кермо · Shift — швидше · G — злізти`;
+        text = `${RIDE_NAMES[ridden.vehicle.kind]} · ${kmh} км/год · W — їхати · S — гальмо · A / D — кермо · Shift — швидше · G — злізти`;
       } else if (closest) {
         const { unlock, perMin } = RENTAL[closest.vehicle.kind];
-        text = `G — взяти ${NAMES[closest.vehicle.kind]} · ${unlock} ₴ + ${perMin} ₴/хв`;
+        text = `G — взяти ${RIDE_NAMES[closest.vehicle.kind]} · ${unlock} ₴ + ${perMin} ₴/хв`;
       }
       if (!text) return;
       if (hint.textContent !== text) hint.textContent = text;

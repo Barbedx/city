@@ -8,6 +8,8 @@ import { createPlayerJump } from './player-jump';
 
 /** What happened since the last frame. */
 export interface PlayerStep {
+  sitting?: import('../../drive/context/sit').Sitting | null;
+  tuck?: number;
   dt: number;
   /** Way over the ground, m. */
   metres: number;
@@ -109,7 +111,11 @@ export function createPlayerMotion(): PlayerMotion {
     hold(next) {
       moment = next;
     },
-    step(rig, pose, { dt, metres, airborne, windup = false, vy = 0, swim = false, eyes = false }) {
+    step(
+      rig,
+      pose,
+      { dt, metres, airborne, windup = false, vy = 0, swim = false, eyes = false, sitting },
+    ) {
       if (dt <= 0) return;
       pose.timeS += dt;
       pose.pastS += dt;
@@ -133,6 +139,12 @@ export function createPlayerMotion(): PlayerMotion {
         pose.actWeight = 1;
         pose.pastWeight = 0;
         pose.tuck = pose.arms[0].weight = pose.arms[1].weight = 0;
+        return;
+      }
+      if (sitting) {
+        stillS = 0;
+        move = null;
+        pose.actS += dt;
         return;
       }
       if (swim && hasClip(rig.clips, 'swim')) {

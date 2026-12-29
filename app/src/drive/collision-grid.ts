@@ -28,6 +28,7 @@ export interface IndexedBox extends GroundBox {
   carIndex: number;
   gated: boolean;
   rail?: boolean;
+  railTop?: number;
   /** Stops cars; walkers and bicycles pass. */
   carOnly?: boolean;
   /** Broken through: the way out, a unit vector. */

@@ -89,6 +89,7 @@ export async function ensureCityGround(
           return drawn === null ? null : (water.under?.(x, z, drawn) ?? drawn);
         }
       : s.surfaceIndex.heightAt,
+    () => (s.playerCamera.body.hipM() ?? 0.85) / 0.85,
   ));
   attachParkedCars(s);
   registerLoadedTiles(s);
@@ -123,11 +124,13 @@ export async function ensureCityGround(
       effects: { audio: s.audio, quality: s.quality.get(), light: effectLight(s) },
     });
     s.helicopter = helicopter;
+    s.playerCamera.setWalls(helicopter.world.wallLimit);
     collision.addRuntime(
       HELI_RUNTIME_ID,
       boxFromPose(HELIPAD.x, HELIPAD.z, HELIPAD.yaw, HELI_HALF_LENGTH_M, HELI_HALF_WIDTH_M),
     );
     s.onDispose(() => {
+      s.playerCamera.setWalls(undefined);
       s.helicopter?.dispose();
       s.helicopter = null;
     });

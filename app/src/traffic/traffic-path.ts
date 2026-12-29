@@ -84,6 +84,8 @@ export interface TrafficPathOptions {
   roomSeed?: number | undefined;
   /** Rendered ground surface; absent falls back to DEM + ROAD_LIFT_M. */
   surface?: SurfaceHeightSource | null;
+  /** Standing fence panels across the lane ahead. */
+  fences?: import('./traffic-fences').RoadFences | undefined;
   /** Walls for sliding wrecks. */
   collide?: CollideBody | null;
   /** A driver lost patience at (x, z). */
@@ -130,7 +132,7 @@ export function createTrafficPath(
   const seed = options.roomSeed === undefined ? SEED : roomWord(options.roomSeed, 3);
   const heightAt = createRoadHeight(source, options.surface ?? null);
   const pen = createPen(graph);
-  const drive = createDriver();
+  const drive = createDriver(options.fences);
   const collide = options.collide ?? null;
   const total = graph.edges.length > 0 ? count : 0;
   const cars = Array.from({ length: total }, (_, index) =>

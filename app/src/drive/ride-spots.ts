@@ -1,4 +1,4 @@
-// Where the bicycle and scooter stands are: about one per two kilometres over everything built up,
+// Where the rental stands are: about one per two kilometres over everything built up,
 // on the verge beside a road. tools/rides/place.ts writes ride-stands.json with this. Pure.
 
 export interface Stand {
@@ -9,12 +9,36 @@ export interface Stand {
   yaw: number;
 }
 
-export const RIDE_KINDS = ['bicycle', 'scooter'] as const;
+export const RIDE_KINDS = [
+  'bicycle',
+  'scooter',
+  'ebike',
+  'jog',
+  'karpaty',
+  'jawa',
+  'harley',
+  'ural',
+] as const;
 export type RideKind = (typeof RIDE_KINDS)[number];
 
-/** Two bicycles and two scooters in a row, m between neighbours. */
-export const STAND_ROW: readonly RideKind[] = ['bicycle', 'bicycle', 'scooter', 'scooter'];
-export const ROW_GAP_M = 0.75;
+export type MotorKind = Exclude<RideKind, 'bicycle' | 'scooter' | 'ebike'>;
+export function isMotor(kind: RideKind): kind is MotorKind {
+  return kind !== 'bicycle' && kind !== 'scooter' && kind !== 'ebike';
+}
+export const hasPedals = (kind: RideKind) => kind === 'bicycle' || kind === 'ebike';
+export const RIDE_NAMES: Record<RideKind, string> = {
+  bicycle: 'велосипед',
+  scooter: 'самокат',
+  ebike: 'електровелосипед',
+  jog: 'Yamaha Jog',
+  karpaty: 'мопед «Карпати»',
+  jawa: 'Jawa 350',
+  harley: 'Harley-Davidson Sportster',
+  ural: 'Урал із коляскою',
+};
+// The sidecar sticks out to the right of the last bay.
+export const STAND_ROW: readonly RideKind[] = RIDE_KINDS;
+export const ROW_GAP_M = 1.27;
 export const STAND_SPACING_M = 2000;
 
 /** Where vehicle `i` of a stand waits. */

@@ -1,5 +1,6 @@
 // One pedestrian as the crowd renderer draws them: outfit, pose and the pieces of each level of
 // detail. Everything per frame works in place.
+import { contactPose } from './avatars/context-pose';
 import { loadOf } from './avatars/body-load';
 import type { CrowdData } from './avatars/crowd-data';
 import { rigOf } from './avatars/crowd-data';
@@ -303,10 +304,13 @@ export function poseFigure(
         timeS,
       });
   const hit = stepKnockPose(pose, ped, figure.rig.clips, dt);
-  if (!hit && (observing || !stepDeedPose(pose, ped, figure.rig.clips, dt)))
+  if (ped.sitting && !hit) pose.actS += dt;
+  else if (!hit && (observing || !stepDeedPose(pose, ped, figure.rig.clips, dt)))
     stepAct(pose, wanted, figure.rig.clips, dt);
   lookAround(figure, ped, eyeY, dt, observing);
   gesture(pose, doing, dt);
+  contactPose(figure.rig, pose, hit ? null : ped.sitting, figure.wanted === 0);
+  pose.tuck = ped.tuck ?? 0;
   const at = row * ROW_FLOATS;
   writeCrowdPose(figure.rig, pose, rows, at);
   const height = figure.shape.heightM * pose.scale;

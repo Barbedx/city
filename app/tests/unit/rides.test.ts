@@ -51,8 +51,9 @@ describe('riding', () => {
 });
 
 describe('stands', () => {
-  test('two of each', () => {
-    expect([...STAND_ROW]).toEqual(['bicycle', 'bicycle', 'scooter', 'scooter']);
+  test('all vehicles at every stand, sidecar faces open space', () => {
+    expect(Object.keys(RIDE_SPECS).sort()).toEqual([...STAND_ROW].sort());
+    expect(STAND_ROW.at(-1)).toBe('ural');
   });
 
   test('are never nearer than the spacing and one is by the start', () => {

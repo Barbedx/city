@@ -26,8 +26,8 @@ export function createVitals(s: Session): Vitals {
   const hud = createHealthHud();
   let out = false;
   s.onDispose(() => hud.dispose());
-  const impact = (drop: number): void => {
-    const damage = fallDamage(drop);
+  const impact = (drop: number, wet = false): void => {
+    const damage = fallDamage(drop, wet);
     if (damage <= 0 || !s.walker) return;
     s.playerCamera.jolt(HURT_TRAUMA, HURT_KICK_RAD);
     if (health.damage(damage)) knockOut();
@@ -58,8 +58,8 @@ export function createVitals(s: Session): Vitals {
       out = down;
       if (!down) health.update(dt);
       const fall = s.walker?.takeFall();
-      if (fall && !fall.wet && s.onFoot() && !down) {
-        impact(fall.drop);
+      if (fall && s.onFoot() && !down) {
+        impact(fall.drop, fall.wet);
       }
       hud.show(health.value() / HEALTH.max, s.walk && !s.editor);
     },

@@ -81,7 +81,7 @@ export function createRideStands(s: Session) {
   };
 
   const near = (x: number, z: number, radius: number): Vehicle[] =>
-    vehicles.filter(v => !v.ridden && Math.hypot(v.x - x, v.z - z) < radius);
+    vehicles.filter(v => !v.ridden && (v.x - x) ** 2 + (v.z - z) ** 2 < radius * radius);
 
   return {
     vehicles,

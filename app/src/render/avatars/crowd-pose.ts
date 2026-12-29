@@ -2,6 +2,7 @@
 // Pure arithmetic in flat arrays without allocations; the result is one row of the bone texture.
 //
 // Body space: metres, y up, the person looks to +z and their left hand is at +x.
+import { rideContact, type RidingPose } from './ride-pose';
 import { support, type BodyLoad } from './body-load';
 import { easeProgress } from '../../game/motion';
 import { handleContact, type HandTarget } from './reach';
@@ -43,6 +44,7 @@ export const restingArm = (): ArmPose => ({ weight: 0, upper: [0, -1, 0], lower:
 export interface CrowdPose {
   mirrorX?: boolean;
   target?: HandTarget | undefined;
+  riding?: RidingPose;
   legs?: ReturnType<typeof import('./seat-pose').seatedLegs>;
   secondTarget?: HandTarget | undefined;
   /** Steps taken, in cycles of two; see `advanceGait`. */
@@ -299,6 +301,7 @@ export function writeCrowdPose(
   at: number,
 ): void {
   poseBody(rig, pose);
+  if (pose.riding) rideContact(pose.riding, rig.hipM, place, turn);
   mealContact(pose, rig.hipM, place, turn, rig.body);
   if (pose.target) handleContact(pose.target, pose.scale, place, turn);
   if (pose.secondTarget) handleContact(pose.secondTarget, pose.scale, place, turn);

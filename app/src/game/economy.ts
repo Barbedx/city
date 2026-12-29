@@ -29,6 +29,12 @@ export const HUNGER = {
 
 /** `minuteS` of a ride are covered by the unlock fee; each further started minute costs `perMin`. */
 export const RENTAL = {
+  ebike: { unlock: 10, perMin: 2 },
+  karpaty: { unlock: 12, perMin: 2 },
+  jog: { unlock: 15, perMin: 3 },
+  jawa: { unlock: 20, perMin: 4 },
+  ural: { unlock: 25, perMin: 5 },
+  harley: { unlock: 30, perMin: 6 },
   bicycle: { unlock: 5, perMin: 1 },
   scooter: { unlock: 10, perMin: 2 },
 } as const;

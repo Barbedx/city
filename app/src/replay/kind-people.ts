@@ -4,7 +4,7 @@ import { parseCrowd } from '../render/avatars/crowd-data';
 import { createCrowdRenderer } from '../render/avatars/crowd-renderer';
 import { createCrowdRowPool } from '../render/avatars/crowd-rows';
 import { readPeopleFile } from '../render/avatars/people-assets';
-import { loadClips } from '../render/avatars/people-motion';
+import { loadClips, loadMoves } from '../render/avatars/people-motion';
 import { createFigure, listFigure, poseFigure, type Figure } from '../render/pedestrian-figure';
 import type { SimPed } from '../render/pedestrian-sim';
 import { angle, metres, NEAR_M, POSE, ratio, type ActorKind } from './kinds';
@@ -15,7 +15,17 @@ const STANDING = -1;
 
 export const peopleKind: ActorKind = {
   kind: 'person',
-  channels: [...POSE, metres('walked'), metres('down'), angle('way'), ratio('run')],
+  channels: [
+    ...POSE,
+    metres('walked'),
+    metres('down'),
+    angle('way'),
+    ratio('run'),
+    ratio('rest'),
+    metres('seatHeight'),
+    ratio('dangling'),
+    ratio('tuck'),
+  ],
   capture(s, around, add) {
     const near: { ped: SimPed; far: number }[] = [];
     for (const ped of s.pedestrians?.people() ?? []) {
@@ -34,6 +44,10 @@ export const peopleKind: ActorKind = {
         ped.knock ? ped.knock.elapsedS : STANDING,
         ped.knock ? Math.atan2(ped.knock.dirX, ped.knock.dirZ) : 0,
         running || ped.hurryS > 0 ? 1 : 0,
+        ped.sitting?.share ?? 0,
+        ped.sitting?.height ?? 0,
+        Number(!!ped.sitting?.dangling),
+        ped.tuck ?? 0,
       ]);
     }
   },
@@ -47,6 +61,7 @@ export const peopleKind: ActorKind = {
       readPeopleFile('crowd/crowd.bin').then(file => parseCrowd(file, MeshoptDecoder)),
       loadClips(),
     ]);
+    void loadMoves(clips);
     const renderer = createCrowdRenderer(s.scene, data, { name: 'ped-crowd-replay', rows: ROWS });
     renderer.shadows.setSun(s.lighting.sun.direction, s.params.time === 'day' ? 1 : 0.4);
     const rows = createCrowdRowPool(ROWS);
@@ -73,6 +88,10 @@ export const peopleKind: ActorKind = {
             ped.walking = entry !== null && walked - ped.distanceWalked > 0.005;
             Object.assign(ped, { x: v.x, y: v.y, z: v.z, yaw: v.yaw });
             ped.distanceWalked = walked;
+            ped.sitting = v.rest
+              ? { share: v.rest, height: v.seatHeight ?? 0, dangling: !!v.dangling }
+              : null;
+            ped.tuck = v.tuck ?? 0;
             ped.hurryS = v.run ? 1 : 0;
             const down = v.down ?? STANDING;
             ped.knock =

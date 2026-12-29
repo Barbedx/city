@@ -122,6 +122,7 @@ export function packProps(
   const cornerStarts = new Uint32Array(count + 1);
   const indexStarts = new Uint32Array(count + 1);
   const heads: number[] = [];
+  const parkBenches: number[] = [];
   const indices: number[] = [];
   /** Page vertex of every corner, with the part it belongs to. */
   const corners: number[] = [];
@@ -137,6 +138,7 @@ export function packProps(
   found.things.forEach(({ thing, wires }, n) => {
     const { box, minY, maxY, kind, hit } = thing;
     boxes.set([box.cx, box.cz, box.ux, box.uz, box.hu, box.hv, minY, maxY], n * PROP_BOX_FLOATS);
+    if (thing.parkBench) parkBenches.push(n);
     kinds[n] = PROP_KINDS.indexOf(kind);
     hits[n] = Math.max(0, (PROP_HITS as readonly string[]).indexOf(hit));
     for (const wire of wires) wireOf.push(count + wire);
@@ -227,6 +229,7 @@ export function packProps(
     things: count,
     wires: found.wires.length,
     ...packNames(ids),
+    ...(parkBenches.length && { parkBenches: Uint16Array.from(parkBenches) }),
     boxes,
     ...sortIntoSquares(boxes, count),
     kinds,

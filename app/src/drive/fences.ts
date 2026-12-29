@@ -2,9 +2,13 @@
 // the standing breakable panels the destruction knows. A panel a car has taken leaves a gap. A car
 // is held only by a village fence that has no drawn panel to break. Pure.
 import { boxDistance, type GroundBox } from './city-collision';
+import type { Support } from './context/support';
 
 /** A breakable thing as far as fences care. */
 export interface FenceThing {
+  readonly key?: string;
+  readonly parkBench?: boolean;
+  readonly support?: Support;
   readonly kind: string;
   readonly box: GroundBox;
   readonly minY: number;
@@ -84,6 +88,9 @@ export function createFences(rows: readonly (readonly number[])[]) {
   };
 
   return {
+    nearby(x: number, z: number, reach: number, visit: (thing: FenceThing) => void) {
+      things?.(x, z, reach, visit);
+    },
     setThings(source: ThingSource | null): void {
       things = source;
     },
@@ -104,10 +111,22 @@ export function createFences(rows: readonly (readonly number[])[]) {
       car: boolean,
       panels: boolean,
       visit: (box: GroundBox) => void,
+      crossing?: GroundBox,
     ): void {
       const handle = (box: GroundBox): void => {
         if (boxDistance(box, x, z) >= radius) return;
         const at = project(box, x, z);
+        // Only the same, collinear village segment can be a duplicate of this panel.
+        if (
+          crossing &&
+          Math.abs(box.ux * crossing.ux + box.uz * crossing.uz) > 0.999 &&
+          Math.abs((at.x - crossing.cx) * crossing.vx + (at.z - crossing.cz) * crossing.vz) <
+            0.04 &&
+          Math.abs((at.x - crossing.cx) * crossing.ux + (at.z - crossing.cz) * crossing.uz) +
+            radius <=
+            crossing.hu
+        )
+          return;
         if (open(at.x, at.z) || (car && drawn(at.x, at.z))) return;
         visit(box);
       };
@@ -130,7 +149,12 @@ export function createFences(rows: readonly (readonly number[])[]) {
       }
       if (panels && !car)
         things?.(x, z, radius, thing => {
-          if (blocksPeople(thing) && boxDistance(thing.box, x, z) < radius) visit(thing.box);
+          if (
+            thing.box !== crossing &&
+            blocksPeople(thing) &&
+            boxDistance(thing.box, x, z) < radius
+          )
+            visit(thing.box);
         });
     },
   };

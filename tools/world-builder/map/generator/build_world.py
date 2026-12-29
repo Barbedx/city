@@ -292,6 +292,8 @@ drive = {
     'bumps': data.get('driveBumps', []),
     'bridges': bridges,
     'railings': data.get('driveRailings', []),
+    'supports': data.get('driveSupports', []),
+    **({'signalHeads': data['signalHeads']} if 'signalHeads' in data else {}),
     'carStops': data.get('driveCarStops', []),
 }
 (OUT / 'drive.json').write_text(json.dumps(drive, separators=(',', ':')))

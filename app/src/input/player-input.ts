@@ -312,11 +312,12 @@ export function createPlayerInput(
       const [sx, sy] = clampStick(motion.x, motion.y);
       const forward = clamp(k.forward + sy, -1, 1);
       const strafe = clamp(k.strafe + sx, -1, 1);
+      const mode = options.getCameraMode?.();
       if (options.getClimbing?.()) {
         k.forward = forward;
         k.strafe = 0;
-      } else if (!driving && options.getCameraMode?.() === 'orbit') {
-        // Pedestrian orbit: walk along the camera look, turn the body to the input direction.
+      } else if (!driving && (mode === 'orbit' || mode === 'third')) {
+        // External views: walk along the camera look, turn the body to the input direction.
         const magnitude = Math.min(1, Math.hypot(strafe, forward));
         k.forward = magnitude;
         k.strafe = 0;

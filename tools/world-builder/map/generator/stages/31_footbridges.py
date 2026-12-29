@@ -139,6 +139,9 @@ for item in FOOTBRIDGES:
     cards = river_props.Mesh(add_triangle, group_uvs)
     for s, v, width, height, cell in item.get('shrubs', []):
         x, z = footbridge.at(frame, s, v)
+        import shoreline
+        if shoreline.too_far(water_union, x, z):
+            continue
         river_props.clump(cards, x, _bank_height(x, z, lift=0), z, width, height, cell,
                           river_props.h01(s, v) * math.pi, planes=3)
 

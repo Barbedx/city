@@ -1,6 +1,7 @@
 street_on_fence = 0
 street_on_building = 0
 street_on_post = 0
+street_skipped = 0
 plot_fences = near_segments.NearSegments((None, side) for side in fence_segments)
 for job in street_jobs:
     fence = plot_fences.nearest(job['x'], job['z'], 30.0)
@@ -49,8 +50,13 @@ for job in street_jobs:
     az = job['z'] - along[1] * 1.1
     bx = job['x'] + along[0] * 1.1
     bz = job['z'] + along[1] * 1.1
+    # The fallback is a real obstacle. Test both ends and the span, including raised roads.
+    span = LineString([(ax, az), (bx, bz)]).buffer(0.25)
+    if drive_area.intersects(span) or (asphalt_guard and asphalt_guard.intersects(span)):
+        street_skipped += 1
+        continue
     add_fence_side(ax, az, bx, bz, 'fence_metal', 'fence_metal', 0.06, 1.5)
     add_street_quad(job['x'], job['z'], job['nx'], job['nz'], job['name'], base + 1.45)
     street_on_post += 1
-print('street sign mounts: fence', street_on_fence, 'building', street_on_building, 'return', street_on_post, flush=True)
+print('street sign mounts: fence', street_on_fence, 'building', street_on_building, 'return', street_on_post, 'skipped on roads', street_skipped, flush=True)
 print('front fences', fenced_plots, 'incl.', len(detailed_plots), 'detailed plots;', len(private_plots), 'private plots total', flush=True)

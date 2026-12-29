@@ -4,6 +4,9 @@ export const HEALTH = {
   max: 100,
   /** Drops up to here cost nothing: jumps and steps, m. */
   safeDropM: 1.2,
+  /** Water entry: 5 m is free, 10 m costs 30% of full health. */
+  safeWaterM: 5,
+  waterLossPerM: 0.06,
   /** A drop of this height takes this much, m and points. */
   knownDropM: 3,
   knownDamage: 40,
@@ -17,7 +20,8 @@ export const HEALTH = {
 } as const;
 
 /** Damage of a drop, m; `Infinity` for a deadly one. */
-export function fallDamage(drop: number): number {
+export function fallDamage(drop: number, wet = false): number {
+  if (wet) return Math.max(0, drop - HEALTH.safeWaterM) * HEALTH.waterLossPerM * HEALTH.max;
   if (drop > HEALTH.deadlyDropM) return Infinity;
   if (drop <= HEALTH.safeDropM) return 0;
   const share = (drop - HEALTH.safeDropM) / (HEALTH.knownDropM - HEALTH.safeDropM);

@@ -59,6 +59,7 @@ export function startTraffic(s: Session): void {
     following: () => !!s.friends?.following(),
     capacity: s.friends ? STREET_CARS : TRAFFIC_LIMIT.high,
     limit: s.friends ? STREET_CARS : TRAFFIC_LIMIT[s.quality.get()],
+    fences: s.collision!.visitFences,
     collide: box => s.collision!.collideBody(box),
     transit: (eye, cars, player, walker, held) => s.buses?.transit(eye, cars, player, walker, held),
     parked: add => {

@@ -26,6 +26,7 @@ export interface PropPart<M = unknown> {
 }
 
 export interface PropObject<M = unknown> extends Prop {
+  parkBench?: boolean;
   parts: PropPart<M>[];
   /** Wires that come down with the pole. */
   wires: PropPart<M>[];
@@ -237,6 +238,41 @@ export function* findProps<M>(
   for (let i = 0; i < joined.length; i++) {
     add(joined[i]!);
     if (i % STRIDE === STRIDE - 1) yield;
+  }
+  // The footprint follows the longest triangle (the diagonal of the seat). The separate
+  // backrest gives the actual axes of the 1.70 x 0.40 board in props.add_bench.
+  const boards = objects.filter(
+    ({ kind, minY, maxY, box }) =>
+      (kind === 'lamp' || kind === 'bench') &&
+      Math.abs(maxY - minY - 0.51) < 0.035 &&
+      Math.abs(box.hu - 0.87) < 0.04 &&
+      box.hv < 0.42,
+  );
+  if (boards.length) {
+    const backs = objects.filter(
+      o => o.kind === 'bench' && Math.abs(o.maxY - o.minY - 0.38) < 0.035,
+    );
+    for (const board of boards) {
+      const b = board.box;
+      const back = backs.find(
+        o =>
+          Math.abs(o.maxY - board.minY - 1.03) < 0.035 &&
+          Math.abs(Math.hypot(o.box.cx - b.cx, o.box.cz - b.cz) - 0.235) < 0.04,
+      );
+      if (!back) continue;
+      const dx = back.box.cx - b.cx,
+        dz = back.box.cz - b.cz,
+        length = Math.hypot(dx, dz);
+      Object.assign(b, {
+        ux: dz / length,
+        uz: -dx / length,
+        vx: dx / length,
+        vz: dz / length,
+        hu: 0.85,
+        hv: 0.2,
+      });
+      board.parkBench = true;
+    }
   }
   yield* hangWires(wires, objects.filter(isPole));
   return objects;

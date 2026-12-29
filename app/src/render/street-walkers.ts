@@ -1,5 +1,6 @@
 // Exchange pavement walkers only. Never turn a guest, an officer or the subject of a local
 // interaction into a different person, even when two districts used the same numeric id.
+import { cancelMovement } from './pedestrian-context';
 import { STREET_PEOPLE, type StreetLayer, type WalkerRow } from '../net/street';
 import { PEOPLE_VARIANTS } from './avatars/people-variants';
 import { errand, joinErrand } from './pedestrian-errand';
@@ -69,7 +70,11 @@ export function streetWalkers(
       )
         return;
       const keep = new Set(rows.map(row => row[0]));
-      for (const [id, p] of peds) if (ambient(p) && !keep.has(id)) peds.delete(id);
+      for (const [id, p] of peds)
+        if (ambient(p) && !keep.has(id)) {
+          cancelMovement(p);
+          peds.delete(id);
+        }
       for (const [
         id,
         key,
@@ -94,6 +99,14 @@ export function streetWalkers(
         const path = network.paths[index]!;
         const local = peds.get(id);
         if (local && !ambient(local)) continue;
+        if (local?.movement) {
+          if (
+            local.key === key &&
+            ((wait && local.movement.kind === 'sit') || local.movement.kind === 'jump')
+          )
+            continue;
+          cancelMovement(local);
+        }
         const p = local?.key === key ? local : make(id, key, path);
         p.path = path;
         p.dir = dir === 1 ? 1 : -1;

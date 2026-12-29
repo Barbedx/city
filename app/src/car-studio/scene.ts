@@ -1,4 +1,5 @@
 import '../render/babylon-side-effects';
+import { studioRides } from './rides';
 import { ArcRotateCamera } from '@babylonjs/core/Cameras/arcRotateCamera';
 import { Engine } from '@babylonjs/core/Engines/engine';
 import { Material } from '@babylonjs/core/Materials/material';
@@ -179,12 +180,14 @@ export async function mountStudioScene(canvas: HTMLCanvasElement) {
     scene.clearColor = new Color4(...hour.horizon, 1);
   }
 
+  const rides = await studioRides(scene);
   const floor = setSurface('asphalt');
   setTime('day');
   const observer = new ResizeObserver(() => engine.resize());
   observer.observe(canvas);
   engine.runRenderLoop(() => {
     const dt = Math.min(0.05, engine.getDeltaTime() / 1000);
+    if (spin) rides.step(dt);
     if (spin) camera.alpha += dt * 0.48;
     door += Math.sign(doorTarget - door) * Math.min(dt * 2.5, Math.abs(doorTarget - door));
     if (body) body.lean[3] = door * 1.12;
@@ -198,6 +201,7 @@ export async function mountStudioScene(canvas: HTMLCanvasElement) {
   const bodies = carRenderer(scene);
 
   function clearVehicle(): void {
+    rides.clear();
     if (body) {
       bodies.removeBody(body);
       body.mesh.dispose();
@@ -223,6 +227,7 @@ export async function mountStudioScene(canvas: HTMLCanvasElement) {
       Math.abs(Math.cos(ORBIT_AZIMUTH)) * length + Math.abs(Math.sin(ORBIT_AZIMUTH)) * width;
     const halfFrame = Math.tan(camera.fov / 2) * engine.getAspectRatio(camera);
     const radius = Math.max(
+      rides.active() ? Math.max(height * 3.12, length * 1.93, width * 2.59) : 0,
       length * (length > 5 ? 1.66 : 1.47),
       (FRAME_MARGIN * horizontal) / (2 * halfFrame),
     );
@@ -236,13 +241,16 @@ export async function mountStudioScene(canvas: HTMLCanvasElement) {
 
   return {
     specs: library.specs,
+    rides: rides.entries,
     triangles: cars.triangles,
     show(id: string, size: { width: number; height: number; length: number }) {
       clearVehicle();
       door = doorTarget = 0;
       const kind = routeBusKind(id);
       const army = Object.values(GROUND_FLEET).find(v => v.id === id);
-      if (army) military = army.create(scene);
+      if (rides.show(id)) {
+        // The rig has no doors, headlight beam or car paint slots.
+      } else if (army) military = army.create(scene);
       else if (kind) {
         const coach = kind === 'intercity' || kind === 'sprinter';
         bus = createBusModel(scene, kind, coach ? '101' : '1', coach ? 'Суми' : 'Охтирка');

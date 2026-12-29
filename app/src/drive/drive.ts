@@ -57,6 +57,9 @@ export { createNearProbe, type NearProbe };
 export type { ArmVisitor, DynamicObstacles } from './drive-arms';
 
 export interface DriveSurface {
+  /** Actual roadside lamp positions; older maps use the bundled tile survey. */
+  signalHeads?: import('../traffic/road-rules').Head[];
+  supports?: import('./context/support').Support[];
   spawn: { x: number; z: number; yaw: number };
   terrain: { x0: number; z0: number; cell: number; n: number; heights: number[][] };
   /** [x0,z0,x1,z1,x2,z2,x3,z3,base,top] corners of the minimum rotated rectangle */

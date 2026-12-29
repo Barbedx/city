@@ -1,6 +1,8 @@
 // Pure sidewalk pedestrian simulation for Okhtyrka: density by district, spawn
 // selection around the viewer, sidewalk path walking, recycling and the small
 // stress/perf seam. No Babylon imports; visuals are driven by city-pedestrians.
+import { pedestrianContext, cancelMovement } from './pedestrian-context';
+import type { Body, Plan } from '../drive/context/sit';
 import { roomWord } from '../net/room-time';
 import { streetWalkers, type StreetWalkers } from './street-walkers';
 import { advanceErrand, errand, joinErrand } from './pedestrian-errand';
@@ -106,7 +108,9 @@ const SPEED_BY_CATEGORY: Record<string, [number, number]> = {
   oldMan: [0.65, 0.95],
 };
 
-export interface SimPed {
+export interface SimPed extends Body {
+  movement?: Plan;
+  restTried?: boolean;
   id: number;
   key: number;
   variantId: number;
@@ -452,7 +456,13 @@ export function createPedestrianSim(
     return true;
   };
 
+  const removePed = (id: number) => {
+    const ped = peds.get(id);
+    if (ped?.movement) cancelMovement(ped);
+    peds.delete(id);
+  };
   const clearAll = (): void => {
+    for (const ped of peds.values()) if (ped.movement) cancelMovement(ped);
     peds.clear();
   };
 
@@ -475,7 +485,7 @@ export function createPedestrianSim(
     if (hour === 'night' && forced === null) {
       for (const ped of [...peds.values()]) {
         const out = !ped.guest && !ped.knock && isMinor(PEOPLE_VARIANTS[ped.variantId]!.category);
-        if (out && unseen(ped)) peds.delete(ped.id);
+        if (out && unseen(ped)) removePed(ped.id);
       }
     }
     if (recycle) {
@@ -488,7 +498,7 @@ export function createPedestrianSim(
         const behind = (dx * fx + dz * fz) / (dist || 1) < -0.1;
         if (ped.officer || ped.knock?.held) continue;
         if (dist > DESPAWN_RADIUS_M || (behind && dist > BEHIND_RECYCLE_DIST_M)) {
-          peds.delete(ped.id);
+          removePed(ped.id);
         }
       }
     }
@@ -506,7 +516,7 @@ export function createPedestrianSim(
         }
       }
       if (!farthest) break;
-      peds.delete(farthest.id);
+      removePed(farthest.id);
     }
     if (peds.size - guests >= target) return;
     const candidates = forced === null ? spawnCandidates(network, px, pz) : [];
@@ -542,6 +552,11 @@ export function createPedestrianSim(
     ped.mood.follows = false;
     leaveLane(ped);
   };
+  const context = pedestrianContext(
+    { city: collision, floor: groundAt, wet: deeds.wet ?? (() => false) },
+    DEED_RADIUS_M,
+    rejoin,
+  );
   /** Comes back to the lane from where a deed has left them; `ped` stands at its place there. */
   const walkOff = (ped: SimPed, dt: number): void => {
     const laneX = ped.x;
@@ -666,7 +681,10 @@ export function createPedestrianSim(
         if (blockAhead) ped.strayed = false;
       }
     }
-    blockAhead ||= fenceAhead(ped, nextS);
+    if (!blockAhead && fenceAhead(ped, nextS)) {
+      if ((ped.running || ped.hurryS > 0) && !ped.guest && context.cross(ped, speed)) return;
+      blockAhead = true;
+    }
     const plan = mood.plan;
     if (ped.hurryS === 0 && plan && !plan.returning && !ped.guest && !ped.officer) {
       const stop = advanceErrand(plan, blockAhead ? plan.remaining : speed * dt);
@@ -777,6 +795,7 @@ export function createPedestrianSim(
         refreshTimer = REFRESH_INTERVAL_S;
         refresh(viewerX, viewerZ, shared ? 0 : viewerYaw);
       }
+      context.begin();
       const sweepsAt =
         step > 0 && peds.size && vehicles?.length ? prepareSweeps(vehicles) : undefined;
       for (const ped of peds.values()) {
@@ -787,6 +806,10 @@ export function createPedestrianSim(
         stepFrom.z = ped.z;
         if (step > 0 && !ped.officer && !ped.knock) {
           if (panicStep(ped, categoryOf(ped), shootingAt)) leaveLane(ped);
+        }
+        if (ped.movement && (ped.knock || ped.deed || ped.officer)) {
+          cancelMovement(ped);
+          leaveLane(ped);
         }
         // Whatever happens to somebody on a zebra ends the crossing.
         if (ped.crossing && (ped.officer || ped.knock || ped.deed || ped.hurryS > 0)) {
@@ -800,9 +823,9 @@ export function createPedestrianSim(
           stepDeed(ped, step, groundDeeds);
           if (!ped.deed) leaveLane(ped);
         } else if (step > 0 && !standUp(ped, step, stoppedCar)) {
-          if (!(ped.hurryS <= 0 && crossings?.step(ped, step, crossingTraffic))) {
+          if (ped.movement || !(ped.hurryS <= 0 && crossings?.step(ped, step, crossingTraffic))) {
             stepMood(ped, peds.get(ped.mood.partner), step, viewer, sweepsAt?.(ped.z));
-            walkAround(ped, step, stoppedCar);
+            if (!context.advance(ped, step)) walkAround(ped, step, stoppedCar);
           }
         }
         // A paused step carries no motion, so it cannot knock anyone down.
@@ -818,6 +841,7 @@ export function createPedestrianSim(
           );
           if (hitter?.localDriver) deeds.onKnock?.(ped);
           if (ped.knock && !ped.officer) {
+            if (ped.movement) cancelMovement(ped);
             interrupt(ped.mood);
             if (ped.deed) leaveLane(ped);
             ped.deed = null;
@@ -826,6 +850,7 @@ export function createPedestrianSim(
         if (step <= 0 || ped.knock || ped.deed?.kind === 'scene') continue;
         const contact = collision.collideVehicles?.(ped.x, ped.y, ped.z, DEED_RADIUS_M);
         if (!contact?.hit) continue;
+        if (ped.movement) cancelMovement(ped);
         // Regular walkers turn back if their lane runs into a car. Crossing and scripted
         // movement retain their target, but may only advance as far as the body permits.
         const inside = collision.collideVehicles(
@@ -921,7 +946,7 @@ export function createPedestrianSim(
       ped.look = ped.key % 2 === 1 ? 'b' : 'a';
       ped.officer = role === 'patrol';
       const guest = createGuest(ped, groundDeeds.placeIn);
-      return { ...guest, remove: () => void peds.delete(ped.id) };
+      return { ...guest, remove: () => void removePed(ped.id) };
     },
     calm: () => calm(peds.values()),
     casualties: () => [...peds.values()].filter(ped => ped.knock?.held),

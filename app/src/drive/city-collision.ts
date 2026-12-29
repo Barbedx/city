@@ -7,8 +7,9 @@ import { PERSON_HEIGHT, type ImpactPose } from './impact-geometry';
 import { iceAt } from '../season/ice';
 import { readBridges } from '../traffic/bridge-height';
 import { carDimensions, type CarKind } from '../traffic/car-model';
+import { indexSupports, type Support } from './context/support';
 import { createFences, type ThingSource } from './fences';
-import { RAIL_BREAK_MPS, railRows } from './rail-colliders';
+import { RAIL_BREAK_MPS, RAIL_POST_M, railRows } from './rail-colliders';
 import { parseBuildingParts, resolveQuad } from './drive-parts';
 import {
   bucketKey,
@@ -26,6 +27,7 @@ export { terrainHeight, type TerrainGrid };
 
 /** Whatever a city collision query needs from drive.json. */
 export interface CollisionSurface {
+  supports?: Support[];
   terrain: TerrainGrid;
   /** Outer 15.6 km region DEM; outside the inner terrain rectangle it replaces `terrain`. */
   regionTerrain?: TerrainGrid;
@@ -246,7 +248,11 @@ export interface CityCollision {
   collideBody(box: GroundBox, buildingsOnly?: boolean): { x: number; z: number; hit: boolean };
   /** True when a fence that still stands is within `radius` of (x, z). */
   fenced(x: number, z: number, radius: number): boolean;
+  visitFences(x: number, z: number, radius: number, visit: (box: GroundBox) => void): void;
   /** Where the standing breakable things come from. */
+  thingsNear: ThingSource;
+  /** A single actor passing the confirmed contact. Never changes the world's solids. */
+  contactClear(x: number, z: number, radius: number, contact: GroundBox, feetY?: number): boolean;
   setThings(source: ThingSource | null): void;
   /** A car has broken the thing `key`: whoever walks passes here until it stands again. */
   openGap(key: string, box: GroundBox): void;
@@ -308,7 +314,8 @@ export function createCityCollision(
   const buildingRows = surface.regionBuildings
     ? [...surface.buildings, ...surface.regionBuildings]
     : surface.buildings;
-  const rails = railRows(buildingRows, surface.railings ?? []);
+  const railTops = new Map<number, number>();
+  const rails = railRows(buildingRows, surface.railings ?? [], railTops);
   const brokenRails = new Set<number>();
   for (let rowIndex = 0; rowIndex < buildingRows.length; rowIndex++) {
     const row = buildingRows[rowIndex]!;
@@ -356,7 +363,15 @@ export function createCityCollision(
       carIndex: -1,
       gated: false,
     };
-    if (rail) box.rail = true;
+    if (rail) {
+      // Map corners are centimetre-rounded. The short (18 cm) side makes a poor
+      // normal and skews a long panel across its neighbours at the joints.
+      const side = ux * vz - uz * vx < 0 ? -1 : 1;
+      box.vx = -uz * side;
+      box.vz = ux * side;
+      box.rail = true;
+      box.railTop = railTops.get(rowIndex)!;
+    }
     grid.add(box);
     buildingCount++;
   }
@@ -390,6 +405,7 @@ export function createCityCollision(
     };
     grid.add(box);
   }
+  const supports = surface.supports?.length ? indexSupports(surface.supports) : null;
   const fences = createFences((surface.regionFences ?? []) as number[][]);
   /** Row of a parked car → its place in `colliders`. */
   const parkedColliders = new Map<number, number>();
@@ -475,6 +491,8 @@ export function createCityCollision(
     buildingsOnly = false,
     withRails = !buildingsOnly,
     body?: GroundBox,
+    crossing?: GroundBox,
+    feetY = -Infinity,
   ): { x: number; z: number; hit: boolean } => {
     let x = startX;
     let z = startZ;
@@ -511,7 +529,10 @@ export function createCityCollision(
           }
           continue;
         }
-        if ((entry.rail && (!withRails || entry.broken)) || (buildingsOnly && entry.parked))
+        if (
+          (entry.rail && (!withRails || entry.broken || feetY >= entry.railTop!)) ||
+          (buildingsOnly && entry.parked)
+        )
           continue;
         if (entry.carOnly && !body) continue;
         // The probe walks over all tiles, so only a car that is touched asks it.
@@ -524,12 +545,20 @@ export function createCityCollision(
         z = pushed.z;
         hit = true;
       }
-      fences.forEach(x, z, radius, !!body, !buildingsOnly, box => {
-        if (!touch(box)) return;
-        x = pushed.x;
-        z = pushed.z;
-        hit = true;
-      });
+      fences.forEach(
+        x,
+        z,
+        radius,
+        !!body,
+        !buildingsOnly,
+        box => {
+          if (!touch(box)) return;
+          x = pushed.x;
+          z = pushed.z;
+          hit = true;
+        },
+        crossing,
+      );
       for (const [id, box] of runtimeBoxes) {
         if (buildingsOnly || id === skipRuntimeId) continue;
         if (!touch(box)) continue;
@@ -632,11 +661,23 @@ export function createCityCollision(
       resolve(box.cx, box.cz, Math.hypot(box.hu, box.hv), undefined, buildingsOnly, true, {
         ...box,
       }),
+    visitFences: (x, z, r, visit) => fences.forEach(x, z, r, false, true, visit),
     fenced(x, z, radius) {
       let found = false;
       fences.forEach(x, z, radius, false, true, () => void (found = true));
       return found;
     },
+    thingsNear(x, z, r, visit) {
+      fences.nearby(x, z, r, visit);
+      supports?.(x, z, r, visit);
+      for (const index of grid.nearbyRails(x, z, r)) {
+        const box = colliders[index] as IndexedBox;
+        if (box.broken || !overlapsBoxBounds(box, x - box.cx, z - box.cz, r)) continue;
+        visit({ kind: 'rail', box, minY: box.railTop! - RAIL_POST_M, maxY: box.railTop! });
+      }
+    },
+    contactClear: (x, z, r, contact, feetY) =>
+      !resolve(x, z, r, undefined, false, true, undefined, contact, feetY).hit,
     setThings: fences.setThings,
     openGap: fences.openGap,
     closeGap: fences.closeGap,

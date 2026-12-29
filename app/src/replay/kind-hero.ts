@@ -31,6 +31,10 @@ export const heroKind: ActorKind = {
     ratio('hit'),
     metres('hitS'),
     angle('hitYaw'),
+    ratio('rest'),
+    metres('seatHeight'),
+    ratio('dangling'),
+    ratio('tuck'),
   ],
   capture(s, _around, add) {
     const now = performance.now();
@@ -57,6 +61,10 @@ export const heroKind: ActorKind = {
       hit ? (hit.clip === 'hit_front' ? 2 : 1) : 0,
       hit?.timeS ?? 0,
       hit?.yaw ?? 0,
+      state.sitting?.share ?? 0,
+      state.sitting?.height ?? 0,
+      Number(!!state.sitting?.dangling),
+      state.tuck ?? 0,
     ]);
   },
   hideLive(s) {
@@ -112,7 +120,18 @@ export const heroKind: ActorKind = {
             else if (v.seated) body.hold({ clip: 'sit_bench', timeS: 0 });
             else if (emote && speed <= 0.25) body.hold({ clip: emote, timeS: v.emoteS ?? 0 });
             else body.hold(meal ? { clip: meal.eating, timeS: v.mealS ?? 0 } : null);
-            body.step({ ...step, vy: v.vy ?? 0, swim: !!v.swim }, ground);
+            body.step(
+              {
+                ...step,
+                sitting: v.rest
+                  ? { share: v.rest, height: v.seatHeight ?? 0, dangling: !!v.dangling }
+                  : null,
+                tuck: v.tuck ?? 0,
+                vy: v.vy ?? 0,
+                swim: !!v.swim,
+              },
+              ground,
+            );
             if (meal) props.show(meal, body, v.mealS ?? 0);
             else props.hide();
           },

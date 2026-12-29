@@ -36,6 +36,7 @@ export interface Roof {
 }
 
 interface Block {
+  parapet?: boolean;
   quad: ConvexQuad;
   base: number;
   top: number;
@@ -95,7 +96,8 @@ export function createBuildingLookup(surface: Buildings) {
       // A split building shares a roof slope, but each part has its own footprint.
       const { top, flat } = roofOf(row);
       const walkTop = flat ? undefined : ladderRoof(row, quads);
-      for (const quad of quads) addBlock({ quad, base: row[8]!, top, flat, walkTop });
+      for (const quad of quads)
+        addBlock({ quad, base: row[8]!, top, flat, walkTop, parapet: row[9]! - top > 0.1 });
       return;
     }
     if (!validQuadArea(row)) return;
@@ -127,7 +129,7 @@ export function createBuildingLookup(surface: Buildings) {
     const { top, flat } = roofOf(row);
     // Skids still use the whole obstacle. Feet follow the slope up from the ladder.
     const walkTop = flat ? undefined : ladderRoof(row, [quad]);
-    return { quad, base: row[8]!, top, flat, walkTop };
+    return { quad, base: row[8]!, top, flat, walkTop, parapet: row[9]! - top > 0.1 };
   }
 
   // Once visited a cell can iterate its blocks directly, even on a long flight.

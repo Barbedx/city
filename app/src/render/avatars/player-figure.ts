@@ -1,5 +1,6 @@
 // The own body: one figure of the crowd renderer in a finer cut, with its soft shadow. The file of a
 // body (public/people/player) is fetched on first use and shared with the seated driver pose.
+import { contactPose } from './context-pose';
 import { covered, needsScarf, pray, offerCandle } from './devotion';
 import { createWheelFigure } from './wheel-figure';
 import { Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector';
@@ -51,6 +52,8 @@ export interface PlayerFigure {
   /** Gameplay-only override, never a field of the editable or saved look. */
   setServiceUniform(uniform: 'police' | 'field' | null): boolean;
   setVisible(visible: boolean): void;
+  /** Hide the near body without stopping its animation or losing its shadow. */
+  setObscured(on: boolean): void;
   /** The player looks out of this body: no head, and the collar stays behind the eyes. */
   setEyes(on: boolean): void;
   /** Fetches the body although nobody sees it yet. */
@@ -72,6 +75,7 @@ export interface PlayerFigure {
       timeS: number;
       /** The passenger sits in a fixed pose safe to see from their own eyes. */
       passenger?: boolean;
+      riding?: import('./ride-pose').RidingPose;
       /** Reflect the move in the body's centre plane for the opposite side of a vehicle. */
       mirrorX?: boolean;
       seat?: { y: number; share: number } | undefined;
@@ -118,6 +122,7 @@ export function createPlayerFigure(scene: Scene, name: string, height: number): 
   let cuffs: Handcuffs | null = null;
   let cuffed = false;
   let raised = false;
+  let obscured = false;
   let eyes = false;
   let held: 'scene' | 'passenger' | null = null;
   const joint = new Vector3();
@@ -182,6 +187,8 @@ export function createPlayerFigure(scene: Scene, name: string, height: number): 
     if (seat) pose.y += (seat.y - pose.y) * seat.share;
     pose.z = root.position.z + down.z;
     const feetY = root.position.y + down.y;
+    if (pose.riding?.lean)
+      turn.multiplyInPlace(Quaternion.RotationYawPitchRoll(0, 0, pose.riding.lean));
     turn.multiplyInPlace(TURNED);
     turn.toArray(pose.root);
     if (cuffed) holdBehind(pose);
@@ -189,7 +196,7 @@ export function createPlayerFigure(scene: Scene, name: string, height: number): 
     writeCrowdPose(rig, pose, renderer.rows, 0);
     // Only a walker can give way. A passenger's hips must stay on the seat.
     if (eyes && !held) keepNeckBehind(rig, renderer.rows);
-    cuffs?.place(renderer.rows, visible && cuffed);
+    cuffs?.place(renderer.rows, visible && !obscured && cuffed);
     const fade = Math.max(0, 1 - Math.max(0, feetY - groundY) / SHADOW_FADE_M);
     renderer.setGround(0, pose.x, groundY, pose.z, heightM * pose.scale * SHADOW_PER_M * fade);
     renderer.uploadRows(0, 1);
@@ -211,7 +218,7 @@ export function createPlayerFigure(scene: Scene, name: string, height: number): 
   const show = (): void => {
     const shown = visible && loaded !== null;
     // A move or a scene would swing the body through the view; its shadow may stay.
-    const inTheWay = eyes && (held === 'scene' || swims || motion.playing() !== null);
+    const inTheWay = obscured || (eyes && (held === 'scene' || swims || motion.playing() !== null));
     if (loaded) {
       loaded.renderer.mesh.setEnabled(shown && !inTheWay);
       if (!shown || inTheWay) cuffs?.place(loaded.renderer.rows, false);
@@ -285,6 +292,11 @@ export function createPlayerFigure(scene: Scene, name: string, height: number): 
       }
       ensure();
     },
+    setObscured(on) {
+      if (obscured === on) return;
+      obscured = on;
+      show();
+    },
     setEyes(on) {
       if (eyes === on) return;
       eyes = on;
@@ -313,6 +325,8 @@ export function createPlayerFigure(scene: Scene, name: string, height: number): 
       pose.scale = tall / TALLEST;
       swims = step.swim === true;
       motion.step(loaded.rig, pose, { ...step, eyes });
+      contactPose(loaded.rig, pose, held ? null : step.sitting, true);
+      if (step.tuck && !held) pose.tuck = step.tuck;
       if (step.swim && motion.playing() === null && hasClip(loaded.rig.clips, 'swim')) {
         pose.y = swimLiftM(loaded.rig.hipM * pose.scale);
         // No shadow floats in the river.
@@ -336,6 +350,7 @@ export function createPlayerFigure(scene: Scene, name: string, height: number): 
       pose.mirrorX = moment?.mirrorX ?? false;
       seat = moment?.seat;
       pose.target = moment?.target;
+      pose.riding = moment?.riding;
       motion.hold(moment);
     },
     placeIn(clip, timeS) {

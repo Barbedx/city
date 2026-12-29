@@ -280,6 +280,9 @@ def place_props(ctx, mesh, body, samples, path_by_side):
                     fx, fz = -side * smp['nx'], -side * smp['nz']          # bench faces the river
                     yaw = math.atan2(-fx, fz)
                     rp.bench(mesh, bx, by, bz, yaw, s)
+                    ctx['supports'].append(dict(key=f"river:{len(ctx['manifest']['benches'])}",
+                                                kind='backed', x=bx, y=by + 0.485, z=bz,
+                                                yaw=math.atan2(-fx, -fz), width=1.72, depth=0.41))
                     ux, uz = math.cos(yaw), math.sin(yaw)
                     binx, binz = bx + ux * 1.22, bz + uz * 1.22
                     if not ctx['water_p'].contains(Point(binx, binz)):

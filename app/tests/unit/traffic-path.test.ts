@@ -330,3 +330,21 @@ describe('traffic path', () => {
     ).toHaveLength(0);
   });
 });
+
+test('a driver stops short of a live fence, then resumes when it breaks', () => {
+  let standing = true;
+  const path = createTrafficPath(surface(straight(10000)), 1, {
+    fences: (_x, _z, _r, visit) => {
+      if (standing) visit({ cx: 5020, cz: 0, ux: 0, uz: 1, vx: 1, vz: 0, hu: 5, hv: 0.07 });
+    },
+  });
+  path.place(0, 0, 5000);
+  const car = path.cars[0]!;
+  for (let i = 0; i < 200; i++) path.update(1 / 30, car);
+  expect(car.x).toBeGreaterThan(5010);
+  expect(car.x + car.length / 2).toBeLessThan(5019.93);
+  expect(car.currentSpeed).toBe(0);
+  standing = false;
+  for (let i = 0; i < 120; i++) path.update(1 / 30, car);
+  expect(car.x).toBeGreaterThan(5020);
+});

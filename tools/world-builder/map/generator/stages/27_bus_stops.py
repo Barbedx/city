@@ -1,5 +1,6 @@
 # Bus shelters (roof, glass, posts, bench) and a sign at every mapped stop, plus
 # synthetic stops along the main streets where OSM has none (4 mapped nodes only).
+drive_supports = []
 bus_stops = 0
 bus_stop_sites = []
 
@@ -25,6 +26,10 @@ def place_bus_stop(qx, qz, dx, dz, side, rec, with_sign=True):
         return False
     base = terrain_at(sx, sz, heights, cell_x, cell_z)
     props_kit.add_bus_stop(add_triangle, sx, sz, ux, uz, base)
+    # The shelter bench faces the road (-w); game yaw zero looks down -Z.
+    drive_supports.append(dict(key=f'shelter:{bus_stops}', kind='backed', x=sx - uz * 0.34,
+                               y=base + 0.46, z=sz + ux * 0.34, yaw=math.atan2(-uz, ux),
+                               width=2.30, depth=0.34))
     if with_sign:
         gx, gz = sx + dx * 2.3, sz + dz * 2.3
         if off_asphalt(gx, gz) and (building_guard is None or not building_guard.contains(Point(gx, gz))):

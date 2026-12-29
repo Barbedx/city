@@ -110,6 +110,8 @@ export interface TrafficOptions {
   /** Most cars there can ever be, and how many of them drive now (`setCarLimit`). */
   capacity?: number;
   limit?: number;
+  /** Standing fence panels across the lane ahead. */
+  fences?: import('./traffic-fences').RoadFences | undefined;
   /** Walls that stop a sliding wreck. */
   collide?: CollideBody;
   /** Scheduled buses remain in the lane. Include them alongside the player's own car. */
@@ -179,6 +181,7 @@ export function createTraffic(
   const path = createTrafficPath(surface, options.capacity ?? TRAFFIC_CAR_COUNT, {
     surface: options.surface,
     roomSeed: options.roomSeed,
+    fences: options.fences,
     collide: options.collide,
     onHorn: options.onHorn,
   });

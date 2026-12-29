@@ -116,6 +116,33 @@ describe('input during an impact', () => {
     }
   });
 
+  for (const mode of ['third', 'orbit'] as const)
+    test(`${mode}: face movement without steering the view`, () => {
+      let body = 0;
+      const input = createPlayerInput(dom.canvas, () => undefined, {
+        getCameraMode: () => mode,
+        getPlayerYaw: () => body,
+      });
+      try {
+        for (const [key, angle] of [
+          ['KeyD', -Math.PI / 2],
+          ['ArrowLeft', Math.PI / 2],
+          ['KeyS', -Math.PI],
+        ] as const) {
+          dom.key('keydown', key);
+          const move = input.sampleInput(1);
+          expect(move.yaw).toBeCloseTo(angle);
+          expect([move.forward, move.strafe]).toEqual([1, 0]);
+          body = move.yaw;
+          dom.key('keyup', key);
+          expect(input.sampleInput(2).yaw).toBe(body);
+          expect(input.getLook().yaw).toBe(0);
+        }
+      } finally {
+        input.dispose();
+      }
+    });
+
   test('Space is the handbrake in a car and no jump until it is pressed again on foot', () => {
     let driving = true;
     const input = createPlayerInput(dom.canvas, () => undefined, { getVehicle: () => driving });

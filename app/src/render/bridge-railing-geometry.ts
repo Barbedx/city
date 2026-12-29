@@ -1,6 +1,7 @@
 // Shape of one run of bridge railing: posts, a handrail a metre high, two lower rails, bars and a
 // row of diamonds under the handrail. Pure: a polyline [x,y,z, …] → triangles.
-export const RAIL_HEIGHT_M = 1;
+import { RAIL_HEIGHT_M, RAIL_POST_M } from '../drive/rail-colliders';
+export { RAIL_HEIGHT_M };
 const POST_EVERY_M = 2;
 const BAR_EVERY_M = 0.18;
 const BOTTOM_RAIL_M = 0.12;
@@ -96,7 +97,7 @@ export function railingGeometry(
   const posts = Math.max(1, Math.round(total / POST_EVERY_M));
   for (let i = 0; i <= posts; i++) {
     const s = (total * i) / posts;
-    bar(at(s, 0), at(s, RAIL_HEIGHT_M + 0.06), 0.1);
+    bar(at(s, 0), at(s, RAIL_POST_M), 0.1);
   }
   for (let s = BAR_EVERY_M; s < total; s += BAR_EVERY_M) {
     bar(at(s, BOTTOM_RAIL_M), at(s, MIDDLE_RAIL_M), 0.025);

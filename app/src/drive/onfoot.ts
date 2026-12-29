@@ -1,6 +1,8 @@
 // On-foot physics for the Okhtyrka city: terrain following, slopes that slide, wading and
 // swimming, building and parked-car collision, plus the safe exit placement search.
 // Pure of Babylon and DOM so unit tests can drive it with synthetic surfaces.
+import { sit, type Plan } from './context/sit';
+import { jump } from './context/jump';
 import { footGrip, iceAt } from '../season/ice';
 import { BUTTON, type PlayerInput, type PlayerState } from '../game/state';
 import { boxDistance, boxFromPose, type CityCollision, type GroundBox } from './city-collision';
@@ -78,6 +80,7 @@ function blankState(): PlayerState {
 
 /** What a walker above the street stands on and runs into (roof-walk.ts). */
 export interface WalkerHeights {
+  deckEdges?: import('./context/support').VisitDeck;
   /** Height of the roof under the feet, not above `limit`; null over open ground. */
   floorAt(x: number, z: number, limit: number): number | null;
   push(x: number, z: number, radius: number, y: number): { x: number; z: number };
@@ -103,6 +106,10 @@ const ROOF_STEP_M = 0.4;
 const STREET_REACH_M = 1.5;
 
 export interface CityWalker {
+  sit(): boolean;
+  sitting(): boolean;
+  seatYaw(): number;
+  stand(immediate?: boolean): void;
   /** Stands the walker on a roof at height `y`. */
   placeAloft(x: number, y: number, z: number, yaw: number, heights: WalkerHeights): void;
   /** Hands the walker to something that moves them; `onGround`: a ride that stays in the streets. */
@@ -145,6 +152,7 @@ export function createCityWalker(
   collision: CityCollision,
   water: WaterField,
   surfaceYAt?: (x: number, z: number) => number | null,
+  bodyScale: () => number = () => 1,
 ): CityWalker {
   const state = blankState();
   let slideVx = 0;
@@ -158,8 +166,6 @@ export function createCityWalker(
   /** Height at which the feet left the ground. */
   let leftAt = 0;
   let fall: Fall | null = null;
-  /** The way down began in the river: where its water stands higher than the ground beside it. */
-  let leftSwimming = false;
   let ladder: Ladder | null = null;
   let steppingOff = 0;
   let ride: Ride | null = null;
@@ -192,11 +198,33 @@ export function createCityWalker(
     const terrain = collision.heightAt(x, z);
     return water.under?.(x, z, terrain) ?? terrain;
   };
+  // The surface index returns the highest triangle. A walker below the deck
+  // needs the river bed or bank instead, even in ankle-deep water.
+  const streetAt = (x: number, z: number, feet: number) => {
+    const deck = collision.deckAt(x, z);
+    if (deck === null || feet >= deck - UNDER_DECK_M) return groundAt(x, z);
+    const drawn = surfaceYAt?.(x, z);
+    if (drawn != null && drawn < deck - UNDER_DECK_M) return drawn + SOLE_SURFACE_LIFT_M;
+    return bedAt(x, z, true) + SOLE_SURFACE_LIFT_M;
+  };
   /** Where a swimmer's feet are at (x, z). */
   const floatAt = (x: number, z: number): number =>
     floatY(water.surfaceAt(x, z)!, bedAt(x, z, collision.deckAt(x, z) !== null));
 
+  let plan: Plan | null = null;
+  const surroundings = () => ({
+    city: collision,
+    roof: above,
+    floor: groundAt,
+    allowDrop: true,
+    wet: (x: number, z: number) => depthAt(x, z, groundAt(x, z)) > 0.08,
+  });
+  const resetPlan = () => {
+    plan?.cancel(true);
+    plan = null;
+  };
   const placeWalker = (x: number, z: number, yaw: number): void => {
+    resetPlan();
     state.x = x;
     state.z = z;
     state.swimming = swims(false, depthAt(x, z, Infinity));
@@ -218,7 +246,6 @@ export function createCityWalker(
     ride = null;
     leftAt = state.y;
     fall = null;
-    leftSwimming = false;
   };
 
   /** Stands the walker on something above the street. */
@@ -261,6 +288,19 @@ export function createCityWalker(
   return {
     groundAt,
     get: () => ({ ...state }),
+    sit() {
+      if (plan || ladder || ride || !state.grounded || state.swimming || state.windup) return false;
+      plan = sit(surroundings(), state, bodyScale(), WALKER_RADIUS_M);
+      return !!plan;
+    },
+    sitting: () => plan?.kind === 'sit',
+    seatYaw: () => plan?.facing ?? state.yaw,
+    stand(immediate) {
+      if (plan?.kind === 'sit') {
+        plan.cancel(immediate);
+        if (immediate) plan = null;
+      }
+    },
     place: placeWalker,
     placeAloft: standOn,
     climb(held, from, heights) {
@@ -273,6 +313,7 @@ export function createCityWalker(
       leftAt = state.y;
     },
     mount(next, onGround = false) {
+      resetPlan();
       ride = next;
       rideOnGround = onGround;
     },
@@ -380,6 +421,42 @@ export function createCityWalker(
         dz = iceVz * step;
       }
 
+      const jumpEdge = (input.buttons & BUTTON.JUMP) !== 0 && (state.buttons & BUTTON.JUMP) === 0;
+      if (
+        !plan &&
+        jumpEdge &&
+        state.grounded &&
+        !above &&
+        !swimming &&
+        !depth &&
+        len > STANDING_INPUT &&
+        step > 0
+      ) {
+        plan = jump(surroundings(), state, bodyScale(), WALKER_RADIUS_M, dx / step, dz / step);
+        if (plan) {
+          leftAt = state.y;
+          state.windup = 0;
+        }
+      }
+      if (plan) {
+        const flight = plan.kind === 'jump';
+        if (!flight && (len || input.buttons)) plan.cancel();
+        const oldY = state.y;
+        const moving = plan.step(step);
+        if (flight) {
+          state.yaw = input.yaw;
+          state.grounded = !moving && state.y <= groundAt(state.x, state.z) + 0.03;
+          if (state.grounded) {
+            state.vy = 0;
+            fall = { drop: leftAt - state.y, wet: false };
+          } else if (moving && step > 0) state.vy = (state.y - oldY) / step;
+        }
+        if (!moving) plan = null;
+        state.pitch = input.pitch ?? 0;
+        state.buttons = input.buttons;
+        state.lastSeq = input.seq;
+        return { ...state };
+      }
       let nx = state.x + dx;
       let nz = state.z + dz;
       // Never leave the terrain grid (its edge is the map edge).
@@ -402,15 +479,17 @@ export function createCityWalker(
       }
       state.x = resolved.x;
       state.z = resolved.z;
-      const street = groundAt(state.x, state.z);
+      // Jumping from below a low span cannot turn its underside into a floor.
+      const supportY = state.grounded ? state.y : Math.min(state.y, leftAt);
+      const street = streetAt(state.x, state.z, supportY);
       const roof = above?.floorAt(state.x, state.z, state.y + ROOF_STEP_M) ?? null;
       const solid =
         roof !== null && roof + SOLE_SURFACE_LIFT_M > street ? roof + SOLE_SURFACE_LIFT_M : street;
-      const deep = roof === null && swims(swimming, depthAt(state.x, state.z, state.y));
+      const deep = roof === null && swims(swimming, depthAt(state.x, state.z, supportY));
       const ground = deep ? floatAt(state.x, state.z) : solid;
       const wasGrounded = state.grounded;
       const stoodAt = state.y;
-      const jumpEdge = (input.buttons & BUTTON.JUMP) !== 0 && (state.buttons & BUTTON.JUMP) === 0;
+
       if (!state.grounded || swimming) state.windup = 0;
       else {
         const gathering = (state.windup ?? 0) > 0;
@@ -445,12 +524,11 @@ export function createCityWalker(
 
       if (wasGrounded && !state.grounded) {
         leftAt = stoodAt;
-        leftSwimming = swimming;
-      } else if (!wasGrounded && state.grounded)
-        fall = {
-          drop: leftAt - state.y,
-          wet: leftSwimming || depthAt(state.x, state.z, state.y) > 0,
-        };
+      } else if (!wasGrounded && state.grounded) {
+        const level =
+          depthAt(state.x, state.z, state.y) > 0 ? water.surfaceAt(state.x, state.z) : null;
+        fall = { drop: leftAt - (level ?? state.y), wet: level !== null };
+      }
       // Down on the street or in the river again: the ordinary rules take over.
       if (state.grounded && (deep || ground === street)) above = null;
 
