@@ -55,6 +55,16 @@ export const SCENARIOS = [
     },
   },
   {
+    id: 'drivingSchool',
+    title: 'Автошкола',
+    description:
+      'Іспит за кермом: три світлофори, кілька запитань і оцінка від 1 до 12. Починає кнопка 🚦.',
+    on: true,
+    stop(s) {
+      s.exam?.cancel();
+    },
+  },
+  {
     id: 'hunger',
     title: 'Голод',
     description: 'Герой хоче їсти. Купуйте їжу в автоматах, бо без неї він слабшає.',

@@ -59,6 +59,7 @@ import type { CityImpacts } from './city-impacts';
 import type { Economy } from './economy';
 import type { TreeSearch } from '../render/forest/forest-layer';
 import type { Holiday } from './holiday';
+import type { DrivingExam } from './driving-exam';
 import type { Orders } from './orders';
 import type { Emotes } from './emotes';
 import type { Law } from './law';
@@ -95,6 +96,7 @@ export type KeyboardOwner =
   | 'shop'
   | 'bag'
   | 'orders'
+  | 'exam'
   | 'quest'
   | 'quiz'
   | 'replay'
@@ -198,6 +200,8 @@ export class Session {
   holiday: Holiday | null = null;
   /** Work for hire: the order the player drives (orders.ts). */
   orders: Orders | null = null;
+  /** The exam of the driving school (driving-exam.ts). */
+  exam: DrivingExam | null = null;
   rescue: Rescue | null = null;
   /** What the player has switched on in the list of scenarios (scenarios/scenarios.ts). */
   scenarios: ScenarioChoices = { ...DEFAULT_SCENARIOS };

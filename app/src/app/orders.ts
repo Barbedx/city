@@ -139,7 +139,7 @@ export function createOrders(s: Session): Orders {
   const kinds = (): OrderKind[] => OFFERS.filter(kind => s.scenarios[kind]);
   const toggle = (): void => {
     if (panel.isOpen) return panel.close();
-    if (!kinds().length) return;
+    if (!kinds().length || s.exam?.active()) return;
     if (!s.driveActive || !s.drive || s.editor || s.keyboardOwned() || s.law?.detained()) return;
     panel.open();
     const offers = trip
@@ -284,7 +284,8 @@ export function createOrders(s: Session): Orders {
     update(dt) {
       quietS = Math.max(0, quietS - dt);
       const hiring = s.scenarios.taxi || s.scenarios.courier;
-      hud.setVisible(s.walk && !s.editor && (trip !== null || (s.driveActive && hiring)));
+      const free = s.driveActive && hiring && !s.exam?.active();
+      hud.setVisible(s.walk && !s.editor && (trip !== null || free));
       if (!trip) return hud.show(null);
       const reason = lost();
       const { order, mood } = trip;

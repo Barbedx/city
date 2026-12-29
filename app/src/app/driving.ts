@@ -288,7 +288,10 @@ export function createDriving(s: Session, options: DrivingOptions): Driving {
           suspension.wear(blow);
           s.orders?.shake('hole', blow);
         },
-        onCrash: mps => s.orders?.shake('crash', mps),
+        onCrash(mps) {
+          s.orders?.shake('crash', mps);
+          s.exam?.crash(mps);
+        },
         onStuck(what, x, z) {
           if (what !== 'tow') return s.stats?.stuck(x, z, what);
           s.stats?.deed('tow');

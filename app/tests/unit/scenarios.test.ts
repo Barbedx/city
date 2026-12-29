@@ -38,6 +38,7 @@ test('a new player gets the game as it was before the list', () => {
     tck: false,
     taxi: true,
     courier: true,
+    drivingSchool: true,
     hunger: true,
     stunts: false,
   });
