@@ -85,12 +85,24 @@ function verticalSpan(dy0: number, dy1: number, lo: number, hi: number): boolean
   return span.start <= span.end;
 }
 
+/** A falling pedestrian needs a strike from the car, not just overlapping
+ * silhouettes. Trains and ordinary solid-body tests retain full contact. */
+export function strikesPerson(
+  body: MovingBody,
+  from: ImpactPoint,
+  to = from,
+  height = PERSON_HEIGHT,
+) {
+  return hitsPerson(body, from, to, PERSON_RADIUS, height, true);
+}
+
 export function hitsPerson(
   body: MovingBody,
   from: ImpactPoint,
   to: ImpactPoint = from,
   radius = PERSON_RADIUS,
   height = PERSON_HEIGHT,
+  strike = false,
 ): boolean {
   const a = body.from;
   const b = body.to;
@@ -117,7 +129,26 @@ export function hitsPerson(
     const along = Math.max(0, Math.abs(x * sin + z * cos) - hl);
     const across = Math.max(0, Math.abs(x * cos - z * sin) - hw);
     const gap = Math.hypot(along, across) - radius;
-    if (gap <= CONTACT) return true;
+    if (gap <= CONTACT) {
+      if (!strike) return true;
+      // At first contact project the vehicle's own velocity (including yaw)
+      // onto the outward normal. Walking into a receding rear corner is harmless.
+      const u = x * sin + z * cos,
+        v = x * cos - z * sin;
+      const dx = b.x - a.x,
+        dz = b.z - a.z;
+      const forward = dx * sin + dz * cos - spin * v;
+      const side = dx * cos - dz * sin + spin * u;
+      const speed = Math.hypot(forward, side);
+      if (speed < 1e-9) return false;
+      const du = along * Math.sign(u),
+        dv = across * Math.sign(v);
+      if (along || across) return du * forward + dv * side > 0.55 * speed * (gap + radius);
+      // Already touching inside the box: only the advancing face counts.
+      return hl - Math.abs(u) < hw - Math.abs(v)
+        ? Math.sign(u) * forward > 0.55 * speed
+        : Math.sign(v) * side > 0.55 * speed;
+    }
     if (bound === 0) return false;
     t += gap / bound;
     if (!(t <= span.end)) return false;

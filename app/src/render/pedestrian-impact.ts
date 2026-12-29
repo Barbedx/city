@@ -1,6 +1,6 @@
 // Pure knockdown state for simulated pedestrians: contact with a moving vehicle
 // makes them tip over, lie briefly, get up and walk on. No Babylon imports.
-import { hitsPerson, type ImpactPoint, type MovingBody } from '../drive/impact-geometry';
+import { strikesPerson, type ImpactPoint, type MovingBody } from '../drive/impact-geometry';
 import { DOWN_S, RUN_OVER_S } from '../drive/run-over';
 
 export const KNOCKDOWN_S = RUN_OVER_S;
@@ -106,7 +106,7 @@ export function detectKnockdown(
     const travel = Math.hypot(travelX, travelZ);
     const reach = (body.length + body.width) / 2 + travel + REACH_MARGIN_M;
     if (dx > reach || Math.abs(to.z - body.to.z) > reach) continue;
-    if (!hitsPerson(body, from, to, undefined, height)) continue;
+    if (!strikesPerson(body, from, to, height)) continue;
     // Tip along the vehicle's motion; a turn on the spot pushes away from its centre.
     let x = travelX;
     let z = travelZ;

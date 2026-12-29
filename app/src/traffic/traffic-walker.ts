@@ -1,6 +1,6 @@
 // Pure "is the walker in my way?" look-ahead for traffic: along the car's own ribbon, so bends,
 // turns at junctions and U-turns are seen as they will be driven. No Babylon imports.
-import { hitsPerson, type ImpactPoint, type MovingBody } from '../drive/impact-geometry';
+import { strikesPerson, type ImpactPoint, type MovingBody } from '../drive/impact-geometry';
 import { LANE_OFFSET_M } from './traffic-graph';
 import { RIBBON_STEP_M, type Ribbon } from './traffic-ribbon';
 
@@ -138,13 +138,13 @@ export function contactShare(
   walker: ImpactPoint,
   poseAt: (share: number) => void,
 ): number | null {
-  if (!hitsPerson(body, walker)) return null;
+  if (!strikesPerson(body, walker)) return null;
   let low = 0;
   let high = 1;
   for (let i = 0; i < CONTACT_HALVINGS; i++) {
     const middle = (low + high) / 2;
     poseAt(middle);
-    if (hitsPerson(body, walker)) high = middle;
+    if (strikesPerson(body, walker)) high = middle;
     else low = middle;
   }
   return high;

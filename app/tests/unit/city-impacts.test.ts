@@ -336,3 +336,13 @@ describe('city impacts', () => {
     expect(events).toEqual(['down:train', 'hide', 'up:false']);
   });
 });
+
+test('grazing a passing door or walking into a receding rear corner is not a knockdown', () => {
+  const { step, impacts } = setup();
+  step({ cars: [car(0, -0.4, 1.07)] });
+  step({ cars: [car(-2, -2.1, 1)], walker: { from: pose(-0.4, 0.3), to: pose(0, 0) } });
+  step({ cars: [car(4, -4, 1.25)] });
+  expect(impacts.kind()).toBeNull();
+  step({ cars: [car(-2.5, -2, 1)] });
+  expect(impacts.kind()).toBe('car');
+});

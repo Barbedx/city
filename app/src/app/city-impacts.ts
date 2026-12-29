@@ -4,6 +4,7 @@ import { CAR_TOPPLE_S } from '../camera/player-knockdown';
 import {
   bodiesHit,
   hitsPerson,
+  strikesPerson,
   movesForImpact,
   type ImpactPoint,
   type ImpactPose,
@@ -226,7 +227,7 @@ export function createCityImpacts(options: CityImpactsOptions): CityImpacts {
         const hitter = cars.find(
           body =>
             !(body.police && walker.protectedFromPolice) &&
-            hitsPerson(body, walker.from, walker.to),
+            strikesPerson(body, walker.from, walker.to),
         );
         if (hitter) down('car', directionOf(hitter));
       }
