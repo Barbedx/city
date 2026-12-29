@@ -17,6 +17,7 @@ const WHOLE: Readonly<Record<string, Use>> = {
   sand: { channel: CHANNEL.earth, kind: EARTH.sand, weight: 1 },
   market: { channel: CHANNEL.hard, kind: HARD.asphalt, weight: 0.95 },
   parking: { channel: CHANNEL.hard, kind: HARD.gravel, weight: 0.95 },
+  plaza: { channel: CHANNEL.hard, kind: HARD.slabs, weight: 1 },
   garages: { channel: CHANNEL.earth, kind: EARTH.gravelly, weight: 0.95 },
   farmyard: { channel: CHANNEL.earth, kind: EARTH.gravelly, weight: 0.75 },
 };

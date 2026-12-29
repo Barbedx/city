@@ -3,7 +3,7 @@ import { expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { readTile } from '../../src/render/city/page-source';
-import { EQUIPMENT, addEquipment } from '../../src/render/city/things/equipment';
+import { EQUIPMENT, EQUIPMENT_FILES, addEquipment } from '../../src/render/city/things/equipment';
 import { packLibrary } from '../../src/render/city/things/library-pack';
 import {
   PAINTED_BIT,
@@ -20,15 +20,13 @@ const file = readFileSync(join(ROOT, 'things.glb'));
 const source = readTile(
   file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength) as ArrayBuffer,
 );
-const equipment = Object.keys(EQUIPMENT).flatMap(name =>
-  ['', '_far'].map(suffix => {
-    const glb = readFileSync(join(ROOT, 'simready', `${name}${suffix}.glb`));
-    return readTile(
-      glb.buffer.slice(glb.byteOffset, glb.byteOffset + glb.byteLength) as ArrayBuffer,
-      true,
-    );
-  }),
-);
+const equipment = EQUIPMENT_FILES.map(name => {
+  const glb = readFileSync(join(ROOT, name));
+  return readTile(
+    glb.buffer.slice(glb.byteOffset, glb.byteOffset + glb.byteLength) as ArrayBuffer,
+    true,
+  );
+});
 addEquipment(source, json, equipment);
 const library = packLibrary(source, json);
 const { models, indices, looks } = library;
@@ -59,10 +57,12 @@ test('corners lie in the box of their model and name a look that exists', () => 
         const at = view.getInt16(o + k * 2, true) / PLACE_STEPS;
         if (at < box[k]! - 0.02 || at > box[k + 3]! + 0.02) throw new Error(`${name}: ${at}`);
       }
-      if (name in EQUIPMENT && view.getUint8(o + 11) !== WEAR.paint)
-        throw new Error(`${name}: missing vertex paint`);
       const look = view.getInt16(o + 6, true) & (PAINTED_BIT - 1);
       if (look >= looks.length) throw new Error(`${name}: look ${look}`);
+      // Our own models may lay a scan of the town on their walls: `<surface>__<rrggbb>`.
+      const scanned = /^(brick|roof|glass)\w*__[0-9a-f]{6}$/.test(looks[look]!.name);
+      if (name in EQUIPMENT && !scanned && view.getUint8(o + 11) !== WEAR.paint)
+        throw new Error(`${name}: missing vertex paint`);
     }
 });
 
@@ -74,6 +74,18 @@ test('other paints are looks of the same surface', () => {
   expect(
     painted.some(v => view.getInt16(v * VERTEX_BYTES + 6, true) & PAINTED_BIT),
     'the far model takes the paint too',
+  ).toBe(true);
+});
+
+test('the canvas of a tent comes in every paint of its list', () => {
+  const tent = models.find(({ name }) => name === 'summer-tent')!;
+  const { paint, paints } = EQUIPMENT['summer-tent'];
+  expect(looks.some(({ name }) => name === paint)).toBe(true);
+  expect(tent.paints.map(row => looks[row]!.name.split('__')[1]!)).toEqual(paints.slice(1));
+  expect(
+    Array.from(indices.subarray(tent.first[0], tent.first[0]! + tent.count[0]!)).some(
+      v => view.getInt16(v * VERTEX_BYTES + 6, true) & PAINTED_BIT,
+    ),
   ).toBe(true);
 });
 
