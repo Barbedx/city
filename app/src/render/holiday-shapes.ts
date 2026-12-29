@@ -4,6 +4,7 @@ import { ball, box, C, onStand, ring, tube, type Part, type Rgb } from './holida
 import { cones, conifer, NATURE_SHAPES } from './holiday-shapes-nature';
 import { PLANT_SHAPES } from './holiday-shapes-plants';
 import { SNOW_SHAPES } from './holiday-shapes-snow';
+import { WORK_SHAPES } from './holiday-shapes-work';
 
 export type { Part } from './holiday-parts';
 
@@ -93,6 +94,7 @@ export const SHAPES: Record<string, Part[]> = {
   ...PLANT_SHAPES,
   ...NATURE_SHAPES,
   ...SNOW_SHAPES,
+  ...WORK_SHAPES,
   wheat: onStand(
     ring(9, (x, z) =>
       tube([0.07, 0.55, 0.02], [x * 0.1, 0.27, z * 0.1], C.straw, [z * 0.3, 0, -x * 0.3]),

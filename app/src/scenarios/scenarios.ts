@@ -37,6 +37,15 @@ export const SCENARIOS = [
     },
   },
   {
+    id: 'communityWork',
+    title: 'Виправні роботи',
+    description:
+      'Лише разом із поліцією. Замість камери — сортувати сміття, довбати каміння або штраф.',
+    on: true,
+    needs: 'police',
+    // custody.ts watches the switch: whoever is in the yard serves the rest in the cell.
+  },
+  {
     id: 'taxi',
     title: 'Таксі',
     description: 'Підвозьте людей на авто й заробляйте. Від ям і ударів чайові тануть.',

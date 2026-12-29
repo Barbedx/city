@@ -699,6 +699,11 @@ export function createDriving(s: Session, options: DrivingOptions): Driving {
       hint.classList.add('bell-chip--ladder');
       return;
     }
+    if (s.law?.detained()) {
+      // Not even the patrol cars in the yard of the station.
+      s.heliCandidate = null;
+      return clearCandidate();
+    }
     const { x, y, z } = s.walker!.get();
     const target = roadBoardingTarget(s, buses, ownParked);
     const carDist = target?.dist;

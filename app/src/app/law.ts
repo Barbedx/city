@@ -14,7 +14,15 @@ import { createPoliceCars, type PoliceCars } from '../police/police-cars';
 import { routeBetween, type RoadRow } from '../police/route';
 import { dryLine, nearestBank } from '../police/shore';
 import { clearLine } from '../police/sight';
-import { addHeat, clearWanted, createWanted, starsOf, stepWanted } from '../police/wanted';
+import { ESCAPE_STARS } from '../police/community-work';
+import {
+  addHeat,
+  clearWanted,
+  createWanted,
+  STAR_HEAT,
+  starsOf,
+  stepWanted,
+} from '../police/wanted';
 import { createWantedHud } from '../ui/wanted-hud';
 import { createArmy } from './army';
 import { createCustody } from './custody';
@@ -169,8 +177,11 @@ export function createLaw(s: Session, driving: () => Driving): Law {
 
   const arrest = (officer?: EscortOfficer): boolean => {
     if (!s.scenarios.police || s.intakeActive || custody.active() || s.impacts.kind()) return false;
+    // Both are gone once the police have forgotten the player.
+    const stars = starsOf(wanted.heat);
+    const gaveUp = gunplay.surrendered();
     forget();
-    return custody.begin(officer);
+    return custody.begin(stars, gaveUp, officer);
   };
 
   const held = (stars: number): boolean => {
@@ -204,7 +215,10 @@ export function createLaw(s: Session, driving: () => Driving): Law {
     refuse: response.start,
     offence,
     arrest,
-    forget,
+    forget() {
+      forget();
+      custody.knockedOut();
+    },
     detained: () => s.intakeActive || custody.active(),
     inCell: custody.inCell,
     custodyPhase: custody.phase,
@@ -213,9 +227,14 @@ export function createLaw(s: Session, driving: () => Driving): Law {
       panic.update(dt);
       if (custody.active()) {
         // Switching the police off lets the player go at once.
+        const ran = s.scenarios.police && custody.update(dt);
         if (!s.scenarios.police) custody.release();
-        else custody.update(dt);
         forget();
+        if (!ran) return;
+        // Whoever leaves the work is wanted again, and the officer at the gate has seen them go.
+        addHeat(wanted, STAR_HEAT[ESCAPE_STARS - 1]!);
+        lastKnown = s.current && { x: s.current.x, z: s.current.z };
+        gunplay.shout('👮 «Стій! Робота ще не закінчена!»');
         return;
       }
       if (s.intakeActive || !s.scenarios.police || s.editor || !s.walk) {
