@@ -17,6 +17,7 @@ afterEach(() => {
  * replaced: each one makes the browser restyle the whole page.
  */
 function openMap(options: { pose(): CityMapPose; pins(): QuestMapPin[] }) {
+  const size = { width: 640, height: 480 };
   const clears: Record<string, number> = {};
   const texts: string[] = [];
   const nodes: {
@@ -45,7 +46,7 @@ function openMap(options: { pose(): CityMapPose; pins(): QuestMapPin[] }) {
             return own[key as string] ?? (() => {});
           },
         }),
-      getBoundingClientRect: () => ({ left: 0, top: 0, width: 640, height: 480 }),
+      getBoundingClientRect: () => ({ left: 0, top: 0, ...size }),
       addEventListener: (type: string, run: (event: object) => void) => listeners.set(type, run),
       send: (type: string, event = {}) => listeners.get(type)?.(event),
       setAttribute() {},
@@ -78,6 +79,7 @@ function openMap(options: { pose(): CityMapPose; pins(): QuestMapPin[] }) {
     requestAnimationFrame: (run: () => void) => run(),
     performance: { now: () => now },
     Image: undefined,
+    ResizeObserver: undefined,
   };
   for (const [key, value] of Object.entries(page)) {
     saved.set(key, globals[key]);
@@ -99,7 +101,7 @@ function openMap(options: { pose(): CityMapPose; pins(): QuestMapPin[] }) {
   const send = (name: string, type: string, event?: object) =>
     nodes.find(({ className }) => className.split(' ').includes(name))!.send(type, event);
   const text = (name: string) => nodes.find(({ className }) => className === name)!.textContent;
-  return { map, tick, page, send, text, texts, clears, diamonds: () => diamonds };
+  return { map, tick, page, send, text, texts, clears, size, diamonds: () => diamonds };
 }
 
 test('an open map redraws only what has changed', () => {
@@ -176,5 +178,35 @@ test('zooming redraws the map and changes its labels without restyling the page'
   expect(clears['bell-map__canvas']).toBe(8);
   send('bell-map__canvas', 'pointermove', { pointerId: 1, clientX: 30, clientY: 40 });
   expect(texts).toEqual([]);
+  map.dispose();
+});
+
+test('without ResizeObserver rotating the map keeps taps at the same centre', () => {
+  const { map, size, tick, send } = openMap({
+    pose: () => ({ x: 0, z: 0, yaw: 0 }),
+    pins: () => [],
+  });
+  const pinCentre = () => {
+    const tap = {
+      pointerId: 1,
+      pointerType: 'touch',
+      isPrimary: true,
+      clientX: size.width / 2,
+      clientY: size.height / 2,
+    };
+    send('bell-map__canvas', 'pointerdown', tap);
+    send('bell-map__canvas', 'pointerup', tap);
+    send('bell-map__selection-pin', 'click');
+    return map.waypoint();
+  };
+  const centre = pinCentre();
+  expect(centre).not.toBeNull();
+  map.open();
+  send('bell-map__clear-pin', 'click');
+  tick();
+  [size.width, size.height] = [size.height, size.width];
+  expect(tick()).toMatchObject({ map: 1, marks: 1 });
+  expect(tick()).toMatchObject({ map: 0, marks: 0 });
+  expect(pinCentre()).toEqual(centre);
   map.dispose();
 });

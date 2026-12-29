@@ -494,10 +494,13 @@ export function createCityMapUi(options: CityMapOptions): CityMapUi {
 
   const pixelRatio = (): number => Math.min(window.devicePixelRatio || 1, 2);
 
-  const syncCanvasSize = (): void => {
+  /** Without ResizeObserver a screen rotation can change the tap coordinates between ticks. */
+  const prepareMapLayer = (redraw: boolean): boolean => {
+    if (!redraw && observer) return false;
     const rect = stage.getBoundingClientRect();
     const w = Math.max(240, Math.round(rect.width || 640));
     const h = Math.max(200, Math.round(rect.height || 480));
+    if (!redraw && w === viewW && h === viewH) return false;
     const dpr = pixelRatio();
     viewW = w;
     viewH = h;
@@ -508,6 +511,7 @@ export function createCityMapUi(options: CityMapOptions): CityMapUi {
       layer.width = targetW;
       layer.height = targetH;
     }
+    return true;
   };
 
   const mapPlaces = (): readonly CityPlace[] =>
@@ -527,10 +531,9 @@ export function createCityMapUi(options: CityMapOptions): CityMapUi {
 
     const questPins = options.questPins?.() ?? [];
     const state = mapState(questPins);
-    if (!force && state === drawnMap) return drawMarks(false);
+    if (!prepareMapLayer(force || state !== drawnMap)) return drawMarks(false);
     drawnMap = state;
 
-    syncCanvasSize();
     updateScaleBar();
     const dpr = pixelRatio();
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
