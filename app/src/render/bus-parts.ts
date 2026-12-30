@@ -8,6 +8,7 @@ import type { Material } from '@babylonjs/core/Materials/material';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import type { Scene } from '@babylonjs/core/scene';
+import { turnsInPixels } from './bus-turn';
 
 export type Colour = readonly [number, number, number];
 /** Size and middle of a box, and its colour. */
@@ -28,6 +29,7 @@ function paint(scene: Scene, glass: boolean): StandardMaterial {
     made.specularColor = new Color3(0.08, 0.08, 0.08);
     made.backFaceCulling = false;
     if (glass) made.alpha = 0.41;
+    else turnsInPixels(made);
     kinds.set(key, made);
   }
   return made;

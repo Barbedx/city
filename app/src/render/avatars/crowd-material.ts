@@ -18,6 +18,7 @@ import {
   WEIGHT_STEPS,
 } from './crowd-format';
 import { BONE_TEXELS } from './crowd-pose';
+import { LEVEL_NOISE_GLSL } from '../level-turn';
 import { POLICE_COLORS } from './police-wardrobe';
 import { PATTERN } from './crowd-pattern';
 import { PRINT_GLSL } from './crowd-print';
@@ -29,18 +30,23 @@ const ART_DEFINE = 'BELL_WARDROBE_ART';
 /** Runs beside the built-in plugins; the order among them does not matter. */
 const PRIORITY = 230;
 
-/** Index bits: vertex, then the row, then one that moves a prop to the second hand. */
+/** Index bits: vertex, the row, one that moves a prop to the second hand, one for a level that goes. */
 export const VERTEX_BITS = 18;
 export const ROW_BITS = 7;
 export const SECOND_HAND_BIT = 1 << (VERTEX_BITS + ROW_BITS);
+export const LEAVING_BIT = SECOND_HAND_BIT << 1;
 export const CROWD_ROWS = 1 << ROW_BITS;
 export const GEOMETRY_TEXTURE_WIDTH = 1024;
 
-/** Texels of a row after the bones: colours (4 packed in one), the print, the ground under them. */
+/**
+ * Texels of a row after the bones: colours (4 packed in one), the print, the ground under them, and
+ * how much of the level that comes is drawn, 0 … 1; 0 = nothing changes and all of it is.
+ */
 export const PALETTE_TEXEL = CROWD_BONE_COUNT * BONE_TEXELS;
 export const PRINT_TEXEL = PALETTE_TEXEL + WARDROBE_PALETTE_SLOTS / 4;
 export const GROUND_TEXEL = PRINT_TEXEL + 1;
-export const ROW_TEXELS = GROUND_TEXEL + 1;
+export const SHARE_TEXEL = GROUND_TEXEL + 1;
+export const ROW_TEXELS = SHARE_TEXEL + 1;
 
 const f = (value: number): string => (Number.isInteger(value) ? `${value}.0` : `${value}`);
 const vec3 = (v: readonly number[]): string => `vec3(${v.map(f).join(', ')})`;
@@ -77,7 +83,7 @@ uniform highp vec4 bellPose[${ROW_TEXELS}];`
     : `uniform highp usampler2D bellCrowdGeometry;
 uniform highp sampler2D bellCrowdRows;`
 }
-varying vec3 vBellCrowdNormal;
+varying vec4 vBellCrowdNormal;
 varying vec4 vBellCrowdColor;
 varying vec4 vBellCrowdRest;
 varying vec4 vBellCrowdPrint;
@@ -121,6 +127,7 @@ vec3 bellCrowdP = vec3(0.0);
   ${
     attributes
       ? `int row = 0;
+  bool leaving = false;
   vec3 rest = position;
   vec2 oct = bellSurface.xy;
   ivec3 bones = ivec3(bellBones.xyz);
@@ -129,7 +136,8 @@ vec3 bellCrowdP = vec3(0.0);
   float w1 = bellMix.y;`
       : `int id = gl_VertexID;
   int row = (id >> ${VERTEX_BITS}) & ${CROWD_ROWS - 1};
-  int hand = id >> ${VERTEX_BITS + ROW_BITS};
+  int hand = (id >> ${VERTEX_BITS + ROW_BITS}) & 1;
+  bool leaving = id >= ${LEAVING_BIT};
   int vertex = id & ${(1 << VERTEX_BITS) - 1};
   uvec4 w = texelFetch(bellCrowdGeometry,
     ivec2(vertex % ${GEOMETRY_TEXTURE_WIDTH}, vertex / ${GEOMETRY_TEXTURE_WIDTH}), 0);
@@ -150,7 +158,9 @@ vec3 bellCrowdP = vec3(0.0);
   bellBone(row, bones.x, w0, rest, n, bellCrowdP, turned);
   bellBone(row, bones.y, w1, rest, n, bellCrowdP, turned);
   bellBone(row, bones.z, 1.0 - w0 - w1 < 0.008 ? 0.0 : 1.0 - w0 - w1, rest, n, bellCrowdP, turned);
-  vBellCrowdNormal = turned;
+  float shown = ${read(SHARE_TEXEL)}.x;
+  // Above zero the share of a level that comes, below it that of the one that goes.
+  vBellCrowdNormal = vec4(turned, leaving ? min(shown - 1.0, -0.001) : shown);
   vec3 color = bellRegionColor(row, region);
   float share = ${attributes ? 'bellMix.w' : `float((w.w >> 13u) & 63u) / ${f(MIX_STEPS)}`};
   if (share > 0.0) color = mix(color, bellRegionColor(row, ${attributes ? 'int(bellMix.z)' : 'int(((w.w >> 8u) & 31u) | (((w.w >> 20u) & 1u) << 5u))'}), share);
@@ -173,7 +183,7 @@ const WEBGL1_VERTEX = vertexCode(true);
 
 const FRAGMENT_DEFINITIONS = /* glsl */ `
 #ifdef ${CROWD_DEFINE}
-varying vec3 vBellCrowdNormal;
+varying vec4 vBellCrowdNormal;
 varying vec4 vBellCrowdColor;
 varying vec4 vBellCrowdRest;
 varying vec4 vBellCrowdPrint;
@@ -210,6 +220,11 @@ vec3 bellGarmentArt(int region, vec3 rest, vec3 albedo) {
 
 const FRAGMENT_COLOR = /* glsl */ `
 #ifdef ${CROWD_DEFINE}
+// Two levels share the pixels of the change between them, like those of a car.
+if (vBellCrowdNormal.w != 0.0) {
+  float turn = ${LEVEL_NOISE_GLSL};
+  if (vBellCrowdNormal.w > 0.0 ? turn >= vBellCrowdNormal.w : turn < 1.0 + vBellCrowdNormal.w) discard;
+}
 int bellPrintKind = int(vBellCrowdPrint.w + 0.5);
 int bellClothRegion = int(vBellCrowdRest.w + 0.5);
 if (bellClothRegion == ${REGION.glassesLens}) {
@@ -231,7 +246,7 @@ bellCrowdAlbedo = bellGarmentArt(bellClothRegion, vBellCrowdRest.xyz, bellCrowdA
 // Fair skin would burn out in the sun.
 bellCrowdAlbedo *= mix(vec3(1.0), vec3(0.95, 0.91, 0.88), bellSkin);
 baseColor.rgb = bellCrowdAlbedo * (bellClothRegion == ${REGION.glassesLens} ? 1.0 : mix(0.42, 1.0, vBellCrowdColor.a));
-normalW = normalize(vBellCrowdNormal);
+normalW = normalize(vBellCrowdNormal.xyz);
 if (!gl_FrontFacing) normalW = -normalW;
 // Light goes a little way under the skin, so it has no hard terminator.
 normalW = normalize(mix(normalW, viewDirectionW, 0.22 * bellSkin));

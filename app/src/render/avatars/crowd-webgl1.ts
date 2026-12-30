@@ -127,7 +127,7 @@ export function createWebGL1Crowd(
   material: Material,
   rows: Float32Array,
   rowCount: number,
-): Omit<CrowdRenderer, 'rows' | 'setGround' | 'setLook'> {
+): Omit<CrowdRenderer, 'rows' | 'setGround' | 'setLook' | 'setShare'> {
   const plugin = new RowPlugin(material);
   const bodies: Body[] = [];
   function body(row: number): Body {
@@ -150,6 +150,8 @@ export function createWebGL1Crowd(
   return {
     mesh,
     shadows,
+    // Another level is another mesh to unpack here: once per change is enough.
+    mixes: false,
     setArt: texture => plugin.setArt(texture),
     uploadRows: (from, to) => shadows.uploadRows?.(from, to),
     // Near geometry is read directly from the decoded arrays in dress().

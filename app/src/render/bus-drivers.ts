@@ -17,7 +17,7 @@ import { carryPose, POSE_FLOATS, writeCrowdPose, writeStillPose } from './avatar
 import { ROW_FLOATS, type CrowdRenderer } from './avatars/crowd-renderer';
 import type { CrowdRowPool } from './avatars/crowd-rows';
 import { hasClip, type PeopleClips } from './avatars/people-clips';
-import { createFigure, listFigure, type Figure } from './pedestrian-figure';
+import { createFigure, FIRST_SHARE, listFigure, turnLevel, type Figure } from './pedestrian-figure';
 import { driverKey } from './pedestrian-guests';
 import { levelFor, onScreen, type CrowdBudget } from './pedestrian-lod';
 
@@ -29,6 +29,9 @@ const STILL_FRAMES = 8;
 const PLAIN_FROM_M = 18;
 /** Only nearer than this the glass of a car lets the full bodies be told from the plainer, m. */
 const FULL_WITHIN_M = 9;
+/** The driver comes out behind the glass over this last stretch of the way, m. */
+const COMES_OVER_M = 4;
+
 interface Driver {
   seating: DriverPose;
   person: Figure;
@@ -114,6 +117,7 @@ export function createBusDrivers(rows: CrowdRowPool) {
       used: { near: number; mid: number },
       budget: CrowdBudget,
       timeS: number,
+      dt: number,
       evening: boolean,
       cars?: CarDrivers,
       /** Which way the viewer looks, length 1. */
@@ -166,7 +170,7 @@ export function createBusDrivers(rows: CrowdRowPool) {
         driver.hidden = false;
         const { person, seating } = driver;
         const { pose, rig, row } = person;
-        person.wanted =
+        const level =
           far && distance > PLAIN_FROM_M
             ? 2
             : levelFor(
@@ -177,7 +181,12 @@ export function createBusDrivers(rows: CrowdRowPool) {
                 data.nearReady,
               );
         this.appeared ||= person.drawn === null;
-        this.stale ||= person.wanted !== person.drawn;
+        if (turnLevel(person, level, renderer, dt)) this.stale = true;
+        if (typeof kind === 'string' && person.leaving === null) {
+          const share = (VIEW_M - distance) / COMES_OVER_M;
+          renderer.setShare(row, share < 1 ? Math.max(share, FIRST_SHARE) : 0);
+        }
+
         this.lastRow = Math.max(this.lastRow, row);
         if (!far) {
           steerDriver(seating, world, steer, distance, timeS, id, doors);

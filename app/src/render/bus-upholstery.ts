@@ -6,6 +6,7 @@ import { Texture } from '@babylonjs/core/Materials/Textures/texture';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import type { Scene } from '@babylonjs/core/scene';
 import { busScales, DASH } from './bus-instruments';
+import { turnsInPixels } from './bus-turn';
 import type { Patch } from './bus-details';
 
 const SIDE_PX = 256;
@@ -79,6 +80,7 @@ export function cabinMaterial(scene: Scene) {
     material.emissiveColor = new Color3(0.1, 0.105, 0.12);
     material.specularColor = new Color3(0.044, 0.045, 0.046);
     material.backFaceCulling = false;
+    turnsInPixels(material);
     cabins.set(scene, material);
   }
   return material;

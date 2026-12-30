@@ -14,10 +14,12 @@ import {
   CrowdPlugin,
   GEOMETRY_TEXTURE_WIDTH,
   GROUND_TEXEL,
+  LEAVING_BIT,
   PALETTE_TEXEL,
   PRINT_TEXEL,
   ROW_TEXELS,
   SECOND_HAND_BIT,
+  SHARE_TEXEL,
   VERTEX_BITS,
 } from './crowd-material';
 import { createWebGL1Crowd } from './crowd-webgl1';
@@ -39,10 +41,14 @@ export interface CrowdRenderer {
   ): void;
   setArt(texture: BaseTexture | null): void;
   setGround(row: number, x: number, y: number, z: number, radiusM: number): void;
+  /** How much of the level that comes is drawn, 0 … 1; 0 = no change of levels is under way. */
+  setShare(row: number, share: number): void;
+  /** Whether a person can be listed with two levels at once. */
+  readonly mixes: boolean;
   uploadRows(from: number, to: number): void;
   /** The index list is rebuilt between `beginList` and `endList`. */
   beginList(): void;
-  add(piece: PieceRange, row: number, secondHand?: boolean): void;
+  add(piece: PieceRange, row: number, secondHand?: boolean, leaving?: boolean): void;
   endList(): void;
   /** Sends rows `from` … `to` of the geometry texture, after more vertices were decoded. */
   uploadGeometry(from: number, to: number): void;
@@ -67,7 +73,7 @@ export function createCrowdRenderer(
   // Both real engines have `updateTextureData`; only their common type lacks it.
   const engine = scene.getEngine() as ThinEngine;
   const rows = new Float32Array(ROW_FLOATS * rowCount);
-  const people: Pick<CrowdRenderer, 'rows' | 'setLook' | 'setGround'> = {
+  const people: Pick<CrowdRenderer, 'rows' | 'setLook' | 'setGround' | 'setShare'> = {
     rows,
     setLook(row, { palette, pattern, patternColor }, { heightM, chestM }) {
       const at = row * ROW_FLOATS;
@@ -83,6 +89,9 @@ export function createCrowdRenderer(
       rows[at + 1] = y;
       rows[at + 2] = z;
       rows[at + 3] = radiusM;
+    },
+    setShare(row, share) {
+      rows[row * ROW_FLOATS + SHARE_TEXEL * 4] = share;
     },
   };
   const material = new StandardMaterial(name, scene);
@@ -133,6 +142,7 @@ export function createCrowdRenderer(
     ...people,
     mesh,
     shadows,
+    mixes: true,
     setArt: texture => plugin.setArt(texture),
     uploadRows(from, to) {
       const texture = rowTexture.getInternalTexture();
@@ -143,13 +153,14 @@ export function createCrowdRenderer(
     beginList() {
       count = 0;
     },
-    add(piece, row, secondHand = false) {
+    add(piece, row, secondHand = false, leaving = false) {
       if (count + piece.count > list.length) {
         const larger = new Uint32Array(Math.max(list.length * 2, count + piece.count));
         larger.set(list);
         list = larger;
       }
-      const tag = (row << VERTEX_BITS) | (secondHand ? SECOND_HAND_BIT : 0);
+      const tag =
+        (row << VERTEX_BITS) | (secondHand ? SECOND_HAND_BIT : 0) | (leaving ? LEAVING_BIT : 0);
       const { indices } = data;
       const end = piece.first + piece.count;
       for (let i = piece.first; i < end; i++) list[count++] = indices[i]! | tag;
