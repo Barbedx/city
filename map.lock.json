@@ -1,9 +1,9 @@
 {
   "tiles": {
-    "release": "map-20261229032834",
-    "archive": "okhtyrka-tiles-e455499eb126.tar",
-    "sha256": "06e6b5fff59e9f98c59975ea061971cbb0db1861c0905032e98da0dccce636ac",
-    "content": "e455499eb1263204ba5eafd33c3337af6b11d2e72ff99fd55870862d4ce58ba8"
+    "release": "map-20261230052654",
+    "archive": "okhtyrka-tiles-8fd16d018ce9.tar",
+    "sha256": "a92bb58368c8623fd8b042f51102cf0c49fdfc6b1afa9d51680036705515bb43",
+    "content": "8fd16d018ce9175994fb05874b012ff4638bcdaa21339d25029c62790816a246"
   },
   "art": {
     "release": "map-20261223105723",
@@ -12,15 +12,15 @@
     "content": "2a53dcfbd98df700a26cdb8700fa8f27e979c87583b174182384bc65a947bea2"
   },
   "poltava": {
-    "release": "map-20261227075658",
-    "archive": "poltava-c426917fec14.tar",
-    "sha256": "79e649ba592846017f256d2b3269dee146f29ef1ef0aa109b4d85f202a3a4294",
-    "content": "c426917fec147151ff289af9a66444823826ad1c7789e39dfb93642af13df108"
+    "release": "map-20261230052654",
+    "archive": "poltava-c02ad7539aa8.tar",
+    "sha256": "f69c0b2e8ee088feeaebd72a7f7ea7c1b20fd495b7b6ac4cd2af627c6828d3c2",
+    "content": "c02ad7539aa816605406d8fb3aabfbf46f961fe847e57937f6e77d266652831b"
   },
   "sumy": {
-    "release": "map-20261227075658",
-    "archive": "sumy-5feb83a9ab52.tar",
-    "sha256": "5aa38318fe339fe5255e46bbb35e57830d8734a4a30b5e1e96edd6a853a7b50d",
-    "content": "5feb83a9ab520d73f97d99e2301f0706dfe2286bda6bfd4eda976a250fbc6f7f"
+    "release": "map-20261230052654",
+    "archive": "sumy-561f6969dcf8.tar",
+    "sha256": "bb214ebee3008405fc61773a49272823962cd19d94a32a92c7234100a4e86b01",
+    "content": "561f6969dcf8efc0a93f9f5ddaf29436e2afef2b7ba021ce5fa124de9b55615e"
   }
 }
