@@ -63,6 +63,7 @@ import type { TreeSearch } from '../render/forest/forest-layer';
 import type { Holiday } from './holiday';
 import type { DrivingExam } from './driving-exam';
 import type { Orders } from './orders';
+import type { StadiumKicks } from './stadium-kicks';
 import type { Emotes } from './emotes';
 import type { Pumps } from './pumps';
 import type { PumpPlace } from './pump-things';
@@ -101,6 +102,7 @@ export type KeyboardOwner =
   | 'bag'
   | 'orders'
   | 'exam'
+  | 'kicks'
   | 'quest'
   | 'quiz'
   | 'replay'
@@ -210,6 +212,8 @@ export class Session {
   orders: Orders | null = null;
   /** The exam of the driving school (driving-exam.ts). */
   exam: DrivingExam | null = null;
+  /** Five shots at the goal of the stadium (stadium-kicks.ts). */
+  kicks: StadiumKicks | null = null;
   rescue: Rescue | null = null;
   /** What the player has switched on in the list of scenarios (scenarios/scenarios.ts). */
   scenarios: ScenarioChoices = { ...DEFAULT_SCENARIOS };

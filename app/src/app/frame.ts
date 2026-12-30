@@ -260,6 +260,7 @@ export function createFrame(s: Session, driving: Driving, panels: Panels): Frame
     if (!observing) {
       s.orders?.update(dt);
       s.exam?.update(dt);
+      s.kicks?.update();
     }
     s.friends?.frame(dt);
     s.replays?.record(dt);

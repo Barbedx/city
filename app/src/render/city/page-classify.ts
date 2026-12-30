@@ -4,7 +4,7 @@ import { isGroundSurface, isWaterSurface } from '../../drive/surface-arrays';
 import { BUCKET, GROUND_LAYERS, type Bucket } from './page-format';
 
 /** Alpha-tested pictures: fences, sign faces. */
-const MASKED = /^(fence_tex|sign_face)$/;
+const MASKED = /^(fence_tex|sign_face|goal_net)$/;
 /** Baked parked cars; some buildings wear their paint, too (page-cars.ts). */
 const BAKED_CAR = /^car_/;
 /** Baked reeds never show: the game draws better ones (water/shore-plants.ts). */

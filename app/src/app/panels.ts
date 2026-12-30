@@ -106,7 +106,11 @@ export function createPanels(s: Session, closeRadio: () => void): Panels {
           snapPoint: (x, z) => mapRoadSpot(s.surface, x, z),
         }),
         bounds: readCityMapBounds(source.json, s.surface?.map),
-        questPins: () => s.holiday?.pins() ?? [],
+        questPins: () => {
+          const ball = s.kicks?.pin();
+          const mark = ball && { ...ball, label: 'П’ять ударів', done: false, icon: '⚽' };
+          return [...(s.holiday?.pins() ?? []), ...(mark ? [mark] : [])];
+        },
         toggleParent: s.hudTop,
         getPose: () => {
           const pose = s.editor ? { ...s.editor.position(), yaw: 0 } : cityPose(s);

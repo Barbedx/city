@@ -24,6 +24,7 @@ import { createDrivingExam } from './driving-exam';
 import { createOrders } from './orders';
 import { createLaw } from './law';
 import { createRescue } from './rescue';
+import { createStadiumKicks } from './stadium-kicks';
 import { createPanels, type Panels } from './panels';
 import { createReplays } from './replays';
 import { installImpacts } from './player-impacts';
@@ -86,6 +87,7 @@ export function installControls(
     onReleaseHolds: () => s.touchControls?.releaseHolds(),
     getClimbing: () => s.walker?.climbing() ?? false,
     getBusPassenger: () => s.buses?.aboard() ?? false,
+    isAiming: () => s.kicks?.state() != null,
     getPlayerYaw: () => s.current?.yaw ?? s.input.getLook().yaw,
     onTouchStick: state => s.touchControls?.updateStick(state),
   });
@@ -132,6 +134,7 @@ export function installControls(
   if (s.params.mode !== 'build') {
     s.orders = createOrders(s);
     s.exam = createDrivingExam(s, storage);
+    s.kicks = createStadiumKicks(s, storage);
   }
   const driving = createDriving(s, { onCar: carRadio.setCar, storage });
   s.emotes = createEmotes(s);

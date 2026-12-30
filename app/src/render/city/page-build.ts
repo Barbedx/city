@@ -31,6 +31,7 @@ import { readTile, type SourcePart } from './page-source';
 import { planThings } from './page-things';
 import { pitchVillageRoofs } from './village-roofs';
 import { kitFrames } from './architecture/kit-faces';
+import { openGoals } from './goal-nets';
 import { dressWalls } from './shop-fronts';
 import { prepareWater, tileHeights, type TileHeights } from './water/water-parts';
 
@@ -69,7 +70,7 @@ export async function buildPage(
   const groundAt = groundUnder(read, options.bounds);
   const houses = withoutParkedCars(read.parts, groundAt);
   pitchVillageRoofs(houses);
-  const source = dressWalls(houses, read.looks, options.bounds);
+  const source = openGoals(dressWalls(houses, read.looks, options.bounds), read.looks);
 
   markRibbons(source, material => bucketOf(material) === BUCKET.solid);
   const terrain = source.filter(
