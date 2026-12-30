@@ -92,6 +92,7 @@ export async function ensureCityGround(
         }
       : s.surfaceIndex.heightAt,
     () => (s.playerCamera.body.hipM() ?? 0.85) / 0.85,
+    (x, z) => s.survey?.heightAt(x, z) ?? null,
   ));
   attachParkedCars(s);
   registerLoadedTiles(s);

@@ -681,3 +681,18 @@ describe('parked car masking in tile meshes', () => {
     void scene;
   });
 });
+
+test('a survey start stays on loaded ground while the starter car is loading', () => {
+  const collision = createCityCollision(flatSurface());
+  const ground = (x: number, z: number) => (x < -300 && z > 400 ? 72 : null);
+  const walker = createCityWalker(collision, createWaterField(), ground, undefined, ground);
+  walker.place(-500, 500, 0);
+  const at = walker.step(input(), 1 / 60);
+  expect([at.x, at.z]).toEqual([-500, 500]);
+  expect(at.y).toBeCloseTo(72, 0);
+  walker.place(-500, 400.001, 0);
+  expect(walker.step(input({ forward: 1 }), 1 / 60).z).toBeGreaterThan(400);
+  walker.place(-500, 300, 0);
+  const limited = walker.step(input(), 1 / 60);
+  expect([limited.x, limited.z]).toEqual([-199, 199]);
+});

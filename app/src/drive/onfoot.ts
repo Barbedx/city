@@ -153,6 +153,7 @@ export function createCityWalker(
   water: WaterField,
   surfaceYAt?: (x: number, z: number) => number | null,
   bodyScale: () => number = () => 1,
+  surveyHeight?: (x: number, z: number) => number | null,
 ): CityWalker {
   const state = blankState();
   let slideVx = 0;
@@ -459,10 +460,20 @@ export function createCityWalker(
       }
       let nx = state.x + dx;
       let nz = state.z + dz;
-      // Never leave the terrain grid (its edge is the map edge).
+      // During car loading the temporary walker already stands on the survey tile.
+      // At its unloaded edge wait in place instead of snapping back to Okhtyrka.
       const bounds = collision.bounds();
-      nx = Math.min(Math.max(nx, bounds.minX + 1), bounds.maxX - 1);
-      nz = Math.min(Math.max(nz, bounds.minZ + 1), bounds.maxZ - 1);
+      const limitX = Math.min(Math.max(nx, bounds.minX + 1), bounds.maxX - 1);
+      const limitZ = Math.min(Math.max(nz, bounds.minZ + 1), bounds.maxZ - 1);
+      if ((nx !== limitX || nz !== limitZ) && surveyHeight?.(nx, nz) == null) {
+        if (surveyHeight?.(state.x, state.z) != null) {
+          nx = state.x;
+          nz = state.z;
+        } else {
+          nx = limitX;
+          nz = limitZ;
+        }
+      }
       let resolved: { x: number; z: number };
       if (!above) resolved = collision.collideCircle(nx, nz, WALKER_RADIUS_M);
       else {

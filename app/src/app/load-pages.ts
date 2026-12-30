@@ -177,7 +177,13 @@ export async function loadPages(
   markStart('tile under the player');
   await streamer.around(START_VIEW_M, START_LIMIT_MS);
   if (s.contextLost) return;
-  if (!world.chunkVariants.size) throw new Error('Перша плитка міста');
+  // A distant survey start has no Okhtyrka pages in range. Require actual ground there too.
+  if (!world.chunkVariants.size) {
+    const focus = s.walk ? at : s.free.get();
+    if (!s.survey || (await s.survey.prepare(focus.x, focus.z)) === null)
+      throw new Error('Перша плитка міста');
+    if (s.contextLost) return;
+  }
   markStart('town around');
   overlay.setStage('world', 1);
   overlay.setStage('city', 0.6);

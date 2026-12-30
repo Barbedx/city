@@ -170,6 +170,9 @@ export async function startApp(
   if (!s.walk) s.free.setSpeeds(FLY_SPEED_MPS, FLY_BOOST_FACTOR, FLY_SLOW_SPEED_MPS);
   s.free.setFloor((x, z, fromY) => {
     if (!s.collision) return -Infinity;
+    // Outside the regional grid its clamped DEM edge can be above the entire next town.
+    const survey = s.survey?.heightAt(x, z);
+    if (survey != null) return flyFloor({ ground: survey, surface: null, deck: null }, fromY);
     const terrain = s.collision.heightAt(x, z);
     const surface = s.surfaceIndex.heightAt(x, z);
     // The coarse terrain can sit above the river. Trust the loaded bed where we see it.
