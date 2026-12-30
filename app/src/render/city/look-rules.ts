@@ -2,6 +2,7 @@
 // and how the shader treats it. Pure tables.
 import { GROUND_RULES } from './look-rules-ground';
 import {
+  LIMED_POLE,
   TRAIT_OF,
   WALL_RULES,
   drawnWall,
@@ -78,7 +79,8 @@ function baseRule({ name, image, rough = 0.88 }: Named): LookRule {
       kind: LOOK_KIND.picture,
       trait: name === 'river_atlas' ? SURFACE_TRAIT.leaf : SURFACE_TRAIT.plain,
     };
-  return find(WALL_RULES, name) ?? PLAIN;
+  const rule = find(WALL_RULES, name) ?? PLAIN;
+  return name === LIMED_POLE ? { ...rule, trait: SURFACE_TRAIT.limed } : rule;
 }
 
 export function lookRule(look: Named): LookRule {

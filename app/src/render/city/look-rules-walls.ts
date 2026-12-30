@@ -92,6 +92,9 @@ export const isGilded = ([r, g, b]: readonly [number, number, number]): boolean 
 export const paneFrame = (name: string): number =>
   /^(landmark_glass|window_glass)$/.test(name) ? FRAME_M : 0;
 
+/** Concrete poles of the streets; wooden and steel ones are never limed. */
+export const LIMED_POLE = 'pole_concrete';
+
 export const TRAIT_OF: Readonly<Record<string, NonNullable<LookRule['trait']>>> = {
   roof_slate: SURFACE_TRAIT.slate,
   roof_seam: SURFACE_TRAIT.seam,

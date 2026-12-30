@@ -2,7 +2,7 @@
 // tile keeps, and writes the corners of a flying body. Pure.
 import type { Shard } from '../../../destruction/prop-stage';
 import { VERTEX } from '../../../destruction/shards';
-import { LOOK_KIND } from '../look-kinds';
+import { LOOK_KIND, SURFACE_TRAIT } from '../look-kinds';
 import { lookRule } from '../look-rules';
 import {
   LOOSE,
@@ -27,10 +27,13 @@ export interface LooseLook {
 /** A surface this level gets its scan from above (page-vertex.ts). */
 const LEVEL = 0.75;
 
-/** Its picture keeps the coordinates of the model; a scan is laid on the world in metres. */
+/**
+ * Its picture keeps the coordinates of the model, a pole those of its lime; other scans are laid on
+ * the world in metres.
+ */
 const keepsUv = (look: PageLook): boolean => {
-  const { kind, ownUv } = lookRule(look);
-  return kind === LOOK_KIND.picture || ownUv === true;
+  const { kind, ownUv, trait } = lookRule(look);
+  return kind === LOOK_KIND.picture || ownUv === true || trait === SURFACE_TRAIT.limed;
 };
 
 /**
