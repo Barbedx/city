@@ -1,14 +1,15 @@
 // bun tools/things/cafe/build.ts
 // The summer café of a small town: a peaked tent with its tables, a low brick fence with ironwork,
-// the brick house behind them and a whitewashed pole. Drawn here from scratch, with lettering of our own; writes public/assets/things/cafe.
+// the brick house behind them, a kvass barrel and a whitewashed pole. Drawn here from scratch, with lettering of our own; writes public/assets/things/cafe.
 // Counts of triangles belong into EQUIPMENT (src/render/city/things/equipment.ts).
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Vec3 } from '../../cars/soup';
 import { EQUIPMENT } from '../../../src/render/city/things/equipment';
 import type { LibraryJson } from '../../../src/render/city/things/library-types';
+import { barrel } from './barrel';
 import { cafe, pole } from './house';
-import { strokesOf } from './letters';
+import { lettering } from './letters';
 import { CANVAS, Mesh } from './mesh';
 
 const WHITE = 0xe9e8e1;
@@ -38,10 +39,10 @@ const FAR_ROOF = [ROOF[0], ROOF[2], ROOF[4]] as const;
 
 /** The four sides as a way right and a way out, seen from outside; the front looks along -z. */
 const SIDES = [
-  { right: [-1, 0, 0], out: [0, 0, -1], text: 'КВАС: ПІНА Є, ЯМ НЕМА' },
-  { right: [0, 0, -1], out: [1, 0, 0], text: 'ХОЛОДНИЙ КВАС, ГАРЯЧІ НОВИНИ' },
-  { right: [1, 0, 0], out: [0, 0, 1], text: 'СІДАЙ, БО РОЗБЕРУТЬ' },
-  { right: [0, 0, 1], out: [-1, 0, 0], text: 'ХОЛОДНИЙ КВАС, ГАРЯЧІ НОВИНИ' },
+  { right: [-1, 0, 0], out: [0, 0, -1], text: 'КВАС НА РОЗЛИВ' },
+  { right: [0, 0, -1], out: [1, 0, 0], text: 'КВАС' },
+  { right: [1, 0, 0], out: [0, 0, 1], text: 'КВАС НА РОЗЛИВ' },
+  { right: [0, 0, 1], out: [-1, 0, 0], text: 'КВАС' },
 ] as const;
 
 function tent(far: boolean): Mesh {
@@ -81,8 +82,7 @@ function tent(far: boolean): Mesh {
       ],
       0.03,
     );
-    for (const stroke of strokesOf(text, 0.165))
-      m.stroke(WHITE, at(0, low + 0.115, ink), [...right], stroke, 0.027);
+    m.sign(WHITE, at(0, low + 0.115, ink), [...right], lettering(text, 0.165, 0.027));
     // Curtains tied to the posts: wide under the eaves, a hand at the ground.
     for (const side of [-1, 1]) {
       const curtain = [
@@ -247,6 +247,7 @@ const MODELS = {
   'brick-post': endPost,
   'brick-cafe': cafe,
   'concrete-pole': pole,
+  'kvass-trailer': barrel,
 };
 for (const [name, draw] of Object.entries(MODELS)) {
   const about: LibraryJson['things'][string] = EQUIPMENT[name as keyof typeof MODELS];
