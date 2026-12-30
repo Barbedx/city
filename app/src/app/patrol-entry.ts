@@ -42,7 +42,7 @@ export async function attemptPatrol(
   target: PatrolTarget,
   aftermath: ReturnType<typeof createAftermath>,
 ): Promise<void> {
-  if (!s.policeOn || !s.law) {
+  if (!s.scenarios.police || !s.law) {
     s.economy?.say('Поліцейська машина замкнена');
     return;
   }

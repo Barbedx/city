@@ -18,6 +18,7 @@ Babylon.js 9 (WebGL 2), strict TypeScript, Vite. No server: everything is static
 | `src/game/`        | fixed-step loop and the player state                                                                                                                                             |
 | `src/site/`        | walkable places: the Vysoke school, the [cathedral](docs/cathedral.md), the [lyceum](docs/school3.md), the [police station](docs/police.md), the [cinema](docs/cinema.md)        |
 | `src/police/`      | police and the wanted level: rules, officers, police cars ([police](docs/police.md))                                                                                             |
+| `src/scenarios/`   | the list of [scenarios](docs/scenarios.md) the player switches in the menu                                                                                                       |
 | `src/replay/`      | recorded moments: format, retention, stand-ins ([replays](docs/replays.md))                                                                                                      |
 | `src/traffic/`     | cars, buses, trains                                                                                                                                                              |
 | `src/bus/`         | the [buses one rides](docs/buses.md): timetable, routes, seats (pure)                                                                                                            |

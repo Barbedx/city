@@ -13,6 +13,7 @@ import { decodeMeshoptGlb, type MeshoptLike } from '../tile-decode';
 import { repairTileBuffer } from '../tile-repair-buffer';
 import { repairLandmarks } from './heroes/landmark-repair';
 import { drawGroundKinds, type GroundKinds } from './ground-kinds';
+import { drapeBumps } from './ground/bumps';
 import { drapeDashes } from './ground/markings';
 import { markRibbons } from './ground/ribbons';
 import { withoutParkedCars } from './page-cars';
@@ -74,8 +75,14 @@ export async function buildPage(
   const ground = buildGroundTile(
     pick(source, name => name !== 'road_marking' && isGroundSurface(name)),
   );
-  if (ground)
+  if (ground) {
     for (const part of source) if (part.material === 'road_marking') drapeDashes(part, ground);
+    drapeBumps(
+      source.filter(({ material }) => /^bump_/.test(material)),
+      ground,
+      options.bounds,
+    );
+  }
   const parts = source.filter(part => part.indices.length > 0);
   const props = findPageProps(options.variant === 'near' ? parts : [], groundAt);
   const packed = packPage({ ...read, parts }, planThings(parts, props), options, groundAt);

@@ -55,12 +55,13 @@ export function createCompassFeed(s: Session): void {
       if (spot) list.push({ id: kind + id, kind, icon, x: spot.x, z: spot.z });
     };
     // The way of an order stays on the screen during a pursuit too.
-    add('order', s.orders?.icon() ?? '', s.orders?.target() ?? null);
+    if (s.exam?.active()) add('order', '🚦', s.exam.target());
+    else add('order', s.orders?.icon() ?? '', s.orders?.target() ?? null);
     if (s.law?.stars()) {
       add('police', '🚓', nearest(s.law.policeCars(), at));
       return list;
     }
-    const hungry = s.hungerOn && hungerLevel(s.economy?.stomach() ?? HUNGER.max) !== null;
+    const hungry = s.scenarios.hunger && hungerLevel(s.economy?.stomach() ?? HUNGER.max) !== null;
     // A car that sways is shown the way to a repair, but not in place of the order it carries.
     if (s.suspension?.worn() && !s.orders?.target()) add('garage', '🔧', nearest(GARAGES, at));
     const onFoot = s.onFoot() && !s.driveActive && !s.heliActive;

@@ -14,14 +14,32 @@ import { createPoliceCars, type PoliceCars } from '../police/police-cars';
 import { routeBetween, type RoadRow } from '../police/route';
 import { dryLine, nearestBank } from '../police/shore';
 import { clearLine } from '../police/sight';
-import { addHeat, clearWanted, createWanted, starsOf, stepWanted } from '../police/wanted';
+import { ESCAPE_STARS } from '../police/community-work';
+import {
+  caseToKeep,
+  createPursuit,
+  KNOWN_WITHIN_M,
+  parseCase,
+  stepCase,
+  stepDoor,
+  stepKnown,
+} from '../police/open-case';
+import {
+  addHeat,
+  clearWanted,
+  createWanted,
+  STAR_HEAT,
+  starsOf,
+  stepWanted,
+} from '../police/wanted';
 import { createWantedHud } from '../ui/wanted-hud';
 import { createArmy } from './army';
-import { createCustody } from './custody';
+import { createCustody, type Arrival } from './custody';
 import { createGunplay } from './gunplay';
 import { createTownPanic } from './panic';
 import type { Driving } from './driving';
 import { createResponse } from './inspection-response';
+import { tabStorage } from './restart';
 import { policeMotor } from './police-motor';
 import type { EscortOfficer } from './custody-scene';
 import type { Session } from './session';
@@ -60,6 +78,10 @@ export interface LawState {
   arrested: boolean;
   phase: string | null;
   sentenceLeftS: number;
+  /** Stars of the open case, 0 = none. */
+  caseStars: number;
+  /** How long the police yet wait at the door, s. */
+  doorS: number;
   officers: { x: number; z: number }[];
   cars: { x: number; z: number }[];
 }
@@ -68,6 +90,8 @@ export interface LawState {
 const LOOK_EVERY_S = 0.2;
 /** The call from the bank to a player on the water, s apart. */
 const HAIL_EVERY_S = 9;
+/** Stars of an open case, so that a reload does not close it. */
+const CASE_KEY = 'bell.case';
 
 export function createLaw(s: Session, driving: () => Driving): Law {
   const wanted = createWanted();
@@ -83,6 +107,23 @@ export function createLaw(s: Session, driving: () => Driving): Law {
   let shore: Point | null = null;
   let shoreIn = 0;
   let hailIn = 0;
+  const storage = tabStorage();
+  const pursuit = createPursuit(parseCase(storage?.getItem(CASE_KEY) ?? null));
+  let savedCase = pursuit.caseStars;
+  const saveCase = (stars: number): void => {
+    if (stars === savedCase) return;
+    savedCase = stars;
+    try {
+      if (stars > 0) storage?.setItem(CASE_KEY, String(stars));
+      else storage?.removeItem(CASE_KEY);
+    } catch {
+      // Without storage a reload closes the case.
+    }
+  };
+  const closeCase = (): void => {
+    pursuit.caseStars = 0;
+    saveCase(0);
+  };
   const wet = wetAt(s);
   /** Water, a wall or a railing: no straight way through for somebody on foot. */
   const barred = (x: number, z: number): boolean =>
@@ -146,7 +187,7 @@ export function createLaw(s: Session, driving: () => Driving): Law {
 
   const offence = (kind: Offence): void => {
     const at = player();
-    if (!s.policeOn || s.intakeActive || custody.active() || !at) return;
+    if (!s.scenarios.police || s.intakeActive || custody.active() || !at) return;
     if (kind === 'smash' && !smashes.add(timeS)) return;
     if (!SEEN_BY_VICTIM.has(kind) && !witnessed(at)) return;
     addHeat(wanted, OFFENCE_HEAT[kind]);
@@ -165,12 +206,20 @@ export function createLaw(s: Session, driving: () => Driving): Law {
     force?.clearAll();
     gunplay.stop();
     hud.show(0, false);
+    pursuit.door = null;
+    pursuit.inside = false;
+    pursuit.peak = pursuit.knownS = 0;
   };
 
-  const arrest = (officer?: EscortOfficer): boolean => {
-    if (!s.policeOn || s.intakeActive || custody.active() || s.impacts.kind()) return false;
+  const arrest = (officer?: EscortOfficer, from: Arrival = 'street'): boolean => {
+    if (!s.scenarios.police || s.intakeActive || custody.active() || s.impacts.kind()) return false;
+    // Both are gone once the police have forgotten the player.
+    const stars = Math.max(starsOf(wanted.heat), pursuit.caseStars);
+    const gaveUp = gunplay.surrendered();
     forget();
-    return custody.begin(officer);
+    if (!custody.begin(stars, gaveUp, officer, from)) return false;
+    closeCase();
+    return true;
   };
 
   const held = (stars: number): boolean => {
@@ -203,8 +252,14 @@ export function createLaw(s: Session, driving: () => Driving): Law {
   return {
     refuse: response.start,
     offence,
-    arrest,
-    forget,
+    arrest: officer => arrest(officer),
+    forget() {
+      // The stars go out, an open case waits on. So does the chase for a work not finished.
+      if (custody.owes()) pursuit.caseStars = caseToKeep(pursuit);
+      forget();
+      saveCase(pursuit.caseStars);
+      custody.knockedOut();
+    },
     detained: () => s.intakeActive || custody.active(),
     inCell: custody.inCell,
     custodyPhase: custody.phase,
@@ -213,14 +268,29 @@ export function createLaw(s: Session, driving: () => Driving): Law {
       panic.update(dt);
       if (custody.active()) {
         // Switching the police off lets the player go at once.
-        if (!s.policeOn) custody.release();
-        else custody.update(dt);
+        const ran = s.scenarios.police && custody.update(dt);
+        if (!s.scenarios.police) custody.release();
         forget();
+        if (!ran) return;
+        // Whoever leaves the work is wanted again, and the officer at the gate has seen them go.
+        addHeat(wanted, STAR_HEAT[ESCAPE_STARS - 1]!);
+        lastKnown = s.current && { x: s.current.x, z: s.current.z };
+        gunplay.shout('👮 «Стій! Робота ще не закінчена!»');
         return;
       }
-      if (s.intakeActive || !s.policeOn || s.editor || !s.walk) {
+      if (s.intakeActive || !s.scenarios.police || s.editor || !s.walk) {
         forget();
+        if (!s.scenarios.police) closeCase();
+        else saveCase(pursuit.caseStars);
         return;
+      }
+      const fair = s.scenarios.fairChase;
+      if (!fair) closeCase();
+      if (fair && s.site && s.site === s.station) {
+        // Running in from a chase is no coming by oneself.
+        const chased = starsOf(wanted.heat) > 0;
+        const guilty = chased || pursuit.caseStars > 0;
+        if (guilty && arrest(undefined, chased ? 'station' : 'willing')) return;
       }
       // The first frames can precede both collision data and pedestrians.
       // Keep the resumed wanted level until the officers exist.
@@ -232,6 +302,10 @@ export function createLaw(s: Session, driving: () => Driving): Law {
         lookIn = 0;
       }
       const stars = starsOf(wanted.heat);
+      // Before the next look: it finds nobody in the street any more.
+      const street = playerOnWater(s) ? null : (s.site?.streetPose() ?? null);
+      const waiting = fair && stepDoor(pursuit, dt, street, seen, stars);
+      if (waiting) lastKnown = { x: pursuit.door!.x, z: pursuit.door!.z };
       if ((lookIn -= dt) <= 0) {
         lookIn = LOOK_EVERY_S;
         seen =
@@ -241,25 +315,44 @@ export function createLaw(s: Session, driving: () => Driving): Law {
       }
       if (seen && at) lastKnown = { x: at.x, z: at.z };
       const heat = wanted.heat;
-      stepWanted(wanted, dt, seen, s.site !== null);
+      stepWanted(wanted, dt, seen || waiting, s.site !== null);
       response.cooled(heat - wanted.heat);
       const now = starsOf(wanted.heat);
       if (now === 0) lastKnown = null;
+      if (fair) {
+        if (stepCase(pursuit, now)) s.economy?.say('Патруль загубив слід, але справа відкрита');
+        saveCase(caseToKeep(pursuit));
+      }
+      const known = (officer: Point & { down(): boolean }): boolean =>
+        !officer.down() &&
+        Math.hypot(officer.x - at!.x, officer.z - at!.z) < KNOWN_WITHIN_M &&
+        clear(officer, at!);
+      const near =
+        now === 0 && pursuit.caseStars > 0 && at !== null && squad.officers().some(known);
+      if (stepKnown(pursuit, dt, near)) {
+        addHeat(wanted, STAR_HEAT[0]);
+        lastKnown = { x: at!.x, z: at!.z };
+        gunplay.shout('👮 «О, знайоме обличчя! Стій!»');
+      }
       if (now === 0 || !at || !playerOnWater(s)) shore = null;
       else if ((shoreIn -= dt) <= 0 || !shore) {
         shoreIn = LOOK_EVERY_S * 2;
         shore = nearestBank(wet, at, shore);
       }
-      if (shore && seen && (hailIn -= dt) <= 0) {
+      const door = waiting ? pursuit.door : null;
+      if ((door || (shore && seen)) && (hailIn -= dt) <= 0) {
         hailIn = HAIL_EVERY_S;
-        gunplay.shout('👮 «Греби до берега! Ми чекаємо!»');
-      } else if (!shore) hailIn = 0;
+        // The line of the shouts is not on screen inside a house.
+        if (door) s.economy?.say('👮 «Виходь! Ми бачили, куди ти!»');
+        else gunplay.shout('👮 «Греби до берега! Ми чекаємо!»');
+      } else if (!shore && !door) hailIn = 0;
       const centre = at ?? s.current ?? s.scene.activeCamera!.globalPosition;
       const frame = {
         dt,
         player: at,
         lastKnown,
-        shore,
+        // They wait at a door as they do on a bank.
+        shore: shore ?? door,
         stars: now,
         centre,
         standOffM: gunplay.standOff(),
@@ -271,7 +364,8 @@ export function createLaw(s: Session, driving: () => Driving): Law {
       if (!s.patrolAttempt)
         cars.update(dt, at && (lastKnown ?? at), s.driveActive, PATROL_CARS[now]!, now, shore);
       army.update(dt, now, at, lastKnown, seen);
-      hud.show(now, seen, army.threat());
+      const open = pursuit.caseStars > 0 && (custody.owes() ? 'owed' : 'new');
+      hud.show(now, seen, army.threat(), door?.leftS, open);
       if (stepHold(hold, dt, held(now))) arrest();
     },
     surrendered: gunplay.surrendered,
@@ -293,6 +387,8 @@ export function createLaw(s: Session, driving: () => Driving): Law {
       arrested: s.intakeActive || custody.active(),
       phase: custody.phase(),
       sentenceLeftS: custody.leftS(),
+      caseStars: pursuit.caseStars,
+      doorS: pursuit.door?.leftS ?? 0,
       officers: (force?.officers() ?? []).map(({ x, z }) => ({ x, z })),
       cars: cars.positions().map(({ x, z }) => ({ x, z })),
     }),

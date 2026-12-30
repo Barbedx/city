@@ -288,7 +288,10 @@ export function createDriving(s: Session, options: DrivingOptions): Driving {
           suspension.wear(blow);
           s.orders?.shake('hole', blow);
         },
-        onCrash: mps => s.orders?.shake('crash', mps),
+        onCrash(mps) {
+          s.orders?.shake('crash', mps);
+          s.exam?.crash(mps);
+        },
         onStuck(what, x, z) {
           if (what !== 'tow') return s.stats?.stuck(x, z, what);
           s.stats?.deed('tow');
@@ -695,6 +698,11 @@ export function createDriving(s: Session, options: DrivingOptions): Driving {
       s.enterCandidate = null;
       hint.classList.add('bell-chip--ladder');
       return;
+    }
+    if (s.law?.detained()) {
+      // Not even the patrol cars in the yard of the station.
+      s.heliCandidate = null;
+      return clearCandidate();
     }
     const { x, y, z } = s.walker!.get();
     const target = roadBoardingTarget(s, buses, ownParked);

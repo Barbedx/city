@@ -3,18 +3,20 @@
 The game is rated 14+. Limits: no blood or gore, no real people's names, children and old people never
 fight, and a child character (passer-by or player) is never shot, hit or hurt.
 
-| What                                    | Where                                                               |
-| --------------------------------------- | ------------------------------------------------------------------- |
-| Who fights back, who joins              | `src/render/pedestrian-resistance.ts`                               |
-| Officers' bodies and uniform            | `src/render/pedestrian-officers.ts`, `avatars/crowd-uniform`        |
-| Offences, stars, cooling, arrest, sight | `src/police/` (pure)                                                |
-| Officers' behaviour, police cars        | `src/police/force.ts`, `pursuit.ts`, `police-cars.ts`               |
-| Detention: stages, way, the scene       | `src/police/detention.ts`, `route.ts`, `src/app/custody*.ts`        |
-| The police station, inside and outside  | `src/site/police/`                                                  |
-| WASTED and waking up elsewhere          | `src/app/player-impacts.ts`, `src/police/respawn-spot.ts`           |
-| Weapons, warning, hit chance            | `src/police/armed.ts`, `gun-props.ts`, `src/app/gunplay.ts`         |
-| Beaten people, ambulance                | `src/render/pedestrian-casualty.ts`, `src/rescue/`, `app/rescue.ts` |
-| Wiring into the game                    | `src/app/law.ts`                                                    |
+| What                                    | Where                                                                               |
+| --------------------------------------- | ----------------------------------------------------------------------------------- |
+| Who fights back, who joins              | `src/render/pedestrian-resistance.ts`                                               |
+| Officers' bodies and uniform            | `src/render/pedestrian-officers.ts`, `avatars/crowd-uniform`                        |
+| The wait at a door, the open case       | `src/police/open-case.ts`                                                           |
+| Offences, stars, cooling, arrest, sight | `src/police/` (pure)                                                                |
+| Officers' behaviour, police cars        | `src/police/force.ts`, `pursuit.ts`, `police-cars.ts`                               |
+| Detention: stages, way, the scene       | `src/police/detention.ts`, `route.ts`, `src/app/custody*.ts`                        |
+| Work in the yard instead of the cell    | `src/police/community-work.ts`, `stones.ts`, `src/app/custody-work.ts`, `yard-*.ts` |
+| The police station, inside and outside  | `src/site/police/`                                                                  |
+| WASTED and waking up elsewhere          | `src/app/player-impacts.ts`, `src/police/respawn-spot.ts`                           |
+| Weapons, warning, hit chance            | `src/police/armed.ts`, `gun-props.ts`, `src/app/gunplay.ts`                         |
+| Beaten people, ambulance                | `src/render/pedestrian-casualty.ts`, `src/rescue/`, `app/rescue.ts`                 |
+| Wiring into the game                    | `src/app/law.ts`                                                                    |
 
 - One officer for every block of 4×2 city tiles; the block of the player has theirs nearby, plus one
   more for every two stars (rounded up). Officers are figures of the crowd renderer: no extra draw calls.
@@ -26,6 +28,19 @@ fight, and a child character (passer-by or player) is never shot, hit or hurt.
   does not replace the saved outfit or confer police powers. No existing quest issues the uniform.
 - An offence counts when the victim, a passer-by (30 m) or an officer sees it; buildings hide.
 - Unseen for a few seconds the level cools, faster inside the school, lyceum or cathedral.
+- Officers who saw the player go in wait at the door for up to 20 s, and the stars hold meanwhile.
+  A door nobody saw hides as before.
+- Getting away from two stars or more leaves an open case (`sessionStorage`, `bell.case`). There is no
+  chase, but an officer within 15 m who sees the player for 2 s brings back one star. An arrest or
+  switching the police off closes it; WASTED takes the stars but not the open case, and opens one for
+  whoever has run from the work.
+- The case is stored from the second star on, so a reload in the middle of a chase leaves it open
+  too. The rest of a work somebody ran from is kept beside it (`bell.owed`).
+- The [scenario](scenarios.md) «Чесна погоня» off removes the wait, the open case and the visit.
+- Whoever walks into the station with an open case and no stars comes by themselves: no handcuffs and
+  no ride, the fine is that of one star less, and half of the work, or of the cell, counts as done.
+  This is given once: whoever has run from the work does all of the rest.
+- Running into the station from a chase is an arrest like any other, only without the ride.
 - Police cars appear from two stars. They follow a recorded driving trail when available.
   For a short trail, a blocked spawn or a pursuit on foot, they join on a clear nearby street
   and approach the last sighting. The car sees up to 86 metres with a clear line of sight.
@@ -115,7 +130,7 @@ It uses no actual documents, addresses or personal details.
 
 Handcuffs → walk to the police car → ride along the roads to the station (a long way shows its first
 and last 150 m) → walk to the door → duty desk → processing room (handcuffs off, photo, belongings) →
-corridor → 60 s in the cell → the door opens and the player walks out through the house (90 s at most)
+the choice: the cell, sorting litter, breaking stones or a fine. The cell: corridor → 60 s behind bars → the door opens and the player walks out through the house (90 s at most)
 → free in front of the station with no stars.
 
 - The escort follows the player's path around parked cars. The fleet renderer opens the right
@@ -129,11 +144,35 @@ corridor → 60 s in the cell → the door opens and the player walks out throug
 - No driving, fighting, map travel or teleports meanwhile; the Escape menu works. Switching the
   police off releases at once.
 - The time left is kept in `sessionStorage` (`bell.detention`): a reload puts the player back in the
-  cell.
+  cell, in the yard with the finished part of the work, or before the choice.
 - The player's cell door swings in a yellow frame; a bolt and a lamp over it show locked (red) or
   open (green).
 - In the cell: walk, look, sit on the bench (Z), lie on the bunk (X), emotes (E). A dinner comes after
   15 s: eat it on the bench (F), it adds 45 to the stomach. No skipping.
+
+### Work in the yard and the fine
+
+- Keys 1 to 4 or the large buttons: the cell, sorting litter, breaking stones, the fine. Without an
+  answer in 30 s it is the cell. The [scenario](scenarios.md) «Виправні роботи» off leaves only the
+  cell; whoever is in the yard then serves the rest there.
+- 8 pieces of litter for up to two stars, 12 for three, 16 for four and five. They fly into the bag of
+  whoever walks up to them, without a key; the bag holds four. The arrow shows the nearest piece or
+  the bins. The wind takes the plastic sack away twice.
+- At the six bins every piece is sorted with the large buttons or keys 1 to 6. A wrong bin gives the
+  piece back with the reason and shows the right one; it costs nothing. The things and the reasons are
+  in `src/police/litter.ts`.
+- Stones: 4, 5 or 6 boulders, four blows each, with F, 1 or the large button beside one. They crack and
+  end as gravel.
+- After a bag or a boulder the officer asks one question about the town, two at most. Without an answer in 20 s he
+  answers it himself.
+- The case is closed when everything is done; time alone does not close it. After 12 s without a
+  piece the reach grows and the right bin is shown, after 45 s without work the officer warns, after 60 s the rest is
+  served in the cell.
+- The fine is 50, 100, 200, 300 or 400 ₴ for one to five stars and lets the player go at once. The
+  button stays grey and says how much is missing. Giving up (Y) counts as one star less for both.
+- More than 10 s outside the gate is an escape: two stars. After the next arrest only the rest
+  of the work, or the same share of the cell, is left.
+- A knockout is no way out either: the player wakes up elsewhere and is put back to the same work.
 
 ## Police station
 
@@ -147,7 +186,8 @@ Humans `build/custody.py`).
 ## WASTED
 
 A player whose health is gone falls, the screen says WASTED, and they wake up on a pavement
-300–900 m away (not in a building, water, a road lane or near an officer), with no stars.
+300–900 m away (not in a building, water, a road lane or near an officer), with no stars. An open
+case stays open.
 
 ## Military pursuit
 
@@ -192,7 +232,7 @@ At four and five stars the units reload sooner. The timing and rules live in
 - The chance to hit falls with distance, the player's speed and cover (walls hide all or part of the
   body). Shots at a car dent it and reach the driver at half strength.
 - No health left = WASTED. Against a small child body the officers only walk up.
-- The setting «Поліція» off removes all of it.
+- The [scenario](scenarios.md) «Поліція» off removes all of it.
 
 ## Spike strips
 

@@ -130,7 +130,7 @@ export function createInspection(s: Session) {
     };
   };
   return (dt: number) => {
-    if (!s.tckOn || dt <= 0 || detention) return;
+    if (!s.scenarios.tck || dt <= 0 || detention) return;
     if (!live && (next -= dt) > 0) return;
     if (
       s.editor ||

@@ -74,7 +74,7 @@ export function createStuntMode(s: Session): StuntMode {
 
   return {
     nitro(held, dt) {
-      if (!s.stuntsOn) return undefined;
+      if (!s.scenarios.stunts) return undefined;
       const was = burning;
       burning = !s.impacts.kind() && stepNitro(state, held || touchHeld, burning, dt);
       effects ??= createNitroEffects(s);
@@ -83,7 +83,7 @@ export function createStuntMode(s: Session): StuntMode {
     },
     update(dt) {
       const drive = s.drive;
-      if (!s.stuntsOn || !s.driveActive || !drive || s.impacts.kind() || !(dt > 0)) {
+      if (!s.scenarios.stunts || !s.driveActive || !drive || s.impacts.kind() || !(dt > 0)) {
         stop();
         return;
       }

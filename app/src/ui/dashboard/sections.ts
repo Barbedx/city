@@ -11,6 +11,7 @@ import { actionRow, choiceRow, element, PERCENT, sliderRow, switchRow, type Row 
 import { changeSupportCode, operationsEndpoint, supportCode } from '../../operations/client';
 import { STATS_URL } from '../../stats/address';
 import { createHelp, createTouchHelp } from './help';
+import { createScenarioRows } from './scenario-rows';
 import type { SettingsPort, TouchChoice } from './settings-port';
 
 export interface Section {
@@ -167,15 +168,6 @@ export function createSections(port: SettingsPort, extra: SharedRows): Section[]
         choiceRow('bell-settings-physics', 'Фізика водіння', PHYSICS, port.physics),
         switchRow('bell-settings-minimap', 'Мінікарта в машині', port.minimap),
         switchRow('bell-diag-speed', 'Спідометр', port.speed),
-        switchRow('bell-settings-stunts', 'Трюки й турбо (аркада)', port.stunts),
-        switchRow('bell-settings-police', 'Поліція', port.police, 'Розшук, шипи й погоня ЗСУ'),
-        switchRow(
-          'bell-settings-tck',
-          'ТЦК',
-          port.tck,
-          'З поліцією. Перевірки, служба й затримання за жести. За втечу — погоня й вогонь.',
-        ),
-        switchRow('bell-settings-hunger', 'Голод', port.hunger),
         switchRow('bell-settings-minimal', 'Менше підказок', port.minimal),
         ...(extra.game ?? []),
         ...statsRows(port),
@@ -183,6 +175,7 @@ export function createSections(port: SettingsPort, extra: SharedRows): Section[]
         actionRow('bell-settings-reset', 'Скинути всі налаштування', resetSettings),
       ],
     },
+    { id: 'scenarios', title: 'Сценарії', rows: createScenarioRows(port.scenarios) },
     {
       id: 'graphics',
       title: 'Графіка',

@@ -11,6 +11,7 @@ import {
   BUNK_STAND,
   BUNK_TOP_M,
   CELL_STAND,
+  CHOICE_STAND,
   DESK_STAND,
   LEAD_WAY,
   PHOTO_STAND,
@@ -59,9 +60,11 @@ export interface InsideOptions {
   /** A short dark, as of a door or a flash. */
   blink(): void;
   feed(food: number): void;
+  /** False for who came by themselves. */
+  cuffed(): boolean;
 }
 
-export function createInside(s: Session, { station, blink, feed }: InsideOptions): Inside {
+export function createInside(s: Session, { station, blink, feed, cuffed }: InsideOptions): Inside {
   let timeS = 0;
   let phase: Phase = 'walkIn';
   let way: { u: number; v: number }[] = [];
@@ -178,6 +181,11 @@ export function createInside(s: Session, { station, blink, feed }: InsideOptions
         house.people.duty('photo');
         way = [{ u: 10.8, v: 4.1 }, { u: 14.8, v: 3.9 }, { u: 14.8, v: 1 }, PHOTO_STAND];
         watch('process');
+      } else if (next === 'choice') {
+        // After a reload nobody has walked here.
+        stand(CHOICE_STAND);
+        s.playerCamera.body.cuff(false);
+        watch('lockers');
       } else if (next === 'lead') {
         house.doors.set('cell', true);
         house.people.duty('lead');
@@ -215,7 +223,7 @@ export function createInside(s: Session, { station, blink, feed }: InsideOptions
         const there = walk(dt);
         if (timeS < 3) line = 'До кімнати оформлення';
         else if (timeS < PHOTO_AT_S) {
-          line = 'Наручники знято';
+          line = cuffed() ? 'Наручники знято' : 'Дякуємо, що ти тут без погоні';
           s.playerCamera.body.cuff(false);
           if (there && s.playerCamera.body.acting() !== 'rub_wrists') {
             stand(PHOTO_STAND);
@@ -235,11 +243,15 @@ export function createInside(s: Session, { station, blink, feed }: InsideOptions
             flashed = false;
             way = [
               { u: 15, v: 3 },
-              { u: 17.8, v: 3.7 },
+              { u: CHOICE_STAND.u, v: CHOICE_STAND.v },
             ];
             watch('lockers');
           }
         }
+        return false;
+      }
+      if (current === 'choice') {
+        line = 'Як закриємо справу?';
         return false;
       }
       if (current === 'lead') {

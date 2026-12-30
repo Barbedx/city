@@ -412,7 +412,7 @@ export function playCarEntry(
         if (
           !now ||
           !s.onFoot() ||
-          (patrol && !s.policeOn) ||
+          (patrol && !s.scenarios.police) ||
           s.impacts.kind() ||
           Math.hypot(now.x - x, now.z - z) > 0.01
         ) {

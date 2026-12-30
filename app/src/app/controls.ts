@@ -20,6 +20,7 @@ import { createGameDashboard } from './game-dashboard';
 import { createGameSettings, dropLaunchOption } from './game-settings';
 import { createCompassFeed } from './compass';
 import { createHoliday } from './holiday';
+import { createDrivingExam } from './driving-exam';
 import { createOrders } from './orders';
 import { createLaw } from './law';
 import { createRescue } from './rescue';
@@ -128,7 +129,10 @@ export function installControls(
   });
   s.economy = createEconomy(s, storage);
   s.holiday = createHoliday(s, storage);
-  if (s.params.mode !== 'build') s.orders = createOrders(s);
+  if (s.params.mode !== 'build') {
+    s.orders = createOrders(s);
+    s.exam = createDrivingExam(s, storage);
+  }
   const driving = createDriving(s, { onCar: carRadio.setCar, storage });
   s.emotes = createEmotes(s);
   s.brawl = createBrawl(s);

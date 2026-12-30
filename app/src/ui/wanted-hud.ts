@@ -5,7 +5,17 @@ import { MAX_STARS } from '../police/wanted';
 import { mountHud, unmountHud } from './hud-regions';
 
 export interface WantedHud {
-  show(stars: number, seen: boolean, army?: Attack | null): void;
+  /**
+   * `doorS`: how long the police yet wait at the door; `open`: a case waits for the player, `owed`
+   * after they ran from the work.
+   */
+  show(
+    stars: number,
+    seen: boolean,
+    army?: Attack | null,
+    doorS?: number | undefined,
+    open?: 'new' | 'owed' | false,
+  ): void;
   dispose(): void;
 }
 
@@ -24,15 +34,27 @@ export function createWantedHud(): WantedHud {
   let key = '';
 
   return {
-    show(count, seen, army) {
+    show(count, seen, army, doorS, open = false) {
       const seconds = army ? Math.ceil(army.leftS) : 0;
-      const next = `${count}:${seen}:${army === undefined ? 'off' : army?.unit}:${army?.phase}:${seconds}`;
+      const next = `${count}:${seen}:${army === undefined ? 'off' : army?.unit}:${army?.phase}:${seconds}:${doorS && Math.ceil(doorS)}:${open}`;
       if (next === key) return;
       key = next;
-      chip.hidden = count === 0;
+      chip.hidden = count === 0 && !open;
       chip.classList.toggle('bell-wanted--seen', seen);
       stars.textContent = 'Розшук ' + '★'.repeat(count) + '☆'.repeat(MAX_STARS - count);
       chip.classList.toggle('bell-wanted--danger', !!army);
+      if (count === 0) {
+        stars.textContent = '📁 Справа відкрита';
+        note.textContent =
+          open === 'owed'
+            ? 'Повернись до відділку — робота не закінчена'
+            : 'Прийди до відділку сам — покарання буде менше';
+        return;
+      }
+      if (doorS) {
+        note.textContent = `Поліція чекає біля дверей · ${Math.ceil(doorS)} с`;
+        return;
+      }
       if (army) {
         const source =
           army.unit === 'tank' ? 'Танк' : army.unit === 'helicopter' ? 'Вертоліт' : 'Броньовик';

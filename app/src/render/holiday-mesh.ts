@@ -18,6 +18,7 @@ export interface Placed {
   z: number;
   /** Lies along the ground: turns about x and z, rad. */
   tilt?: readonly [number, number];
+  yaw?: number;
 }
 
 export interface HolidayThings {
@@ -133,8 +134,8 @@ export function createHolidayThings(scene: Scene): HolidayThings {
         mesh.setEnabled(list !== undefined);
         if (!list) continue;
         const matrices = new Float32Array(list.length * 16);
-        list.forEach(({ x, y, z, tilt: [rx, rz] = [0, 0] }, i) =>
-          Matrix.RotationYawPitchRoll(0, rx, rz)
+        list.forEach(({ x, y, z, yaw = 0, tilt: [rx, rz] = [0, 0] }, i) =>
+          Matrix.RotationYawPitchRoll(yaw, rx, rz)
             .multiply(Matrix.Translation(x, y, z))
             .copyToArray(matrices, i * 16),
         );

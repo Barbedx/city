@@ -5,6 +5,7 @@ import type { Quality } from '../../render/quality-levels';
 import type { PhysicsChoice } from '../../drive/realistic';
 import type { WeatherChoice } from '../../weather/state';
 import type { SeasonChoice } from '../../season/state';
+import { eachScenario, type ScenarioId } from '../../scenarios/scenarios';
 import { loadRadio, saveRadio } from '../../audio/radio-store';
 import { loadSettings, saveSettings } from '../../audio/settings';
 import { loadDiagSettings, saveDiagSettings, type DiagKey } from '../diag-settings';
@@ -48,10 +49,7 @@ export interface SettingsPort {
   touch: Binding<TouchChoice>;
   mouseSpeed: Binding<number>;
   invertY: Binding<boolean>;
-  stunts: Binding<boolean>;
-  police: Binding<boolean>;
-  tck: Binding<boolean>;
-  hunger: Binding<boolean>;
+  scenarios: Record<ScenarioId, Binding<boolean>>;
   physics: Binding<PhysicsChoice>;
   stats: Binding<boolean>;
 }
@@ -113,10 +111,7 @@ export function createStoredSettings(storage: Storage | null): SettingsPort {
     },
     mouseSpeed: preference('mouseSpeed'),
     invertY: preference('invertY'),
-    stunts: preference('stunts'),
-    police: preference('police'),
-    tck: preference('tck'),
-    hunger: preference('hunger'),
+    scenarios: eachScenario(({ id }): Binding<boolean> => preference(id)),
     physics: preference('physics'),
     stats: preference('stats'),
   };

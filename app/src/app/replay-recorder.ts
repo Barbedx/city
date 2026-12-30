@@ -42,7 +42,7 @@ export function signalsOf(s: Session): Signals {
     speed: motion?.travel ?? 0,
     slide: motion?.slide ?? 0,
     // Cars leave the ground only in the arcade mode; elsewhere a height is a bridge or a kerb.
-    height: car && s.stuntsOn ? at.y - groundAt(s, at.x, at.z) : 0,
+    height: car && s.scenarios.stunts ? at.y - groundAt(s, at.x, at.z) : 0,
     grounded: walker?.grounded ?? true,
     impact: s.impacts.kind(),
     wrecked: !!heli?.wrecked,

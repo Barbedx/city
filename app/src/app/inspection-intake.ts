@@ -21,8 +21,8 @@ const INSIDE = ['statement', 'call', 'decision'];
 export function watching(s: Session, unit: Post | null) {
   const at = s.walkerOnRoad();
   if (
-    !s.tckOn ||
-    !s.policeOn ||
+    !s.scenarios.tck ||
+    !s.scenarios.police ||
     !unit ||
     unit.withdrawn ||
     !at?.grounded ||
