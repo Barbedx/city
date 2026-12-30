@@ -70,6 +70,8 @@ export const CELL_STAND = spot(MINE_U + 2.2, 8.2, 0, -1);
 /** The way of a detention: the desk, the photo, the corridor, the cell. */
 export const DESK_STAND = spot(10.8, 2.5, 1, 0);
 export const PHOTO_STAND = spot(15.7, 0.5, 0, 1);
+/** At the table of belongings, where the player chooses between the cell and the work. */
+export const CHOICE_STAND = spot(17.8, 3.7, 0, 1);
 export const LEAD_WAY: readonly { u: number; v: number }[] = [
   { u: 15.1, v: 2.6 },
   { u: 15.1, v: 4.4 },

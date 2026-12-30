@@ -11,6 +11,7 @@ import {
   BUNK_STAND,
   BUNK_TOP_M,
   CELL_STAND,
+  CHOICE_STAND,
   DESK_STAND,
   LEAD_WAY,
   PHOTO_STAND,
@@ -178,6 +179,11 @@ export function createInside(s: Session, { station, blink, feed }: InsideOptions
         house.people.duty('photo');
         way = [{ u: 10.8, v: 4.1 }, { u: 14.8, v: 3.9 }, { u: 14.8, v: 1 }, PHOTO_STAND];
         watch('process');
+      } else if (next === 'choice') {
+        // After a reload nobody has walked here.
+        stand(CHOICE_STAND);
+        s.playerCamera.body.cuff(false);
+        watch('lockers');
       } else if (next === 'lead') {
         house.doors.set('cell', true);
         house.people.duty('lead');
@@ -235,11 +241,15 @@ export function createInside(s: Session, { station, blink, feed }: InsideOptions
             flashed = false;
             way = [
               { u: 15, v: 3 },
-              { u: 17.8, v: 3.7 },
+              { u: CHOICE_STAND.u, v: CHOICE_STAND.v },
             ];
             watch('lockers');
           }
         }
+        return false;
+      }
+      if (current === 'choice') {
+        line = 'Як закриємо справу?';
         return false;
       }
       if (current === 'lead') {

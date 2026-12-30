@@ -3,17 +3,22 @@ import { formatDistanceKm } from '../drive/city-places';
 
 const ARROWS = ['↑', '↗', '→', '↘', '↓', '↙', '←', '↖'];
 
-export function wayArrow(
-  eye: { x: number; z: number },
-  look: { x: number; z: number },
-  to: { x: number; z: number },
-): string {
+interface Flat {
+  x: number;
+  z: number;
+}
+
+/** Only where it is: ↑ ahead, → to the right. */
+export function arrowTo(eye: Flat, look: Flat, to: Flat): string {
   const dx = to.x - eye.x;
   const dz = to.z - eye.z;
-  const far = Math.hypot(dx, dz);
-  if (far < 5) return 'поруч';
   const angle = Math.atan2(look.x * dz - look.z * dx, look.x * dx + look.z * dz);
-  const turn = (Math.round(angle / (Math.PI / 4)) + 8) % 8;
+  return ARROWS[(Math.round(angle / (Math.PI / 4)) + 8) % 8]!;
+}
+
+export function wayArrow(eye: Flat, look: Flat, to: Flat): string {
+  const far = Math.hypot(to.x - eye.x, to.z - eye.z);
+  if (far < 5) return 'поруч';
   const away = Math.round(far / 5) * 5;
-  return `${ARROWS[turn]} ${formatDistanceKm(away)}`;
+  return `${arrowTo(eye, look, to)} ${formatDistanceKm(away)}`;
 }

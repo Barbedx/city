@@ -1,6 +1,7 @@
 body:has(#bell-custody.bell-stage)
   :is(.bell-touch-pad, .bell-stick-guide, .bell-touch-root, .bell-hud__region--top-left > *),
 body:has(#bell-custody:not([hidden]), #bell-cell:not([hidden])) .bell-replay-offer,
+body:has(#bell-ask:not([hidden])) .bell-touch-pad,
 body:has(.bell-emotes:not([hidden])) #bell-cell {
   display: none !important;
 }
@@ -114,6 +115,204 @@ body:has(.bell-emotes:not([hidden])) #bell-cell {
   }
   #bell-ride-skip {
     width: 100%;
+  }
+}
+
+#bell-choice {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+}
+#bell-choice[hidden],
+#bell-yard[hidden] {
+  display: none !important;
+}
+#bell-choice button {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  width: min(170px, 23vw);
+  padding: 14px 10px;
+  border: 2px solid var(--hud-edge);
+  border-radius: 16px;
+  background: var(--hud-glass);
+  color: var(--hud-text);
+  box-shadow: var(--hud-shadow);
+  font:
+    700 17px/1.25 system-ui,
+    sans-serif;
+  cursor: pointer;
+  pointer-events: auto;
+  touch-action: manipulation;
+}
+#bell-choice button:is(:hover, :focus-visible) {
+  border-color: var(--hud-gold);
+}
+#bell-choice button:disabled {
+  border-style: dashed;
+  color: var(--hud-sub);
+  cursor: default;
+}
+#bell-choice button:disabled .bell-choice__icon {
+  filter: grayscale(1);
+}
+#bell-choice .bell-choice__icon {
+  font-size: 44px;
+  line-height: 1.1;
+}
+#bell-choice kbd {
+  font: inherit;
+  padding: 0 8px;
+  border: 1px solid currentColor;
+  border-radius: 6px;
+}
+#bell-choice small {
+  color: var(--hud-gold);
+  font-size: 14px;
+}
+#bell-ask {
+  display: grid;
+  gap: 8px;
+  box-sizing: border-box;
+  width: fit-content;
+  max-width: min(720px, 96vw);
+  margin-inline: auto;
+  padding: 10px 12px;
+  border-radius: 16px;
+  background: var(--hud-glass);
+  color: var(--hud-text);
+  box-shadow: var(--hud-shadow);
+  font:
+    650 15px/1.35 system-ui,
+    sans-serif;
+  text-align: center;
+}
+#bell-ask[hidden],
+#bell-ask p:empty {
+  display: none;
+}
+#bell-ask strong {
+  font-size: 19px;
+}
+#bell-ask p {
+  margin: 0;
+  color: var(--hud-gold);
+}
+.bell-ask__row {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+}
+.bell-ask__row button {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 2px;
+  min-width: 92px;
+  min-height: 64px;
+  padding: 6px;
+  border: 3px solid transparent;
+  border-radius: 12px;
+  background: linear-gradient(#0005, #0005) var(--bin, #34475c);
+  color: #fff;
+  font: inherit;
+  cursor: pointer;
+  pointer-events: auto;
+  touch-action: manipulation;
+}
+.bell-ask__row button > span {
+  font-size: 26px;
+  line-height: 1.1;
+}
+.bell-ask__row button:is(:hover, :focus-visible) {
+  border-color: #fff;
+}
+.bell-ask__row button.bell-ask__hint {
+  border-color: var(--hud-gold);
+  animation: bell-ask-hint 0.8s ease-in-out infinite alternate;
+}
+.bell-ask__row kbd {
+  font: inherit;
+  font-size: 12px;
+  opacity: 0.8;
+}
+@keyframes bell-ask-hint {
+  to {
+    box-shadow: 0 0 0 5px #ffd45a88;
+  }
+}
+@media (max-width: 640px) {
+  .bell-ask__row {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .bell-ask__row button {
+    min-width: 0;
+  }
+}
+@media (max-height: 430px) {
+  #bell-ask {
+    gap: 4px;
+    padding: 6px 8px;
+  }
+  .bell-ask__row button {
+    min-height: 48px;
+  }
+  .bell-ask__row button > span {
+    font-size: 20px;
+  }
+}
+@media (pointer: coarse) {
+  .bell-ask__row kbd {
+    display: none;
+  }
+}
+#bell-yard {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: fit-content;
+  margin-inline: auto;
+  padding: 5px 11px;
+  border-radius: 12px;
+  background: var(--hud-glass);
+  color: var(--hud-gold);
+  font:
+    700 14px/1.38 system-ui,
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+#bell-yard progress {
+  width: 84px;
+  height: 10px;
+  accent-color: #62d26f;
+}
+@media (max-width: 640px) {
+  #bell-choice {
+    display: grid;
+    grid-template-columns: repeat(2, auto);
+    gap: 8px;
+  }
+  #bell-choice button {
+    width: min(170px, 44vw);
+    padding-inline: 5px;
+    font-size: 15px;
+  }
+  #bell-yard progress {
+    width: 48px;
+  }
+}
+@media (pointer: coarse) {
+  #bell-choice kbd {
+    display: none;
+  }
+}
+@media (max-height: 430px) {
+  #bell-choice button {
+    padding-block: 7px;
+  }
+  #bell-choice .bell-choice__icon {
+    font-size: 30px;
   }
 }
 

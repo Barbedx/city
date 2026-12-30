@@ -3,7 +3,9 @@ import { frontWheelAngle } from '../drive/hero/hero-car';
 import { MOTION_FLAG, type Motion } from '../net/motion';
 
 const MAX_SPEED_MPS = 140;
-const HOUSE_PHASES = ['desk', 'process', 'lead', 'cell', 'open'];
+const HOUSE_PHASES = ['desk', 'process', 'choice', 'lead', 'cell', 'open'];
+/** Free hands and nobody beside them. */
+const YARD_PHASES = ['work', 'closed'];
 
 export function capture(
   s: Session,
@@ -30,7 +32,7 @@ export function capture(
   let flags = heli?.wrecked ? MOTION_FLAG.WRECKED : air ? MOTION_FLAG.AIR : 0;
   if (phase === 'drive') flags |= MOTION_FLAG.CUSTODY_RIDE;
   else if (phase && HOUSE_PHASES.includes(phase)) flags |= MOTION_FLAG.INSIDE;
-  else if (phase) flags |= MOTION_FLAG.CUFFED;
+  else if (phase && !YARD_PHASES.includes(phase)) flags |= MOTION_FLAG.CUFFED;
   if (s.impacts.kind()) flags |= MOTION_FLAG.FALLEN;
   const rest = mode === 'foot' ? foot?.sitting : null;
   return {
