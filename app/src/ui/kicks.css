@@ -1,0 +1,158 @@
+/* The five shots (kicks-hud.ts): the score on top, the strength below, the button on a phone. */
+.bell-kicks:not([hidden]) {
+  display: grid;
+  grid-template: 'balls leave' auto 'line line' auto / 1fr 44px;
+  align-items: center;
+  gap: 2px 8px;
+  padding: 4px 4px 8px 12px;
+  border-radius: 14px;
+  background: var(--hud-glass);
+  box-shadow: var(--hud-shadow);
+  color: var(--hud-text);
+  font:
+    700 15px/1.25 system-ui,
+    sans-serif;
+}
+.bell-kicks[hidden],
+.bell-kicks-power[hidden],
+.bell-kicks-button.bell-kicks-button[hidden] {
+  display: none;
+}
+.bell-kicks__balls {
+  grid-area: balls;
+  display: flex;
+  gap: 5px;
+}
+.bell-kicks__balls span {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 12%);
+  font-size: 14px;
+}
+.bell-kicks__balls [data-state='next'] {
+  opacity: 0.45;
+}
+.bell-kicks__balls [data-state='now'] {
+  outline: 2px solid var(--hud-gold);
+}
+.bell-kicks__balls [data-state='goal'] {
+  background: #1d7a45;
+}
+.bell-kicks__balls [data-state='miss'] {
+  background: #7a2f35;
+}
+.bell-kicks__line {
+  grid-area: line;
+  padding-right: 8px;
+  text-align: center;
+}
+.bell-kicks__line[data-good] {
+  color: #8ff0b0;
+}
+.bell-kicks__leave {
+  grid-area: leave;
+  width: 44px;
+  height: 44px;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  pointer-events: auto;
+  touch-action: manipulation;
+}
+.bell-kicks-power {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+.bell-kicks-power__bar {
+  position: relative;
+  box-sizing: border-box;
+  width: min(340px, 44vw);
+  height: 22px;
+  border: 2px solid var(--city-ink);
+  border-radius: 11px;
+  background: linear-gradient(90deg, #ffe08a, #ff9d4d 75%, #e2473f);
+}
+.bell-kicks-power__green {
+  position: absolute;
+  inset-block: 0;
+  background: #25b85c;
+}
+.bell-kicks-power__mark {
+  position: absolute;
+  inset-block: -6px;
+  width: 8px;
+  margin-left: -4px;
+  border: 2px solid var(--city-ink);
+  border-radius: 5px;
+  background: #fff;
+}
+.bell-kicks-power__mark[hidden] {
+  display: none;
+}
+.bell-kicks-power__mark[data-green] {
+  background: #b6ffcf;
+}
+.bell-kicks-power__hint {
+  padding: 5px 10px;
+  border-radius: 8px;
+  background: var(--hud-glass);
+  box-shadow: var(--hud-shadow);
+  color: var(--hud-text);
+  font:
+    600 14px system-ui,
+    sans-serif;
+  text-align: center;
+}
+.bell-kicks-power__hint:empty {
+  display: none;
+}
+body:not(.bell--touch) .bell-kicks-button {
+  display: none;
+}
+.bell-kicks-button.bell-kicks-button {
+  width: 96px;
+  height: 96px;
+  margin: 0 12px 12px 0;
+  border-radius: 50%;
+  font-size: 15px;
+}
+.bell-kicks-button svg {
+  width: 40px;
+  height: 40px;
+}
+/* The walking buttons and the task of the day wait until the last ball. */
+body.bell--kicks
+  :is(
+    .bell-touch-pad,
+    .bell-stick-guide,
+    #bell-foot-hint,
+    .bell-holiday,
+    .bell-orders,
+    .bell-exam
+  ) {
+  display: none !important;
+}
+@media (max-height: 500px) {
+  .bell-kicks:not([hidden]) {
+    grid-template: 'balls line leave' auto / auto auto 44px;
+    padding: 0 0 0 8px;
+    font-size: 13px;
+  }
+  .bell-kicks__balls span {
+    width: 26px;
+    height: 26px;
+    font-size: 12px;
+  }
+}
+@media (max-width: 640px) {
+  .bell-kicks-power__bar {
+    width: min(340px, 78vw);
+  }
+}

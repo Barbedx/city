@@ -27,6 +27,16 @@ ${WALL_WEAR}
 #ifdef CUT
 ${WALL_GATES}
 uniform float uSoftEdges; // 1 when the screen has several samples per pixel
+const float MESH_M = 0.12, THREAD_M = 0.007;
+/** Share of a pixel that the threads of a goal net cover. Far threads stay about a pixel wide. */
+float netShare(vec2 at, vec2 px) {
+  vec2 wide = max(vec2(THREAD_M), min(px, 0.03) * 0.8);
+  vec2 away = abs(fract(at / MESH_M) - 0.5) * MESH_M;
+  vec2 share = clamp((wide * 0.5 - away) / px + 0.5, 0.0, 1.0);
+  // Seen along its side a net has several threads in a pixel: their average.
+  share = mix(share, wide / MESH_M, smoothstep(0.3, 0.8, px / MESH_M));
+  return 1.0 - (1.0 - share.x) * (1.0 - share.y);
+}
 #endif
 /** What stands in a wall: drawn after the reads of its scan, so that those keep few numbers alive.
  *  Iris runs half as many pixels at a time when a shader holds more than its registers. */
@@ -149,10 +159,12 @@ void main() {
       wallRelief(s, w, coat.uv, slope, coat.layer, kind == ${LOOK_KIND.facade} ? 1.0 : vLook.z);
   }
 #ifdef CUT
+  bool net = kind == ${LOOK_KIND.net};
+  if (net) alpha = netShare(vUv, abs(uvSlope.xy) + abs(uvSlope.zw) + 1e-5);
   // Holes: a clean edge near by; far away the share of threads becomes a share of the samples.
   float edge = max(fwidth(alpha), 1e-3);
   float texels = max(length(uvSlope.xy), length(uvSlope.zw)) * 1024.0;
-  alpha = mix(clamp((alpha - 0.45) / edge + 0.5, 0.0, 1.0), min(alpha * 1.25, 1.0), smoothstep(1.0, 3.0, texels));
+  if (!net) alpha = mix(clamp((alpha - 0.45) / edge + 0.5, 0.0, 1.0), min(alpha * 1.25, 1.0), smoothstep(1.0, 3.0, texels));
   if (alpha < (uSoftEdges > 0.5 ? 0.12 : 0.45)) discard;
   if (kind == ${LOOK_KIND.fence}) drawGate(s, w, vUv, uvSlope);
 #endif

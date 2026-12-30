@@ -25,6 +25,8 @@ export interface PlayerInputOptions {
   getClimbing?: () => boolean;
   /** A bus rider also wants signed left/right, with Space to stand up. */
   getBusPassenger?: () => boolean;
+  /** Nobody walks now: a finger looks wherever it lands, there is no stick. */
+  isAiming?: () => boolean;
   carOrbit?: () => { look(dx: number, dy: number): void } | undefined;
   getPlayerYaw?: () => number;
   onTouchStick?: (state: TouchStickState | null) => void;
@@ -205,11 +207,12 @@ export function createPlayerInput(
     // ignored entirely instead of half-working.
     const margin = edgeDeadZonePx(measureSafeAreaInsets());
     if (isInEdgeDeadZone(x, y, rect.width, rect.height, margin)) return;
-    if (x < rect.width * 0.5 && leftPointer === null) {
+    const looks = x >= rect.width * 0.5 || options.isAiming?.() === true;
+    if (!looks && leftPointer === null) {
       leftPointer = e.pointerId;
       capturePointer(e.pointerId);
       motion.start(e.clientX, e.clientY, rect);
-    } else if (x >= rect.width * 0.5 && rightPointer === null) {
+    } else if (looks && rightPointer === null) {
       rightPointer = e.pointerId;
       capturePointer(e.pointerId);
       previous = { x: e.clientX, y: e.clientY };

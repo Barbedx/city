@@ -736,7 +736,8 @@ export function createDriving(s: Session, options: DrivingOptions): Driving {
     // Match toggle(): a timetable or a nearby bike must not hide an available shop.
     if (s.heliCandidate) vehicleHint(hint, s.touchControls, 'G — сісти в гелікоптер');
     else if (gliderPlay.prompt(hint)) return;
-    else if (!target && (vending.prompt(hint) || pumps.prompt(hint))) return;
+    else if (!target && (vending.prompt(hint) || pumps.prompt(hint) || s.kicks?.prompt(hint)))
+      return;
     else if (!target) vehicleHint(hint, s.touchControls, climbHint.text(), false);
     else if (target.type === 'friend') s.friends!.passenger!.prompt(hint, target.friend);
     else if (target.type === 'bus' && target.passenger) buses.prompt(hint, target.bus);
@@ -823,7 +824,7 @@ export function createDriving(s: Session, options: DrivingOptions): Driving {
         const reach = rides.reach();
         if (s.onFoot() && s.heliCandidate) heliBoarding.board();
         else if (s.onFoot() && gliderPlay.toggle()) return;
-        else if (!target && (vending.toggle() || pumps.toggle())) return;
+        else if (!target && (vending.toggle() || pumps.toggle() || s.kicks?.toggle())) return;
         else if (!target && s.holiday?.toggle()) return;
         else if (s.onFoot() && reach !== null && (!target || reach < target.dist)) rides.mount();
         else if (target?.type === 'friend') s.friends!.passenger!.board(target.friend);

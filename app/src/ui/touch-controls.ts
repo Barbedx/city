@@ -28,7 +28,8 @@ type EntryAction =
   | 'kiosk'
   | 'machine'
   | 'quiz'
-  | 'water';
+  | 'water'
+  | 'ball';
 export type RoofAction = 'roofClosed' | 'roofOpening' | 'roofOpen' | 'roofClosing';
 type CameraMode = 'first' | 'third' | 'orbit' | 'close' | 'wide' | 'cockpit';
 

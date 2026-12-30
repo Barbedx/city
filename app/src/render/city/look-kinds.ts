@@ -15,6 +15,8 @@ export const LOOK_KIND = {
   kit: 7,
   house: 8,
   fence: 9,
+  /** Net of a goal (goal-nets.ts): texture coordinates in metres, threads drawn by the shader. */
+  net: 10,
   // What lies on the ground (shaders/ground-fragment.ts); `lawn` belongs to them.
   asphalt: 16,
   paving: 17,

@@ -60,7 +60,7 @@ const FAMILIES: readonly (readonly [RegExp, PropFamily])[] = [
   [/^bus_/, { role: 'stand', kind: 'shelter' }],
   [/^(lamp_|traffic_|sign_face|street_face)/, { role: 'part' }],
   [/^(bench_|bin_|gate_|fence_metal)/, { role: 'stand' }],
-  [/^fence_/, { role: 'fence' }],
+  [/^(fence_|goal_net)/, { role: 'fence' }],
 ];
 
 /** Every tile asks for the same few hundred materials again. */
