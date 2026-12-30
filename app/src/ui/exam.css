@@ -202,13 +202,25 @@ body.bell--touch
 .bell-exam-sheet__list li {
   margin-bottom: 6px;
 }
-/* A window needs the room of a small phone for itself: the car stands anyway. */
+/* The driving keys do nothing beside a window, and their hints would cover its last button. */
+body:not(.bell--touch):has(.bell-exam-sheet:not([hidden])) .bell-hud__region--bottom {
+  display: none;
+}
+@media (min-height: 701px) {
+  body:not(.bell--touch) .bell-exam-sheet {
+    max-height: 100%;
+  }
+}
+/* A window needs the room of a low screen for itself: the car stands anyway. */
 @media (max-height: 700px) {
-  body.bell--touch:has(.bell-exam-sheet:not([hidden]))
+  body:has(.bell-exam-sheet:not([hidden]))
     :is(.bell-hud__top, .bell-touch-root, .bell-touch-pad, .bell-speed) {
     display: none;
   }
-  body.bell--touch .bell-exam-sheet {
+  body:has(.bell-exam-sheet:not([hidden])) .bell-drive-map {
+    visibility: hidden;
+  }
+  .bell-exam-sheet {
     max-height: calc(100dvh - 16px);
   }
 }
