@@ -64,6 +64,8 @@ import type { Holiday } from './holiday';
 import type { DrivingExam } from './driving-exam';
 import type { Orders } from './orders';
 import type { Emotes } from './emotes';
+import type { Pumps } from './pumps';
+import type { PumpPlace } from './pump-things';
 import type { Law } from './law';
 import type { Rescue } from './rescue';
 import type { Sinking } from './sinking';
@@ -127,6 +129,8 @@ export class Session {
   managedSettings: ManagedSettings = {};
   friends: Awaited<ReturnType<typeof import('../friends/game').enter>> | null = null;
   readonly kiosks: { x: number; z: number; kind: 'kiosk_a' | 'kiosk_b' }[] = [];
+  /** The street pumps that are there so far (pump-things.ts). */
+  readonly pumpPlaces: PumpPlace[] = [];
   // Created before the first frame (app.ts), in this order.
   scene!: Scene;
   engine!: Engine;
@@ -177,6 +181,8 @@ export class Session {
   /** Fights with passers-by and the moves the player shows; they steer the walker too. */
   brawl: Brawl | null = null;
   emotes: Emotes | null = null;
+  /** Drinking at a street pump; it steers the walker for a moment too. */
+  pumps: Pumps | null = null;
   /** Police and the wanted level; the saved option «Поліція». */
   law: Law | null = null;
   /** What the hang glider's instruments show while it is in use (glider-play.ts). */

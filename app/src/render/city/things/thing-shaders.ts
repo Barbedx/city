@@ -97,7 +97,7 @@ void main() {
     vMore.xw = vec2(1.0, 0.0);
     vScan = (model.xy + model.z) * look.repeats;
   }
-  vLook = vec4(look.rough, look.kind, look.relief, 0.0);
+  vLook = vec4(look.rough, look.kind, look.relief, aMore.y * 255.0 > ${WEAR.paint}.5 ? 1.0 : 0.0);
   vGlow = look.glow;
 #endif
 }`);
@@ -163,5 +163,6 @@ void main() {
 #endif
   // Rain throws earth at what stands on it.
   s.albedo *= mix(0.78, 1.0, smoothstep(0.0, 0.25, vMore.y));
+  winterDone = vLook.w > 0.5;
   colour = finish(s, site, vGlow);
 }`;

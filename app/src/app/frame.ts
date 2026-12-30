@@ -73,6 +73,7 @@ export function createFrame(s: Session, driving: Driving, panels: Panels): Frame
     if (!s.onFoot() || !s.walker) return;
     // Moves that lead the player to somebody, and those that end with the first step.
     s.emotes?.steer(sample);
+    s.pumps?.steer(sample);
     if (!observing) s.brawl?.steer(sample, s.walker.get());
     s.previous = s.current ?? s.walker.get();
     const waiting = s.cathedral?.threshold.busy();

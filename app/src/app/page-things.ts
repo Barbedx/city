@@ -16,6 +16,7 @@ import { createThingPlaces, wallOf } from '../render/city/things/thing-places';
 import type { PlacedThing } from '../render/city/things/thing-store';
 import { createThingTown, THING_RULES } from '../render/city/things/thing-town';
 import { wishesOfPlot, wishOfSpot, type Wish } from '../render/city/things/yard-things';
+import { createPumpThings } from './pump-things';
 import type { PageCity } from './page-city';
 import type { Session } from './session';
 import type { WorldJson } from './world-json';
@@ -129,6 +130,7 @@ async function loadThings(
     }
   }
 
+  const pumps = createPumpThings(s, layer.store, library.models);
   // A plan may predate a terrain rebuild. Reserve its footprints immediately, but
   // wait for the rendered ground before placing buildings and tools in the store.
   const pending: { thing: PlacedThing; name: string }[] = [];
@@ -163,6 +165,7 @@ async function loadThings(
         s.kiosks.push({ kind: name, x: x - Math.sin(yaw) * 1.25, z: z - Math.cos(yaw) * 1.25 });
       places.take(model, thing);
       if (STRUCTURES.has(name) || toolGarage(name, x, z)) pending.push({ thing, name });
+      else if (pumps.isPump(model)) solids.push(pumps.add(thing));
       else place(thing);
     }
   }
@@ -190,6 +193,7 @@ async function loadThings(
     if (!eye || !s.collision) return;
     if (pending.length) settle(eye.x, eye.z);
     addSolids();
+    pumps.frost();
     if (list.yards) return;
     if (++asked.steps > ASK_EVERY || Math.hypot(eye.x - asked.x, eye.z - asked.z) > ASK_AFTER_M) {
       Object.assign(asked, { x: eye.x, z: eye.z, steps: 0 });
@@ -206,9 +210,12 @@ async function loadThings(
         onTorhovaSquare(verdict.x, verdict.z)
       )
         continue;
-      layer.store.add(verdict);
       places.take(verdict.model, verdict);
-      solids.push(verdict);
+      if (pumps.isPump(verdict.model)) solids.push(pumps.add(verdict));
+      else {
+        layer.store.add(verdict);
+        solids.push(verdict);
+      }
       fresh++;
     }
     waiting.push(...later);

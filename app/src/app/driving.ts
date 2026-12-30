@@ -54,6 +54,7 @@ import { busAxles, halfTrack, BUS_TYRE_WIDTH_M } from '../bus/ground';
 import { routeBusKind, routeBusModel, SHAPES } from '../bus/seats';
 import { attemptPatrol } from './patrol-entry';
 import { roadBoardingTarget } from './road-boarding-target';
+import { createPumps } from './pumps';
 import { createSchoolTest } from './school-test';
 import { createVending } from './vending';
 import { createGliderPlay } from './glider-play';
@@ -249,6 +250,8 @@ export function createDriving(s: Session, options: DrivingOptions): Driving {
   s.localCarPassenger = passenger.riding;
   s.localPassengerModel = passenger.model;
   const vending = createVending(s);
+  const pumps = createPumps(s);
+  s.pumps = pumps;
   const schoolTest = createSchoolTest(s);
 
   const ensureDrive = async (): Promise<DriveMode> => {
@@ -655,6 +658,12 @@ export function createDriving(s: Session, options: DrivingOptions): Driving {
   const boating = createBoating(s);
   s.boating = boating;
 
+  /** A pump at hand goes before a car that is further away: traffic passes close to most of them. */
+  const boardingTarget = () => {
+    const target = roadBoardingTarget(s, buses, ownParked);
+    return target && pumps.within(target.dist) ? null : target;
+  };
+
   // Keep the action key and the prompt in agreement when a bus opens its doors
   // beside a parked car. A passenger must still be able to get off.
 
@@ -674,7 +683,12 @@ export function createDriving(s: Session, options: DrivingOptions): Driving {
     rides.frame();
     passenger.frame();
     vending.frame();
+    pumps.frame(dt);
     s.holiday?.frame();
+    if (pumps.busy()) {
+      s.heliCandidate = null;
+      return clearCandidate();
+    }
     if (s.stage || s.impacts.kind() || !s.onFoot() || !collision || !fleet) {
       s.heliCandidate = null;
       if (schoolTest.prompt(hint)) {
@@ -713,7 +727,7 @@ export function createDriving(s: Session, options: DrivingOptions): Driving {
       return clearCandidate();
     }
     const { x, y, z } = s.walker!.get();
-    const target = roadBoardingTarget(s, buses, ownParked);
+    const target = boardingTarget();
     const carDist = target?.dist;
     const near = heliBoarding.near(x, y, z);
     s.heliCandidate = near && !(carDist !== undefined && carDist <= near.dist) ? near : null;
@@ -722,7 +736,7 @@ export function createDriving(s: Session, options: DrivingOptions): Driving {
     // Match toggle(): a timetable or a nearby bike must not hide an available shop.
     if (s.heliCandidate) vehicleHint(hint, s.touchControls, 'G — сісти в гелікоптер');
     else if (gliderPlay.prompt(hint)) return;
-    else if (!target && vending.prompt(hint)) return;
+    else if (!target && (vending.prompt(hint) || pumps.prompt(hint))) return;
     else if (!target) vehicleHint(hint, s.touchControls, climbHint.text(), false);
     else if (target.type === 'friend') s.friends!.passenger!.prompt(hint, target.friend);
     else if (target.type === 'bus' && target.passenger) buses.prompt(hint, target.bus);
@@ -790,6 +804,7 @@ export function createDriving(s: Session, options: DrivingOptions): Driving {
     },
     toggle() {
       if (s.impacts.kind() || s.law?.detained() || sinking.active()) return;
+      if (pumps.busy()) return;
       if (s.stage) s.stage.skip();
       else if (schoolTest.toggle()) return;
       else if (s.cathedral && s.site === s.cathedral) s.cathedral.action();
@@ -804,11 +819,11 @@ export function createDriving(s: Session, options: DrivingOptions): Driving {
       else {
         if (s.onFoot() && (s.walker!.climbing() || !busy) && ladderClimb.toggle()) return;
         if (busy) return;
-        const target = roadBoardingTarget(s, buses, ownParked);
+        const target = boardingTarget();
         const reach = rides.reach();
         if (s.onFoot() && s.heliCandidate) heliBoarding.board();
         else if (s.onFoot() && gliderPlay.toggle()) return;
-        else if (!target && vending.toggle()) return;
+        else if (!target && (vending.toggle() || pumps.toggle())) return;
         else if (!target && s.holiday?.toggle()) return;
         else if (s.onFoot() && reach !== null && (!target || reach < target.dist)) rides.mount();
         else if (target?.type === 'friend') s.friends!.passenger!.board(target.friend);

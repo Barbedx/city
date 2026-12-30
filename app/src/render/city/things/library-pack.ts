@@ -56,7 +56,7 @@ export function packLibrary({ parts, looks }: TileSource, json: LibraryJson): Th
   let vertex = 0;
   let index = 0;
 
-  function write(part: SourcePart, painted: boolean): void {
+  function write(part: SourcePart, painted: boolean, dry = false): void {
     const { order, renamed } = used[parts.indexOf(part)]!;
     const wear = wearOf(part.material);
     for (const [n, from] of order.entries()) {
@@ -74,7 +74,7 @@ export function packLibrary({ parts, looks }: TileSource, json: LibraryJson): Th
       // Painted equipment has no scan UVs or separate visibility. Keep the same 16-byte stride.
       if (part.rgb) {
         view.setUint8(o + 10, Math.round(part.rgb[from * 3]! * 255));
-        view.setUint8(o + 11, WEAR.paint);
+        view.setUint8(o + 11, dry ? WEAR.dry : WEAR.paint);
         view.setInt16(o + 12, Math.round(part.rgb[from * 3 + 1]! * 32767), true);
         view.setInt16(o + 14, Math.round(part.rgb[from * 3 + 2]! * 32767), true);
         continue;
@@ -94,7 +94,7 @@ export function packLibrary({ parts, looks }: TileSource, json: LibraryJson): Th
     for (let level = 0; level < LEVEL_COUNT; level++) {
       const start = index;
       for (const part of byNode.get(level ? name + FAR : name) ?? [])
-        write(part, part.material === about.paint);
+        write(part, part.material === about.paint, about.dry);
       first.push(start);
       count.push(index - start);
     }

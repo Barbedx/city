@@ -3,6 +3,7 @@
 import { climbPose, dropHands } from './climb-pose';
 import { contactPose, mantlePose } from './context-pose';
 import { covered, needsScarf, pray, offerCandle } from './devotion';
+import { drinkAtPump, type PumpMoment } from './pump-drink';
 import { createWheelFigure } from './wheel-figure';
 import { Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
@@ -47,6 +48,8 @@ export interface PlayerFigure {
   needsScarf(): boolean;
   candle(seconds: number | null): void;
   pray(seconds: number | null): void;
+  /** One hand on the lever of a street pump, the other one brings the water to the mouth. */
+  pump(moment: PumpMoment | null): void;
   /** Height of the tallest body, m; children are smaller in proportion. */
   setHeight(height: number): void;
   setLook(look: PlayerLook): void;
@@ -131,6 +134,7 @@ export function createPlayerFigure(scene: Scene, name: string, height: number): 
 
   let offering: number | null = null;
   let prayer: number | null = null;
+  let pumping: PumpMoment | null = null;
   let atWheel = false;
   const dress = ({ renderer, shape }: Loaded): void => {
     const outfit = outfitOf(
@@ -269,6 +273,10 @@ export function createPlayerFigure(scene: Scene, name: string, height: number): 
       prayer = time;
       if (changed && loaded && needsScarf(look.body)) dress(loaded);
     },
+    pump(moment) {
+      if (!pumping && moment) motion.stop();
+      pumping = moment;
+    },
     setHeight(next) {
       tall = next;
     },
@@ -351,6 +359,11 @@ export function createPlayerFigure(scene: Scene, name: string, height: number): 
         const height = PLAYER_BODIES[look.body].heightM * pose.scale;
         if (offering !== null) offerCandle(pose, height, offering);
         else pray(pose, height, prayer!, needsScarf(look.body));
+        draw(loaded);
+        Object.assign(pose, { lookPitch, stoop, target, secondTarget });
+      } else if (pumping && !held && !cuffed) {
+        const { lookPitch, stoop, target, secondTarget } = pose;
+        drinkAtPump(pose, PLAYER_BODIES[look.body].heightM * pose.scale, pumping);
         draw(loaded);
         Object.assign(pose, { lookPitch, stoop, target, secondTarget });
       } else draw(loaded);
