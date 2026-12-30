@@ -31,7 +31,7 @@ const CAFE = {
       [2.51, 4.5, 2.51],
     ],
     feel: 'firm',
-    triangles: [1724, 88],
+    triangles: [1328, 88],
     paint: `plaster_smooth__${CANVASES[0]}`,
     paints: CANVASES,
   },
@@ -67,6 +67,15 @@ const CAFE = {
     ],
     feel: 'firm',
     triangles: [88, 26],
+  },
+  'kvass-trailer': {
+    box: [
+      [-1.98, -0.16, -0.8],
+      [1.87, 1.81, 0.8],
+    ],
+    feel: 'solid',
+    solid: [-1.46, -0.78, 1.85, 0.78],
+    triangles: [2008, 184],
   },
 } satisfies LibraryJson['things'];
 

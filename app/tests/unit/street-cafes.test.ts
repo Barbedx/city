@@ -16,7 +16,14 @@ const { things } = JSON.parse(
   readFileSync(join(import.meta.dir, '../../public/assets/things/street.json'), 'utf8'),
 ) as { things: Record<string, Row[]> };
 const [tent] = things['summer-tent']!;
-const PARTS = ['summer-tent', 'brick-fence', 'brick-post', 'brick-cafe', 'concrete-pole'] as const;
+const PARTS = [
+  'summer-tent',
+  'brick-fence',
+  'brick-post',
+  'brick-cafe',
+  'concrete-pole',
+  'kvass-trailer',
+] as const;
 
 test('the café of Armiiska street has its tent, a closed fence and blue spruces', () => {
   const [x, , z] = tent!;
@@ -74,4 +81,26 @@ test('the tent stands on paving with the house behind it and the pole in front',
   expect(things['concrete-pole']).toHaveLength(1);
   expect(things['brick-cafe']![0]![2]).toBeLessThan(z - 5);
   expect(things['concrete-pole']![0]![2]).toBeGreaterThan(z + 3);
+});
+
+test('the kvass barrel stands beside the tent, stops a car and leaves room to pass', () => {
+  expect(things['kvass-trailer']).toHaveLength(1);
+  const { box, feel, solid } = EQUIPMENT['kvass-trailer'];
+  expect(feel).toBe('solid');
+  const flat = box.flat() as [number, number, number, number, number, number];
+  // The wall one runs into covers the tank with its wheels and the shelf.
+  expect(solid[2] - solid[0]).toBeGreaterThan(3);
+  expect(solid[3] - solid[1]).toBeGreaterThan(1.5);
+  const [x, , z, yaw] = things['kvass-trailer']![0]!;
+  const barrel = footprintOf({ box: flat }, { x, z, yaw });
+  for (const name of PARTS.slice(0, -1))
+    for (const [ox, , oz, turn] of things[name]!) {
+      const other = footprintOf(
+        { box: EQUIPMENT[name].box.flat() as typeof flat },
+        { x: ox, z: oz, yaw: turn },
+      );
+      expect(meet(barrel, other, 0.4), name).toBe(false);
+    }
+  const [tx, , tz] = tent!;
+  expect(Math.hypot(x - tx, z - tz)).toBeLessThan(7);
 });

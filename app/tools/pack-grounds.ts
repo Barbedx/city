@@ -32,9 +32,12 @@ function kindOf(tags: Record<string, string>): string | null {
   return null;
 }
 
-/** Paved by the game itself: under the summer café of Armiiska street (tools/things/cafe.ts). */
+/** Paved by the game itself: under the summer café and the kvass barrel of Armiiska street (tools/things/cafe.ts). */
 const PLAZAS = [
-  [277.5, 908.8, 283.4, 909.9, 284.8, 902.8, 287.7, 903.3, 288.2, 900.8, 279.3, 899.2],
+  [
+    273.3, 908, 283.4, 909.9, 284.8, 902.8, 287.7, 903.3, 288.2, 900.8, 279.3, 899.2, 278.5, 903.7,
+    274.2, 902.9,
+  ],
 ];
 
 const root = new URL('../../', import.meta.url).pathname.replace(/^\/([A-Z]:)/, '$1');
