@@ -30,7 +30,7 @@ Babylon.js 9 (WebGL 2), strict TypeScript, Vite. No server: everything is static
 | `src/calendar/`    | the calendar of days as data, quest progress and placement ([calendar](docs/calendar.md))                                                                                        |
 | `src/sky/`         | the real night sky over Okhtyrka: stars, constellations, Sun, Moon ([sources](src/sky/SOURCES.md))                                                                               |
 | `src/audio/`       | synthesised sounds and the city radio                                                                                                                                            |
-| `src/nature/`      | summer sounds of water and woods: frogs, crickets, nightingales (`mix.ts` holds the rules); pigeons (`birds/`)                                                                   |
+| `src/nature/`      | summer sounds of water and woods: frogs, crickets, nightingales (`mix.ts` holds the rules); pigeons and hens (`birds/`)                                                          |
 | `src/season/`      | summer or winter (one choice for town, weather, sounds and night sky), ice underfoot, the holiday fir. `?season=summer\|winter`; automated browsers without `?date=` stay summer |
 | `src/weather/`     | rain and fog: the director, drops, pothole puddles; grip and getting stuck are in `src/drive/`                                                                                   |
 

@@ -39,7 +39,7 @@ export async function addPageLayers(
   startProps(s, city);
   // Sheds, benches, swings, stops: they join what the street furniture has begun to break.
   startThings(s, city, groundMap);
-  startBirds(s, city);
+  startBirds(s, city, groundMap);
   // Landmarks: full models near the player instead of the light ones in the tiles.
   addHeroes(s, city, source.heroes ?? []);
   startFarLand(s, city);

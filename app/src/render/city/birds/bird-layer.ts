@@ -13,7 +13,7 @@ const BIRD_FLOATS = 14;
 const FADE_M = 12;
 const COATS_EACH = 4;
 /** Pigeons are a little larger than life: the camera stands behind the player. */
-const SCALE = { pigeon: 1.25 } as const;
+const SCALE = { pigeon: 1.25, hen: 1.08, cock: 1.08 } as const;
 
 const glsl = (values: readonly number[]): string =>
   `vec3(${values.map(v => v.toFixed(4)).join(', ')})`;

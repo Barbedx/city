@@ -12,7 +12,7 @@ import { NATURE_VOICES } from './voices';
 const PIECE_S = 1.5;
 const LOOK_S = 0.3;
 /** A day sounds like a morning for this long after it begins, s of play. */
-const MORNING_S = 4 * 60;
+export const MORNING_S = 4 * 60;
 /** A layer quieter than this is not drawn. */
 const AUDIBLE = 0.02;
 

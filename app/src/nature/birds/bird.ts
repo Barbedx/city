@@ -1,6 +1,6 @@
-// One bird of the square: where it is, what its body does, and how it moves. Pure.
+// One bird of the square or of a yard: where it is, what its body does, and how it moves. Pure.
 
-export type BirdKind = 'pigeon';
+export type BirdKind = 'pigeon' | 'hen' | 'cock';
 
 export interface Bird {
   readonly kind: BirdKind;
@@ -106,7 +106,7 @@ export function turn(bird: Bird, x: number, z: number, most: number): number {
 }
 
 /** Radians of a step per metre: small birds trip along. */
-const STRIDE_PER_M = { pigeon: 38 } as const;
+const STRIDE_PER_M = { pigeon: 38, hen: 21, cock: 18 } as const;
 const TURN_PER_S = 7;
 
 /** Walks to the goal; true when it is there. */

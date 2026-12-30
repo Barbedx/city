@@ -1,5 +1,6 @@
-// The body of the pigeon as triangles: rings along the body, flat wings and tail. One buffer may hold
-// several kinds, so one draw shows them; the shader folds away the others. Pure. The beak points to -z, up is y, the feet stand on 0.
+// The bodies of the pigeon, the hen and the cock as triangles: rings along the body, flat wings and
+// tails. One buffer holds all three, so one draw shows them; the shader folds away the others.
+// Pure. The beak points to -z, up is y, the feet stand on 0.
 import type { BirdKind } from '../../../nature/birds/bird';
 
 /** Moving parts; the shader turns them. */
@@ -15,7 +16,7 @@ export const PART = {
 /** Colours of a coat, in the order of `COATS`. */
 export const ROLE = { body: 0, wing: 1, neck: 2, tail: 3, beak: 4, leg: 5, comb: 6, eye: 7 };
 export const ROLES = 8;
-export const KINDS: readonly BirdKind[] = ['pigeon'];
+export const KINDS: readonly BirdKind[] = ['pigeon', 'hen', 'cock'];
 /** Floats of a vertex: place, normal, part, role, kind. */
 export const VERTEX_FLOATS = 9;
 
@@ -27,6 +28,8 @@ export const JOINTS: Readonly<
   >
 > = {
   pigeon: { neck: [0.15, -0.085], hip: [0.075, 0.015], shoulder: [0.04, 0.15, -0.03] },
+  hen: { neck: [0.245, -0.12], hip: [0.14, 0.01], shoulder: [0.075, 0.24, -0.05] },
+  cock: { neck: [0.31, -0.13], hip: [0.19, 0.01], shoulder: [0.08, 0.3, -0.05] },
 };
 
 type Vec = readonly [number, number, number];
@@ -212,7 +215,106 @@ function pigeonMesh(): number[] {
   return m.out;
 }
 
+function henMesh(kind: 1 | 2): number[] {
+  const m = new Mesh(kind);
+  const cock = kind === 2;
+  const { body, wing, neck, tail, comb } = ROLE;
+  const up = cock ? 0.06 : 0;
+  const size = cock ? 1.1 : 1;
+  const ring = (z: number, y: number, w: number, h: number, role: number): Ring => [
+    z * size,
+    y * size + up,
+    w * size,
+    h * size,
+    role,
+  ];
+  m.shadow(0.15, 0.22);
+  m.loft(
+    [
+      ring(-0.165, 0.2, 0.005, 0.005, body),
+      ring(-0.145, 0.2, 0.05, 0.055, body),
+      ring(-0.09, 0.19, 0.082, 0.085, body),
+      ring(-0.01, 0.185, 0.095, 0.092, wing),
+      ring(0.07, 0.2, 0.085, 0.08, wing),
+      ring(0.13, 0.23, 0.05, 0.055, tail),
+      ring(0.165, 0.255, 0.012, 0.02, tail),
+    ],
+    PART.body,
+  );
+  if (cock)
+    // The sickles: a high arch that falls behind.
+    for (const x of [-0.022, 0, 0.022])
+      m.plate(
+        [
+          [x * 0.4, 0.26, 0.1],
+          [x, 0.43, 0.15],
+          [x * 1.4, 0.49 - Math.abs(x) * 1.5, 0.23],
+          [x * 1.8, 0.42 - Math.abs(x) * 2, 0.32],
+          [x * 1.9, 0.3, 0.36],
+          [x * 1.5, 0.34, 0.25],
+          [x, 0.27, 0.17],
+        ],
+        PART.body,
+        tail,
+      );
+  else
+    for (const x of [-0.02, 0.02])
+      m.plate(
+        [
+          [x * 0.4, 0.2, 0.1],
+          [x, 0.3, 0.13],
+          [x * 1.5, 0.345, 0.2],
+          [x * 1.3, 0.29, 0.235],
+          [x * 0.6, 0.22, 0.17],
+        ],
+        PART.body,
+        tail,
+      );
+  m.loft(
+    [
+      ring(-0.075, 0.21, 0.06, 0.065, neck),
+      ring(-0.125, 0.27, 0.04, 0.042, neck),
+      ring(-0.14, 0.325, 0.028, 0.026, neck),
+      ring(-0.155, 0.355, 0.026, 0.026, neck),
+      ring(-0.18, 0.352, 0.016, 0.017, comb),
+      ring(-0.19, 0.35, 0.004, 0.004, comb),
+    ],
+    PART.head,
+  );
+  const [hy, hz] = [0.355 * size + up, -0.158 * size];
+  const crest = cock ? 0.052 : 0.026;
+  for (const x of [-0.003, 0.003])
+    m.plate(
+      [
+        [x, hy + 0.015, hz + 0.03],
+        [x, hy + 0.02 + crest * 0.8, hz + 0.034],
+        [x, hy + 0.02 + crest * 0.55, hz + 0.014],
+        [x, hy + 0.022 + crest, hz + 0.004],
+        [x, hy + 0.02 + crest * 0.5, hz - 0.012],
+        [x, hy + 0.02 + crest * 0.75, hz - 0.024],
+        [x, hy + 0.008, hz - 0.028],
+      ],
+      PART.head,
+      comb,
+    );
+  for (const side of [-1, 1])
+    m.plate(
+      [
+        [side * 0.008, hy - 0.01, hz - 0.03],
+        [side * 0.011, hy - 0.022 - crest * 0.7, hz - 0.024],
+        [side * 0.009, hy - 0.012, hz - 0.008],
+      ],
+      PART.head,
+      comb,
+    );
+  m.eyes(0.0262 * size, hy + 0.004, hz, 0.006);
+  m.beak(hy - 0.004, hz - 0.03, 0.009, 0.028);
+  m.legs(0.035, 0.14 * size + up, 0.01, 0.006, 0.055);
+  m.wings(JOINTS[cock ? 'cock' : 'hen'].shoulder, 0.17, 0.27);
+  return m.out;
+}
+
 /** The shades come first: the birds stand on them. */
 export function birdVertices(): Float32Array {
-  return new Float32Array(pigeonMesh());
+  return new Float32Array([...pigeonMesh(), ...henMesh(1), ...henMesh(2)]);
 }

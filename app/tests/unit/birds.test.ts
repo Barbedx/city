@@ -1,12 +1,15 @@
-// Pigeons: nobody can hit one, the flock comes back, and they do not move as one.
+// Pigeons and hens: nobody can hit one, hens stay in their yard, the flock comes back, and they do
+// not move as one.
 import { describe, expect, test } from 'bun:test';
 import type { Bird, Ground } from '../../src/nature/birds/bird';
 import { gapTo, type Threat } from '../../src/nature/birds/danger';
+import { coopOf, createHenYard, type Coop } from '../../src/nature/birds/hens';
 import { createFlock } from '../../src/nature/birds/pigeons';
 import { USPENSKA } from '../../src/nature/birds/squares';
 import { COATS } from '../../src/render/city/birds/bird-coats';
 import { sizeAt } from '../../src/render/city/birds/bird-layer';
 import { birdVertices, ROLES, VERTEX_FLOATS } from '../../src/render/city/birds/bird-shapes';
+import type { Plot } from '../../src/render/city/ground-map/plan-types';
 
 const DT = 1 / 30;
 const flat: Ground = { heightAt: () => 20, free: () => true };
@@ -43,6 +46,19 @@ const person = (x: number, z: number, vx = 0, vz = 0): Threat => ({
 });
 const touched = (threat: Threat, bird: Bird): boolean =>
   gapTo(threat, bird.x, bird.z) === 0 && bird.y < threat.y + threat.car!.height;
+
+const plot = (over: Partial<Plot> = {}): Plot => ({
+  ...{ house: 0, x: 100, z: 50, ux: 0.6, uz: 0.8, vx: -0.8, vz: 0.6 },
+  ...{ left: -9, right: 9, front: -8, back: 28, halfS: 5, halfB: 4, road: -12 },
+  ...{ sharedLeft: true, sharedRight: true, gate: 6, drive: null, driveKind: 0, seed: 1 },
+  ...over,
+});
+const keeper = (): Coop => {
+  for (let seed = 1; ; seed++) {
+    const coop = coopOf(plot({ seed }));
+    if (coop?.cock) return coop;
+  }
+};
 
 describe('pigeons', () => {
   test('a car at any speed from any side touches none', () => {
@@ -126,6 +142,88 @@ describe('pigeons', () => {
 
   test('nothing appears before the ground is there', () => {
     expect(createFlock(USPENSKA, { ...flat, heightAt: () => null }, 8, false, dice(1))).toBeNull();
+  });
+});
+
+describe('hens', () => {
+  test('two yards in five keep them, always the same ones', () => {
+    let keepers = 0;
+    for (let seed = 0; seed < 1000; seed++) {
+      const coop = coopOf(plot({ seed }));
+      expect(!!coopOf(plot({ seed }))).toBe(!!coop);
+      if (coop) keepers++;
+    }
+    expect(keepers).toBeGreaterThan(330);
+    expect(keepers).toBeLessThan(470);
+    expect(coopOf(plot({ seed: 3, back: 6 }))).toBeNull();
+  });
+
+  test('hunted and overrun they stay in the run, off the fence, and nothing touches them', () => {
+    const coop = keeper();
+    for (let round = 0; round < 12; round++) {
+      const random = dice(round);
+      // A shed in the middle of the yard.
+      const free = (x: number, z: number): boolean => Math.hypot(x - coop.x, z - coop.z) > 1.2;
+      const yard = createHenYard(coop, { ...flat, free }, 6, random)!;
+      const ran = new Set<Bird>();
+      for (let i = 0; i < 40 / DT; i++) {
+        const t = i * DT;
+        const threats: Threat[] = [];
+        if (t < 15) {
+          const hen = yard.birds[i % yard.birds.length]!;
+          threats.push(person(hen.x + 1, hen.z + Math.sin(t), 3));
+        } else if (t < 30) {
+          const heading = round + Math.floor(t / 5);
+          const s = ((t % 5) - 2.5) * (3 + round * 2);
+          threats.push(
+            car(
+              coop.x - Math.sin(heading) * s,
+              coop.z - Math.cos(heading) * s,
+              heading,
+              3 + round * 2,
+            ),
+          );
+        }
+        yard.update(DT, threats);
+        for (const hen of yard.birds) {
+          expect(coop.holds(hen.x, hen.z)).toBe(true);
+          expect(free(hen.x, hen.z)).toBe(true);
+          if (threats[0]?.car) expect(touched(threats[0], hen)).toBe(false);
+          if (hen.goal || hen.flying) ran.add(hen);
+        }
+      }
+      expect(ran.size).toBe(yard.birds.length);
+      expect(yard.birds.every(b => !b.flying)).toBe(true);
+    }
+  });
+
+  test('a shed that arrives after them pushes them out, but not off the yard', () => {
+    const coop = keeper();
+    let shed: Bird | null = null;
+    const free = (x: number, z: number): boolean => !shed || Math.hypot(x - at.x, z - at.z) > 1;
+    const yard = createHenYard(coop, { ...flat, free }, 6, dice(9))!;
+    const at = { x: yard.birds[1]!.x, z: yard.birds[1]!.z };
+    const others = yard.birds.filter(b => Math.hypot(b.x - at.x, b.z - at.z) > 1);
+    const before = others.map(b => [b.x, b.z]);
+    shed = yard.birds[1]!;
+    expect(yard.rehome()).toBe(true);
+    for (const hen of yard.birds) {
+      expect(free(hen.x, hen.z)).toBe(true);
+      expect(coop.holds(hen.x, hen.z)).toBe(true);
+    }
+    expect(others.map(b => [b.x, b.z])).toEqual(before);
+  });
+
+  test('a yard without any room is given up', () => {
+    let full = false;
+    const yard = createHenYard(keeper(), { ...flat, free: () => !full }, 6, dice(9))!;
+    full = true;
+    expect(yard.rehome()).toBe(false);
+  });
+
+  test('one cock at most', () => {
+    const yard = createHenYard(keeper(), flat, 6, dice(3))!;
+    expect(yard.birds.filter(b => b.kind === 'cock').length).toBe(1);
   });
 });
 

@@ -306,7 +306,7 @@ export class Session {
   traffic: CityTraffic | null = null;
   pedestrians: CityPedestrians | null = null;
   crossings: CrossingDynamics | null = null;
-  /** Pigeons of the square (birds.ts); null on the classic path. */
+  /** Pigeons of the square and hens of the yards (birds.ts); null on the classic path. */
   birds: Birds | null = null;
   postArm: PostArm | null = null;
   returnArm: PostArm | null = null;
