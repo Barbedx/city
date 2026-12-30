@@ -265,7 +265,7 @@ test('a low beam or a car obstructs the jump; a late obstruction does not snap t
 });
 
 test('sits on the drawn roof rim, then stands on the lower deck', () => {
-  // A 1 m rail above a deck 30 cm below the collider top in flat-roofs.json, centred at (-1351.2, 25.7).
+  // A 1 m rail above a deck about 30 cm below the collider top in flat-roofs.json, centred at (-1351.2, 25.7).
   const world = createHelicopterWorld({
     surface: { buildings: [[-1356.2, 20.7, -1346.2, 20.7, -1346.2, 30.7, -1356.2, 30.7, 0, 15]] },
     groundAt: flat,
@@ -292,7 +292,7 @@ test('sits on the drawn roof rim, then stands on the lower deck', () => {
   });
   expect(w.sit()).toBeTrue();
   const p = advance(w);
-  expect(p.sitting).toEqual({ share: 1, height: 1, dangling: true });
+  expect(p.sitting).toEqual({ share: 1, height: expect.closeTo(1, 1), dangling: true });
   expect(p.z).toBeCloseTo(20.86);
   w.stand();
   expect(advance(w).z).toBeGreaterThan(21);

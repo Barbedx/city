@@ -42,13 +42,14 @@ test('the joined road clips to the city edge and matches the city height there',
   expect(vertices.every(([, , z]) => z! >= localEdge)).toBe(true);
   const edge = vertices.filter(([, , z]) => z === localEdge);
   expect(edge.length).toBeGreaterThan(0);
-  for (const [, y] of edge) expect(y).toBeCloseTo(23.399, 3);
+  // Away from the joined road the seam takes the road shift of the package.
+  for (const [, y] of edge) expect(y).toBeCloseTo(115.775 + poltava.seam.roadShift, 3);
 });
 
 test('the outer road uses the common datum beyond the transition', () => {
-  expect(
-    fitSurveyTile(poltava, 5, [0, 120, 100, 10, 120, 100, 0, 120, 110], -10000, 16000),
-  ).toEqual([0, 26.667, 100, 10, 26.667, 100, 0, 26.667, 110]);
+  const y = 120 + poltava.datumShift;
+  const road = fitSurveyTile(poltava, 5, [0, 120, 100, 10, 120, 100, 0, 120, 110], -10000, 16000);
+  [0, y, 100, 10, y, 100, 0, y, 110].forEach((v, i) => expect(road[i]).toBeCloseTo(v, 6));
 });
 
 test('the reported N-12 location is in a far-land cutout without cutting the city side', () => {
@@ -76,8 +77,8 @@ test('the northern road clips at the reverse edge and matches the Okhtyrka deck'
   expect(edgeHeights).toHaveLength(3);
   for (let i = 0; i < vertices.length; i += 3)
     if (vertices[i + 2] === 360) {
-      const offset = 4000 + vertices[i]! - 4851.007;
-      expect(vertices[i + 1]).toBeCloseTo(57.642 - offset * 0.0525, 3);
+      const { centre, height, slope } = sumy.seam.profile!;
+      expect(vertices[i + 1]).toBeCloseTo(height + (4000 + vertices[i]! - centre) * slope, 3);
     }
   expect(surveyLandCutout(sumy, 4000, -16000)).toEqual([4000, -16000, 5000, -15640]);
 });

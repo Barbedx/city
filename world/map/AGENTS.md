@@ -67,7 +67,7 @@ build directory defaults to `<repo>/.map-work` (ignored by git) and logs live un
 | `map/inputs/` | What it is | Where it comes from |
 | --- | --- | --- |
 | `osm.json` | central ±4.6 km OSM extract | `generator/fetch_osm.py`; a new download changes the map |
-| `dem/` | terrain elevation tiles | Mapzen terrarium z15; missing tiles are fetched by the terrain step |
+| `dem30/` | 30 m bare-earth heights of the city and the region | FABDEM V1-2 (CC BY-NC-SA 4.0), `generator/fetch_dem.py` |
 | `okhtyrka-chm-v2.npz` | central tree heights and canopy cover (CC BY 4.0) | `generator/fetch_meta_canopy.py` |
 | `photo-tiles/` | wall texture source tiles | `generator/build_block_photo_tiles.py` from the owner's Gemini sheets ([City art sources](https://github.com/vovche/city/blob/main/map/art-sources.md)) |
 | `microsoft-footprints-license.txt` | licence shipped with the map | Microsoft GlobalMLBuildingFootprints |
@@ -75,7 +75,6 @@ build directory defaults to `<repo>/.map-work` (ignored by git) and logs live un
 | `map/region-inputs/` | What it is | Where it comes from |
 | --- | --- | --- |
 | `osm-region.json` | ±15.6 km OSM extract (ODbL) | `generator/fetch_region_osm.py` |
-| `region-dem.json` | region elevation grid | `generator/fetch_region_dem.py` |
 | `microsoft-region.jsonl.gz` | outer Microsoft building footprints (CDLA-Permissive-2.0) | `generator/extract_microsoft.py` |
 | `region-photos.json`, `photos/`, `PHOTO-LICENSES.txt` | geotagged Wikimedia Commons photos and attribution | `generator/fetch_region_photos.py` |
 | `region-sentinel.json`, `region-sentinel.jpg`, `region-sentinel-tiles/` | one cloud-free summer Sentinel-2 L2A true-colour scene (Copernicus, attribution required) | `generator/fetch_region_sentinel.py` |

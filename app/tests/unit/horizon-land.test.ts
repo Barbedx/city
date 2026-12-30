@@ -53,6 +53,11 @@ function sunkAt({ corners, indices, lines }: LandGrid, x: number, z: number): nu
 }
 
 describe('far land', () => {
+  test('lays the same lines over a region grid four times finer', () => {
+    const finer = buildLand(hills(REGION_HALF_M, 952, 3), city, 'fine');
+    expect(finer.lines).toEqual(fine.lines);
+  });
+
   test('keeps its budget of triangles and fits 16-bit indices', () => {
     expect(fine.indices.length / 3).toBeLessThanOrEqual(28_500);
     expect(coarse.indices.length / 3).toBeLessThanOrEqual(8_000);

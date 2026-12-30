@@ -36,7 +36,7 @@ test('the city and bell transforms round-trip and match the school anchor', () =
   const b = worldToSchool(a.x, a.z);
   expect(b.x).toBeCloseTo(0, 6);
   expect(b.z).toBeCloseTo(0, 6);
-  expect(SCHOOL_SITE.baseY).toBeCloseTo(48.14, 5);
+  expect(SCHOOL_SITE.baseY).toBeCloseTo(59.15, 5);
 });
 
 test('floor lookup follows a stair ramp and the upper landing', () => {

@@ -29,7 +29,9 @@ const OUTSKIRTS_M = {
 } as const;
 /** Lines beyond this belong to the eye and travel with it (land-shaders.ts), m. */
 export const LAST_LINE_M = REGION_HALF_M + 100000;
-/** Grid of the region (131 m): lines per side near the town and farther out, change between them. */
+/** The step the far land is laid out in, m; the region grid may be finer than this. */
+const STEP_M = 920 / 7;
+/** Lines per side near the town and farther out, change between them, in `STEP_M`. */
 const STEPS = {
   fine: { near: 2, far: 3, change: 70 },
   coarse: { near: 4, far: 6, change: 64 },
@@ -48,7 +50,11 @@ const SAMPLES = { town: 4, country: 2 } as const;
 export type Fineness = keyof typeof STEPS;
 
 export function gridLines({ n, cell }: HeightGrid, fineness: Fineness): Float32Array {
-  const { near, far, change } = STEPS[fineness];
+  // Counted in metres: every grid line of a finer region would overflow the 16-bit indices.
+  const per = Math.max(1, Math.round(STEP_M / cell));
+  const near = STEPS[fineness].near * per;
+  const far = STEPS[fineness].far * per;
+  const change = STEPS[fineness].change * per;
   const half = n / 2;
   const side: number[] = [];
   let at = near;
@@ -109,7 +115,7 @@ export function buildLand(
       const x = lines[i]!;
       const z = lines[j]!;
       corners.set([x, z, height(x, z), 0], v * 4);
-      const reach = region.cell;
+      const reach = STEP_M;
       const dx = (height(x - reach, z) - height(x + reach, z)) / (2 * reach);
       const dz = (height(x, z - reach) - height(x, z + reach)) / (2 * reach);
       const length = Math.hypot(dx, 1, dz);

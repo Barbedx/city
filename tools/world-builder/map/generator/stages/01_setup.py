@@ -2,7 +2,6 @@ import bisect, collections, hashlib, json, math, os, random, sys, time, zlib
 from pathlib import Path
 
 import numpy as np
-import requests
 from PIL import Image, ImageDraw, ImageFont
 import shapely
 from shapely import STRtree
@@ -22,6 +21,7 @@ import infill_ids
 import near_segments
 import fence_runs
 import sources
+import dem
 from sources import MEASURED
 import nb3_sites
 import river_valley
@@ -53,8 +53,7 @@ if KIT_STAGE or KIT_CITY:
             KIT_ITEMS[item['id']] = item
 KIT_SLOTS = {kit: item.get('atlas_slot') for kit, item in KIT_ITEMS.items() if item.get('atlas_slot') is not None}
 OSM = ROOT / 'osm.json'
-DEM = ROOT / 'dem'
-DEM.mkdir(parents=True, exist_ok=True)
+DEM = ROOT / 'dem30'
 LAT0 = 50.3115386
 LON0 = 34.8868923
 M_PER_DEG_LAT = 110574.0

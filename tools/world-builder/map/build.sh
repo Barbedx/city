@@ -38,11 +38,11 @@ tile() {
 
 inputs() {
   local missing=0 f
-  for f in osm.json dem okhtyrka-chm-v2.npz photo-tiles \
+  for f in osm.json dem30 okhtyrka-chm-v2.npz photo-tiles \
     microsoft-footprints-license.txt; do
     [[ -e $INPUTS/$f ]] || { echo "missing inner input: $INPUTS/$f"; missing=1; }
   done
-  for f in osm-region.json region-dem.json microsoft-region.jsonl.gz region-photos.json \
+  for f in osm-region.json microsoft-region.jsonl.gz region-photos.json \
     photos region-sentinel.json region-sentinel-tiles; do
     [[ -e $REGION_INPUTS/$f ]] || { echo "missing region input: $REGION_INPUTS/$f"; missing=1; }
   done
@@ -51,7 +51,7 @@ inputs() {
   rm -rf "$B" "$CITY" "$MERGED"
   mkdir -p "$B" "$CITY"
   # Copies, never links: the generator writes into its work directory.
-  cp -r "$INPUTS"/{osm.json,dem} "$B/"
+  cp -r "$INPUTS"/{osm.json,dem30} "$B/"
   [[ -d $MAP/node_modules ]] || (cd "$MAP" && bun install --frozen-lockfile)
 }
 textures() {
@@ -72,7 +72,7 @@ heightfield() {
 bed() { py "$G/build_water_bed.py" --inner "$INPUTS/osm.json" --outer "$REGION_INPUTS/osm-region.json" --out "$CITY"; }
 region() {
   rm -rf "$B/region-build" "$MERGED"
-  py "$G/build_region.py" --work "$REGION_INPUTS" --inner-data "$B/data.json" --out "$B/region-build"
+  py "$G/build_region.py" --work "$REGION_INPUTS" --inner-data "$B/data.json" --dem "$B/dem30" --out "$B/region-build"
   py "$G/merge_region_package.py" --package "$CITY" --region-build "$B/region-build" --out "$MERGED"
 }
 verify() {

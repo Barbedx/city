@@ -4,7 +4,7 @@ The city generator covers +-4.6 km in detail. This script turns the wide open-da
 into 264 outer region tiles on a 17 x 17 grid of 1840 m tiles (the central 5 x 5 tiles are the
 detailed city package). Every tile is a small plain GLB containing:
 
-* terrain: the region DEM grid (920/7 m cells, seam vertices match the city terrain border)
+* terrain: the same elevation crop as the city on its 920/28 m grid, meshed coarser where flat
   with a 512 px crop of the open Copernicus Sentinel-2 L2A true-colour mosaic as its texture;
 * water: OSM lakes/ponds and river/stream ribbons draped on the terrain;
 * roads and railways: OSM ways as asphalt/gravel ribbons, plus drive rows for the car;
@@ -38,6 +38,8 @@ import numpy as np
 import rail_bed
 import region_surface
 import road_trees
+import dem
+import terrain_tin
 import shoreline
 import school_site
 import embankment_build
@@ -61,8 +63,10 @@ HALF = 15640.0
 TILE_M = 1840.0
 GRID = 17
 INNER_HALF = 4600.0
-CELL = 920.0 / 7.0
-CELLS = 238
+CELL = 920.0 / 28.0
+CELLS = 952
+# City square and tile size in region cells.
+INNER_FIRST, INNER_LAST, TILE_CELLS = 336, 616, 56
 INNER_LO = 6
 INNER_HI = 10  # inclusive tile index range of the central detailed city
 OKH_INSTANCED_TREES = os.environ.get('OKH_INSTANCED_TREES', '1') != '0'
@@ -106,6 +110,10 @@ ROAD_STYLE = {
 
 def xy(lon, lat):
     return ((lon - LON0) * M_PER_DEG_LON, (LAT0 - lat) * M_PER_DEG_LAT)
+
+
+def lonlat(x, z):
+    return LON0 + x / M_PER_DEG_LON, LAT0 - z / M_PER_DEG_LAT
 
 
 def srgb_to_linear(c):
@@ -182,6 +190,8 @@ def add_up_tri(mesh, a, b, c, uv=None):
 # material table: name -> dict(color, roughness, metallic, doubleSided, texture uri?)
 # The land under the school lies this far below its own floors.
 SCHOOL_SINK_M = 0.15
+# How far the drawn region ground may stray from the elevation data, in metres.
+TERRAIN_TOLERANCE_M = 0.5
 EMBANKMENT_MATERIALS = {'asphalt': 'region_road_major', 'shoulder': 'road_gravel', 'line': 'road_marking',
                        'white': 'road_marking', 'black': 'region_post_black', 'rail': 'region_rail_guard'}
 MATERIAL_DEFS = {
@@ -483,6 +493,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--work', default='/tmp/okhtyrka-region')
     parser.add_argument('--inner-data', required=True)
+    parser.add_argument('--dem', required=True, help='folder with the elevation crop')
     parser.add_argument('--out', required=True)
     args = parser.parse_args()
     work = Path(args.work)
@@ -498,25 +509,17 @@ def main():
     inner_grid = inner['terrain']['grid']
     assert inner_grid == 280 and len(inner_h) == 281 and len(inner_h[0]) == 281
 
-    dem = json.loads((work / 'region-dem.json').read_text(encoding='utf-8'))
-    raw_h = dem['heights']
-    assert dem['cells'] == CELLS and len(raw_h) == CELLS + 1
-    # The city terrain heights are shifted to its own minimum; recover the shift by comparing
-    # the shared grid vertices (region grid = 4 x city grid) and use the median (river carving
-    # only affects a small fraction of vertices).
-    diffs = []
-    for gz in range(0, 71):
-        iz = gz * 4
-        for gx in range(0, 71):
-            ix = gx * 4
-            diffs.append(raw_h[84 + gz][84 + gx] - inner_h[iz][ix])
-    offset = statistics.median(diffs)
-    H = [[round(raw_h[j][i] - offset, 3) for i in range(CELLS + 1)] for j in range(CELLS + 1)]
-    # Force the whole inner square (and especially its border) to the city terrain heights at
-    # the shared vertices, so the two terrain meshes meet exactly.
-    for gz in range(84, 155):
-        for gx in range(84, 155):
-            H[gz][gx] = inner_h[(gz - 84) * 4][(gx - 84) * 4]
+    H = [[dem.elevation(args.dem, *lonlat(-HALF + i * CELL, -HALF + j * CELL))
+          for i in range(CELLS + 1)] for j in range(CELLS + 1)]
+    # The city terrain heights are shifted to its own minimum; recover the shift from shared vertices
+    # (the median, as river carving only affects a small fraction of them).
+    offset = statistics.median(H[INNER_FIRST + gz][INNER_FIRST + gx] - inner_h[gz][gx]
+                               for gz in range(0, 281, 4) for gx in range(0, 281, 4))
+    H = [[round(v - offset, 3) for v in row] for row in H]
+    # Force the whole inner square (and especially its border) to the city terrain heights,
+    # so the two terrain meshes meet exactly.
+    for gz in range(281):
+        H[INNER_FIRST + gz][INNER_FIRST:INNER_LAST + 1] = inner_h[gz]
     print(f'terrain grid {CELLS}x{CELLS}, offset {offset:.3f}, '
           f'height {min(map(min, H)):.1f}..{max(map(max, H)):.1f}', flush=True)
 
@@ -588,6 +591,13 @@ def main():
             H[iz][ix] = round((site_base - SCHOOL_SINK_M) * (1.0 - t) + H[iz][ix] * t, 3)
     print(f'school campus pad: base {site_base:.2f} m at ({school_site.SITE_X:.1f}, {school_site.SITE_Z:.1f})',
           flush=True)
+
+    def terrain_tolerance(x, z):
+        near_school = math.hypot(x - school_site.SITE_X, z - school_site.SITE_Z) < 450.0
+        return 0.02 if near_school else TERRAIN_TOLERANCE_M
+
+    terrain = terrain_tin.simplify(H, CELL, HALF, (INNER_FIRST, INNER_LAST), terrain_tolerance)
+    print(f'terrain mesh: {terrain.triangle_count()} triangles outside the city', flush=True)
 
     outer_box = box(-HALF, -HALF, HALF, HALF)
     inner_box = box(-INNER_HALF, -INNER_HALF, INNER_HALF, INNER_HALF)
@@ -1338,93 +1348,21 @@ def main():
     report_rows = []
     sentinel_dir = work / 'region-sentinel-tiles'
 
-    def add_terrain_cell(meshes, ix, iz, terrain_mesh, tile_mesh, vcache):
-        x0 = -HALF + ix * CELL
-        z0 = -HALF + iz * CELL
-        x1 = x0 + CELL
-        z1 = z0 + CELL
-        # whether this cell touches the inner city border and must follow the city's 33 m seam
-        seam = None
-        if ix == 83 and 84 <= iz <= 153:
-            seam = ('west', iz)
-        elif ix == 154 and 84 <= iz <= 153:
-            seam = ('east', iz)
-        elif iz == 83 and 84 <= ix <= 153:
-            seam = ('north', ix)
-        elif iz == 154 and 84 <= ix <= 153:
-            seam = ('south', ix)
+    def add_terrain_tile(mesh, gx0, gz0, tile_x0, tile_z0):
+        vcache = {}
 
-        def vpos(x, z, h, normal=None):
-            key = (round(x, 4), round(z, 4))
-            got = vcache.get(key)
-            if got is not None:
-                return got
-            gx = (x + HALF) / CELL
-            gz = (z + HALF) / CELL
-            n = normal or grid_normal(int(round(gx)), int(round(gz)))
-            idx_v = terrain_mesh.vertex((x, h, z), n, ((x - tile_x0) / TILE_M, (z - tile_z0) / TILE_M))
-            vcache[key] = idx_v
-            return idx_v
+        def vertex(ix, iz):
+            got = vcache.get((ix, iz))
+            if got is None:
+                x, z = -HALF + ix * CELL, -HALF + iz * CELL
+                got = vcache[(ix, iz)] = mesh.vertex(
+                    (x, H[iz][ix], z), grid_normal(ix, iz),
+                    ((x - tile_x0) / TILE_M, (z - tile_z0) / TILE_M))
+            return got
 
-        if seam is None:
-            h00 = H[iz][ix]
-            h10 = H[iz][ix + 1]
-            h11 = H[iz + 1][ix + 1]
-            h01 = H[iz + 1][ix]
-            a = vpos(x0, z0, h00)
-            b = vpos(x1, z0, h10)
-            c = vpos(x1, z1, h11)
-            d = vpos(x0, z1, h01)
-            # upward winding: a,d,c and a,c,b? check with vector math: a->c->b gives +Y
-            terrain_mesh.tri(a, c, b)
-            terrain_mesh.tri(a, d, c)
-            return
-
-        # Refined cell along the inner seam: 4 sub-edges (core cell 920/7 / 4 = 920/28 m).
-        kind, k = seam
-        sub = CELL / 4.0
-
-        def tri_idx_up(pa, ia, pb, ib, pc, ic):
-            ny = (pb[1] - pa[1]) * (pc[0] - pa[0]) - (pb[0] - pa[0]) * (pc[1] - pa[1])
-            if ny >= 0:
-                terrain_mesh.tri(ia, ib, ic)
-            else:
-                terrain_mesh.tri(ia, ic, ib)
-
-        if kind in ('west', 'east'):
-            inner_x_idx = 0 if kind == 'west' else 280
-            inner_z_base = (k - 84) * 4
-            edge_x = x1 if kind == 'west' else x0
-            opp_x = x0 if kind == 'west' else x1
-            edge = []
-            for s in range(5):
-                zz = z0 + s * sub
-                hh = inner_h[inner_z_base + s][inner_x_idx]
-                edge.append(((edge_x, zz), vpos(edge_x, zz, hh)))
-            hx0 = H[iz][ix if opp_x == x0 else ix + 1]
-            hx1 = H[iz + 1][ix if opp_x == x0 else ix + 1]
-            b0 = ((opp_x, z0), vpos(opp_x, z0, hx0))
-            b1 = ((opp_x, z1), vpos(opp_x, z1, hx1))
-            for s in range(4):
-                tri_idx_up(b0[0], b0[1], edge[s][0], edge[s][1], edge[s + 1][0], edge[s + 1][1])
-            tri_idx_up(b0[0], b0[1], edge[4][0], edge[4][1], b1[0], b1[1])
-        else:
-            inner_z_idx = 0 if kind == 'north' else 280
-            inner_x_base = (k - 84) * 4
-            edge_z = z1 if kind == 'north' else z0
-            opp_z = z0 if kind == 'north' else z1
-            edge = []
-            for s in range(5):
-                xx = x0 + s * sub
-                hh = inner_h[inner_z_idx][inner_x_base + s]
-                edge.append(((xx, edge_z), vpos(xx, edge_z, hh)))
-            hb0 = H[iz if opp_z == z0 else iz + 1][ix]
-            hb1 = H[iz if opp_z == z0 else iz + 1][ix + 1]
-            b0 = ((x0, opp_z), vpos(x0, opp_z, hb0))
-            b1 = ((x1, opp_z), vpos(x1, opp_z, hb1))
-            for s in range(4):
-                tri_idx_up(b0[0], b0[1], edge[s][0], edge[s][1], edge[s + 1][0], edge[s + 1][1])
-            tri_idx_up(b0[0], b0[1], edge[4][0], edge[4][1], b1[0], b1[1])
+        for a, b, c in terrain.triangles(gx0, gz0, TILE_CELLS):
+            # (x, z) order of the generator is downward in glTF's frame: emit reversed.
+            mesh.tri(vertex(*a), vertex(*c), vertex(*b))
 
     for j in range(GRID):
         for i in range(GRID):
@@ -1437,15 +1375,9 @@ def main():
             meshes = {}
             terrain_mesh = MeshData()
             meshes['terrain'] = terrain_mesh
-            vcache = {}
-            gx0 = i * 14
-            gz0 = j * 14
-            for lz in range(14):
-                for lx in range(14):
-                    add_terrain_cell(meshes, gx0 + lx, gz0 + lz, terrain_mesh, terrain_mesh, vcache)
-            # sanity: terrain indices are upward; add_terrain_cell used explicit order
+            add_terrain_tile(terrain_mesh, i * TILE_CELLS, j * TILE_CELLS, tile_x0, tile_z0)
 
-            # Use the actual triangles, including the refined seam with the inner city.
+            # Use the actual triangles of the simplified surface.
             if bucket['rails']:
                 bed = unary_union(bucket['rails']).intersection(tile_box)
                 for tri in rail_bed.drape_region(bed, terrain_mesh.pos, terrain_mesh.idx):
@@ -1818,8 +1750,8 @@ def main():
             {'layer': 'microsoft_buildings', 'provider': 'Microsoft GlobalMLBuildingFootprints 2026-02-03',
              'license': 'CDLA Permissive 2.0',
              'url': 'https://github.com/microsoft/GlobalMLBuildingFootprints', 'used': f'{len(buildings)} outer footprints (terrain, minimap): OSM polygons snapped where mapped, Microsoft-only footprints locally aligned to OSM and culled from roads/water/seam'},
-            {'layer': 'elevation', 'provider': 'AWS Terrain Tiles / Mapzen terrarium z13', 'license': 'CC-BY 4.0 / public domain',
-             'url': 'https://registry.opendata.aws/terrain-tiles/', 'used': f'{CELLS}x{CELLS} DEM grid'},
+            {'layer': 'elevation', 'provider': 'FABDEM V1-2 (Fathom, University of Bristol)', 'license': 'CC BY-NC-SA 4.0',
+             'url': 'https://doi.org/10.5523/bris.s5hqmjcdj8yo2ibzi9b4ew3sn', 'used': f'{CELLS}x{CELLS} height grid'},
             {'layer': 'sentinel2', 'provider': 'Copernicus Sentinel-2 L2A true-colour imagery (ESA); COGs via Element 84 Earth Search STAC on AWS Open Data',
              'license': 'Copernicus Sentinel Data Terms (free and open, attribution)',
              'url': 'https://dataspace.copernicus.eu/',

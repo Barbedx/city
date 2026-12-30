@@ -100,7 +100,7 @@ test('the camera stays above the roof', () => {
 
 test('a lift room on a deck is solid and no place to get out into', () => {
   // The first room of roof-rooms.json, on a block that is not otherwise in this world.
-  const [x, z, top] = [843.6, 288.9, 47.5];
+  const [x, z, top] = [-1350.9, 26.2, 52.0];
   const alone = createHelicopterWorld({ surface: { buildings: [] }, groundAt: () => 0 });
   expect(alone.roofAt(x, z)).toEqual({ top, flat: false });
   expect(alone.walkPush(x, z, 0.3, top - 2.6)).not.toEqual({ x, z });

@@ -6,7 +6,7 @@ export const SCHOOL_SITE = {
   x: 10285.498121931114,
   z: 2920.398074563543,
   // 8 cm above the flattened map pad so the school's own yard terrain covers the region tile.
-  baseY: 48.14,
+  baseY: 59.15,
   yawDeg: 17.0140671912092,
   scale: 0.78,
   anchorX: -14.05,
