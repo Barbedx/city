@@ -366,3 +366,37 @@ export function writeCrowdPose(
     out[o + 7] = scale;
   }
 }
+
+/** Bones and anchors of one person, as writeCrowdPose leaves them. */
+export const POSE_FLOATS = (ANCHOR_BASE + 2) * BONE_FLOATS;
+const UPRIGHT = new Float32Array([0, 0, 0, 1]);
+
+/** The pose in body space, for `carryPose`. */
+export function writeStillPose(rig: CrowdRig, pose: CrowdPose, out: Float32Array): void {
+  const { root, x, y, z } = pose;
+  pose.root = UPRIGHT;
+  pose.x = pose.y = pose.z = 0;
+  writeCrowdPose(rig, pose, out, 0);
+  pose.root = root;
+  pose.x = x;
+  pose.y = y;
+  pose.z = z;
+}
+
+/** Puts a still pose where the body is now: a fraction of the work of posing it again. */
+export function carryPose(
+  still: Float32Array,
+  { root, x, y, z }: CrowdPose,
+  out: Float32Array,
+  at: number,
+): void {
+  for (let i = 0; i < POSE_FLOATS; i += BONE_FLOATS) {
+    const o = at + i;
+    mulQuat(root, 0, still, i, out, o);
+    rotate(root, 0, still[i + 4]!, still[i + 5]!, still[i + 6]!, v, 0);
+    out[o + 4] = x + v[0]!;
+    out[o + 5] = y + v[1]!;
+    out[o + 6] = z + v[2]!;
+    out[o + 7] = still[i + 7]!;
+  }
+}

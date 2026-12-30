@@ -69,7 +69,7 @@ describe('wipers on the nearest car level', () => {
         after = packCar(near, { ...options, wipers });
       const [full, far] = after.levels;
       const cabin = carCabin(id, false, wheels)!;
-      const occupied = packCar(near, { ...options, cabin, wipers });
+      const occupied = packCar(near, { ...options, cabins: [cabin], wipers });
       expect(occupied.levels[0]!.cabin).toBe(cabin.indices.length);
       expect(occupied.levels[0]!.solid).toBe(full!.solid + cabin.indices.length);
       expect(occupied.levels[1]!.first).toBe(far!.first + cabin.indices.length);

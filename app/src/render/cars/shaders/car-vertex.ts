@@ -19,6 +19,7 @@ import {
   CAR_TEXEL,
   COLUMN_RANGE_M,
   MODEL_TEXEL,
+  PANE_STEPS,
   MAX_CAR_MODELS,
   PLACE_STEPS,
   DRIVER_SEAT,
@@ -53,7 +54,7 @@ uniform int uDraw;
 /** No \`flat\` here: every corner of a triangle carries the same value where it matters. */
 export const carVaryings = (way: 'in' | 'out'): string => `
 ${way} highp vec4 vPlace;   // from the eye, m; part class
-${way} highp vec4 vNormal;  // cross-fade share in w
+${way} highp vec4 vNormal;  // share of a cross-fade or of clear glass in w
 ${way} highp vec4 vPicture; // texture coordinates, layer (-1: none), how open the place is
 ${way} highp vec4 vTint;    // linear; seed of the car
 ${way} highp vec4 vPaint;   // linear; share of metal flakes
@@ -64,6 +65,9 @@ ${way} highp vec3 vWay;     // from the eye in car axes
 ${way} highp vec4 vBoxMin;  // cabin, rows of seats; for lamps: middle of the lens, half width
 ${way} highp vec4 vBoxMax;  // cabin, half length of the car; for lamps: half height
 ${way} vec3 vAmbient;
+#ifdef SEE_THROUGH
+${way} highp float vShare;  // of these windows, while those of two levels mix
+#endif
 #ifdef FADE
 ${way} highp vec4 vDoor;    // hinge, rear edge, sill, rake
 ${way} highp vec4 vDoorway; // belt, roof, side of the car, which half this is (CAR_TEXEL.who)
@@ -244,6 +248,11 @@ void main() {
   vec3 N = normalize(X.xyz * n.x / stretch.x + Y.xyz * n.y / stretch.y + Z.xyz * n.z / stretch.z);
   vPlace = vec4(v, float(part));
   vNormal = vec4(N, lean.w);
+#ifdef SEE_THROUGH
+  float taken = floor(lean.w * 0.5);
+  vNormal.w -= taken * 2.0;
+  vShare = 1.0 - taken / ${PANE_STEPS}.0;
+#endif
   vec4 cabinMax = rowTexel(model, ${MODEL_TEXEL.cabinMax});
   vec4 sizes = rowTexel(model, ${MODEL_TEXEL.sizes});
   // Wheels from the lathe have no place in the picture: all their corners say 0, 0.

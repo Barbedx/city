@@ -9,12 +9,27 @@ import type { CarBody } from '../../traffic/car-renderer';
 import type { CityContext, CityLayer, SunView } from '../city/city-layer';
 import { FRAME } from '../light/frame-block';
 import type { CullView } from '../city/page-cull';
-import { chooseLevel, nextDetail, REFERENCE_CAR_HEIGHT_M, type LevelChoice } from './car-levels';
+import {
+  cabinShare,
+  chooseLevel,
+  levelsEnd,
+  nextDetail,
+  REFERENCE_CAR_HEIGHT_M,
+  type LevelChoice,
+} from './car-levels';
+import { PANE_STEPS } from './car-format';
 import { CABIN_RANGE_M } from './car-drivers';
 import type { CarLists } from './car-lists';
 import { createCarShadow } from './car-shadow';
 import { createCarPrograms } from './car-programs';
-import { indexLevel, createCarRows, pushRow, type RowExtra, type Section } from './car-rows';
+import {
+  farthestFirst,
+  indexLevel,
+  createCarRows,
+  pushRow,
+  type RowExtra,
+  type Section,
+} from './car-rows';
 import { createStandingCars, placeKey } from './car-standing';
 import type { CarStock, StockLevel, StockModel } from './car-stock';
 
@@ -69,6 +84,10 @@ const DOOR_AT = 3;
 const isDriven = (data: ArrayLike<number>, at: number): boolean =>
   data[at + LOOK_OFFSET + 3]! % 2 === 1;
 
+/** Where the windows of a level begin, bytes. */
+const panesAt = ({ offset, solid }: StockLevel): number =>
+  offset + solid * Uint32Array.BYTES_PER_ELEMENT;
+
 export function createCarLayer(context: CityContext, options: CarLayerOptions): CarLayer {
   const { lists, stock } = options;
   const shadow = context.lean ? null : context.raw(() => createCarShadow(context, stock));
@@ -87,6 +106,8 @@ export function createCarLayer(context: CityContext, options: CarLayerOptions): 
   let lastFrame = 0;
   let zoom = 1;
   let nearest = Infinity;
+  /** The body between two levels has clear windows: a third row draws them and the cabin. */
+  let clearPanes = false;
 
   /** A folding roof changes the shadow as a push does: the car counts as another one. */
   const standingKey = (x: number, z: number): number => placeKey(x + (extra.roof ?? 0), z);
@@ -104,8 +125,10 @@ export function createCarLayer(context: CityContext, options: CarLayerOptions): 
     extra.note = note;
     const index = pushRow(rows, section, data, at, lean, view.eye, extra);
     if (index < 0 || section === marks) return;
-    const glazed = section === open || section === riding;
-    stats.triangles += indexLevel(section, index, level, glazed, !!extra.clearsAtlas);
+    const glazed = section === open || section === riding || (section === fading && clearPanes);
+    const triangles = indexLevel(section, index, level, glazed, !!extra.clearsAtlas);
+    // Clear windows of a mixed body are left to its third row.
+    stats.triangles += section === fading ? section.counts[index]! / 3 : triangles;
   }
 
   const see: Visit = (model, size, data, at, lean, detailLevel) => {
@@ -173,20 +196,59 @@ export function createCarLayer(context: CityContext, options: CarLayerOptions): 
       return;
     }
     chooseLevel(model.starts, looks / stats.detail, choice);
-    const level =
+    let level =
       detailLevel === undefined ? choice.level : Math.min(detailLevel, model.levels.length - 1);
-    const next = detailLevel === undefined ? choice.next : 0;
+    let next = detailLevel === undefined ? choice.next : 0;
+    if (next > 0 && fading.used + 2 > fading.capacity) {
+      // No room for both levels: change at once rather than vanish.
+      level += Math.round(next);
+      next = 0;
+    }
     const now = model.levels[level]!;
+    // A closed convertible looks like the others from afar: with somebody behind dark glass.
+    const glazed = !!now.interior && now.solid < now.count && !!extra.roof;
+    let cabins = 0;
+    while (model.levels[cabins]?.cabin) cabins++;
+    const levelEnd =
+      detailLevel === undefined
+        ? (levelsEnd(model.starts, cabins) * stats.detail * distance) / looks
+        : Infinity;
+    const cabin =
+      now.cabin && !context.lean ? cabinShare(distance, Math.min(CABIN_RANGE_M, levelEnd)) : 0;
+    const clear = glazed ? 1 : cabin;
+    const inside = clear > 0 && open.used < open.capacity;
+    const atlas = inside && now.solid === now.count;
+    extra.clearsAtlas = atlas;
     if (next > 0) {
+      // Only the shells mix. Opaque panes of the next level would show as grain on clear glass.
+      const coarser = model.levels[level + 1]!;
+      // Two cabins mix like their shells; the last one stays whole behind the darkening glass.
+      const seats = inside && !coarser.cabin ? (now.cabin ?? 0) : 0;
+      clearPanes = inside;
       push(fading, model, now, 1 - next, size, data, at, lean);
-      push(fading, model, model.levels[level + 1]!, -next, size, data, at, lean);
+      if (seats) {
+        fading.counts[fading.used - 1]! -= seats;
+        fading.offsets[fading.used - 1]! += seats * Uint32Array.BYTES_PER_ELEMENT;
+      }
+      extra.clearsAtlas = inside && coarser.solid === coarser.count;
+      push(fading, model, coarser, -next, size, data, at, lean);
+      if (inside) {
+        // The panes of two levels lean differently and mirror another piece of the sky: mix them
+        // too. The dressed level has the same panes as the plain one.
+        const mixed = panesAt(now) !== panesAt(coarser) && open.used + 2 <= open.capacity;
+        const taken = mixed ? Math.round(next * PANE_STEPS) : 0;
+        const windows = (of: StockLevel, share: number, kept: number): void => {
+          push(open, model, of, clear + 2 * share, size, data, at, lean);
+          const last = open.used - 1;
+          stats.triangles -= open.counts[last]! / 3;
+          open.counts[last] = kept;
+        };
+        if (mixed) windows(coarser, PANE_STEPS - taken, 0);
+        extra.clearsAtlas = atlas;
+        windows(now, taken, seats);
+      }
     } else {
-      // A closed convertible looks like the others from afar: with somebody behind dark glass.
-      const glazed = now.interior && now.solid < now.count && !!extra.roof;
-      const cabin = !!now.cabin && !context.lean && distance < CABIN_RANGE_M;
-      const inside = (glazed || cabin) && open.used < open.capacity;
-      extra.clearsAtlas = inside && now.solid === now.count;
-      push(inside ? open : solid, model, now, 1, size, data, at, lean);
+      push(inside ? open : solid, model, now, clear, size, data, at, lean);
     }
   };
 
@@ -200,7 +262,7 @@ export function createCarLayer(context: CityContext, options: CarLayerOptions): 
     if (!visible(view, x, y + size.height / 2, z, size.length * 0.6)) return;
     const d = Math.hypot(x - view.eye[0]!, z - view.eye[2]!);
     if (d > REAR_REACH_M) return;
-    const level = Math.max(0, model.levels.length - (d < REAR_CLOSE_M ? 3 : 2));
+    const level = Math.max(0, model.levels.length - (d < REAR_CLOSE_M ? 4 : 2));
     extra.driver = isDriven(data, at);
     extra.clearsAtlas = false;
     push(shadows, model, model.levels[level]!, 1, size, data, at, lean);
@@ -267,6 +329,7 @@ export function createCarLayer(context: CityContext, options: CarLayerOptions): 
       if (standing.end(seconds - lastFrame)) options.refreshSun();
       lastFrame = seconds;
       stats.detail = nextDetail(stats.detail, stats.triangles, options.triangleBudget);
+      farthestFirst(rows, open);
       for (const section of ofFrame) programs.upload(rows, section);
     },
     draw() {

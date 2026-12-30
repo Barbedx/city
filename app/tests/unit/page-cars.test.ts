@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'bun:test';
+import { CABIN_RANGE_M } from '../../src/render/cars/car-drivers';
 import {
   CAR_VERTEX_BYTES,
   classOfByte,
@@ -6,9 +7,16 @@ import {
   MODEL_TEXEL,
   ROW_FLOATS,
 } from '../../src/render/cars/car-format';
-import { chooseLevel, levelStart, nextDetail } from '../../src/render/cars/car-levels';
+import {
+  cabinShare,
+  chooseLevel,
+  levelsEnd,
+  levelStart,
+  levelStarts,
+  nextDetail,
+} from '../../src/render/cars/car-levels';
 import { packCar } from '../../src/render/cars/car-pack';
-import { createCarRows, pushRow, ROW_COUNT } from '../../src/render/cars/car-rows';
+import { createCarRows, farthestFirst, pushRow, ROW_COUNT } from '../../src/render/cars/car-rows';
 import { layoutSheet, sheetBytes, uploadSheet } from '../../src/render/cars/car-sheet';
 import { createStandingCars, placeKey } from '../../src/render/cars/car-standing';
 import { CAR_FLOATS, DENT_OFFSET, LOOK_OFFSET } from '../../src/traffic/car-instances';
@@ -42,6 +50,25 @@ const pack = (...levels: ReturnType<typeof model>[]) =>
   packCar(levels, { id: 'm', size, wheelRadius: () => 0.3 });
 
 describe('packing a car', () => {
+  test('the coarsest level comes with and without its trim, on the same triangles', () => {
+    const trim = model(['chrome', 'trim']);
+    const { levels } = packCar([model(['body']), model(['body', 'glass'])], {
+      id: 'm',
+      size,
+      trim,
+      wheelRadius: () => 0.3,
+    });
+    expect(levels).toEqual([
+      { first: 0, count: 3, solid: 3, interior: false },
+      { first: 3, count: 12, solid: 9, interior: false, trim: 6 },
+      { first: 9, count: 6, solid: 3, interior: false },
+    ]);
+    // Dressed, it follows as early as bare, and the trim goes at twice that distance.
+    const at = levelStarts(levels);
+    expect(at[1]).toBeCloseTo(levelStart(2));
+    expect(at[2]).toBeCloseTo(levelStart(2) * 2);
+  });
+
   test('keeps levels consecutive in the index buffer while sharing exact vertices', () => {
     const { levels, vertices, indices } = pack(model(['body', 'glass', 'trim']), model(['body']));
     expect(levels).toEqual([
@@ -73,8 +100,22 @@ describe('levels of detail', () => {
   test('get coarser with the distance and mix at every change', () => {
     expect(at(1)).toEqual({ level: 0, next: 0 });
     expect(at(starts[1]!).next).toBeCloseTo(0.5);
-    expect(at(starts[2]! * 1.06).level).toBe(2);
+    expect(at(starts[2]! * 1.13).level).toBe(2);
     expect(at(1e4)).toEqual({ level: 3, next: 0 });
+  });
+
+  test('windows clear up little by little, and are shut where the finest level ends', () => {
+    const end = levelsEnd(starts, 1);
+    expect(at(end * 0.999).level).toBe(0);
+    expect(at(end * 1.001).level).toBe(1);
+    expect(cabinShare(end, end)).toBe(0);
+    expect(cabinShare(end * 0.5, end)).toBe(1);
+    // At 60 km/h and 30 pictures a second a car comes half a metre nearer in each.
+    for (let distance = 25; distance > 1; distance -= 0.5) {
+      const step = cabinShare(distance - 0.5, CABIN_RANGE_M) - cabinShare(distance, CABIN_RANGE_M);
+      expect(step).toBeGreaterThanOrEqual(0);
+      expect(step).toBeLessThan(0.1);
+    }
   });
 
   test('give way to a budget and come back', () => {
@@ -103,6 +144,23 @@ describe('rows of the frame', () => {
     // The place of the blow in the car is the same whatever the model is stretched by.
     expect(row[16]! * extra.sx).toBe(2);
     expect([...row.subarray(24, 27)]).toEqual([7, 1, 3]);
+  });
+
+  test('draw the windows of farther cars first', () => {
+    const rows = createCarRows();
+    const { open } = rows.sections;
+    const car = new Float32Array(CAR_FLOATS);
+    [8, 15, 3, 19].forEach((away, i) => {
+      car[14] = away;
+      const extra = { note: 1, model: i, driver: false, sx: 1, sy: 1, sz: 1 };
+      pushRow(rows, open, car, 0, null, [0, 0, 0], extra);
+      open.glassCounts[i] = away;
+    });
+    farthestFirst(rows, open);
+    const row = (i: number) => rows.data.subarray((open.first + i) * ROW_FLOATS);
+    expect([0, 1, 2, 3].map(i => row(i)[11])).toEqual([19, 15, 8, 3]);
+    expect([0, 1, 2, 3].map(i => row(i)[26])).toEqual([3, 1, 0, 2]);
+    expect([...open.glassCounts.subarray(0, 4)]).toEqual([19, 15, 8, 3]);
   });
 
   test('never leave the texture', () => {
