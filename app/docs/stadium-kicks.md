@@ -16,6 +16,8 @@ lower and a stronger one higher. The dots show only the beginning of the way.
 | `src/game/goal-shot.ts`                        | the goal of the map, the flight, woodwork, net, goals |
 | `src/game/five-shots.ts`                       | the five places, targets, strength, points, texts     |
 | `src/app/stadium-kicks.ts`                     | the round in the running game                         |
+| `src/app/stadium-aim.ts`                       | the aim, the held button and its strength             |
+| `src/app/stadium-stance.ts`                    | where the kicker and the eye stand                    |
 | `src/render/stadium-ball.ts`                   | the ball, the targets, the beginning of the way       |
 | `src/render/city/goal-nets.ts`                 | the net of a goal with an open mouth                  |
 | `src/ui/kicks-hud.ts`, `src/ui/kicks-panel.ts` | the score and the strength; the windows               |

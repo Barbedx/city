@@ -1,6 +1,6 @@
 // «У дев’ятку»: five balls, one goal, no keeper. Where each ball lies, where to put it, what counts
 // and what is said. Pure; the ball flies in goal-shot.ts, the running game is app/stadium-kicks.ts.
-import { BALL_M, mouthOf, type Ending, type Spot } from './goal-shot';
+import { launch, BALL_M, mouthOf, type Ending, type Spot } from './goal-shot';
 
 /** A part of the mouth, m: across to the right, up from the grass. */
 export interface Target {
@@ -82,6 +82,26 @@ export const GREEN = [0.52, 0.68] as const;
 const SLOWEST_MPS = 10;
 const FASTEST_MPS = 30;
 export const speedOf = (power: number): number => SLOWEST_MPS + (FASTEST_MPS - SLOWEST_MPS) * power;
+
+/** The way starts so, m/s, when the player looks at `aim` and kicks with `power`. */
+export const speedAt = (from: Spot, aim: Spot, power: number): Spot =>
+  launch(from, aim, speedOf(power), speedOf(RIGHT_POWER));
+
+/** The drawn part of the way, in points this far apart, s. */
+const WAY = { points: 9, everyS: 0.035 } as const;
+const HALF_G = 4.905;
+/** Only the beginning of the way: the rest is up to the player. */
+export function wayOf(from: Spot, aim: Spot, power: number): Spot[] {
+  const v = speedAt(from, aim, power);
+  return Array.from({ length: WAY.points }, (_, i) => {
+    const t = (i + 1) * WAY.everyS;
+    return {
+      along: from.along + v.along * t,
+      across: from.across + v.across * t,
+      up: from.up + v.up * t - HALF_G * t * t,
+    };
+  });
+}
 
 export interface Result {
   points: number;

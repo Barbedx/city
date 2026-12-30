@@ -16,6 +16,8 @@ English: [stadium-kicks.md](stadium-kicks.md)
 | `src/game/goal-shot.ts`                        | ворота з карти, політ, стійки, сітка, гол |
 | `src/game/five-shots.ts`                       | п’ять місць, мішені, сила, очки, тексти   |
 | `src/app/stadium-kicks.ts`                     | серія в самій грі                         |
+| `src/app/stadium-aim.ts`                       | приціл, утримання й сила                  |
+| `src/app/stadium-stance.ts`                    | місце гравця й камери                     |
 | `src/render/stadium-ball.ts`                   | м’яч, мішені, початок дуги                |
 | `src/render/city/goal-nets.ts`                 | сітка воріт з відкритим отвором           |
 | `src/ui/kicks-hud.ts`, `src/ui/kicks-panel.ts` | рахунок і сила; вікна                     |

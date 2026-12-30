@@ -1,71 +1,51 @@
 // «У дев’ятку» in the running game: a ball lies on the pitch of «Нафтовик»; five kicks from five
 // places at one goal, no keeper. The rules are in game/five-shots.ts, the flight in game/goal-shot.ts.
-import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import {
   ATTEMPTS,
   ballOf,
-  powerAfter,
   resultOf,
   RIGHT_POWER,
-  speedOf,
+  speedAt,
   type Target,
+  wayOf,
 } from '../game/five-shots';
 import {
   BALL_M,
   createShot,
   findGoal,
-  launch,
   mouthOf,
   toWorld,
   type Goal,
   type Shot,
   type Spot,
 } from '../game/goal-shot';
+import { createShotsRecord } from '../game/shots-record';
 import { lockPointer } from '../input/pointer-lock';
-import { PLAYER_BODIES } from '../render/avatars/player-wardrobe';
 import { createStadiumBall, type StadiumBall } from '../render/stadium-ball';
 import { pushEscapeLayer } from '../ui/escape';
-import { createKicksHud } from '../ui/kicks-hud';
+import { aimHint, createKicksHud } from '../ui/kicks-hud';
 import { createKicksPanel } from '../ui/kicks-panel';
 import type { Session } from './session';
+import { createKickAim } from './stadium-aim';
 import { playBoot, playEnding, playWood } from './stadium-sounds';
+import { createStance } from './stadium-stance';
 
 /** The north goal of the stadium (OSM way 849937344), where its collider stands in drive.json. */
 export const GOAL_AT = { x: 189.4, z: 1486.2 };
-const BEST_KEY = 'bell.stadium-kicks';
 /** The ball is on the pitch while the player is this near, m, and may be kicked from here, m. */
 const SEEN_M = 160;
 const REACH_M = 2.6;
 const LEVEL_M = 1.5;
-/** The eye: this far behind the ball, to its right and above the grass, m. */
-const EYE = { behind: 4.2, right: 0.5, up: 1.9 } as const;
-/** The kicker waits here, and the standing foot comes down there, m behind and left of the ball. */
-const WAIT = { behind: 1.9, left: 0.75 } as const;
-const PLANT = { behind: 0.3, left: 0.06 } as const;
+/** The run to the ball, s. */
 const RUN_S = 0.36;
 /** The clip of the kick is a high one: its foot passes the ball soon after it starts, on its way
  *  up. Both moments are counted from the start of the run, s. */
 const KICK = { clip: 'kick', speed: 1.2, startS: 0.32 } as const;
 const HIT_S = 0.41;
-/** The way a look moves the aim, m per rad; the arrows, m/s. */
-const AIM_M_PER_RAD = 8;
-const AIM_MPS = 3;
-/** How far beside and above the goal one can look, m. */
-const BESIDE_M = 1.5;
-const ABOVE_M = 1.4;
 /** The result is read before the next ball, s. */
 const REST_S = 1.9;
-/** The drawn part of the way, in points this far apart, s. */
-const WAY = { points: 9, everyS: 0.035 } as const;
 /** Somebody moved the player away: the map, a wave of the hand of the game, m. */
 const MOVED_M = 1.5;
-const ARROWS: Readonly<Record<string, readonly [number, number]>> = {
-  ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1],
-  KeyA: [-1, 0], KeyD: [1, 0], KeyW: [0, 1], KeyS: [0, -1],
-}; // prettier-ignore
-
-const clamp = (n: number, low: number, high: number): number => Math.min(high, Math.max(low, n));
-
 export interface StadiumKicks {
   /** Once a frame of the game being played. */
   update(): void;
@@ -97,11 +77,8 @@ export function createStadiumKicks(s: Session, storage: Storage | null): Stadium
     at: { x: number; z: number };
     leaveEscape: () => void;
   } | null = null;
-  /** When the button went down, ms; null while nobody winds up. */
-  let heldSince: number | null = null;
-  const arrows = new Set<string>();
-  const eye = new Vector3();
-  const look = new Vector3();
+  const { view, stand } = createStance(s);
+  const { best, keep } = createShotsRecord(storage);
 
   const findIt = (): Goal | null => {
     if (goal === undefined && s.surface) goal = findGoal(s.surface.buildings, GOAL_AT.x, GOAL_AT.z);
@@ -116,12 +93,6 @@ export function createStadiumKicks(s: Session, storage: Storage | null): Stadium
     const { ahead, across } = attempt();
     return ballOf(attempt(), grassAt(g, -ahead, across));
   };
-  const best = (): number | null => {
-    const saved = storage?.getItem(BEST_KEY);
-    const points = saved ? Math.floor(Number(saved)) : NaN;
-    return points >= 0 && points <= 15 ? points : null;
-  };
-
   /** Why there can be no round now. */
   const obstacle = (): string | null => {
     if (s.law?.stars()) return 'Спершу розберись із патрулем.';
@@ -136,50 +107,20 @@ export function createStadiumKicks(s: Session, storage: Storage | null): Stadium
     return Math.hypot(at.x - ball.x, at.z - ball.z) < REACH_M && Math.abs(at.y - ball.y) < LEVEL_M;
   };
 
-  /** Unit vectors on the ground from the ball to the aim and to the right of it. */
-  const line = (g: Goal, from: Spot, aim: Spot) => {
-    const [a, b] = [toWorld(g, from), toWorld(g, aim)];
-    const far = Math.hypot(b.x - a.x, b.z - a.z);
-    const f = { x: (b.x - a.x) / far, z: (b.z - a.z) / far };
-    return { from: a, f, r: { x: -f.z, z: f.x }, yaw: Math.atan2(-f.x, -f.z) };
-  };
-  const view = (g: Goal, from: Spot): void => {
-    const { aim } = round!;
-    // The eye stays where it is while the player looks about.
-    const { from: ball, f, r } = line(g, from, { along: 0, across: 0, up: 0 });
-    const { behind, right, up } = EYE;
-    eye.set(ball.x - f.x * behind + r.x * right, ball.y + up, ball.z - f.z * behind + r.z * right);
-    const to = toWorld(g, aim);
-    look.set(to.x, to.y, to.z);
-    s.playerCamera.setScene({ eye, aim: look });
-  };
-  /** Puts the player behind and left of the ball, `share` of the way from waiting to the kick. */
-  const stand = (g: Goal, from: Spot, share: number): void => {
-    const { from: ball, f, r, yaw } = line(g, from, round!.aim);
-    const scale = PLAYER_BODIES[s.look.body].heightM / PLAYER_BODIES.man.heightM;
-    const behind = (WAIT.behind + (PLANT.behind - WAIT.behind) * share) * scale;
-    const left = (WAIT.left + (PLANT.left - WAIT.left) * share) * scale;
-    const x = ball.x - f.x * behind - r.x * left;
-    const z = ball.z - f.z * behind - r.z * left;
-    s.walker!.place(x, z, yaw);
-    s.snapToWalker();
-    round!.at = { x, z };
-  };
-
   const task = (): void =>
     hud.show({ points: round!.points, of: ATTEMPTS.length, text: attempt().task });
   const place = (g: Goal): void => {
     const { top } = mouthOf(g.width);
     Object.assign(round!, { phase: 'aim', timeS: 0, shot: null, knocks: 0, judged: false });
     round!.aim = { along: 0, across: 0, up: top / 2 };
-    heldSince = null;
+    hands.drop();
     const from = lying(g);
     scene!.targets(attempt().targets(g.width));
     scene!.ball(from, from.up - BALL_M);
     // The mouse and the finger turn the aim, never the look of the walker.
     s.input.setLook(0, 0);
-    stand(g, from, 0);
-    view(g, from);
+    round!.at = stand(g, from, round!.aim, 0);
+    view(g, from, round!.aim);
     task();
   };
 
@@ -187,7 +128,7 @@ export function createStadiumKicks(s: Session, storage: Storage | null): Stadium
     if (!round) return;
     const { stage, leaveEscape } = round;
     round = null;
-    heldSince = null;
+    hands.drop();
     leaveEscape();
     if (s.stage === stage) s.stage = null;
     s.playerCamera.setScene(null);
@@ -216,65 +157,26 @@ export function createStadiumKicks(s: Session, storage: Storage | null): Stadium
   };
   const finish = (): void => {
     const points = round!.points.reduce((sum, n) => sum + n, 0);
-    const before = best();
-    const record = before === null || points > before;
-    try {
-      if (record) storage?.setItem(BEST_KEY, String(points));
-    } catch {
-      // Storage is full or forbidden: the result is still on the screen.
-    }
+    const record = keep(points);
     release();
-    panel.result(points, Math.max(points, before ?? 0), record && points > 0);
+    panel.result(points, Math.max(points, best() ?? 0), record && points > 0);
   };
 
-  const hold = (down: boolean): void => {
-    if (!round || round.phase !== 'aim' || s.keyboardOwned()) return void (heldSince = null);
-    if (down) heldSince ??= performance.now();
-    else if (heldSince !== null) {
-      round.power = powerAfter((performance.now() - heldSince) / 1000);
-      heldSince = null;
-      round.phase = 'run';
-      round.timeS = 0;
-      hud.power(round.power);
-    }
-  };
-  const hud = createKicksHud({ onHold: hold, onLeave: release });
+  const hands = createKickAim(s, {
+    playing: () => round !== null,
+    ready: () => round?.phase === 'aim',
+    onKick(power) {
+      Object.assign(round!, { phase: 'run', timeS: 0, power });
+      hud.power(power);
+    },
+  });
+  const hud = createKicksHud({ onHold: hands.hold, onLeave: release });
   const panel = createKicksPanel({
     touch: () => s.touchControls.visible,
     onStart: start,
     onOpen: () => s.setKeyboardOwner('kicks', true),
     onClose: () => s.setKeyboardOwner('kicks', false),
   });
-
-  const steerAim = (g: Goal, dt: number): void => {
-    const { aim } = round!;
-    const { yaw, pitch } = s.input.getLook();
-    s.input.setLook(0, 0);
-    s.input.takeTouchLookDelta();
-    let across = -yaw * AIM_M_PER_RAD;
-    let up = pitch * AIM_M_PER_RAD;
-    for (const code of arrows) {
-      across += ARROWS[code]![0] * AIM_MPS * dt;
-      up += ARROWS[code]![1] * AIM_MPS * dt;
-    }
-    const { half, top } = mouthOf(g.width);
-    aim.across = clamp(aim.across + across, -half - BESIDE_M, half + BESIDE_M);
-    aim.up = clamp(aim.up + up, 0.1, top + ABOVE_M);
-  };
-  const speed = (from: Spot, power: number): Spot =>
-    launch(from, round!.aim, speedOf(power), speedOf(RIGHT_POWER));
-  /** Only the beginning of the way: the rest is up to the player. */
-  const wayOf = (from: Spot, power: number): Spot[] => {
-    const v = speed(from, power);
-    return Array.from({ length: WAY.points }, (_, i) => {
-      const t = (i + 1) * WAY.everyS;
-      return {
-        along: from.along + v.along * t,
-        across: from.across + v.across * t,
-        up: from.up + v.up * t - 4.905 * t * t,
-      };
-    });
-  };
 
   const fly = (g: Goal, dt: number, targets: readonly Target[]): void => {
     const { shot, points } = round!;
@@ -310,18 +212,15 @@ export function createStadiumKicks(s: Session, storage: Storage | null): Stadium
     const from = lying(g);
     if (round.phase === 'aim') {
       if (s.keyboardOwned()) {
-        heldSince = null;
+        hands.drop();
         hud.releaseHold();
-      } else steerAim(g, dt);
-      const power = heldSince === null ? null : powerAfter((performance.now() - heldSince) / 1000);
+      } else hands.steer(round.aim, g.width, dt);
+      const power = hands.power();
       hud.power(power);
-      const touch = s.touchControls.visible;
-      const pressed = touch ? 'Відпусти на зеленому!' : 'Відпусти, коли смужка зелена!';
-      const idle = touch ? 'Веди пальцем, тримай «Удар»' : 'Цілься мишкою, тримай пробіл';
-      hud.hint(power === null ? idle : pressed);
-      scene.aim(round.aim, wayOf(from, power ?? RIGHT_POWER));
-      stand(g, from, 0);
-      view(g, from);
+      hud.hint(aimHint(s.touchControls.visible, power !== null));
+      scene.aim(round.aim, wayOf(from, round.aim, power ?? RIGHT_POWER));
+      round.at = stand(g, from, round.aim, 0);
+      view(g, from, round.aim);
       return;
     }
     // The run: the body gets to the ball and its foot meets it at one moment, whatever the frames.
@@ -330,54 +229,26 @@ export function createStadiumKicks(s: Session, storage: Storage | null): Stadium
     if (before < KICK.startS && round.timeS >= KICK.startS)
       s.playerCamera.body.act(KICK.clip, { firm: true, speed: KICK.speed });
     const share = Math.min(1, round.timeS / RUN_S);
-    stand(g, from, share * share * (3 - 2 * share));
-    view(g, from);
+    round.at = stand(g, from, round.aim, share * share * (3 - 2 * share));
+    view(g, from, round.aim);
     scene.aim(null);
     if (round.timeS < HIT_S) return;
     const late = round.timeS - HIT_S;
-    round.shot = createShot(g.width, from, speed(from, round.power), (a, c) => grassAt(g, a, c));
+    const speed = speedAt(from, round.aim, round.power);
+    round.shot = createShot(g.width, from, speed, (a, c) => grassAt(g, a, c));
     round.phase = 'fly';
     hud.hint('');
     playBoot(s.audio);
     fly(g, late, targets);
   }
 
-  const onKeyDown = (event: KeyboardEvent): void => {
-    if (!round || s.keyboardOwned() || event.ctrlKey || event.metaKey || event.altKey) return;
-    if (event.code in ARROWS) arrows.add(event.code);
-    if (event.code === 'Space' && !event.repeat) hold(true);
-  };
-  const onKeyUp = (event: KeyboardEvent): void => {
-    arrows.delete(event.code);
-    if (event.code === 'Space') hold(false);
-  };
-  const onDown = (event: PointerEvent): void => {
-    const locked = document.pointerLockElement === s.canvas;
-    if (event.pointerType === 'mouse' && event.button === 0 && locked) hold(true);
-  };
-  const onUp = (event: PointerEvent): void => {
-    if (event.pointerType === 'mouse' && event.button === 0) hold(false);
-  };
-  const letGo = (): void => {
-    heldSince = null;
-    arrows.clear();
-  };
-  addEventListener('keydown', onKeyDown);
-  addEventListener('keyup', onKeyUp);
-  addEventListener('blur', letGo);
-  s.canvas.addEventListener('pointerdown', onDown);
-  addEventListener('pointerup', onUp);
   const drop = (): void => {
     scene?.dispose();
     scene = null;
   };
   s.onDispose(() => {
     release();
-    removeEventListener('keydown', onKeyDown);
-    removeEventListener('keyup', onKeyUp);
-    removeEventListener('blur', letGo);
-    s.canvas.removeEventListener('pointerdown', onDown);
-    removeEventListener('pointerup', onUp);
+    hands.dispose();
     panel.dispose();
     hud.dispose();
     drop();

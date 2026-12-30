@@ -17,6 +17,12 @@ export interface KicksHud {
   dispose(): void;
 }
 
+/** What to do now, for the line under the bar. */
+export function aimHint(touch: boolean, winding: boolean): string {
+  if (winding) return touch ? 'Відпусти на зеленому!' : 'Відпусти, коли смужка зелена!';
+  return touch ? 'Веди пальцем, тримай «Удар»' : 'Цілься мишкою, тримай пробіл';
+}
+
 export function createKicksHud(options: {
   onHold(down: boolean): void;
   onLeave(): void;
