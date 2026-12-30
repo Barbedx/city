@@ -69,6 +69,7 @@ import type { PumpPlace } from './pump-things';
 import type { Law } from './law';
 import type { Rescue } from './rescue';
 import type { Sinking } from './sinking';
+import type { Birds } from './birds';
 import type { Boating } from './boating';
 import type { Vitals } from './vitals';
 import type { Ladders } from '../drive/climb';
@@ -305,6 +306,8 @@ export class Session {
   traffic: CityTraffic | null = null;
   pedestrians: CityPedestrians | null = null;
   crossings: CrossingDynamics | null = null;
+  /** Pigeons of the square (birds.ts); null on the classic path. */
+  birds: Birds | null = null;
   postArm: PostArm | null = null;
   returnArm: PostArm | null = null;
   patrolArea: import('../traffic/traffic-bodies').RoadBody | null = null;

@@ -178,6 +178,7 @@ export function createFrame(s: Session, driving: Driving, panels: Panels): Frame
     if (s.world) culling.update();
     s.refreshStreaming();
     s.replays!.play(dt);
+    s.birds?.hide();
     const eye = scene.activeCamera?.globalPosition;
     if (eye) s.parkedCars?.update(eye);
     s.city?.renderer.prepareFrame();
@@ -243,6 +244,7 @@ export function createFrame(s: Session, driving: Driving, panels: Panels): Frame
     // Place the drivers against this frame's bus transforms.
     s.buses?.frame(cityDt);
     updatePedestrians(s, dt, impacts);
+    s.birds?.update(dt, impacts?.moving);
     if (!observing) s.rescue?.update(dt);
     driving.update(cityDt);
     if (!observing) inspection(dt);
