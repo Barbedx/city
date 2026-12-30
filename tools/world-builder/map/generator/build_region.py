@@ -1091,7 +1091,8 @@ def main():
             'floor': floor if floor > low else base, 'wall': wall_mat, 'roof': roof_mat,
             'source': 'osm' if is_osm else 'microsoft',
         })
-    fruit_trees, village_fences = village_yards.dress(buildings, all_polys, osm_all, map_sources.entries('villages'),
+    villages_drawn = list(map_sources.entries('villages'))
+    fruit_trees, village_fences = village_yards.dress(buildings, all_polys, osm_all, villages_drawn,
                          [(rec['pts'], rec['width']) for rec in roads], road_corridors + water_shapes, mesh_height)
     for b in buildings:
         outlines = b.get('parts') or [b['corners'] if 'village' in b else b['ring']]
@@ -1755,6 +1756,9 @@ def main():
         print(f'region instanced trees: {len(region_trees)}', flush=True)
     sources = {
         'format': 'bell-okhtyrka.region-sources',
+        'villageRadii': {v['name']: v['radius'] for v in villages_drawn},
+        # Footprints of deliberately broken walls, not a blanket exemption for red brick.
+        'ruinWings': [part for b in buildings if b.get('ruin') for part in b['parts']],
         'version': 1,
         'halfM': HALF,
         'tileGrid': [GRID, GRID],

@@ -1,4 +1,4 @@
-import { regionVillages, surveyVillage } from './villages';
+import { regionVillages, recordVillageCentres, surveyVillage } from './villages';
 import { WallColumns } from '../../../tools/world-builder/map/quality/buildings';
 import { Surface } from '../../../tools/world-builder/map/quality/surface';
 import { walkSurfaces } from '../../src/survey-walks';
@@ -100,6 +100,7 @@ export async function survey(
     );
     return h === -Infinity ? null : h;
   };
+  recordVillageCentres(tile, x0, z0, grade);
   columns.check(
     tile,
     (x, z) => grade(x, z) ?? surveyEdgeHeight(x, z, grade),

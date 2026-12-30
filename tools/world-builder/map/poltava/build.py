@@ -21,6 +21,7 @@ SIZE, STEP = 1000, 25
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "survey"))
 import intercity  # noqa: E402
 from urban_plan import area_id, planned_heights  # noqa: E402
+from survey_grade import roof_height  # noqa: E402
 from road_clearance import LAYERS, open_asphalt  # noqa: E402
 
 OUT = Path(os.environ.get("SURVEY_OUTPUT", "poltava"))
@@ -176,7 +177,7 @@ def tile(x, z, mask, rows, sample, solids=None):
             roof = triangles(g).reshape(-1, 2)
             if not len(roof):
                 continue
-            top = sample(*s.get_coordinates(geom).T).max() + value
+            top = roof_height(geom, value, sample, STEP)
             buildings.append(np.column_stack((roof, np.full(len(roof), top))))
             for ring in s.get_rings(s.get_parts(g)):
                 pts = s.get_coordinates(ring)

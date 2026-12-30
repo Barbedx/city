@@ -1,7 +1,7 @@
 // Re-read all final files on every gate. A previous report is never an authorization.
 import { resolve, join } from 'node:path';
 import { mkdirSync, renameSync, rmSync } from 'node:fs';
-import { regionVillages } from './villages';
+import { regionVillages, villageSummary } from './villages';
 import { Routes } from './routes';
 import { readBridges } from '../../src/traffic/bridge-height';
 import { surveyPackages } from '../../src/app/survey-catalog';
@@ -82,7 +82,11 @@ for (const [name, pack] of Object.entries(surveyPackages)) {
     `${name}: ${audit.counts[name + ':tiles']} tiles, ${audit.counts[name + ':probes']} probes`,
   );
 }
-const region = regionVillages(world.places, drive.regionTerrain);
+const region = regionVillages(
+  world.places,
+  drive.regionTerrain,
+  await Bun.file(path + '/region-sources.json').json(),
+);
 for (const chunk of chunks.chunks) {
   const tile = new TileAudit(audit, 'okhtyrka', chunk.id);
   routes.run(
@@ -91,6 +95,13 @@ for (const chunk of chunks.chunks) {
   );
 }
 routes.finish();
+for (const p of world.places) {
+  if (p.kind === 'village') audit.counts[`okhtyrka:village:${p.name}`] ??= 0;
+}
+const villages = Object.fromEntries(
+  [...paths.keys()].map(name => [name, villageSummary(audit, name)]),
+);
+console.log('Village wall coverage:', villages);
 if (JSON.stringify(hashes()) !== JSON.stringify(packages) || rules() !== code)
   throw Error('Packages or code changed during validation; run map:quality again');
 const { counts, issues, failures } = audit;
@@ -98,7 +109,7 @@ const temp = `${report}.${process.pid}`;
 await Bun.write(
   temp,
   JSON.stringify(
-    { version: 1, world: chunks.world, packages, code, counts, issues, failures },
+    { version: 1, world: chunks.world, packages, code, counts, villages, issues, failures },
     null,
     2,
   ),

@@ -12,6 +12,7 @@ import shapely as s
 from intercity import clip_to_square
 from urban_form import TYPE_HEIGHT
 from urban_plan import area_id, planned_heights
+from survey_grade import roof_height
 from road_clearance import LAYERS, open_asphalt
 
 # Shared Okhtyrka world frame (must match map/poltava/build.py and build_region.py).
@@ -235,7 +236,7 @@ def build_tile(x, z, mask, rows, sample, out_dir, counts, solids=None):
             roof = triangles(g).reshape(-1, 2)
             if not len(roof):
                 continue
-            top = float(sample(*s.get_coordinates(geom).T).max()) + value
+            top = roof_height(geom, value, sample, STEP)
             buildings.append(np.column_stack((roof, np.full(len(roof), top))))
             for ring in s.get_rings(s.get_parts(g)):
                 pts = s.get_coordinates(ring)

@@ -239,5 +239,20 @@ class Fences(unittest.TestCase):
                 self.assertLess(gate.buffer(0.3, cap_style=2).intersection(LineString([row[:2], row[2:]])).length, 0.06)
 
 
+class VillageGrade(unittest.TestCase):
+    def test_final_outline_samples_both_ends_and_mid_wall(self):
+        with self.assertRaisesRegex(ValueError, 'Buried building'):
+            building_grade.check(CORNERS, lambda x, z: 14 if 3 < x < 7 else 10, 10, 13)
+        with self.assertRaisesRegex(ValueError, 'Unsupported building'):
+            building_grade.check(CORNERS, lambda x, z: 9 if x == 0 else 10, 10, 13)
+        with self.assertRaisesRegex(ValueError, 'Missing ground'):
+            building_grade.check(CORNERS, lambda x, z: math.nan, 10, 13)
+
+    def test_ruins_still_need_ground(self):
+        building_grade.check(CORNERS, lambda x, z: 10, 10, 10.5, ruin=True)
+        with self.assertRaisesRegex(ValueError, 'Unsupported building'):
+            building_grade.check(CORNERS, lambda x, z: 9, 10, 10.5, ruin=True)
+
+
 if __name__ == '__main__':
     unittest.main()

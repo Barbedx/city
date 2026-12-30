@@ -1,7 +1,7 @@
 {
   "format": "bell-city.tile-budget-index",
   "version": 1,
-  "world": "osm-okhtyrka-6668e3819f",
+  "world": "osm-okhtyrka-856d01d938",
   "origin": [-4600, -4600],
   "tileSize": 920,
   "grid": 10,
@@ -15,8 +15,8 @@
   },
   "model": {
     "bytesPerTriangle": 24.2,
-    "buildingTrianglesPerM2": 0.2663,
-    "roadTrianglesPerM": 0.736,
+    "buildingTrianglesPerM2": 0.268,
+    "roadTrianglesPerM": 0.7361,
     "fenceTrianglesPerM": 0.706,
     "privateHouseAreaM2": 80,
     "privateFenceTrianglesPerPlot": 15.2,
@@ -32,7 +32,7 @@
       "buildingTrianglesPerM2": "least squares over 100 tiles vs drive.json footprints, R² 0.81",
       "roadTrianglesPerM": "least squares over 100 tiles vs drive.json road length, R² 0.74",
       "fenceTrianglesPerM": "build_data.py constant: 6 tr per 8.5 m span",
-      "private": "buildings ≤ 250 m² (12943); fence triangles per house",
+      "private": "buildings ≤ 250 m² (12942); fence triangles per house",
       "zoneTrianglesPerVertex": "assumed, not calibrated",
       "trees": "instanced from trees.json (OKH_INSTANCED_TREES): no tile cost"
     }
@@ -141,11 +141,11 @@
       "id": "1_1",
       "col": 1,
       "row": 1,
-      "bytes": 362264,
-      "triangles": 12071,
-      "meshes": 58,
+      "bytes": 364376,
+      "triangles": 12175,
+      "meshes": 59,
       "families": "brf",
-      "bakedBuildingTrianglesPerM2": 0.70525532
+      "bakedBuildingTrianglesPerM2": 0.73105432
     },
     {
       "id": "1_2",
@@ -224,7 +224,7 @@
       "id": "2_0",
       "col": 2,
       "row": 0,
-      "bytes": 165708,
+      "bytes": 165772,
       "triangles": 5075,
       "meshes": 36,
       "families": "brf"
@@ -269,11 +269,11 @@
       "id": "2_5",
       "col": 2,
       "row": 5,
-      "bytes": 289204,
-      "triangles": 8325,
-      "meshes": 65,
+      "bytes": 292544,
+      "triangles": 8348,
+      "meshes": 67,
       "families": "brf",
-      "bakedBuildingTrianglesPerM2": 0.13358649
+      "bakedBuildingTrianglesPerM2": 0.14742654
     },
     {
       "id": "2_6",
@@ -316,7 +316,7 @@
       "id": "3_0",
       "col": 3,
       "row": 0,
-      "bytes": 153180,
+      "bytes": 153052,
       "triangles": 4610,
       "meshes": 29,
       "families": "brf"
@@ -353,61 +353,61 @@
       "id": "3_4",
       "col": 3,
       "row": 4,
-      "bytes": 357128,
-      "triangles": 11456,
+      "bytes": 358704,
+      "triangles": 11596,
       "meshes": 78,
       "families": "brf",
-      "bakedBuildingTrianglesPerM2": 0.12188509
+      "bakedBuildingTrianglesPerM2": 0.12757686
     },
     {
       "id": "3_5",
       "col": 3,
       "row": 5,
-      "bytes": 1288404,
-      "triangles": 62775,
-      "meshes": 183,
+      "bytes": 1305160,
+      "triangles": 63426,
+      "meshes": 191,
       "families": "brf",
-      "bakedBuildingTrianglesPerM2": 0.54502938
+      "bakedBuildingTrianglesPerM2": 0.55596962
     },
     {
       "id": "3_6",
       "col": 3,
       "row": 6,
-      "bytes": 1032048,
-      "triangles": 67755,
-      "meshes": 106,
+      "bytes": 1034972,
+      "triangles": 67863,
+      "meshes": 107,
       "families": "brf",
-      "bakedBuildingTrianglesPerM2": 0.22288767
+      "bakedBuildingTrianglesPerM2": 0.23231283
     },
     {
       "id": "3_7",
       "col": 3,
       "row": 7,
-      "bytes": 581428,
-      "triangles": 24200,
-      "meshes": 105,
+      "bytes": 589132,
+      "triangles": 24488,
+      "meshes": 108,
       "families": "brf",
-      "bakedBuildingTrianglesPerM2": 0.14063771
+      "bakedBuildingTrianglesPerM2": 0.14962454
     },
     {
       "id": "3_8",
       "col": 3,
       "row": 8,
-      "bytes": 566980,
-      "triangles": 18941,
-      "meshes": 129,
+      "bytes": 572880,
+      "triangles": 19133,
+      "meshes": 132,
       "families": "brf",
-      "bakedBuildingTrianglesPerM2": 0.19205191
+      "bakedBuildingTrianglesPerM2": 0.19838655
     },
     {
       "id": "3_9",
       "col": 3,
       "row": 9,
-      "bytes": 310440,
-      "triangles": 10258,
-      "meshes": 74,
+      "bytes": 313444,
+      "triangles": 10274,
+      "meshes": 76,
       "families": "brf",
-      "bakedBuildingTrianglesPerM2": 0.146082
+      "bakedBuildingTrianglesPerM2": 0.14761567
     },
     {
       "id": "4_0",
@@ -431,171 +431,171 @@
       "id": "4_2",
       "col": 4,
       "row": 2,
-      "bytes": 222436,
-      "triangles": 5740,
-      "meshes": 70,
+      "bytes": 225716,
+      "triangles": 5866,
+      "meshes": 71,
       "families": "brf",
-      "bakedBuildingTrianglesPerM2": 0.043638179
+      "bakedBuildingTrianglesPerM2": 0.047340813
     },
     {
       "id": "4_3",
       "col": 4,
       "row": 3,
-      "bytes": 553580,
-      "triangles": 23478,
-      "meshes": 124,
+      "bytes": 557388,
+      "triangles": 23590,
+      "meshes": 126,
       "families": "brf",
-      "bakedBuildingTrianglesPerM2": 0.16370596
+      "bakedBuildingTrianglesPerM2": 0.16683321
     },
     {
       "id": "4_4",
       "col": 4,
       "row": 4,
-      "bytes": 477308,
-      "triangles": 18977,
-      "meshes": 106,
+      "bytes": 479168,
+      "triangles": 19009,
+      "meshes": 107,
       "families": "brf",
-      "bakedBuildingTrianglesPerM2": 0.14314049
+      "bakedBuildingTrianglesPerM2": 0.14402732
     },
     {
       "id": "4_5",
       "col": 4,
       "row": 5,
-      "bytes": 1440524,
-      "triangles": 75114,
-      "meshes": 220,
+      "bytes": 1443816,
+      "triangles": 75324,
+      "meshes": 221,
       "families": "brf",
-      "bakedBuildingTrianglesPerM2": 0.36106216
+      "bakedBuildingTrianglesPerM2": 0.36358648
     },
     {
       "id": "4_6",
       "col": 4,
       "row": 6,
-      "bytes": 1008168,
-      "triangles": 43565,
-      "meshes": 181,
+      "bytes": 1014400,
+      "triangles": 43827,
+      "meshes": 184,
       "families": "brf",
-      "bakedBuildingTrianglesPerM2": 0.24175934
+      "bakedBuildingTrianglesPerM2": 0.24656773
     },
     {
       "id": "4_7",
       "col": 4,
       "row": 7,
-      "bytes": 1048248,
-      "triangles": 41938,
-      "meshes": 228,
+      "bytes": 1048140,
+      "triangles": 41948,
+      "meshes": 229,
       "families": "brf",
-      "bakedBuildingTrianglesPerM2": 0.28125905
+      "bakedBuildingTrianglesPerM2": 0.28145349
     },
     {
       "id": "4_8",
       "col": 4,
       "row": 8,
-      "bytes": 666884,
-      "triangles": 23650,
-      "meshes": 156,
+      "bytes": 668612,
+      "triangles": 23714,
+      "meshes": 157,
       "families": "brf",
-      "bakedBuildingTrianglesPerM2": 0.22855053
+      "bakedBuildingTrianglesPerM2": 0.23068964
     },
     {
       "id": "4_9",
       "col": 4,
       "row": 9,
-      "bytes": 667528,
-      "triangles": 24364,
-      "meshes": 169,
+      "bytes": 669636,
+      "triangles": 24420,
+      "meshes": 170,
       "families": "brf",
-      "bakedBuildingTrianglesPerM2": 0.39237264
+      "bakedBuildingTrianglesPerM2": 0.39554287
     },
     {
       "id": "5_0",
       "col": 5,
       "row": 0,
-      "bytes": 341556,
-      "triangles": 14241,
-      "meshes": 59,
+      "bytes": 344444,
+      "triangles": 14393,
+      "meshes": 60,
       "families": "brf",
-      "bakedBuildingTrianglesPerM2": 10.060863
+      "bakedBuildingTrianglesPerM2": 10.278736
     },
     {
       "id": "5_1",
       "col": 5,
       "row": 1,
-      "bytes": 318420,
-      "triangles": 9504,
-      "meshes": 79,
+      "bytes": 321848,
+      "triangles": 9560,
+      "meshes": 81,
       "families": "brf",
-      "bakedBuildingTrianglesPerM2": 0.13920176
+      "bakedBuildingTrianglesPerM2": 0.14237833
     },
     {
       "id": "5_2",
       "col": 5,
       "row": 2,
-      "bytes": 561528,
-      "triangles": 21661,
-      "meshes": 135,
+      "bytes": 563572,
+      "triangles": 21715,
+      "meshes": 136,
       "families": "brf",
-      "bakedBuildingTrianglesPerM2": 0.16015981
+      "bakedBuildingTrianglesPerM2": 0.16167898
     },
     {
       "id": "5_3",
       "col": 5,
       "row": 3,
-      "bytes": 504204,
-      "triangles": 21888,
-      "meshes": 90,
+      "bytes": 509136,
+      "triangles": 22092,
+      "meshes": 92,
       "families": "brf",
-      "bakedBuildingTrianglesPerM2": 0.14482717
+      "bakedBuildingTrianglesPerM2": 0.15025719
     },
     {
       "id": "5_4",
       "col": 5,
       "row": 4,
-      "bytes": 737144,
-      "triangles": 34465,
-      "meshes": 141,
+      "bytes": 741660,
+      "triangles": 34741,
+      "meshes": 143,
       "families": "brf",
-      "bakedBuildingTrianglesPerM2": 0.20218979
+      "bakedBuildingTrianglesPerM2": 0.2071866
     },
     {
       "id": "5_5",
       "col": 5,
       "row": 5,
-      "bytes": 1688388,
-      "triangles": 98026,
+      "bytes": 1683416,
+      "triangles": 97746,
       "meshes": 197,
       "families": "brf",
-      "bakedBuildingTrianglesPerM2": 0.29634263
+      "bakedBuildingTrianglesPerM2": 0.29633272
     },
     {
       "id": "5_6",
       "col": 5,
       "row": 6,
-      "bytes": 1331536,
-      "triangles": 73799,
-      "meshes": 177,
+      "bytes": 1332980,
+      "triangles": 73815,
+      "meshes": 178,
       "families": "brf",
-      "bakedBuildingTrianglesPerM2": 0.27083761
+      "bakedBuildingTrianglesPerM2": 0.27099272
     },
     {
       "id": "5_7",
       "col": 5,
       "row": 7,
-      "bytes": 489056,
-      "triangles": 17605,
-      "meshes": 118,
+      "bytes": 490816,
+      "triangles": 17672,
+      "meshes": 119,
       "families": "brf",
-      "bakedBuildingTrianglesPerM2": 0.2831259
+      "bakedBuildingTrianglesPerM2": 0.28670301
     },
     {
       "id": "5_8",
       "col": 5,
       "row": 8,
-      "bytes": 316944,
-      "triangles": 11107,
-      "meshes": 63,
+      "bytes": 318588,
+      "triangles": 11123,
+      "meshes": 64,
       "families": "brf",
-      "bakedBuildingTrianglesPerM2": 0.2116172
+      "bakedBuildingTrianglesPerM2": 0.21283514
     },
     {
       "id": "5_9",
@@ -620,27 +620,27 @@
       "id": "6_1",
       "col": 6,
       "row": 1,
-      "bytes": 333892,
-      "triangles": 9288,
-      "meshes": 95,
+      "bytes": 335812,
+      "triangles": 9368,
+      "meshes": 96,
       "families": "brf",
-      "bakedBuildingTrianglesPerM2": 0.20862388
+      "bakedBuildingTrianglesPerM2": 0.21599901
     },
     {
       "id": "6_2",
       "col": 6,
       "row": 2,
-      "bytes": 649436,
-      "triangles": 28466,
+      "bytes": 650372,
+      "triangles": 28530,
       "meshes": 113,
       "families": "brf",
-      "bakedBuildingTrianglesPerM2": 0.16878954
+      "bakedBuildingTrianglesPerM2": 0.17006931
     },
     {
       "id": "6_3",
       "col": 6,
       "row": 3,
-      "bytes": 215820,
+      "bytes": 215880,
       "triangles": 9261,
       "meshes": 35,
       "families": "brf",
@@ -650,7 +650,7 @@
       "id": "6_4",
       "col": 6,
       "row": 4,
-      "bytes": 728232,
+      "bytes": 728252,
       "triangles": 33778,
       "meshes": 128,
       "families": "brf",
@@ -660,37 +660,37 @@
       "id": "6_5",
       "col": 6,
       "row": 5,
-      "bytes": 1172880,
-      "triangles": 50186,
+      "bytes": 1172964,
+      "triangles": 50210,
       "meshes": 229,
       "families": "brf",
-      "bakedBuildingTrianglesPerM2": 0.2438076
+      "bakedBuildingTrianglesPerM2": 0.24407966
     },
     {
       "id": "6_6",
       "col": 6,
       "row": 6,
-      "bytes": 1143484,
-      "triangles": 56320,
+      "bytes": 1143492,
+      "triangles": 56341,
       "meshes": 154,
       "families": "brf",
-      "bakedBuildingTrianglesPerM2": 0.44930553
+      "bakedBuildingTrianglesPerM2": 0.44965301
     },
     {
       "id": "6_7",
       "col": 6,
       "row": 7,
-      "bytes": 650384,
-      "triangles": 26751,
+      "bytes": 650440,
+      "triangles": 26759,
       "meshes": 118,
       "families": "brf",
-      "bakedBuildingTrianglesPerM2": 0.43358636
+      "bakedBuildingTrianglesPerM2": 0.43387504
     },
     {
       "id": "6_8",
       "col": 6,
       "row": 8,
-      "bytes": 524156,
+      "bytes": 524160,
       "triangles": 18152,
       "meshes": 120,
       "families": "brf",
@@ -700,7 +700,7 @@
       "id": "6_9",
       "col": 6,
       "row": 9,
-      "bytes": 216400,
+      "bytes": 216416,
       "triangles": 5943,
       "meshes": 59,
       "families": "brf",
@@ -710,27 +710,27 @@
       "id": "7_0",
       "col": 7,
       "row": 0,
-      "bytes": 332036,
-      "triangles": 10418,
+      "bytes": 331964,
+      "triangles": 10442,
       "meshes": 74,
       "families": "brf",
-      "bakedBuildingTrianglesPerM2": 0.36949442
+      "bakedBuildingTrianglesPerM2": 0.37292625
     },
     {
       "id": "7_1",
       "col": 7,
       "row": 1,
-      "bytes": 509884,
-      "triangles": 18687,
-      "meshes": 95,
+      "bytes": 513448,
+      "triangles": 18815,
+      "meshes": 97,
       "families": "brf",
-      "bakedBuildingTrianglesPerM2": 0.26937063
+      "bakedBuildingTrianglesPerM2": 0.27494622
     },
     {
       "id": "7_2",
       "col": 7,
       "row": 2,
-      "bytes": 247784,
+      "bytes": 247712,
       "triangles": 9194,
       "meshes": 44,
       "families": "brf",
@@ -740,37 +740,37 @@
       "id": "7_3",
       "col": 7,
       "row": 3,
-      "bytes": 1019128,
-      "triangles": 73949,
-      "meshes": 91,
+      "bytes": 1022312,
+      "triangles": 74029,
+      "meshes": 92,
       "families": "brf",
-      "bakedBuildingTrianglesPerM2": 0.12587836
+      "bakedBuildingTrianglesPerM2": 0.1277925
     },
     {
       "id": "7_4",
       "col": 7,
       "row": 4,
-      "bytes": 827800,
-      "triangles": 42067,
-      "meshes": 156,
+      "bytes": 832476,
+      "triangles": 42267,
+      "meshes": 158,
       "families": "brf",
-      "bakedBuildingTrianglesPerM2": 0.16097872
+      "bakedBuildingTrianglesPerM2": 0.16543488
     },
     {
       "id": "7_5",
       "col": 7,
       "row": 5,
-      "bytes": 865240,
-      "triangles": 34342,
-      "meshes": 167,
+      "bytes": 866988,
+      "triangles": 34374,
+      "meshes": 168,
       "families": "brf",
-      "bakedBuildingTrianglesPerM2": 0.22612525
+      "bakedBuildingTrianglesPerM2": 0.22686354
     },
     {
       "id": "7_6",
       "col": 7,
       "row": 6,
-      "bytes": 1613664,
+      "bytes": 1613684,
       "triangles": 95261,
       "meshes": 174,
       "families": "brf",
@@ -780,7 +780,7 @@
       "id": "7_7",
       "col": 7,
       "row": 7,
-      "bytes": 125192,
+      "bytes": 125216,
       "triangles": 2600,
       "meshes": 39,
       "families": "brf",
@@ -810,7 +810,7 @@
       "id": "8_0",
       "col": 8,
       "row": 0,
-      "bytes": 398324,
+      "bytes": 398336,
       "triangles": 15074,
       "meshes": 81,
       "families": "brf",
@@ -820,7 +820,7 @@
       "id": "8_1",
       "col": 8,
       "row": 1,
-      "bytes": 220268,
+      "bytes": 220284,
       "triangles": 6802,
       "meshes": 51,
       "families": "brf",
@@ -830,8 +830,8 @@
       "id": "8_2",
       "col": 8,
       "row": 2,
-      "bytes": 338652,
-      "triangles": 13740,
+      "bytes": 338668,
+      "triangles": 13739,
       "meshes": 46,
       "families": "brf",
       "bakedBuildingTrianglesPerM2": 0.11851298
@@ -840,37 +840,37 @@
       "id": "8_3",
       "col": 8,
       "row": 3,
-      "bytes": 292704,
-      "triangles": 9434,
-      "meshes": 61,
+      "bytes": 294812,
+      "triangles": 9490,
+      "meshes": 62,
       "families": "brf",
-      "bakedBuildingTrianglesPerM2": 0.0792257
+      "bakedBuildingTrianglesPerM2": 0.082539098
     },
     {
       "id": "8_4",
       "col": 8,
       "row": 4,
-      "bytes": 560468,
-      "triangles": 24117,
+      "bytes": 561568,
+      "triangles": 24213,
       "meshes": 91,
       "families": "brf",
-      "bakedBuildingTrianglesPerM2": 0.20655146
+      "bakedBuildingTrianglesPerM2": 0.20972663
     },
     {
       "id": "8_5",
       "col": 8,
       "row": 5,
-      "bytes": 604332,
-      "triangles": 20147,
-      "meshes": 139,
+      "bytes": 605584,
+      "triangles": 20171,
+      "meshes": 140,
       "families": "brf",
-      "bakedBuildingTrianglesPerM2": 0.14398483
+      "bakedBuildingTrianglesPerM2": 0.14458362
     },
     {
       "id": "8_6",
       "col": 8,
       "row": 6,
-      "bytes": 236360,
+      "bytes": 236384,
       "triangles": 7279,
       "meshes": 58,
       "families": "brf",
@@ -899,7 +899,7 @@
       "id": "8_9",
       "col": 8,
       "row": 9,
-      "bytes": 371788,
+      "bytes": 371516,
       "triangles": 13036,
       "meshes": 90,
       "families": "brf",
@@ -909,17 +909,17 @@
       "id": "9_0",
       "col": 9,
       "row": 0,
-      "bytes": 432460,
-      "triangles": 15595,
-      "meshes": 108,
+      "bytes": 434428,
+      "triangles": 15655,
+      "meshes": 109,
       "families": "brf",
-      "bakedBuildingTrianglesPerM2": 0.1565604
+      "bakedBuildingTrianglesPerM2": 0.16139251
     },
     {
       "id": "9_1",
       "col": 9,
       "row": 1,
-      "bytes": 272600,
+      "bytes": 272668,
       "triangles": 10832,
       "meshes": 63,
       "families": "brf",
@@ -929,7 +929,7 @@
       "id": "9_2",
       "col": 9,
       "row": 2,
-      "bytes": 233244,
+      "bytes": 233236,
       "triangles": 13647,
       "meshes": 41,
       "families": "brf",
@@ -949,7 +949,7 @@
       "id": "9_4",
       "col": 9,
       "row": 4,
-      "bytes": 199532,
+      "bytes": 199524,
       "triangles": 13511,
       "meshes": 39,
       "families": "brf",
@@ -959,7 +959,7 @@
       "id": "9_5",
       "col": 9,
       "row": 5,
-      "bytes": 433380,
+      "bytes": 433320,
       "triangles": 17055,
       "meshes": 93,
       "families": "brf",
@@ -998,7 +998,7 @@
       "id": "9_9",
       "col": 9,
       "row": 9,
-      "bytes": 275880,
+      "bytes": 275844,
       "triangles": 11408,
       "meshes": 54,
       "families": "brf",

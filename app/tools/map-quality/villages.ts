@@ -2,14 +2,42 @@ import { indexSettlements } from '../../src/app/corridor-places';
 import { corridorPlaces } from '../../src/app/corridor-navigation';
 import type { TerrainGrid } from '../../src/drive/terrain-grid';
 import { WallColumns } from '../../../tools/world-builder/map/quality/buildings';
-import type { TileAudit } from '../../../tools/world-builder/map/quality/audit';
+import type { Audit, TileAudit } from '../../../tools/world-builder/map/quality/audit';
 import type { Mesh } from '../../../tools/world-builder/map/quality/surface';
 
 // survey/navigation.py assigns 250 m to hamlets and 550 m to villages.
 const VILLAGE_RADIUS_M = 550;
-export const surveyVillage = indexSettlements(
-  corridorPlaces.filter(p => p.radius <= VILLAGE_RADIUS_M),
-).nearest;
+const villages = corridorPlaces.filter(p => p.radius <= VILLAGE_RADIUS_M);
+// A name alone can refer to both a village and a distinct nearby hamlet.
+const surveyPlaces = villages.map(p =>
+  villages.some(other => other.name === p.name && other.id !== p.id)
+    ? { ...p, name: `${p.name} (${p.x}, ${p.z})` }
+    : p,
+);
+export const surveyVillage = indexSettlements(surveyPlaces).nearest;
+
+// A corridor may cover just a road near a village. Only report an empty sample
+// where the actual centre is on decoded ground, not just inside the tile bounds.
+export function recordVillageCentres(
+  tile: TileAudit,
+  x0: number,
+  z0: number,
+  height: (x: number, z: number) => number | null,
+) {
+  for (const { name, x, z } of surveyPlaces) {
+    if (x < x0 || x >= x0 + 1000 || z < z0 || z >= z0 + 1000) continue;
+    if (height(x, z) !== null) tile.report.counts[`${tile.pack}:village:${name}`] ??= 0;
+  }
+}
+
+export function villageSummary(audit: Audit, pack: string) {
+  const prefix = `${pack}:village:`;
+  const names = Object.keys(audit.counts).filter(k => k.startsWith(prefix));
+  const empty = names.filter(k => !audit.counts[k]).map(k => k.slice(prefix.length));
+  const columns = audit.counts[`${pack}:villageColumns`] ?? 0;
+  if (!columns) throw Error(`No village walls checked in ${pack}`);
+  return { columns, namesWithWalls: names.length - empty.length, empty };
+}
 
 // A whole house is exported in its centre tile. A corner in the next tile
 // still rests on the same triangular region grid (not a bilinear patch).
@@ -31,12 +59,36 @@ function groundAt(g: TerrainGrid, x: number, z: number) {
 }
 
 type Place = { kind: string; name: string; x: number; z: number };
-export function regionVillages(places: Place[], grid: TerrainGrid) {
+type RegionSources = {
+  villageRadii?: Record<string, number>;
+  ruinWings?: [number, number][][];
+};
+
+// The generated wings are rectangles. Match only their edges, with 1 cm for GLB rounding.
+function ruinEdges(wings: [number, number][][]) {
+  const edges = wings.flatMap(ring =>
+    ring.map(([x, z], i) => {
+      const [u, v] = ring[(i + 1) % ring.length]!;
+      const dx = u - x,
+        dz = v - z;
+      return (a: number, b: number) => {
+        const t = Math.max(0, Math.min(1, ((a - x) * dx + (b - z) * dz) / (dx * dx + dz * dz)));
+        return Math.hypot(a - x - t * dx, b - z - t * dz) < 0.01;
+      };
+    }),
+  );
+  return (x: number, z: number) => edges.some(edge => edge(x, z));
+}
+
+export function regionVillages(places: Place[], grid: TerrainGrid, sources: RegionSources = {}) {
+  const ruinWall = ruinEdges(sources.ruinWings ?? []);
   const village = indexSettlements(
-    places.filter(p => p.kind === 'village').map(p => ({ ...p, radius: VILLAGE_RADIUS_M })),
+    places
+      .filter(p => p.kind === 'village')
+      .map(p => ({ ...p, radius: sources.villageRadii?.[p.name] ?? VILLAGE_RADIUS_M })),
   ).nearest;
   return (tile: TileAudit, parts: (Mesh & { material: string })[]) => {
-    const walls = new WallColumns();
+    const walls = new WallColumns(ruinWall);
     for (const part of parts) {
       if (/^region_wall_|^facade_|^(brick_red|brick_silicate|wood_planks)__/.test(part.material))
         walls.add(part);
