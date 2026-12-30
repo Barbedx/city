@@ -259,6 +259,8 @@ export interface CityCollision {
   ledgesNear?: ThingSource;
   /** A single actor passing the confirmed contact. Never changes the world's solids. */
   contactClear(x: number, z: number, radius: number, contact: GroundBox, feetY?: number): boolean;
+  /** No wall and no village fence but the one of the panel `over`, up to `asideM` from its line. */
+  wallsClear(x: number, z: number, radius: number, over: GroundBox, asideM: number): boolean;
   setThings(source: ThingSource | null): void;
   /** A car has broken the thing `key`: whoever walks passes here until it stands again. */
   openGap(key: string, box: GroundBox): void;
@@ -506,6 +508,7 @@ export function createCityCollision(
     crossing?: GroundBox,
     feetY = -Infinity,
     footbridgeWidth?: number,
+    asideM?: number,
   ): { x: number; z: number; hit: boolean } => {
     let x = startX;
     let z = startZ;
@@ -578,6 +581,7 @@ export function createCityCollision(
           hit = true;
         },
         crossing,
+        asideM,
       );
       for (const [id, box] of runtimeBoxes) {
         if (buildingsOnly || id === skipRuntimeId) continue;
@@ -727,6 +731,8 @@ export function createCityCollision(
     },
     contactClear: (x, z, r, contact, feetY) =>
       !resolve(x, z, r, undefined, false, true, undefined, contact, feetY).hit,
+    wallsClear: (x, z, r, over, asideM) =>
+      !resolve(x, z, r, undefined, true, false, undefined, over, undefined, undefined, asideM).hit,
     setThings: fences.setThings,
     openGap: fences.openGap,
     closeGap: fences.closeGap,

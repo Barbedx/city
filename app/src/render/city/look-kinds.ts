@@ -49,6 +49,8 @@ export const SURFACE_TRAIT = {
   plaster: 7,
   leaf: 8,
   shop: 9,
+  /** Concrete whose foot gets a coat of lime in spring: poles along the streets. */
+  limed: 10,
 } as const;
 export type SurfaceTrait = (typeof SURFACE_TRAIT)[keyof typeof SURFACE_TRAIT];
 

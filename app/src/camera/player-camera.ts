@@ -162,6 +162,14 @@ export function createPlayerCamera(scene: Scene) {
           sitting: b.sitting ?? null,
           mantle: b.mantle ?? null,
           tuck: b.tuck ?? 0,
+          climb: b.climb
+            ? {
+                ahead: (x - b.climb.x) * Math.sin(yaw) + (z - b.climb.z) * Math.cos(yaw),
+                up: b.climb.y - y,
+                grip: b.climb.grip,
+                rise: b.climb.rise,
+              }
+            : null,
           windup: (b.windup ?? 0) > 0,
           vy: b.vy,
           swim: b.swimming === true,

@@ -11,6 +11,7 @@ import { EQUIPMENT_FILES } from '../render/city/things/equipment';
 import type { LibraryReply, LibraryRequest } from '../render/city/things/library-worker';
 import type { ThingLibrary } from '../render/city/things/library-types';
 import { createThingLayer, type ThingLayer } from '../render/city/things/thing-layer';
+import { createThingTops } from '../render/city/things/thing-tops';
 import { createThingPlaces, wallOf } from '../render/city/things/thing-places';
 import type { PlacedThing } from '../render/city/things/thing-store';
 import { createThingTown, THING_RULES } from '../render/city/things/thing-town';
@@ -165,6 +166,7 @@ async function loadThings(
       else place(thing);
     }
   }
+  s.thingTops = createThingTops(library, layer.store);
   renderer.add(layer);
   renderer.context.memory.add('layers', 'дрібні речі', () => layer.stats.bytes);
   onLayer(layer);

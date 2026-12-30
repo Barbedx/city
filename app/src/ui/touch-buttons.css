@@ -26,6 +26,10 @@
 .bell-touch-button[hidden] {
   display: none;
 }
+.bell-touch-button[data-action^='climb']:not([data-action='climb']) {
+  border-color: var(--hud-mint);
+  background: #21505a;
+}
 .bell-touch-button[data-action='boost'] {
   width: 84px;
   font-size: 11px;

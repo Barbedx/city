@@ -1,6 +1,7 @@
 // What weather does to roofs and walls, and the three surfaces with a light of their own:
 // polished metal, leaves, painted sheets of fences.
 import { SURFACE_TRAIT as TRAIT } from '../look-kinds';
+import { POLE_RADIUS_M } from '../wall-coordinates';
 
 export const WALL_WEAR = `
 /** Moss, rust and replaced sheets. m: metres across and down the slope. */
@@ -59,6 +60,39 @@ void wallWear(inout Surface s, Wall w, int trait, float height, float seed) {
   // Splashes and rising damp: the foot is dark and brown, its edge uneven.
   float damp = 1.0 - smoothstep(0.1, 0.75 + 0.7 * run + 0.35*uHalo.w, height);
   s.albedo *= mix(vec3(1.0), vec3(0.62, 0.58, 0.52), damp * 0.8);
+}
+
+/**
+ * The lime of spring on the foot of a concrete pole. at: metres around the pole and above the
+ * ground (wall-coordinates.ts); px: metres of the pole one pixel spans. One pole in four has none.
+ */
+void limeWash(inout Surface s, Wall w, vec2 at, float px, float seed) {
+  float worn = hash21(vec2(seed * 255.0, 51.0)) * 1.33;
+  float top = mix(0.85, 1.3, hash21(vec2(seed * 255.0, 52.0)));
+  if (worn > 1.0 || at.y > top + 0.2 + px) return;
+  float calm = 1.0 - smoothstep(0.012, 0.04, px);
+  float lumps = 0.5, chips = 0.5;
+  if (calm > 0.0) {
+    // Read along a circle, the edge meets itself behind the pole.
+    float turn = at.x / ${POLE_RADIUS_M};
+    lumps = mix(0.5, noise(vec2(cos(turn), sin(turn)) * 1.7 + seed * 57.0), calm);
+    vec2 flake = vec2(turn + seed * 91.0, at.y);
+    chips = mix(0.5, 0.6 * noise(flake * vec2(4.5, 8.0)) + 0.4 * noise(flake * vec2(11.0, 42.0)), calm);
+  }
+  // The brush stops where the arm does: a wavy edge with strokes in it.
+  float edge = top + 0.16 * (lumps - 0.5) + 0.07 * (chips - 0.5);
+  float share = clamp((edge - at.y) / max(px, 0.012) + 0.5, 0.0, 1.0);
+  // Rain and passers-by take the lime off in flakes, first at the foot and at the thin upper edge.
+  float thin = worn + 0.2 * (1.0 - smoothstep(0.0, 0.35, at.y)) + 0.15 * smoothstep(edge - 0.25, edge, at.y);
+  float held = mix(0.78, 0.24, clamp((thin - 0.35) / 0.65, 0.0, 1.0));
+  share *= mix(smoothstep(0.24, 0.78, held), smoothstep(-0.1, 0.1, held - chips), calm) * mix(0.96, 0.8, worn);
+  // Mud splashed from the road.
+  float mud = (1.0 - smoothstep(0.02, 0.18 + 0.3 * lumps, at.y)) * 0.65;
+  vec3 lime = mix(vec3(0.9, 0.89, 0.85), vec3(0.72, 0.71, 0.66), worn) * (0.92 + 0.16 * lumps);
+  lime = mix(lime, vec3(0.2, 0.175, 0.14), mud) * (1.0 - 0.25 * uHalo.w);
+  s.albedo = mix(s.albedo, lime, share);
+  s.rough = mix(s.rough, 0.92, share);
+  smoothOver(s, w, share * 0.5);
 }
 
 /** Gold leaf and zinc: nothing but the sky, the street and the sun in their own colour. */

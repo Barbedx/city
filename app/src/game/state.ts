@@ -27,6 +27,8 @@ export interface PlayerState {
   sitting?: import('../drive/context/sit').Sitting | null;
   mantle?: import('../drive/context/mantle').MantlePose | null;
   tuck?: number;
+  /** Hands on an edge, on the way over a fence or onto a roof. */
+  climb?: import('../drive/context/climb-over').Climbing | null;
   x: number;
   /** feet height, m */
   y: number;

@@ -1,8 +1,11 @@
 // The body of a police officer among the passers-by: police/ says where to, this moves them. Pure.
 import type { ClipName } from './avatars/people-clips';
 import type { CityCollision } from '../drive/city-collision';
+import { climbOver, type ClimbPlan } from '../drive/context/climb-over';
+import { climbTime } from './avatars/climb-pose';
 import { nearestLane } from './pedestrian-guests';
 import { samplePathAt, type SidewalkNetwork } from './pedestrian-network';
+import { pedestrianHeight } from './pedestrian-place';
 import type { SimPed } from './pedestrian-sim';
 
 const RADIUS_M = 0.3;
@@ -20,6 +23,8 @@ const TRIES_PER_SIDE = 3;
 /** Longest single step against the walls, m. */
 const HOP_M = 0.25;
 const FLINCH_S = 1.2;
+/** Height of a person of scale 1 for a climb, m. */
+const GROWN_M = 1.7;
 
 export interface Officer {
   readonly id: number;
@@ -65,6 +70,40 @@ export function createOfficer(ped: SimPed, world: OfficerWorld): Officer {
   let tries = 0;
   let strayed = false;
   let posed = false;
+  /** On the way over a fence after somebody. */
+  let climb: ClimbPlan | null = null;
+
+  const showClimb = (): void => {
+    const held = ped.climb && ped.climb.grip > 0.3;
+    if (!ped.deed || posed) return;
+    ped.deed.clip = held ? 'ladder_climb' : null;
+    if (held) ped.deed.atS = climbTime(ped.climb!.rise);
+  };
+  const letGo = (): void => {
+    climb?.cancel();
+    climb = null;
+    showClimb();
+  };
+  /** Goes on with the climb; true while it lasts, whatever else was asked. */
+  const climbing = (dt: number): boolean => {
+    if (!climb) return false;
+    if (ped.knock) letGo();
+    else if (climb.step(dt)) showClimb();
+    else {
+      letGo();
+      ped.y = world.groundAt(ped.x, ped.z);
+    }
+    return climb !== null;
+  };
+  /** A fence in the way of the chase is climbed like the player climbs it. */
+  const tryClimb = (yaw: number): boolean => {
+    const { collision, groundAt } = world;
+    const ground = { city: collision, floor: groundAt, wet: world.wet ?? (() => false) };
+    const scale = pedestrianHeight(ped.variantId) / GROWN_M;
+    climb = climbOver(ground, null, ped, scale, RADIUS_M, -Math.sin(yaw), -Math.cos(yaw));
+    if (climb) stuckS = detourS = tries = 0;
+    return climb !== null;
+  };
 
   const turn = (yaw: number, dt: number): void => {
     const by = Math.atan2(Math.sin(yaw - ped.yaw), Math.cos(yaw - ped.yaw));
@@ -104,6 +143,7 @@ export function createOfficer(ped: SimPed, world: OfficerWorld): Officer {
     stuckS = gone < reach * STUCK_SHARE ? stuckS + dt : 0;
     if (stuckS > STUCK_S) {
       stuckS = 0;
+      if (ped.running && tryClimb(Math.atan2(ped.x - x, ped.z - z))) return;
       // Along the same side for a few longer tries: a fence is long, its gap is at one end.
       if (++tries > TRIES_PER_SIDE) {
         tries = 1;
@@ -141,6 +181,7 @@ export function createOfficer(ped: SimPed, world: OfficerWorld): Officer {
     },
     down: () => ped.knock !== null,
     patrol(dt) {
+      if (climbing(dt)) return;
       if (flinching(dt) || ped.knock) return;
       if (strayed) {
         const lane = nearestLane(world.network, ped.x, ped.z);
@@ -161,16 +202,18 @@ export function createOfficer(ped: SimPed, world: OfficerWorld): Officer {
     },
     walkTo(x, z, mps, dt) {
       strayed = true;
-      if (flinching(dt) || ped.knock) return;
+      if (climbing(dt) || flinching(dt) || ped.knock) return;
       step(x, z, mps, dt);
     },
     stand(faceX, faceZ, dt) {
       strayed = true;
       ped.walking = false;
+      if (climbing(dt)) return;
       if (flinching(dt) || ped.knock) return;
       turn(Math.atan2(ped.x - faceX, ped.z - faceZ), dt);
     },
     place(x, z, yaw) {
+      if (climb) letGo();
       const gone = Math.hypot(x - ped.x, z - ped.z);
       strayed = true;
       ped.walking = gone > 0.005;

@@ -34,9 +34,11 @@ export interface Roof {
   top: number;
   /** A level deck where a pilot can get out. */
   flat: boolean;
+  /** Its height here is that of the drawn slope, not of a box round the house. */
+  drawn?: boolean;
 }
 
-interface Block {
+export interface Block {
   rim?: number;
   quad: ConvexQuad;
   base: number;

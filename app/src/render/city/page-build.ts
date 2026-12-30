@@ -9,6 +9,7 @@ import {
   type PreparedSurface,
   type SurfaceGeometry,
 } from '../../drive/surface-arrays';
+import { lowRoofs } from '../../drive/low-roofs';
 import { paintYaroslavskoho } from '../../site/yaroslavskoho/mural';
 import { decodeMeshoptGlb, type MeshoptLike } from '../tile-decode';
 import { repairTileBuffer } from '../tile-repair-buffer';
@@ -19,6 +20,7 @@ import { drapeDashes } from './ground/markings';
 import { markRibbons } from './ground/ribbons';
 import { withoutParkedCars } from './page-cars';
 import { findLights, type LightSite } from './night/light-sites';
+import { findChimneys } from './smoke/chimneys';
 import { bucketOf, groundLevel } from './page-classify';
 import { BUCKET, type CityPage } from './page-format';
 import { groundUnder, packPage, type PackOptions } from './page-pack';
@@ -37,10 +39,14 @@ export interface BuiltPage {
   /** What wheels and feet stand on, and where water is. */
   ground: PreparedSurface | null;
   water: PreparedSurface | null;
+  /** Roofs low enough to climb; only the detailed tiles near the player have them. */
+  roofs: PreparedSurface | null;
   /** What covers the ground, metre by metre; only the detailed tiles near the player have it. */
   kinds: GroundKinds | null;
   /** What shines in it besides its windows. */
   lamps: LightSite[];
+  /** Mouths of the chimneys of its private houses. */
+  chimneys: Float32Array;
   /** Height of the bare ground as it is drawn; null in the region around the town. */
   heights: TileHeights | null;
 }
@@ -98,6 +104,13 @@ export async function buildPage(
     },
     ground,
     water: water.length ? buildWaterTile(water) : null,
+    roofs:
+      options.variant === 'near'
+        ? lowRoofs(
+            parts.filter(({ material }) => bucketOf(material) === BUCKET.solid),
+            groundAt,
+          )
+        : null,
     kinds:
       options.variant === 'near'
         ? drawGroundKinds(
@@ -106,11 +119,19 @@ export async function buildPage(
           )
         : null,
     lamps: findLights(parts),
+    chimneys: findChimneys(parts),
     heights: tileHeights(terrain, options.bounds),
   };
 }
 
-export function builtBuffers({ page, ground, water, kinds, heights }: BuiltPage): ArrayBuffer[] {
+export function builtBuffers({
+  page,
+  ground,
+  water,
+  roofs,
+  kinds,
+  heights,
+}: BuiltPage): ArrayBuffer[] {
   return [
     page.vertices,
     page.indices,
@@ -118,7 +139,7 @@ export function builtBuffers({ page, ground, water, kinds, heights }: BuiltPage)
     page.boxes.buffer as ArrayBuffer,
     ...propBuffers(page.props),
     ...(page.trim ? [page.trim.buffer as ArrayBuffer] : []),
-    ...surfaceBuffers(ground, water),
+    ...surfaceBuffers(ground, water, roofs),
     ...(kinds ? [kinds.data.buffer as ArrayBuffer] : []),
     ...(heights ? [heights.data.buffer as ArrayBuffer] : []),
   ];

@@ -24,7 +24,9 @@ import type { CityWalker } from '../drive/onfoot';
 import type { ParkedCars } from '../drive/parked-cars';
 import type { ParkedMask } from '../drive/parked-mask';
 import type { StreetLocator } from '../drive/street-locator';
+import { createLowRoofs } from '../drive/low-roofs';
 import { createSurfaceIndex } from '../drive/surface-index';
+import type { VisitTops } from '../drive/tops';
 import type { WaterField } from '../drive/water-field';
 import type { BridgeRailings } from '../render/bridge-railings';
 import type { PlayerState } from '../game/state';
@@ -222,6 +224,8 @@ export class Session {
   }[] = [];
   /** The saved option «Фізика водіння». */
   physics: PhysicsChoice = 'real';
+  /** Smoke over the chimneys in winter, by the player's settings. */
+  smoke = true;
   /** Recording and showing the epic moments (replays.ts). */
   replays: Replays | null = null;
   /** Anonymous statistics; null where nothing is counted (play-stats.ts). */
@@ -249,6 +253,10 @@ export class Session {
   streetLocator: StreetLocator | null = null;
   /** Rendered ground/road/track surfaces of the loaded tiles, shared by parked and traffic cars. */
   readonly surfaceIndex = createSurfaceIndex();
+  /** Drawn roofs of the loaded tiles that are low enough to climb. */
+  readonly lowRoofs = createLowRoofs();
+  /** Yard things that stand near a point and can be climbed; null before their library is there. */
+  thingTops: VisitTops | null = null;
   survey: SurveyStream | null = null;
   streamer: TileStreamer | null = null;
   /** Lazy full hero models swapped against tile LODs; null when the package has no heroes. */

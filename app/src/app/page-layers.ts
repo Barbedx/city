@@ -11,6 +11,7 @@ import { startProps } from './page-props';
 import { startFarLand } from './page-horizon';
 import { addPageNight } from './page-night';
 import { startSkyPicture } from './page-sky';
+import { startSmoke } from './page-smoke';
 import { startStars } from './page-stars';
 import { showSwatches } from './page-swatches';
 import { startThings } from './page-things';
@@ -40,6 +41,7 @@ export async function addPageLayers(
   // Landmarks: full models near the player instead of the light ones in the tiles.
   addHeroes(s, city, source.heroes ?? []);
   startFarLand(s, city);
+  startSmoke(s, city);
   const night = addPageNight(s, city);
   s.dayCycle = createDayCycle(s, city, sky, night);
   s.onDispose(() => (s.dayCycle = null));

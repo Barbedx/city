@@ -1,5 +1,6 @@
 // The own body: one figure of the crowd renderer in a finer cut, with its soft shadow. The file of a
 // body (public/people/player) is fetched on first use and shared with the seated driver pose.
+import { climbPose, dropHands } from './climb-pose';
 import { contactPose, mantlePose } from './context-pose';
 import { covered, needsScarf, pray, offerCandle } from './devotion';
 import { createWheelFigure } from './wheel-figure';
@@ -108,6 +109,7 @@ export function createPlayerFigure(scene: Scene, name: string, height: number): 
   let tall = height;
   let look = DEFAULT_LOOK;
   let serviceUniform: 'police' | 'field' | null = null;
+  let climbs = false;
   let artwork: ReturnType<typeof createPlayerArtTexture> | null = null;
   let visible = true;
   let seat: { y: number; share: number } | undefined;
@@ -326,6 +328,9 @@ export function createPlayerFigure(scene: Scene, name: string, height: number): 
       swims = step.swim === true;
       motion.step(loaded.rig, pose, { ...step, eyes });
       contactPose(loaded.rig, pose, held ? null : step.sitting, true);
+      if (step.climb && !held) climbPose(loaded.rig, pose, step.climb);
+      else if (climbs) dropHands(pose);
+      climbs = !!step.climb && !held;
       if (step.tuck && !held) pose.tuck = step.tuck;
       if (step.swim && motion.playing() === null && hasClip(loaded.rig.clips, 'swim')) {
         pose.y = swimLiftM(loaded.rig.hipM * pose.scale);

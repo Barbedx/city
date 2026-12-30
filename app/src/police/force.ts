@@ -178,14 +178,14 @@ export function createForce(ports: ForcePorts): Force {
     officer.walkTo(to.x, to.z, mps, dt);
   };
 
-  /** Waits on the bank, a place for each, and watches the water. */
+  /** Waits on the bank or by the wall, a place for each, and watches the player. */
   const watch = (officer: Officer, index: number, frame: ForceFrame, mps: number): void => {
     const shore = frame.shore!;
     const angle = index * 2.4;
     const gap = index === 0 ? 0 : BANK_GAP_M;
     const x = shore.x + Math.cos(angle) * gap;
     const z = shore.z + Math.sin(angle) * gap;
-    const goal = ports.wet(x, z) ? shore : { x, z };
+    const goal = ports.barred(x, z) ? shore : { x, z };
     if (distance(officer, goal) > AT_BANK_M) goTo(officer, goal, mps, frame.dt);
     else {
       const look = frame.player ?? frame.lastKnown!;

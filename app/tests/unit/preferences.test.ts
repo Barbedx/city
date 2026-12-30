@@ -15,10 +15,23 @@ function storageWith(text: string | null) {
 test('choices survive a visit; junk falls back to the defaults', () => {
   const storage = storageWith(null);
   expect(loadPreferences(storage)).toEqual({ ...DEFAULT_PREFERENCES });
-  const chosen = { ...DEFAULT_PREFERENCES, quality: 'high', time: 'night', radio: false } as const;
+  const chosen = {
+    ...DEFAULT_PREFERENCES,
+    quality: 'high',
+    time: 'night',
+    radio: false,
+    smoke: false,
+  } as const;
   savePreferences(storage, chosen);
   expect(loadPreferences(storage)).toEqual(chosen);
-  const junk = { quality: 'ultra', time: 3, camera: 'side', radio: 'no', mouseSpeed: 'x' };
+  const junk = {
+    quality: 'ultra',
+    time: 3,
+    camera: 'side',
+    radio: 'no',
+    smoke: 'no',
+    mouseSpeed: 'x',
+  };
   expect(loadPreferences(storageWith(JSON.stringify(junk)))).toEqual({ ...DEFAULT_PREFERENCES });
   expect(loadPreferences(storageWith('{broken'))).toEqual({ ...DEFAULT_PREFERENCES });
   expect(loadPreferences(storageWith('{"mouseSpeed":99}')).mouseSpeed).toBe(2.5);

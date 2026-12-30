@@ -20,9 +20,10 @@ export interface Body extends Actor {
   sitting?: Sitting | null;
   mantle?: import('./mantle').MantlePose | null;
   tuck?: number;
+  climb?: import('./climb-over').Climbing | null;
 }
 export interface Plan {
-  kind: 'sit' | 'jump' | 'mantle';
+  kind: 'sit' | 'jump' | 'mantle' | 'climb';
   readonly facing?: number;
   step(dt: number): boolean;
   cancel(immediate?: boolean): void;

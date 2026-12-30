@@ -102,6 +102,11 @@ void main() {
   float seed = floor(vMore.z * 255.0 + 0.5) / 255.0;
   vec2 metres = vScan * 0.99 / max(fract(vLook.w), 0.01);
   int trait = int(floor(vLook.w));
+#if !defined(CUT) || defined(LOOSE)
+  // Under its lime a pole ages like any concrete.
+  bool limed = trait == ${SURFACE_TRAIT.limed};
+  if (limed) trait = ${SURFACE_TRAIT.panel};
+#endif
 
   // First what the wall is made of: the place of the scan depends on it.
   Coat coat = Coat(vTint.rgb, vTint.a, vScan);
@@ -168,6 +173,10 @@ void main() {
     }
   } else if (trait >= ${SURFACE_TRAIT.slate} && trait <= ${SURFACE_TRAIT.felt})
     roofWear(s, w, vPlace + uEye.xyz, metres, trait, seed);
+#if !defined(CUT) || defined(LOOSE)
+  // Outside of the walls above: a pole that was knocked down keeps it.
+  if (limed) limeWash(s, w, vUv, length(uvSlope.yw), seed);
+#endif
   s.shade *= cavity;
 
 #if defined(SHOW_COLOUR) || defined(SHOW_LAYER) || defined(SHOW_AMBIENT) || defined(SHOW_NORMAL) || defined(SHOW_OPEN) || defined(SHOW_SHADE) || defined(SHOW_SUN)

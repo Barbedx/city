@@ -10,7 +10,7 @@ import type { TreesInBox } from '../destruction/tree-trunks';
 import type { CollisionSurface } from './city-collision';
 import { insideQuad, resolveQuad, type ConvexQuad } from './drive-parts';
 import { buildingSweep, type WallLimit } from './building-sweep';
-import { createBuildingLookup, type Roof } from './helicopter-buildings';
+import { createBuildingLookup, type Block, type Roof } from './helicopter-buildings';
 
 export { quadOfCorners } from './drive-parts';
 export { roofOf, type Roof } from './helicopter-buildings';
@@ -22,6 +22,9 @@ export const HELI_HEIGHT_M = 3.3;
 /** A wall this far above a walker's feet stops them; a person is this tall, m. */
 const WALKER_STEP_M = 0.5;
 const WALKER_HEIGHT_M = 1.8;
+/** Drawn roofs reach this far over the walls, and over the collider of a sloping one, m. */
+const EAVES_M = 1.2;
+const RIDGE_M = 2.6;
 /** Trees lower than this bend out of the way. */
 const SMALLEST_TREE_M = 4;
 /** Share of the crown radius and of the height that is solid: the outer twigs give way. */
@@ -75,6 +78,8 @@ export interface HelicopterWorldOptions {
   groundAt(x: number, z: number): number;
   deckAt?(x: number, z: number): number | null;
   treesInBox?: TreesInBox | undefined;
+  /** Low roofs as they are drawn, not above `limit`: people climb and walk on them. */
+  drawnRoof?(x: number, z: number, limit?: number): number | null;
   /** Parked and left cars around a point, as oriented boxes. */
   carsNear?(x: number, z: number, reach: number): readonly ConvexQuad[];
 }
@@ -88,8 +93,14 @@ interface Crown {
 }
 
 export function createHelicopterWorld(options: HelicopterWorldOptions): HelicopterWorld {
-  const { surface, groundAt, deckAt, treesInBox, carsNear } = options;
+  const { surface, groundAt, deckAt, treesInBox, carsNear, drawnRoof } = options;
   const nearBlocks = createBuildingLookup(surface);
+
+  /** What people stand on at (x, z) of a block: the drawn slope where there is one. */
+  const footing = (block: Block, x: number, z: number): number =>
+    (block.flat ? null : drawnRoof?.(x, z, block.top + RIDGE_M)) ??
+    block.walkTop?.(x, z) ??
+    block.top;
 
   let trees: Crown[] = [];
   let heldX = NaN;
@@ -163,10 +174,15 @@ export function createHelicopterWorld(options: HelicopterWorldOptions): Helicopt
     },
     roofAt(x, z, limit = Infinity) {
       let best: Roof | null = null;
-      nearBlocks(x, z, 0, block => {
-        const top = block.walkTop?.(x, z) ?? block.top;
-        if (top > limit || (best && top <= best.top)) return;
-        if (insideQuad(block.quad, x, z)) best = { top, flat: block.flat };
+      const under = { x: 0, z: 0 };
+      nearBlocks(x, z, drawnRoof ? EAVES_M : 0, block => {
+        const inside = insideQuad(block.quad, x, z);
+        // Eaves and porches reach over the walls.
+        if (!inside && !(drawnRoof && resolveQuad(block.quad, x, z, EAVES_M, under))) return;
+        const slope = block.flat && inside ? null : drawnRoof?.(x, z, block.top + RIDGE_M);
+        const top = slope ?? (inside ? footing(block, x, z) : null);
+        if (top === null || top > limit || (best && top <= best.top)) return;
+        best = { top, flat: inside && block.flat, ...(slope != null && { drawn: true }) };
       });
       return best;
     },
@@ -174,7 +190,7 @@ export function createHelicopterWorld(options: HelicopterWorldOptions): Helicopt
       const at = { x: startX, z: startZ };
       const out = { x: 0, z: 0 };
       nearBlocks(startX, startZ, radius, block => {
-        const top = block.walkTop?.(at.x, at.z) ?? block.top;
+        const top = footing(block, at.x, at.z);
         if (top <= y + WALKER_STEP_M || block.base >= y + WALKER_HEIGHT_M) return;
         if (!resolveQuad(block.quad, at.x, at.z, radius, out)) return;
         at.x = out.x;

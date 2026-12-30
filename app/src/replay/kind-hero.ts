@@ -1,5 +1,5 @@
 // The player's own body on foot.
-import { climbTime } from '../app/ladder-climb';
+import { climbTime } from '../render/avatars/climb-pose';
 import { fallPose, placeBody } from '../camera/player-knockdown';
 import { FOODS } from '../game/economy';
 import { FIGHT_CLIPS } from '../net/protocol';
@@ -54,7 +54,11 @@ export const heroKind: ActorKind = {
       state.vy,
       fallen,
       state.yaw,
-      s.walker?.climbing() ? climbTime(s.walker.get().y) + 1 : 0,
+      s.walker?.climbing()
+        ? climbTime(s.walker.get().y) + 1
+        : (state.climb?.grip ?? 0) > 0.5
+          ? climbTime(state.climb!.rise) + 1
+          : 0,
       meal ? meal.index + 1 : 0,
       meal?.timeS ?? 0,
       state.swimming ? 1 : 0,

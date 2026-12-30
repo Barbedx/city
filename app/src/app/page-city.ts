@@ -97,6 +97,7 @@ export function createPageCity(
     const before = s.surfaceIndex.removeTile(id);
     const after = s.surfaceIndex.installPreparedTile!(id, built.ground);
     s.water?.installPreparedTile!(id, built.water);
+    s.lowRoofs.set(id, built.roofs);
     if (before) s.parkedCars?.refreshBounds(before);
     if (after) s.parkedCars?.refreshBounds(after);
     remember(id, variant);
@@ -137,6 +138,7 @@ export function createPageCity(
     unload(id) {
       renderer.remove(id);
       s.water?.removeTile(id);
+      s.lowRoofs.set(id, null);
       s.parkedCars?.refreshBounds(s.surfaceIndex.removeTile(id));
       remember(id, null);
       tell(id, null);

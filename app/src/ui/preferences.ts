@@ -28,6 +28,8 @@ export interface Preferences extends ScenarioChoices {
   /** Show the station name when the radio starts to sound. */
   stationName: boolean;
   minimap: boolean;
+  /** Smoke over the chimneys in winter. */
+  smoke: boolean;
   /** Multiplier of the mouse look. */
   mouseSpeed: number;
   invertY: boolean;
@@ -46,6 +48,7 @@ export const DEFAULT_PREFERENCES: Readonly<Preferences> = {
   radio: true,
   stationName: true,
   minimap: true,
+  smoke: true,
   mouseSpeed: MOUSE_SPEED.default,
   invertY: false,
   ...DEFAULT_SCENARIOS,
@@ -78,6 +81,7 @@ export function loadPreferences(storage: StorageLike | null): Preferences {
     radio: flag(saved.radio, d.radio),
     stationName: flag(saved.stationName, d.stationName),
     minimap: flag(saved.minimap, d.minimap),
+    smoke: flag(saved.smoke, d.smoke),
     mouseSpeed: Number.isFinite(speed)
       ? Math.min(MOUSE_SPEED.max, Math.max(MOUSE_SPEED.min, speed))
       : d.mouseSpeed,
