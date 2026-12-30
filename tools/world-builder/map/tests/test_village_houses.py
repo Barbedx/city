@@ -2,7 +2,9 @@ import math
 import sys
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
+from shapely import STRtree
 from shapely.geometry import LineString, Polygon, box
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'generator'))
@@ -158,6 +160,74 @@ class Fences(unittest.TestCase):
         for leaf in leaves:
             self.assertLess(leaf.coords[1][1], 10)
         self.assertEqual({leaf.coords[0][0] for leaf in leaves}, {0.0, 3.2})
+
+    GATE = LineString([(-20, 0), (-17, 0)])
+
+    def joined(self, *fences, gate=GATE, taken=lambda line: False):
+        fences = [LineString(points) for points in fences]
+        return [tuple(round(v, 3) for v in p) for p in yards.join(0, STRtree(fences), fences, gate, taken).coords]
+
+    def test_a_slit_at_the_fence_of_a_neighbour_closes(self):
+        side = [(5.35, -4), (5.35, 9)]
+        self.assertEqual(self.joined([(0, 0), (5, 0)], side), [(0, 0), (5.35, 0)])
+        self.assertEqual(self.joined([(5, 0), (0, 0)], side), [(5.35, 0), (0, 0)])
+        aside = [(5.3, 0.1), (9, 0.1)]
+        self.assertEqual(self.joined([(0, 0), (5, 0)], aside), [(0, 0), (5.3, 0.1)])
+
+    def test_an_opening_somebody_fits_through_stays(self):
+        line = [(0, 0), (5, 0)]
+        self.assertGreater(2 * yards.WALKER_M, yards.JOIN_M)
+        self.assertEqual(self.joined(line, [(5.7, -4), (5.7, 9)]), line)
+        self.assertEqual(self.joined(line, [(0, 0.4), (5, 0.4)]), line)       # beside it, not ahead
+        side = [(5.35, -4), (5.35, 9)]
+        self.assertEqual(self.joined(line, side, gate=LineString([(5, 0), (8, 0)])), line)
+        self.assertEqual(self.joined(line, side, taken=lambda _: True), line)
+
+    def test_a_leaf_along_a_fence_is_known(self):
+        fences = [LineString([(0, 0), (0, 9)])]
+        tree = STRtree(fences)
+        self.assertTrue(yards.lies_on(LineString([(0.05, 0), (0.05, 1.6)]), tree, fences))
+        self.assertFalse(yards.lies_on(LineString([(0, 0), (1.6, 0)]), tree, fences))
+
+    def test_a_slit_at_the_end_of_a_fence_shuts_a_porch_in(self):
+        porch = box(-1, 0, 1, 1)
+        house = box(-4, -6, 4, 0)
+        ring = [LineString([(-6, -8), (-6, 5)]), LineString([(-6, 5), (5.6, 5)]),
+                LineString([(6, 5), (6, -8)]), LineString([(6, -8), (-6, -8)])]
+        shut = yards.unreachable({0: porch}, [house], STRtree([house]), ring, lambda x, z: (0.0, 12.0))
+        self.assertEqual(list(shut), [0])
+        ring[1] = LineString([(-6, 5), (5.2, 5)])
+        self.assertEqual(yards.unreachable({0: porch}, [house], STRtree([house]), ring,
+                                           lambda x, z: (0.0, 12.0)), {})
+
+    def test_no_fence_enters_the_drawn_box_of_a_house(self):
+        """The outline has a notch at the street; the house is drawn as the whole rectangle."""
+        outlines = [Polygon([(x, 0), (x + 10, 0), (x + 10, 5.5), (x + 8.5, 5.5), (x + 8.5, 7), (x, 7)])
+                    for x in (0, 17, 34)]
+        rects = [[(x, 0), (x + 10, 0), (x + 10, 7), (x, 7)] for x in (0, 17, 34)]
+        houses = [{'corners': c, 'cx': c[0][0] + 5.0, 'cz': 3.5} for c in rects]
+        village = [{'id': 'v', 'x': 20, 'z': 0, 'radius': 200}]
+        road = LineString([(-60, 11.4), (100, 11.4)])
+        _, rows = yards.dress(houses, outlines, [], village, [(road, 5.6)], [road.buffer(2.8)], lambda x, z: 0.0)
+        self.assertGreater(len(rows), 4)
+        for row in rows:
+            for c in rects:
+                self.assertLess(LineString([row[:2], row[2:]]).intersection(Polygon(c)).length, 1e-6)
+
+    def test_no_fence_runs_across_the_gate_of_a_neighbour(self):
+        """Three houses, one of them behind the gap between the others."""
+        rects = [[(x, z), (x + 8, z), (x + 8, z + 7), (x, z + 7)] for x, z in ((0, 0), (9, -9), (12, 0))]
+        houses = [{'corners': c, 'cx': c[0][0] + 4.0, 'cz': c[0][1] + 3.5} for c in rects]
+        village = [{'id': 'v', 'x': 20, 'z': 0, 'radius': 200}]
+        road = LineString([(-60, 24), (100, 24)])
+        gates, open_gate = [], yards.open_gate
+        with patch.object(yards, 'open_gate', lambda gate, *at: gates.append(gate) or open_gate(gate, *at)):
+            _, rows = yards.dress(houses, [Polygon(c) for c in rects], [], village, [(road, 5.6)],
+                                  [road.buffer(2.8)], lambda x, z: 0.0)
+        self.assertEqual(len(gates), 3)
+        for gate in gates:
+            for row in rows:
+                self.assertLess(gate.buffer(0.3, cap_style=2).intersection(LineString([row[:2], row[2:]])).length, 0.06)
 
 
 if __name__ == '__main__':

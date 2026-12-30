@@ -59,6 +59,22 @@ describe('fence audit', () => {
     expect(count([panel([0, 0], [8, 0])], { houses })).toEqual({ house: 1 });
   });
 
+  test('a house that stands in the line closes the run', () => {
+    const run = [panel([0, 0], [5, 0]), panel([7, 0], [12, 0])];
+    const corner: P[] = [[5, 0.1], [7, 0.1], [7, 6], [5, 6]]; // prettier-ignore
+    expect(count(run, { houses: [corner] })).toEqual({});
+    expect(count(run, { houses: [corner.map(([x, z]): P => [x, z + 1])] })).toEqual({ gap: 1 });
+    // A way in between two wings of one house stays a gap.
+    const wings: P[] = [[4, 0], [5.1, 0], [5.1, 5], [6.9, 5], [6.9, 0], [8, 0], [8, 9], [4, 9]]; // prettier-ignore
+    expect(count(run, { houses: [wings] })).toMatchObject({ gap: 1 });
+    // A narrow one in a long gap too, wherever it is.
+    const long = [panel([0, 0], [5, 0]), panel([8.4, 0], [14, 0])];
+    for (const x of [5.4, 5.7, 6, 6.35, 6.7, 7, 7.3]) {
+      const narrow: P[] = [[4, 0], [x, 0], [x, 5], [x + 0.72, 5], [x + 0.72, 0], [9, 0], [9, 9], [4, 9]]; // prettier-ignore
+      expect(count(long, { houses: [narrow] })).toMatchObject({ gap: 1 });
+    }
+  });
+
   test('a drawn panel without its collision box', () => {
     const one = panel([0, 0], [5, 0]);
     expect(count([one], { boxes: [] })).toEqual({ walkThrough: 1 });

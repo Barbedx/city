@@ -68,6 +68,8 @@ const SHARED_M = 0.4;
 const PILLAR_M = 0.22;
 /** A fence may touch a wall and the edge of a road, m. */
 const TOUCH_M = 0.3;
+/** A way in of 0.7 m, the width of a walker, leaves 0.1 m that touches no wall. */
+const WAY_STEP_M = 2 * (0.35 - TOUCH_M);
 const CELL_M = 12;
 
 const lengthOf = ({ a, b }: Panel): number => Math.hypot(b[0] - a[0], b[1] - a[1]);
@@ -143,12 +145,10 @@ export function auditFences({
         insideRing(p, ring) &&
         ring.every((q, i) => toSegment(p, q, ring[(i + 1) % ring.length]!) > TOUCH_M),
     );
-  const atHouse = (p: P): boolean =>
-    housesAt(p).some(
-      ring =>
-        insideRing(p, ring) ||
-        ring.some((q, i) => toSegment(p, q, ring[(i + 1) % ring.length]!) < TOUCH_M),
-    );
+  const touches = (p: P, ring: readonly P[]): boolean =>
+    insideRing(p, ring) ||
+    ring.some((q, i) => toSegment(p, q, ring[(i + 1) % ring.length]!) < TOUCH_M);
+  const atHouse = (p: P): boolean => housesAt(p).some(ring => touches(p, ring));
   const atPillar = (p: P): boolean =>
     pillarsAt(p).some(({ a, b }) => gapOf(between(a, b, 0.5), p) < JOINT_M);
 
@@ -213,6 +213,10 @@ export function auditFences({
       if (!best || (atPillar(end) && atPillar(best.p))) continue;
       const hole = between(end, best.p, 0.5);
       if (onRoad(hole) || inHouse(hole)) continue;
+      // One house stands all the way from end to end: it closes the run.
+      const steps = Math.ceil(best.gap / WAY_STEP_M);
+      const way = Array.from({ length: steps + 1 }, (_, i) => between(end, best.p, i / steps));
+      if (housesAt(end).some(ring => way.every(p => touches(p, ring)))) continue;
       // Another fence, or a leaf of an open gate, stands in it.
       if (others.some(o => crosses(end, best.p, o))) continue;
       const aside = Math.abs((best.p[1] - end[1]) * ux - (best.p[0] - end[0]) * uz);

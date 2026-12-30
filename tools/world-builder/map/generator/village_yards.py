@@ -3,8 +3,9 @@ footprint of the villages: houses (village_houses), large or irregular ones (vil
 """
 import math
 
+import shapely
 from shapely import STRtree
-from shapely.geometry import LineString, Point
+from shapely.geometry import LineString, Point, Polygon
 from shapely.ops import unary_union
 
 import village_halls
@@ -22,6 +23,8 @@ FENCE_H_M = 1.35
 FENCE_STEP_M = 7.0        # a fence follows the ground in pieces of this length
 YARD_BEHIND_M = 12.0
 NEIGHBOUR_M = 60.0
+CLEAR_M = 0.35            # from a fence to a road, a porch and another fence
+WALL_M = 0.05             # from the end of a fence to the wall it meets
 FENCE_STRIPS = (0, 1, 2, 3, 4, 5)   # painted and bare boards, profiled sheet
 FENCE_TILE_M = 1.2
 
@@ -99,14 +102,50 @@ def fence_parts(emit, line, strip, height, tall=FENCE_H_M):
                   ((0.0, v), (u, v), (u, v), (0.0, v)))
 
 
-def clear_of(line, tree, shapes):
+def clear_of(line, tree, shapes, clear=CLEAR_M):
     """The pieces of a line that stand on free ground."""
-    for index in tree.query(line.buffer(0.35), predicate='intersects'):
-        line = line.difference(shapes[int(index)].buffer(0.35))
+    for index in tree.query(line.buffer(clear), predicate='intersects'):
+        line = line.difference(shapes[int(index)].buffer(clear))
         if line.is_empty:
             return []
     pieces = getattr(line, 'geoms', [line])
     return [piece for piece in pieces if piece.geom_type == 'LineString' and piece.length > 0.8]
+
+
+JOIN_M = 0.65             # a slit this narrow is closed: nobody fits through it (WALKER_M on both sides)
+AHEAD = 0.5               # cosine: what stands more to the side is not where the piece leads
+
+
+def join(own, tree, fences, gate, taken):
+    """The fence number `own` with its ends led on to another one that stands just ahead: clear_of
+    leaves a slit at it. An end at the own gate stays. taken(line): something else is there."""
+    piece = fences[own]
+    for i in (0, 1):
+        x, z = piece.coords[-i]
+        ox, oz = piece.coords[i - 1]
+        here = Point(x, z)
+        if gate.distance(here) < 0.05:
+            continue
+        length = math.hypot(x - ox, z - oz)
+        ux, uz = (x - ox) / length, (z - oz) / length
+        ahead = LineString([(x, z), (x + ux * JOIN_M, z + uz * JOIN_M)])
+        near = [fences[int(k)] for k in tree.query(here, predicate='dwithin', distance=JOIN_M) if k != own]
+        ends = [q for line in near for q in shapely.get_coordinates(ahead.intersection(line)).tolist()]
+        # Not straight ahead: the nearest point of a fence a little aside.
+        ends = ends or [q for line in near for q in line.interpolate(line.project(here)).coords
+                        if (q[0] - x) * ux + (q[1] - z) * uz > AHEAD * math.hypot(q[0] - x, q[1] - z)]
+        if ends:
+            end = min(ends, key=lambda q: math.hypot(q[0] - x, q[1] - z))
+            longer = LineString([(ox, oz), end] if i else [end, (ox, oz)])
+            if not taken(longer):
+                piece = longer
+    return piece
+
+
+def lies_on(leaf, tree, fences):
+    """An open leaf along a standing fence."""
+    return any(fences[int(k)].buffer(0.1).intersection(leaf).length > 0.4
+               for k in tree.query(leaf, predicate='dwithin', distance=0.1))
 
 
 FRUIT_TREES = 3           # at most, behind a house
@@ -144,7 +183,7 @@ def unreachable(doors, polys, houses, fenced, roads):
         road = Point(roads(here.x, here.y))
         reach = max(30.0, here.distance(road) + 10.0)
         area = here.buffer(reach, quad_segs=3)
-        walls = [fenced[int(i)].buffer(WALKER_M, cap_style=2, quad_segs=2)
+        walls = [fenced[int(i)].buffer(WALKER_M, quad_segs=2)
                  for i in fences.query(area, predicate='intersects')]
         walls += [polys[int(i)].buffer(WALKER_M - 0.05, join_style=2)
                   for i in houses.query(area, predicate='intersects')]
@@ -237,7 +276,12 @@ def dress(buildings, polys, osm, villages, roadways, obstacles, height):
         counts.setdefault(name, {}).setdefault(kind, 0)
         counts[name][kind] += 1
     # fences after all houses; a line already fenced by the neighbour is not drawn twice
-    landings = STRtree(porches)
+    landings, plots = STRtree(porches), []
+    # A house without wings is drawn as its rectangle, which may stand out of the outline.
+    solids = [Polygon(ring) for b, poly in zip(buildings, polys)
+              for ring in (b.get('parts') or ([b['corners']] if 'village' in b else [poly.exterior.coords]))]
+    walls = STRtree(solids)
+
     for index in pending:
         b = buildings[index]
         here = Point(b['cx'], b['cz'])
@@ -255,6 +299,19 @@ def dress(buildings, polys, osm, villages, roadways, obstacles, height):
                                                width / 2.0), around)
         if runs is None:
             continue
+        plots.append((index, near, runs, gate))
+    gates = {index: gate for index, _, _, gate in plots}
+    # The fence of a neighbour whose house stands closer or further would run across a gate.
+    openings = [gate.buffer(CLEAR_M, cap_style=2) for gate in gates.values()]
+    ways = STRtree(openings)
+
+    def taken(line):
+        return (any(len(t.query(line, predicate='intersects')) for t in (blockers, walls, landings))
+                or any(openings[int(i)].intersection(line).length > 0.05 for i in ways.query(line)))
+
+    for index, near, runs, gate in plots:
+        b = buildings[index]
+
         def free(x, z):
             spot = Point(x, z).buffer(1.8)
             return not (len(houses.query(spot, predicate='intersects'))
@@ -266,17 +323,25 @@ def dress(buildings, polys, osm, villages, roadways, obstacles, height):
         gate_strip = (fence + 1 + int(pick(b['cx'], b['cz'], 29) * 5)) % len(FENCE_STRIPS)
         for run in runs:
             for piece in clear_of(run, blockers, obstacles):
-                for piece in clear_of(piece, houses, polys):
+                for piece in clear_of(piece, walls, solids, WALL_M):
                     for piece in clear_of(piece, landings, porches):
-                        for part in (clear_of(piece, fenced_tree, fenced)
-                                     if fenced_tree is not None else [piece]):
-                            drawn.append((part, index, fence))
-                            fenced.append(part)
+                        for piece in clear_of(piece, ways, openings, 0.01):
+                            for part in (clear_of(piece, fenced_tree, fenced)
+                                         if fenced_tree is not None else [piece]):
+                                drawn.append((part, index, fence))
+                                fenced.append(part)
         for leaf in open_gate(gate, b['cx'], b['cz']):
-            if all(len(t.query(leaf, predicate='intersects')) == 0 for t in (blockers, houses)):
+            if all(len(t.query(leaf, predicate='intersects')) == 0 for t in (blockers, walls)):
                 leaves.append((leaf, index, gate_strip))
         fenced_tree = STRtree(fenced) if fenced else None
-    shut = open_the_way(doors, polys, houses, drawn, roads)
+    shut = open_the_way(doors, solids, walls, drawn, roads)
+    standing = [line for line, *_ in drawn]
+    fenced_tree = STRtree(standing)
+    for own, (_, index, strip) in enumerate(drawn):
+        standing[own] = join(own, fenced_tree, standing, gates[index], taken)
+        drawn[own] = (standing[own], index, strip)
+    fenced_tree = STRtree(standing)
+    leaves = [row for row in leaves if not lies_on(row[0], fenced_tree, standing)]
     emits = {}
     for line, index, strip in drawn:
         fence_parts(emits.setdefault(index, Emit()), line, strip, height)
