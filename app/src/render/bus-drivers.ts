@@ -10,7 +10,7 @@ import { writeCrowdPose } from './avatars/crowd-pose';
 import { ROW_FLOATS, type CrowdRenderer } from './avatars/crowd-renderer';
 import type { CrowdRowPool } from './avatars/crowd-rows';
 import { hasClip, type PeopleClips } from './avatars/people-clips';
-import { createFigure, listFigure, type Figure } from './pedestrian-figure';
+import { createFigure, listFigure, turnLevel, type Figure } from './pedestrian-figure';
 import { driverKey } from './pedestrian-guests';
 import { levelFor, type CrowdBudget } from './pedestrian-lod';
 
@@ -87,6 +87,7 @@ export function createBusDrivers(rows: CrowdRowPool) {
       used: { near: number; mid: number },
       budget: CrowdBudget,
       timeS: number,
+      dt: number,
       evening: boolean,
       cars?: CarDrivers,
     ) {
@@ -119,8 +120,8 @@ export function createBusDrivers(rows: CrowdRowPool) {
         driver.seen = true;
         const { person, seating } = driver;
         const { pose, rig, row } = person;
-        person.wanted = levelFor(distance, person.drawn, used, budget, data.nearReady);
-        this.stale ||= person.wanted !== person.drawn;
+        const level = levelFor(distance, person.drawn, used, budget, data.nearReady);
+        if (turnLevel(person, level, renderer, dt)) this.stale = true;
         this.lastRow = Math.max(this.lastRow, row);
         steerDriver(seating, world, steer, distance, timeS, id, doors);
         writeCrowdPose(rig, pose, renderer.rows, row * ROW_FLOATS);

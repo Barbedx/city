@@ -40,6 +40,7 @@ test('the scheduled driver holds the wheel on slopes and releases the crowd row 
       rows,
       setLook() {},
       setGround() {},
+      setShare() {},
       add() {
         parts++;
       },
@@ -49,7 +50,7 @@ test('the scheduled driver holds the wheel on slopes and releases the crowd row 
       drivers = createBusDrivers(pool);
     const eye = new Vector3(3, 4, 0);
     const render = (visit: BusDrivers) => {
-      drivers.draw(visit, crowd, eye, { near: 0, mid: 0 }, CROWD_BUDGET.high, 0, false);
+      drivers.draw(visit, crowd, eye, { near: 0, mid: 0 }, CROWD_BUDGET.high, 0, 1 / 60, false);
       parts = 0;
       drivers.list(crowd);
       pool.release();

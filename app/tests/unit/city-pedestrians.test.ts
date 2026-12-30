@@ -1,5 +1,5 @@
 // The crowd as the frame loop runs it: when the full bodies are fetched and how often lists are sent.
-import { afterEach, beforeEach, expect, test } from 'bun:test';
+import { afterEach, beforeEach, expect, mock, test } from 'bun:test';
 import { resolve } from 'node:path';
 import { FreeCamera } from '@babylonjs/core/Cameras/freeCamera';
 import { NullEngine } from '@babylonjs/core/Engines/nullEngine';
@@ -10,8 +10,12 @@ import { CreateGround } from '@babylonjs/core/Meshes/Builders/groundBuilder';
 import { Scene } from '@babylonjs/core/scene';
 import type { CityCollision } from '../../src/drive/city-collision';
 import { GEOMETRY_TEXTURE_WIDTH } from '../../src/render/avatars/crowd-material';
+import type { CrowdData } from '../../src/render/avatars/crowd-data';
+import type { PieceRange } from '../../src/render/avatars/crowd-format';
+import type { CrowdRenderer } from '../../src/render/avatars/crowd-renderer';
 import { configurePeopleAssetLoader } from '../../src/render/avatars/people-assets';
 import { createCityPedestrians, type CityPedestrians } from '../../src/render/city-pedestrians';
+import { listFigure, turnLevel, type Figure } from '../../src/render/pedestrian-figure';
 import type { PedestrianSurface } from '../../src/render/pedestrian-network';
 import type { Quality } from '../../src/render/quality-levels';
 
@@ -152,4 +156,55 @@ test('turning to a street full of people sends a bounded number of lists', async
   // frames; a list at most every 0.1 s leaves room for no more than these.
   expect(lists).toBeGreaterThanOrEqual(2);
   expect(lists).toBeLessThanOrEqual(6);
+});
+
+test('a finer body takes over the pixels bit by bit, and then the coarse one is not listed', () => {
+  const setShare = mock((_row: number, _share: number) => {});
+  const listed: [first: number, leaving: boolean][] = [];
+  const renderer = {
+    mixes: true,
+    setShare,
+    add: (piece: PieceRange, _row: number, _hand = false, leaving = false) =>
+      void listed.push([piece.first, leaving]),
+  } as unknown as CrowdRenderer;
+  const levels = [0, 1, 2].map(first => ({ first, count: 3 }));
+  const figure = {
+    ...{ row: 5, pieces: [levels], outfit: { props: ['cup'] }, pet: null },
+    ...{ drawn: null, wanted: null, leaving: null, share: 0 },
+  } as unknown as Figure;
+  const data = { manifest: { props: { cup: { first: 9, count: 3 } } } } as unknown as CrowdData;
+  const list = () => {
+    listed.length = 0;
+    listFigure(figure, data, renderer);
+    return [...listed];
+  };
+  // Nobody was there before: at once.
+  expect(turnLevel(figure, 1, renderer, STEP_S)).toBe(true);
+  expect(list()).toEqual([[1, false], [9, false]]); // prettier-ignore
+  expect(setShare).toHaveBeenLastCalledWith(5, 0);
+  expect(turnLevel(figure, 1, renderer, STEP_S)).toBe(false);
+
+  expect(turnLevel(figure, 0, renderer, STEP_S)).toBe(true);
+  const both = [[0, false], [9, false], [1, true], [9, true]]; // prettier-ignore
+  expect(list()).toEqual(both as typeof listed);
+  const shares = [setShare.mock.lastCall![1]];
+  // Another wish waits for the end, and a list for somebody else changes nothing.
+  while (!turnLevel(figure, 1, renderer, STEP_S)) {
+    expect(figure.wanted).toBe(0);
+    expect(list()).toEqual(both as typeof listed);
+    shares.push(setShare.mock.lastCall![1]);
+  }
+  expect(shares[0]).toBeGreaterThan(0);
+  expect(shares.length).toBeGreaterThan(10);
+  shares.forEach((share, i) => i && expect(share - shares[i - 1]!).toBeLessThan(0.06));
+
+  figure.wanted = 0;
+  expect(list()).toEqual([[0, false], [9, false]]); // prettier-ignore
+  expect(setShare).toHaveBeenLastCalledWith(5, 0);
+  // Out of sight in the middle of a change.
+  turnLevel(figure, 1, renderer, STEP_S);
+  list();
+  turnLevel(figure, null, renderer, STEP_S);
+  expect(list()).toEqual([]);
+  expect(figure.leaving).toBeNull();
 });

@@ -40,6 +40,7 @@ import { createPet, stepPet, writePetPose, type Pet } from './pedestrian-pet';
 import { placePedestrian } from './pedestrian-place';
 import type { SimPed } from './pedestrian-sim';
 import { runOver, turnInto } from '../drive/run-over';
+import { LEVEL_TURN_S } from './level-turn';
 import { habitOf, personRoll, type Habit } from './pedestrian-traits';
 
 const GAIT_PER_S = 6;
@@ -52,6 +53,8 @@ const EYE_HEIGHT = 0.93;
 /** Radius of the soft shadow per metre of height. */
 const SHADOW_PER_M = 0.21;
 const PET_SHADOW_M = 0.26;
+/** Not zero: that would draw all of a level that only begins to come. */
+export const FIRST_SHARE = 0.001;
 const PET_SIZE = { heightM: 1, chestM: 0 };
 const FURS = [
   [0xb8834a, 0x3a2a20],
@@ -83,6 +86,9 @@ export interface Figure {
   /** Level drawn now and level wanted; null = not drawn. */
   drawn: Lod | null;
   wanted: Lod | null;
+  /** The level that gives way to the drawn one, and how far that has come, 0 … 1. */
+  leaving: Lod | null;
+  share: number;
   sincePoseS: number;
 }
 
@@ -187,6 +193,8 @@ export function createFigure(
     pet: null,
     drawn: null,
     wanted: null,
+    leaving: null,
+    share: 0,
     sincePoseS: 0,
   };
   if (habit === 'dog') {
@@ -309,7 +317,7 @@ export function poseFigure(
     stepAct(pose, wanted, figure.rig.clips, dt);
   lookAround(figure, ped, eyeY, dt, observing);
   gesture(pose, doing, dt);
-  contactPose(figure.rig, pose, hit ? null : ped.sitting, figure.wanted === 0);
+  contactPose(figure.rig, pose, hit ? null : ped.sitting, figure.wanted !== 2);
   pose.tuck = ped.tuck ?? 0;
   const at = row * ROW_FLOATS;
   writeCrowdPose(figure.rig, pose, rows, at);
@@ -336,12 +344,41 @@ export function placeInClip(
   return { x: x * hipM, y: y * hipM, z: z * hipM, yaw, hipM };
 }
 
-/** Adds the pieces of the wanted level to the index list. */
+/** Asks for a level, after the change under way; true while the index list has to follow. */
+export function turnLevel(
+  figure: Figure,
+  wanted: Lod | null,
+  renderer: CrowdRenderer,
+  dt: number,
+): boolean {
+  if (figure.leaving !== null) {
+    figure.share = Math.min(1, figure.share + dt / LEVEL_TURN_S);
+    renderer.setShare(figure.row, figure.share);
+    if (figure.share < 1 && wanted !== null) wanted = figure.drawn;
+  }
+  figure.wanted = wanted;
+  return wanted !== figure.drawn || figure.share >= 1;
+}
+
+/** Adds the pieces of the wanted level to the index list, and of the one that gives way to it. */
 export function listFigure(figure: Figure, data: CrowdData, renderer: CrowdRenderer): void {
-  const { wanted, row, outfit, pet } = figure;
+  const { wanted, drawn, row, outfit, pet } = figure;
+  if (wanted === null || drawn === null || !renderer.mixes) figure.leaving = null;
+  else if (wanted !== drawn) {
+    figure.leaving = drawn;
+    figure.share = FIRST_SHARE;
+  } else if (figure.share >= 1) figure.leaving = null;
+  if (figure.leaving === null) figure.share = 0;
+  renderer.setShare(row, figure.share);
   figure.drawn = wanted;
   if (wanted === null) return;
-  for (const levels of figure.pieces) renderer.add(levelOf(levels, wanted), row);
-  outfit.props.forEach((prop, i) => renderer.add(data.manifest.props[prop]!, row, i > 0));
+  const add = (level: Lod, leaving: boolean): void => {
+    for (const levels of figure.pieces) renderer.add(levelOf(levels, level), row, false, leaving);
+    outfit.props.forEach((prop, i) =>
+      renderer.add(data.manifest.props[prop]!, row, i > 0, leaving),
+    );
+  };
+  add(wanted, false);
+  if (figure.leaving !== null) add(figure.leaving, true);
   if (pet) renderer.add(pet.piece, pet.row);
 }

@@ -26,6 +26,7 @@ import {
   listFigure,
   placeInClip,
   poseFigure,
+  turnLevel,
   type Figure,
 } from './pedestrian-figure';
 import type { Guest } from './pedestrian-guests';
@@ -265,12 +266,12 @@ export function createCityPedestrians(
     for (const { ped, figure, distanceM } of ranked) {
       const ahead = (ped.x - viewerX) * fx + (ped.z - viewerZ) * fz;
       const visible = onScreen(ahead, distanceM);
-      figure.wanted = visible
+      const level = visible
         ? levelFor(distanceM, figure.drawn, used, budget, data.nearReady)
         : null;
       const isNew = visible && figure.drawn === null;
       appeared ||= isNew;
-      listStale ||= figure.wanted !== figure.drawn;
+      if (turnLevel(figure, level, renderer, dt)) listStale = true;
       const every = poseEvery(distanceM, visible);
       figure.sincePoseS += dt;
       if (isNew || (frame + figure.row) % every === 0) {
@@ -287,6 +288,7 @@ export function createCityPedestrians(
         used,
         budget,
         timeS,
+        dt,
         hour !== 'day',
         options.carDrivers,
       );
@@ -294,19 +296,20 @@ export function createCityPedestrians(
       listStale ||= drivers.stale;
       appeared ||= drivers.stale;
     }
+    listAgeS += dt;
+    if (listDue(listStale, appeared, listAgeS)) {
+      listAgeS = 0;
+      listStale = false;
+      renderer.beginList();
+      for (const { figure } of ranked) listFigure(figure, data, renderer);
+      drivers.list(crowd);
+      renderer.endList();
+      rowPool.release();
+    }
+    // After the list: it starts and ends the changes of level the rows tell about.
     renderer.uploadRows(0, lastRow + 1);
     renderer.shadows.setRows(lastRow + 1);
     if (eye) renderer.shadows.setEye(eye);
-
-    listAgeS += dt;
-    if (!listDue(listStale, appeared, listAgeS)) return;
-    listAgeS = 0;
-    listStale = false;
-    renderer.beginList();
-    for (const { figure } of ranked) listFigure(figure, data, renderer);
-    drivers.list(crowd);
-    renderer.endList();
-    rowPool.release();
   };
 
   return {
