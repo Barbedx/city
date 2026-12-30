@@ -289,10 +289,11 @@ export function createCityPedestrians(
         timeS,
         hour !== 'day',
         options.carDrivers,
+        { x: fx, z: fz },
       );
       lastRow = Math.max(lastRow, drivers.lastRow);
       listStale ||= drivers.stale;
-      appeared ||= drivers.stale;
+      appeared ||= drivers.appeared;
     }
     renderer.uploadRows(0, lastRow + 1);
     renderer.shadows.setRows(lastRow + 1);

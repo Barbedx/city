@@ -135,17 +135,8 @@ const flip = Quaternion.RotationYawPitchRoll(Math.PI, 0, 0);
 const q = new Quaternion(),
   at = new Vector3();
 
-/** The wheel transform and the body pose are from the same frame. */
-export function steerDriver(
-  driver: DriverPose,
-  world: Matrix,
-  steer: number,
-  distance: number,
-  timeS: number,
-  id = 0,
-  doors = 0,
-) {
-  const { kind, pose, local } = driver;
+/** Puts the body into its seat; the pose itself stays. */
+export function seatDriver({ pose, local }: DriverPose, world: Matrix): void {
   // The vehicle looks towards -z and the seated clip towards +z. Keep the
   // head, hands and feet together on the same tilting frame as the seat.
   Vector3.TransformCoordinatesToRef(local, world, at);
@@ -156,6 +147,20 @@ export function steerDriver(
   q.multiplyToRef(flip, q);
   q.normalize();
   q.toArray(pose.root);
+}
+
+/** The wheel transform and the body pose are from the same frame. */
+export function steerDriver(
+  driver: DriverPose,
+  world: Matrix,
+  steer: number,
+  distance: number,
+  timeS: number,
+  id = 0,
+  doors = 0,
+) {
+  const { kind, pose } = driver;
+  seatDriver(driver, world);
   pose.lookYaw = -doors * 0.57 + steer * 0.61 + Math.sin(timeS * 0.93 + id) * 0.048;
   pose.lookPitch = 0.051 + Math.sin(timeS * 1.72 + id) * 0.027;
   // Whoever sits beside the driver has no wheel to hold.

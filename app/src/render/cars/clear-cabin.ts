@@ -99,3 +99,62 @@ export function clearFootwell(body: CarGeometryData, id: string): CarGeometryDat
   }
   return n === indices.length - 12 ? { ...body, indices: clean.subarray(0, n) } : body;
 }
+
+/** The seal of a windscreen is this near its edge, a panel across it is not, m. */
+const SEAL_M = 0.1;
+const PANEL_WIDTH_M = 0.5;
+/** Glass in the open, sRGB (GLASS_TINT of car-pack.ts). */
+const GLASS_SHADE = 14;
+
+/** The coarsest Samara and Octavia have a dark panel for a windscreen: make it glass. */
+export function glazeScreen(body: CarGeometryData, id: string): CarGeometryData {
+  const cabin = CAR_CABINS[id];
+  if (!cabin) return body;
+  const { positions: p, colours, indices } = body;
+  const trim = partClassByte('trim');
+  const panels: number[] = [];
+  for (let i = 0; i < indices.length; i += 3) {
+    const corners = indices.subarray(i, i + 3);
+    if (colours[corners[0]! * 4 + 3] !== trim) continue;
+    const reach = (axis: number): [number, number] => {
+      const values = Array.from(corners, v => p[v * 3 + axis]!);
+      return [Math.min(...values), Math.max(...values)];
+    };
+    const [left, right] = reach(0);
+    const [low, high] = reach(1);
+    if (right - left >= PANEL_WIDTH_M && low <= cabin.eye - SEAL_M && high >= cabin.eye + SEAL_M)
+      panels.push(i);
+  }
+  if (!panels.length) return body;
+  // Corners of their own: the seal keeps those it shares with the panel.
+  const from = panels.flatMap(i => [...indices.subarray(i, i + 3)]);
+  const first = p.length / 3;
+  const grown = <T extends Float32Array | Uint8Array>(values: T, size: number): T => {
+    const out = new (values.constructor as new (length: number) => T)(
+      values.length + from.length * size,
+    );
+    out.set(values);
+    from.forEach((v, k) =>
+      out.set(values.subarray(v * size, (v + 1) * size), values.length + k * size),
+    );
+    return out;
+  };
+  const made = {
+    ...body,
+    positions: grown(p, 3),
+    normals: grown(body.normals, 3),
+    uvs: body.uvs && grown(body.uvs, 2),
+    colours: grown(colours, 4),
+    wheels: body.wheels && grown(body.wheels, 4),
+    indices: indices.slice(),
+  };
+  const glass = [GLASS_SHADE, GLASS_SHADE, GLASS_SHADE, partClassByte('glass')];
+  from.forEach((_, k) => made.colours.set(glass, (first + k) * 4));
+  panels.forEach((i, k) =>
+    made.indices.set(
+      [0, 1, 2].map(j => first + k * 3 + j),
+      i,
+    ),
+  );
+  return made;
+}

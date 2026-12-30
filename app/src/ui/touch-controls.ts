@@ -19,7 +19,16 @@ export { FLY_TOUCH_HINT_TEXT } from './touch-fly-hint';
 
 export type TouchMode = 'auto' | 'on' | 'off';
 type EntryAction =
-  'enter' | 'climb' | 'descend' | 'photo' | 'candle' | 'tickets' | 'kiosk' | 'machine' | 'quiz';
+  | 'enter'
+  | 'climb'
+  | 'descend'
+  | 'photo'
+  | 'candle'
+  | 'tickets'
+  | 'kiosk'
+  | 'machine'
+  | 'quiz'
+  | 'water';
 export type RoofAction = 'roofClosed' | 'roofOpening' | 'roofOpen' | 'roofClosing';
 type CameraMode = 'first' | 'third' | 'orbit' | 'close' | 'wide' | 'cockpit';
 

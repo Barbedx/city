@@ -12,7 +12,7 @@ import {
   MODEL_TEXEL,
   ROW_FLOATS,
 } from './car-format';
-import { levelStart } from './car-levels';
+import { levelStarts } from './car-levels';
 import type { PackedCar } from './car-pack';
 
 const INDEX_BYTES = 4;
@@ -24,6 +24,7 @@ export interface StockLevel {
   solid: number;
   interior?: boolean;
   cabin?: number;
+  trim?: number;
   row: number;
 }
 
@@ -134,14 +135,17 @@ export function createCarStock({ gl }: CityContext): CarStock {
         vertexBytes += car.vertices.byteLength;
         indexBytes += indices.byteLength;
 
-        const levels: StockLevel[] = car.levels.map(({ first, count, solid, interior, cabin }) => ({
-          offset: (firstIndex + first) * INDEX_BYTES,
-          count,
-          solid,
-          interior,
-          cabin,
-          row,
-        }));
+        const levels: StockLevel[] = car.levels.map(
+          ({ first, count, solid, interior, cabin, trim }) => ({
+            offset: (firstIndex + first) * INDEX_BYTES,
+            count,
+            solid,
+            interior,
+            cabin,
+            trim,
+            row,
+          }),
+        );
         if (coarse) levels.push(...coarse.levels);
         rows.set(car.row, row * ROW_FLOATS);
         const glass = WINDSCREENS[car.id];
@@ -150,7 +154,7 @@ export function createCarStock({ gl }: CityContext): CarStock {
           id: car.id,
           row,
           levels,
-          starts: Float32Array.from(levels, ({ count }) => levelStart(count / 3)),
+          starts: levelStarts(levels),
           shape: car.row,
         };
         models.set(car.id, model);

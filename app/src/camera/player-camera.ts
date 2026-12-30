@@ -304,6 +304,7 @@ export function createPlayerCamera(scene: Scene) {
       act: body.act,
       pray: body.pray,
       candle: body.candle,
+      pump: body.pump,
       needsScarf: body.needsScarf,
       stop: body.stopAct,
       acting: body.acting,

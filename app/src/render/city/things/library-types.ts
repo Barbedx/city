@@ -9,8 +9,8 @@ export const PLACE_STEPS = 800;
 export const UV_STEPS = 512;
 /** Added to the look of corners that take the paint of the instance. */
 export const PAINTED_BIT = 1 << 12;
-/** What weather does to a surface; `film` is the skin of a greenhouse. */
-export const WEAR = { none: 0, metal: 1, wood: 2, film: 3, paint: 4 } as const;
+/** What weather does to a surface; `film` is the skin of a greenhouse, `dry` is paint without snow. */
+export const WEAR = { none: 0, metal: 1, wood: 2, film: 3, paint: 4, dry: 5 } as const;
 
 /** 0 = close, 1 = from afar. */
 export const LEVEL_COUNT = 2;
@@ -53,6 +53,8 @@ export interface LibraryJson {
       /** Material whose paint differs from one instance to the next, and the other paints. */
       paint?: string;
       paints?: string[];
+      /** No snow lies on it in winter: it is ice. */
+      dry?: boolean;
     }
   >;
 }

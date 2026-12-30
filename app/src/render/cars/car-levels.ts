@@ -11,13 +11,26 @@ const SHAPE = 2.5;
 /** Pixels per visible triangle at which the next finer level takes over. */
 const PIXELS_PER_TRIANGLE = 3;
 /** Two levels are mixed this far around the change, as a share of the distance. */
-const BAND = 0.05;
+const BAND = 0.12;
 
 /** The distance, m, from which a level of so many triangles is fine enough. */
 export function levelStart(triangles: number): number {
   const pixels = REFERENCE_PIXELS * REFERENCE_CAR_HEIGHT_M;
   return pixels * Math.sqrt((2 * SHAPE) / (triangles * PIXELS_PER_TRIANGLE));
 }
+
+/** Lamps and trim are plain to see for longer than the triangles of the sheet under them. */
+const TRIM_REACH = 2;
+
+/** `cabin` and `trim`: indices that dress a level and do not make its sheet any finer. */
+export const levelStarts = (
+  levels: readonly { count: number; cabin?: number; trim?: number }[],
+): Float32Array =>
+  Float32Array.from(
+    levels,
+    ({ count, cabin = 0, trim = 0 }, i) =>
+      levelStart((count - cabin - trim) / 3) * (levels[i - 1]?.trim ? TRIM_REACH : 1),
+  );
 
 export interface LevelChoice {
   level: number;
@@ -42,6 +55,20 @@ export function chooseLevel(
   if (!Number.isFinite(change)) out.next = 0;
   return out;
 }
+
+/** The windows clear up over this share of the way to the last real cabin. */
+const CLEARING = 0.4;
+
+/**
+ * How much of the real cabin the windows show, 0…1. The rest is the inside the shader draws on
+ * the glass, all that is left from `end` on.
+ */
+export const cabinShare = (distance: number, end: number): number =>
+  Math.min(1, Math.max(0, (end - distance) / (end * CLEARING)));
+
+/** Where the first `count` levels are gone, in the metres of `starts`. */
+export const levelsEnd = (starts: ArrayLike<number>, count: number): number =>
+  starts.length > count ? starts[count]! * (1 + BAND) : Infinity;
 
 /** How fast the distances give way when there are too many triangles, and come back, per frame. */
 const YIELD = 0.9;

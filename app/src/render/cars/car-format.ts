@@ -55,10 +55,18 @@ export const CAR_TEXEL = {
   door: 7,
 } as const;
 
+/** Eyes in a car are lower than this above the road, m. */
+export const EYE_RANGE_M = 4;
+
+/** While two levels mix, the note of a row of windows is how clear they are plus twice the steps
+ * of their share that the other level has. */
+export const PANE_STEPS = 256;
+
 /**
  * Texels of a model, in its own metres. Wheels: x, radius, z of the right one,
  * `frontWheel.w` half the width of the car over its tyres; cabin: the box of
- * its windows, `cabinMin.w` rows of seats, `cabinMax.w` layer of its picture (−1: none);
+ * its windows, as wide to the left as to the right; `cabinMin.x` z of the front seats, `cabinMin.w`
+ * rows of seats plus the height of the eyes / EYE_RANGE_M, `cabinMax.w` layer of its picture (−1: none);
  * lamps: middle of the right lamp and half its width; `sizes`: half heights of the lamps, height
  * and half length of the car; `picture`: place and size of its picture in the layer.
  */

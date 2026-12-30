@@ -6,11 +6,14 @@ import { parseCrowd, rigOf, type CrowdData } from '../../src/render/avatars/crow
 import { ANCHOR_BASE, CROWD_BONE_COUNT } from '../../src/render/avatars/crowd-format';
 import {
   advanceGait,
+  carryPose,
   BONE_FLOATS,
   createCrowdPose,
   createCrowdRig,
   strideM,
+  POSE_FLOATS,
   writeCrowdPose,
+  writeStillPose,
   type CrowdRig,
 } from '../../src/render/avatars/crowd-pose';
 import { BONE } from '../../src/render/avatars/people-bones';
@@ -133,4 +136,19 @@ test('missing action clips leave the underlying movement intact, even during a b
   pose.actWeight = 0.6;
   writeCrowdPose(rig, pose, fallback, 0);
   expect(fallback).toEqual(regular);
+});
+
+test('a still body carried to a place looks as if it was posed there', () => {
+  const rig = rigFor('womanSlim');
+  const pose = createCrowdPose();
+  pose.lookYaw = 0.4;
+  pose.stoop = 0.1;
+  const still = new Float32Array(POSE_FLOATS);
+  writeStillPose(rig, pose, still);
+  pose.root.set([0.1, 0.7, -0.1, Math.sqrt(1 - 0.51)]);
+  [pose.x, pose.y, pose.z] = [12, 3, -7];
+  const [posed, carried] = [row(), row()];
+  writeCrowdPose(rig, pose, posed, 0);
+  carryPose(still, pose, carried, 0);
+  carried.forEach((value, i) => expect(value).toBeCloseTo(posed[i]!, 4));
 });

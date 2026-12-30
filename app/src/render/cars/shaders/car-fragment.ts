@@ -1,6 +1,7 @@
 // The materials of a car in the light of the town: lacquer with a clear coat, glass, chrome, rubber,
 // steel and lamps, told apart by the part class; dust by the seed of the car, scratches by its
-// damage. Define SEE_THROUGH: only the windows of models with an inside, blended over it.
+// damage. Define SEE_THROUGH: only the windows of models with an inside, blended over it; the
+// share of the row tells how clear they are.
 import { ATLAS_SURFACE, PART_CLASS } from '../../../traffic/car-parts';
 import { FRAME_GLSL } from '../../light/frame-block';
 import { LIGHT_GLSL, LIGHT_SAMPLERS_GLSL, NOISE_GLSL, SKY_GLSL } from '../../light/light-glsl';
@@ -130,7 +131,7 @@ void main() {
       float wall = vDoor.z < 0.0 ? vDoorway.z : -vDoorway.z;
       vec3 way = vLocal.xyz + d * ((wall - vLocal.x) / (d.x == 0.0 ? 1e-4 : d.x));
       vec3 cabin = (vAmbient * 0.6 + ambientLight(vec3(0.0, 1.0, 0.0)) * 0.4) * 1.3;
-      inside = carInside(way, d, vBoxMin.xyz, vBoxMax.xyz, floor(vBoxMin.w + 0.5), 0.0, seed, cabin, cabin * 0.6);
+      inside = carInside(way, d, vBoxMin, vBoxMax.xyz, 0.0, seed, cabin, cabin * 0.6);
     }
     colour = vec4(display(throughAir(inside, v)), 1.0);
     return;
@@ -242,21 +243,32 @@ void main() {
       worn *= smoothstep(0.3, 0.55, hurt);
     }
 #ifdef SEE_THROUGH
+    // Clear glass near by. Farther away the drawn inside comes over the real one.
+    float drawn = 1.0 - vNormal.w;
     light = vec3(0.0);
+    if (drawn > 0.001) {
 #else
+    const float drawn = 1.0;
+    {
+#endif
     vec3 inside = vec3(0.012) * ambient;
 #ifndef LEAN
-    if (range < 60.0) {
+    // From afar one mean tone of the seats and the street behind them.
+    float mean = smoothstep(45.0, 60.0, range);
+    if (mean < 1.0) {
       vec3 d = normalize(vWay);
       vec3 cabin = (vAmbient * 0.5 + ambientLight(vec3(0.0, 1.0, 0.0)) * 0.35) * s.open + uSunLight.rgb * share * 0.05;
       // Seats, roof lining and people take the blue out of the light of the sky.
       cabin = mix(cabin, vec3(dot(cabin, vec3(0.3, 0.59, 0.11))) * vec3(1.05, 1.0, 0.93), 0.75) * 1.25;
-      inside = carInside(vLocal.xyz, d, vBoxMin.xyz, vBoxMax.xyz, floor(vBoxMin.w + 0.5), mod(vLocal.w, 2.0), seed, cabin,
-        carMirror(-V, P, s, 0.2));
+      inside = carInside(vLocal.xyz, d, vBoxMin, vBoxMax.xyz, mod(vLocal.w, 2.0), seed, cabin,
+        // The street behind the car lies in the open; what a mirror shows is partly in its shade.
+        carMirror(-V, P, s, 0.2) * 1.8);
     }
+    inside = mix(inside, vAmbient * 0.5, mean);
 #endif
-    light = inside * mix(vec3(0.56, 0.67, 0.65), vec3(0.39,0.43,0.45), step(0.8, fract(seed * 0.27)));
-#endif
+    // As much as the clear windows let through.
+    light = drawn * inside * 0.87;
+    }
     // A graduated sun strip at the top of the windscreen, fine heater wires in rear glass.
     float paneY = (vLocal.y - vBoxMin.y) / max(vBoxMax.y - vBoxMin.y, 0.01);
     vec3 paneNormal = cross(dFdx(vLocal.xyz), dFdy(vLocal.xyz));
@@ -295,7 +307,9 @@ void main() {
   light += glow;
   light = throughAir(light, v);
 #ifdef SEE_THROUGH
-  colour = vec4(display(light), alpha);
+  colour = vec4(display(light), mix(1.0, alpha, vNormal.w));
+  // Laid over each other, both shares of a mix hide as much as one whole window.
+  if (vShare < 1.0) colour *= (1.0 - pow(max(1.0 - colour.a, 0.001), vShare)) / colour.a;
 #else
   colour = vec4(display(light), 1.0);
 #endif

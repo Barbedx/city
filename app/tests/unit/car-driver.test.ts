@@ -114,7 +114,7 @@ test('only active vehicles near the camera get a driver, and Low only shows the 
   const data = new Float32Array(CAR_FLOATS * 3);
   for (let i = 0; i < 3; i++) {
     const at = i * CAR_FLOATS;
-    Matrix.Translation(0, 1, [0, 3, 44][i]!).copyToArray(data, at);
+    Matrix.Translation(0, 1, [0, 3, 60][i]!).copyToArray(data, at);
     data[at + DENT_OFFSET + 3] = i + 1;
     data[at + LOOK_OFFSET + 3] = packLamps(i !== 0, 1, -1);
     data[at + LOOK_OFFSET + 2] = 0.34;

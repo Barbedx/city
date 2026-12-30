@@ -2,6 +2,8 @@
 // seats, a dashboard, a steering wheel and whoever drives, and out through another window. Needs
 // car-mirror.ts before it.
 
+import { EYE_RANGE_M } from '../car-format';
+
 export const CAR_GLASS_GLSL = `
 const float NOTHING = 1e3;
 /** Way along the ray to a box, or NOTHING. */
@@ -20,10 +22,13 @@ float eggWay(vec3 p, vec3 d, vec3 middle, vec3 size) {
   return h > 0.0 && b < 0.0 ? (-b - sqrt(h)) / a : NOTHING;
 }
 /**
- * The inside of a car from point p along d (length 1), both in car axes. \`light\`: daylight in the
+ * The inside of a car from point p along d (length 1), both in car axes. \`box\`: MODEL_TEXEL.cabinMin. \`light\`: daylight in the
  * cabin, \`through\`: what shows behind the car.
  */
-vec3 carInside(vec3 p, vec3 d, vec3 low, vec3 high, float rows, float driver, float seed, vec3 light, vec3 through) {
+vec3 carInside(vec3 p, vec3 d, vec4 box, vec3 high, float driver, float seed, vec3 light, vec3 through) {
+  vec3 low = vec3(-high.x, box.yz);
+  float rows = floor(box.w);
+  float eye = fract(box.w) * ${EYE_RANGE_M}.0;
   float belt = low.y;
   float bottom = belt - 0.5;
   vec3 inverse = 1.0 / mix(d, vec3(1e-4), vec3(lessThan(abs(d), vec3(1e-4))));
@@ -33,26 +38,25 @@ vec3 carInside(vec3 p, vec3 d, vec3 low, vec3 high, float rows, float driver, fl
   vec3 cloth = mix(vec3(0.05, 0.05, 0.055), vec3(0.13, 0.1, 0.075), step(0.6, fract(seed * 0.37)));
   vec3 seen = cloth * 0.7 * light * clamp((q.y - bottom) / (high.y - bottom), 0.15, 1.0);
   if (end == far.y) {
-    seen = d.y > 0.0 ? vec3(0.22) * light : cloth * 0.12 * light;
+    seen = d.y > 0.0 ? through : cloth * 0.12 * light;
   } else {
-    // Out through another window; the posts between the doors stay.
-    float post = end == far.x ? abs(fract((q.z - low.z) / max((high.z - low.z) * 0.5, 0.6)) - 0.5) : 0.0;
-    float open = smoothstep(belt + 0.01, belt + 0.03, q.y) * (1.0 - smoothstep(high.y - 0.05, high.y - 0.03, q.y))
-      * (1.0 - smoothstep(0.45, 0.46, post));
-    seen = mix(seen, through * 0.6, open);
+    // Out through the other windows. The real cabin has no posts either: its shell shows no backs.
+    float open = smoothstep(belt + 0.01, belt + 0.03, q.y);
+    seen = mix(seen, through, open);
   }
   float way = end;
   float middle = high.x * 0.5;
   float t = boxWay(p, inverse, vec3(0.0, belt - 0.27, low.z + 0.3), vec3(high.x, 0.25, 0.16));
   if (t < way) { way = t; seen = vec3(0.03) * light; }
-  float pitch = (high.z - low.z - 1.35) / max(rows - 1.0, 1.0);
+  // Seats and people where the real cabin has them (cabin-shell.ts, driver-pose.ts).
+  float pitch = rows > 2.5 ? (high.z - box.x - 0.15) / rows : 0.87;
   int count = int(min(rows, 5.0));
   for (int i = 0; i < count; i++) {
-    float z = low.z + 1.22 + float(i) * pitch;
+    float z = box.x + 0.17 + float(i) * pitch;
     float s = p.x + d.x * clamp((z - p.z) * inverse.z, 0.0, end) < 0.0 ? -1.0 : 1.0;
     vec3 size = i == 0 || rows > 2.5 ? vec3(middle * 0.72, 0.3, 0.06) : vec3(high.x * 0.9, 0.3, 0.06);
-    vec3 at = vec3(size.x > middle ? 0.0 : middle * s, belt - 0.19, z);
-    t = min(boxWay(p, inverse, at, size), boxWay(p, inverse, vec3(middle * s, belt + 0.18, z + 0.01), vec3(0.11, 0.065, 0.045)));
+    vec3 at = vec3(size.x > middle ? 0.0 : middle * s, eye - 0.42, z);
+    t = min(boxWay(p, inverse, at, size), boxWay(p, inverse, vec3(middle * s, eye, z + 0.02), vec3(0.11, 0.08, 0.05)));
     if (size.x < middle) t = min(t, boxWay(p, inverse, vec3(-at.x, at.yz), size));
     if (t < way) {
       way = t;
@@ -64,8 +68,8 @@ vec3 carInside(vec3 p, vec3 d, vec3 low, vec3 high, float rows, float driver, fl
   }
   if (driver > 0.5) {
     // On the left, a little before the backrest.
-    vec3 seat = vec3(-middle, belt, low.z + 1.04);
-    vec3 shirt = 0.08 + 0.34 * vec3(fract(seed * 0.71), fract(seed * 0.43), fract(seed * 0.89));
+    vec3 seat = vec3(-middle, eye - 0.235, box.x);
+    vec3 shirt = 0.1 + 0.2 * vec3(fract(seed * 0.71), fract(seed * 0.43), fract(seed * 0.89));
     t = eggWay(p, d, seat + vec3(0.0, -0.12, 0.0), vec3(0.23, 0.29, 0.13));
     if (t < way) {
       way = t;

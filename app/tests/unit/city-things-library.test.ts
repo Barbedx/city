@@ -61,7 +61,9 @@ test('corners lie in the box of their model and name a look that exists', () => 
       if (look >= looks.length) throw new Error(`${name}: look ${look}`);
       // Our own models may lay a scan of the town on their walls: `<surface>__<rrggbb>`.
       const scanned = /^(brick|roof|glass)\w*__[0-9a-f]{6}$/.test(looks[look]!.name);
-      if (name in EQUIPMENT && !scanned && view.getUint8(o + 11) !== WEAR.paint)
+      const paint =
+        'dry' in (EQUIPMENT[name as keyof typeof EQUIPMENT] ?? {}) ? WEAR.dry : WEAR.paint;
+      if (name in EQUIPMENT && !scanned && view.getUint8(o + 11) !== paint)
         throw new Error(`${name}: missing vertex paint`);
     }
 });
