@@ -256,7 +256,10 @@ export function createFrame(s: Session, driving: Driving, panels: Panels): Frame
     streetSound(cityDt);
     panels.update();
     s.economy?.update(dt);
-    if (!observing) s.orders?.update(dt);
+    if (!observing) {
+      s.orders?.update(dt);
+      s.exam?.update(dt);
+    }
     s.friends?.frame(dt);
     s.replays?.record(dt);
     s.dayCycle?.update(dt);

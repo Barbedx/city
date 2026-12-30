@@ -248,6 +248,7 @@ edge are left to the system. Phones start with low quality.
   opens the dashboard when the lock is lost without the game asking.
 - `ui/dashboard/` is one component for the start screen and the game. It talks to `SettingsPort`; the choices
   live in `ui/preferences.ts` (`bell.preferences`). An explicit query parameter wins over a saved choice.
+  The tab «Сценарії» is drawn from the one list in `scenarios/scenarios.ts` ([scenarios](scenarios.md)).
 
 ## Sound
 

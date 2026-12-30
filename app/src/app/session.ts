@@ -1,6 +1,7 @@
 import { EMPTY_CONFIG, type GameConfig, type ManagedSettings } from '../operations/config';
 // The one mutable state of a running game, shared by the small modules in this folder.
 // Nothing here has behaviour beyond trivial queries: look for that in the module named after it.
+import { DEFAULT_SCENARIOS, type ScenarioChoices } from '../scenarios/scenarios';
 import type { SurveyStream } from './survey-stream';
 import type { Engine } from '@babylonjs/core/Engines/engine';
 import type { Mesh } from '@babylonjs/core/Meshes/mesh';
@@ -58,6 +59,7 @@ import type { CityImpacts } from './city-impacts';
 import type { Economy } from './economy';
 import type { TreeSearch } from '../render/forest/forest-layer';
 import type { Holiday } from './holiday';
+import type { DrivingExam } from './driving-exam';
 import type { Orders } from './orders';
 import type { Emotes } from './emotes';
 import type { Law } from './law';
@@ -94,6 +96,7 @@ export type KeyboardOwner =
   | 'shop'
   | 'bag'
   | 'orders'
+  | 'exam'
   | 'quest'
   | 'quiz'
   | 'replay'
@@ -197,9 +200,11 @@ export class Session {
   holiday: Holiday | null = null;
   /** Work for hire: the order the player drives (orders.ts). */
   orders: Orders | null = null;
+  /** The exam of the driving school (driving-exam.ts). */
+  exam: DrivingExam | null = null;
   rescue: Rescue | null = null;
-  policeOn = true;
-  tckOn = false;
+  /** What the player has switched on in the list of scenarios (scenarios/scenarios.ts). */
+  scenarios: ScenarioChoices = { ...DEFAULT_SCENARIOS };
   intakeActive = false;
   inspectorWatching: (() => boolean) | null = null;
   mockInspector: (() => void) | null = null;
@@ -215,7 +220,6 @@ export class Session {
     z: number;
     yaw: number;
   }[] = [];
-  hungerOn = true;
   /** The saved option «Фізика водіння». */
   physics: PhysicsChoice = 'real';
   /** Recording and showing the epic moments (replays.ts). */
@@ -274,8 +278,6 @@ export class Session {
   drivenCar: DrivenCar | null = null;
   /** Tyre marks, smoke and squeal of the driven car. */
   drift: DriftEffects | null = null;
-  /** The saved option «Трюки й турбо». */
-  stuntsOn = false;
   /** What the driven car breaks and pushes; exists as long as the car does. */
   destruction: Destruction | null = null;
   /** Street furniture of the pages; null on the classic path, whose meshes tell. */

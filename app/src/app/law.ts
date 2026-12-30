@@ -146,7 +146,7 @@ export function createLaw(s: Session, driving: () => Driving): Law {
 
   const offence = (kind: Offence): void => {
     const at = player();
-    if (!s.policeOn || s.intakeActive || custody.active() || !at) return;
+    if (!s.scenarios.police || s.intakeActive || custody.active() || !at) return;
     if (kind === 'smash' && !smashes.add(timeS)) return;
     if (!SEEN_BY_VICTIM.has(kind) && !witnessed(at)) return;
     addHeat(wanted, OFFENCE_HEAT[kind]);
@@ -168,7 +168,7 @@ export function createLaw(s: Session, driving: () => Driving): Law {
   };
 
   const arrest = (officer?: EscortOfficer): boolean => {
-    if (!s.policeOn || s.intakeActive || custody.active() || s.impacts.kind()) return false;
+    if (!s.scenarios.police || s.intakeActive || custody.active() || s.impacts.kind()) return false;
     forget();
     return custody.begin(officer);
   };
@@ -213,12 +213,12 @@ export function createLaw(s: Session, driving: () => Driving): Law {
       panic.update(dt);
       if (custody.active()) {
         // Switching the police off lets the player go at once.
-        if (!s.policeOn) custody.release();
+        if (!s.scenarios.police) custody.release();
         else custody.update(dt);
         forget();
         return;
       }
-      if (s.intakeActive || !s.policeOn || s.editor || !s.walk) {
+      if (s.intakeActive || !s.scenarios.police || s.editor || !s.walk) {
         forget();
         return;
       }

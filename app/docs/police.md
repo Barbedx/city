@@ -192,7 +192,7 @@ At four and five stars the units reload sooner. The timing and rules live in
 - The chance to hit falls with distance, the player's speed and cover (walls hide all or part of the
   body). Shots at a car dent it and reach the driver at half strength.
 - No health left = WASTED. Against a small child body the officers only walk up.
-- The setting «Поліція» off removes all of it.
+- The [scenario](scenarios.md) «Поліція» off removes all of it.
 
 ## Spike strips
 

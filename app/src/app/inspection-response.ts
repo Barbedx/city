@@ -94,8 +94,8 @@ export function createResponse(
     if (
       active ||
       !surface ||
-      !s.tckOn ||
-      !s.policeOn ||
+      !s.scenarios.tck ||
+      !s.scenarios.police ||
       s.impacts.kind() ||
       !playsRough(s.look.body)
     )
@@ -130,7 +130,7 @@ export function createResponse(
   function update(force: Force, frame: ForceFrame) {
     if (!active) return NO_CREW;
     if (
-      !s.tckOn ||
+      !s.scenarios.tck ||
       active.people !== s.pedestrians ||
       s.collision !== active.collision ||
       !playsRough(s.look.body)

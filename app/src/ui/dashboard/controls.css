@@ -20,6 +20,14 @@
 .dash__row:has(.dash__switch):hover {
   color: var(--menu-mint);
 }
+.dash__row:has(.dash__switch:disabled) {
+  cursor: default;
+  color: var(--menu-muted);
+}
+.dash__switch:disabled {
+  cursor: default;
+  opacity: 0.45;
+}
 .dash__choices {
   display: flex;
   padding: 3px;

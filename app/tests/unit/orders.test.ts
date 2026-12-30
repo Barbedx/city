@@ -44,6 +44,8 @@ describe('orders', () => {
       }
     }
     expect(offerOrders(town, kitchens, { x: 50_000, z: 0 }, Math.random)).toEqual([]);
+    const only = offerOrders(town, kitchens, stop(3000), Math.random, ['courier']);
+    expect(only.map(({ kind }) => kind)).toEqual(['courier']);
   });
 
   test('a longer ride pays more, and none beats the English test', () => {

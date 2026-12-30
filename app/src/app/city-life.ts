@@ -193,7 +193,10 @@ export function startPedestrians(s: Session): void {
       if (!shown) wheel.hide();
     },
     onBlow: from => s.brawl?.onBlow(from),
-    onKnock: officer => s.law?.offence(officer ? 'runOverOfficer' : 'runOver'),
+    onKnock(officer) {
+      s.law?.offence(officer ? 'runOverOfficer' : 'runOver');
+      s.exam?.knock();
+    },
     wet: wetAt(s),
     rules: roadRules(s),
     raining: () => weatherNow.kind === 'rain' && !seasonNow.winter,

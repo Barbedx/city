@@ -49,7 +49,7 @@ export async function checkMenuControls(browser: Browser) {
   await search.fill('ххххх');
   expect(await page.getByRole('tab').count()).toBe(0);
   await page.getByRole('button', { name: 'Очистити пошук' }).tap();
-  expect(await page.getByRole('tab').count()).toBe(4);
+  expect(await page.getByRole('tab').count()).toBe(5);
   await page.keyboard.press('Escape');
   await page.locator('#bell-dashboard').waitFor({ state: 'hidden' });
   await page.close();
