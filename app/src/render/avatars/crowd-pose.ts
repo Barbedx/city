@@ -63,6 +63,7 @@ export interface CrowdPose {
   pastWeight: number;
   /** Knees drawn up in a jump, rad. */
   tuck: number;
+  leadKnee?: number;
   /** Turn of the head, rad; positive to the person's left and down. */
   lookYaw: number;
   lookPitch: number;
@@ -269,7 +270,9 @@ function poseBody(rig: CrowdRig, pose: CrowdPose): void {
     rotate(turn, parent * 4, x, y, z, v, 0);
     for (let k = 0; k < 3; k++) place[at + k] = place[parent * 3 + k]! + v[k]!;
     mulQuat(turn, parent * 4, turns, i * 4, turn, i * 4);
-    if (pose.tuck !== 0) {
+    if (pose.leadKnee && (i === BONE.thigh_r || i === BONE.calf_r)) {
+      bend(i, 1, 0, i === BONE.thigh_r ? -pose.leadKnee : pose.leadKnee * 1.38);
+    } else if (pose.tuck !== 0) {
       if (i === BONE.thigh_l || i === BONE.thigh_r) bend(i, 1, 0, -pose.tuck);
       else if (i === BONE.calf_l || i === BONE.calf_r) bend(i, 1, 0, pose.tuck * SHIN_SHARE);
     }

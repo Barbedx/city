@@ -90,7 +90,7 @@ test('goes round the backrest', () => {
   expect(w.sit()).toBeTrue();
   expect(advance(w, 160).sitting?.share).toBe(1);
 });
-for (const height of [0.3, 0.9, 1, 1.01, NaN])
+for (const height of [0.3, 0.9, 1, 2.1, NaN])
   test(`fence ${height} m: only an approved leap clears the panel`, () => {
     const { city } = scene(panel(height));
     const w = walker(city);
@@ -105,6 +105,9 @@ for (const height of [0.3, 0.9, 1, 1.01, NaN])
     expect(w.get().z < -1.5).toBe(height <= 1);
     if (height === 0.3) expect(top).toBeLessThan(0.55);
   });
+test('a fence over one metre still rejects an unaided leap', () => {
+  expect(jump(scene(panel(1.01)), actor(0), 1, 0.38, 0, -4)).toBeNull();
+});
 test('angled crossing, a coincident village segment, second panel, drop, water, side and missing panel', () => {
   const world = scene(panel(1));
   const attempt = (w = world, vx = 0) => jump(w, actor(0), 1, 0.38, vx, -4);

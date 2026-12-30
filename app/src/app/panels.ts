@@ -2,6 +2,7 @@
 import { extractCityPlaces, readCityMapBounds } from '../drive/city-places';
 import { createDriveHud, type DriveHud } from '../drive/drive-hud';
 import { createStreetLocator } from '../drive/street-locator';
+import { squareName } from '../site/yaroslavskoho/square';
 import { createCityMapUi, type CityMapUi } from '../ui/city-map';
 import { createWaypointHud } from '../ui/waypoint-hud';
 import { createCoordinates } from '../ui/coordinates';
@@ -51,7 +52,7 @@ function createPlaceName(s: Session): () => void {
     const { x, z } = pose;
     void corridorStreets.preload(x, z);
     const cityStreet = s.streetLocator.nearest(x, z);
-    let name = cityStreet ?? CITY_NAME;
+    let name = squareName(x, z) ?? cityStreet ?? CITY_NAME;
     if (!inOkhtyrkaMap(x, z)) {
       const settlement = corridorSettlement(x, z);
       const street = cityStreet ?? corridorStreets.nearest(x, z);

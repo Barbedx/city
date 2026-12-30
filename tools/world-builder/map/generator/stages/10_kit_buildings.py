@@ -282,13 +282,7 @@ def add_kit_building(poly, record, openings=None, footing=None):
     ring = record.get('wallRingXZ') or []
     if len(ring) < 4:
         return
-    # `footing` (footprint_base) stands a central building up to GRADE_PLINTH_M above its lowest
-    # ground: (wall base, collider row base, wall foot). The collider keeps the old foot.
-    if footing is None:
-        base = surface_height(poly, heights, cell_x, cell_z)
-        row_base, foot = base, base - 0.4
-    else:
-        base, row_base, foot = footing
+    base, row_base, foot = footing or footprint_base(poly)
     eave = base + float(record.get('eaveY', 3.0))
     ridge = base + float(record.get('ridgeY', record.get('eaveY', 3.0)))
     if ridge < eave + 0.3:

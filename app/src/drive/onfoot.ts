@@ -2,6 +2,7 @@
 // swimming, building and parked-car collision, plus the safe exit placement search.
 // Pure of Babylon and DOM so unit tests can drive it with synthetic surfaces.
 import { sit, type Plan } from './context/sit';
+import { mantle } from './context/mantle';
 import { jump } from './context/jump';
 import { footGrip, iceAt } from '../season/ice';
 import { BUTTON, type PlayerInput, type PlayerState } from '../game/state';
@@ -434,23 +435,33 @@ export function createCityWalker(
         step > 0
       ) {
         plan = jump(surroundings(), state, bodyScale(), WALKER_RADIUS_M, dx / step, dz / step);
+        plan ??= mantle(surroundings(), state, bodyScale(), WALKER_RADIUS_M, dx, dz, top => {
+          above = top;
+        });
         if (plan) {
           leftAt = state.y;
           state.windup = 0;
         }
       }
       if (plan) {
-        const flight = plan.kind === 'jump';
+        const flight = plan.kind !== 'sit';
         if (!flight && (len || input.buttons)) plan.cancel();
         const oldY = state.y;
         const moving = plan.step(step);
         if (flight) {
-          state.yaw = input.yaw;
-          state.grounded = !moving && state.y <= groundAt(state.x, state.z) + 0.03;
-          if (state.grounded) {
+          if (plan.kind === 'jump') state.yaw = input.yaw;
+          if (!moving && plan.kind === 'mantle' && above) {
+            state.grounded = true;
+            state.y += SOLE_SURFACE_LIFT_M;
             state.vy = 0;
-            fall = { drop: leftAt - state.y, wet: false };
-          } else if (moving && step > 0) state.vy = (state.y - oldY) / step;
+            leftAt = state.y;
+          } else {
+            state.grounded = !moving && state.y <= groundAt(state.x, state.z) + 0.03;
+            if (state.grounded) {
+              state.vy = 0;
+              fall = { drop: leftAt - state.y, wet: false };
+            } else if (moving && step > 0) state.vy = (state.y - oldY) / step;
+          }
         }
         if (!moving) plan = null;
         state.pitch = input.pitch ?? 0;

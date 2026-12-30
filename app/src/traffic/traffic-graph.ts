@@ -1,5 +1,6 @@
 // The street network traffic drives on: `drive.json` ways cut at shared OSM vertices into edges
 // between nodes, with the lane, speed and right-of-way rank of each street class. Pure; built once.
+import { trimApproach } from './footbridge-approach';
 import { ONE_WAY_IDS, TWO_LANE_IDS, STATION_LOOP_IDS } from './street-facts';
 import { buildRoad, readRoadRows, type Road, type TrafficPoint } from './traffic-roads';
 
@@ -200,6 +201,8 @@ export interface GraphSource {
   /** [kind, [[x,z], …]][] of the package and the way id of each row. */
   roads?: unknown;
   roadIds?: unknown;
+  /** Transverse vehicle barriers at pedestrian crossings. */
+  carStops?: number[][];
   /** Low-detail outer-region roads, same shape as `roads`. */
   regionRoads?: unknown;
 }
@@ -237,10 +240,17 @@ export function buildTrafficGraph(source: GraphSource): TrafficGraph {
     let start = 0;
     for (let i = 1; i <= last; i++) {
       if (i < last && meeting.get(keyOf(points[i]!)) === 2) continue;
-      const piece = buildRoad(road.kind, points.slice(start, i + 1));
+      const segment = points.slice(start, i + 1);
+      if (source.carStops?.length) {
+        if (start === 0 && meeting.get(keyOf(points[0]!)) === 1)
+          trimApproach(segment, source.carStops, true);
+        if (i === last && meeting.get(keyOf(points[last]!)) === 1)
+          trimApproach(segment, source.carStops, false);
+      }
+      const piece = buildRoad(road.kind, segment);
       const index = edges.length;
-      const from = nodeAt(points[start]!);
-      const to = nodeAt(points[i]!);
+      const from = nodeAt(segment[0]!);
+      const to = nodeAt(segment.at(-1)!);
       const roundabout = oneWay && closed;
       edges.push({
         ...piece,

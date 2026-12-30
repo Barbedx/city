@@ -1,6 +1,8 @@
 // Starts the layer of things (sheds, swings, benches, stops) for the town as pages and tells it
 // what stands where: the list of the map package, or the yards of the ground map and the streets.
+import { garagePad, toolGarage } from '../drive/garages';
 import { onHelipad } from '../drive/helicopter-site';
+import { onTorhovaSquare } from '../site/yaroslavskoho/square';
 import { publicUrl } from '../render/public-url';
 import { joinTowns } from '../destruction/join-towns';
 import type { PropTown } from '../destruction/prop-stage';
@@ -26,6 +28,20 @@ const LIBRARY = {
 const STREET_URL = '/assets/things/street.json';
 /** Yards get their things when they come this close, m. */
 const YARDS_M = 330;
+const STRUCTURES = new Set([
+  'arbour',
+  'bin_shelter',
+  'brick-cafe',
+  'bus_stop_a',
+  'bus_stop_b',
+  'garage_box',
+  'kiosk_a',
+  'kiosk_b',
+  'summer-tent',
+  'transformer_box',
+  'water_tower',
+  'fridge',
+]);
 /** Things are drawn up to here, m. */
 const FARTHEST_M = { full: 900, lean: 260 } as const;
 /** Places judged per step, and the time between two steps, ms. */
@@ -112,6 +128,27 @@ async function loadThings(
     }
   }
 
+  // A plan may predate a terrain rebuild. Reserve its footprints immediately, but
+  // wait for the rendered ground before placing buildings and tools in the store.
+  const pending: { thing: PlacedThing; name: string }[] = [];
+  function place(thing: PlacedThing) {
+    layer.store.add(thing);
+    solids.push(thing);
+  }
+  function settle(x: number, z: number) {
+    for (let i = pending.length - 1; i >= 0; i--) {
+      const { thing, name } = pending[i]!;
+      if (Math.hypot(x - thing.x, z - thing.z) > FARTHEST_M.full) continue;
+      const garage = toolGarage(name, thing.x, thing.z);
+      const y = garage
+        ? garagePad(garage, s.surfaceIndex.heightAt)?.top
+        : s.surfaceIndex.heightAt(thing.x, thing.z);
+      if (y == null) continue;
+      thing.y = y;
+      place(thing);
+      pending.splice(i, 1);
+    }
+  }
   for (const [name, rows] of Object.entries(list.things)) {
     const model = places.modelOf(name);
     if (model === undefined) {
@@ -119,13 +156,13 @@ async function loadThings(
       continue;
     }
     for (const [x, y, z, yaw, seed] of rows) {
-      if (onHelipad(x, z)) continue;
+      if (onHelipad(x, z) || onTorhovaSquare(x, z)) continue;
       const thing = { model, x, y, z, yaw, seed };
       if (name === 'kiosk_a' || name === 'kiosk_b')
         s.kiosks.push({ kind: name, x: x - Math.sin(yaw) * 1.25, z: z - Math.cos(yaw) * 1.25 });
-      layer.store.add(thing);
       places.take(model, thing);
-      solids.push(thing);
+      if (STRUCTURES.has(name) || toolGarage(name, x, z)) pending.push({ thing, name });
+      else place(thing);
     }
   }
   renderer.add(layer);
@@ -149,6 +186,7 @@ async function loadThings(
   function look(): void {
     const eye = s.scene.activeCamera?.globalPosition;
     if (!eye || !s.collision) return;
+    if (pending.length) settle(eye.x, eye.z);
     addSolids();
     if (list.yards) return;
     if (++asked.steps > ASK_EVERY || Math.hypot(eye.x - asked.x, eye.z - asked.z) > ASK_AFTER_M) {
@@ -160,7 +198,12 @@ async function loadThings(
     for (const wish of now) {
       const verdict = places.judge(wish);
       if (verdict === 'later') later.push(wish);
-      if (typeof verdict === 'string' || onHelipad(verdict.x, verdict.z)) continue;
+      if (
+        typeof verdict === 'string' ||
+        onHelipad(verdict.x, verdict.z) ||
+        onTorhovaSquare(verdict.x, verdict.z)
+      )
+        continue;
       layer.store.add(verdict);
       places.take(verdict.model, verdict);
       solids.push(verdict);

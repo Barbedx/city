@@ -1,3 +1,6 @@
+import { regionVillages, surveyVillage } from './villages';
+import { WallColumns } from '../../../tools/world-builder/map/quality/buildings';
+import { Surface } from '../../../tools/world-builder/map/quality/surface';
 import { walkSurfaces } from '../../src/survey-walks';
 import { isPanel } from '../../src/survey-yards';
 import { checkFacades } from './facades';
@@ -23,7 +26,11 @@ export type Crossing = { x: number; z: number; upper: string | null; kind: strin
 function support(ground: PreparedSurface | null) {
   return (x: number, z: number) => (ground ? surfaceHeightAt(ground, x, z) : null);
 }
-export async function city(tile: TileAudit, path: string) {
+export async function city(
+  tile: TileAudit,
+  path: string,
+  region?: ReturnType<typeof regionVillages>,
+) {
   const parts = readTile(
     repairTileBuffer(await decodeMeshoptGlb(await Bun.file(path).arrayBuffer(), MeshoptDecoder)),
   ).parts;
@@ -39,6 +46,7 @@ export async function city(tile: TileAudit, path: string) {
     if (m === 'balcony_board') tile.boards.add(part);
     if (m === 'rail_metal') tile.steel.add(part);
   }
+  region?.(tile, parts);
   for (const p of parts)
     if (/^(lamp_pole|pole_concrete|pole_wood)$/.test(p.material)) walls(tile, 'POLE', p);
   const ground = buildGroundTile(
@@ -78,6 +86,27 @@ export async function survey(
   ] as const)
     surface.add({ positions: base.groups.get(id)! }, x0, z0);
   for (const layer of [5, 6]) tile.paved.add({ positions: base.groups.get(layer)! }, x0, z0);
+  // Validate the clipped walls actually loaded by the game. Layer 6 is a bridge,
+  // not ground under the building. Check before adding optional artwork.
+  const columns = new WallColumns();
+  columns.add({ positions: base.groups.get(7)! });
+  const street = new Surface();
+  street.add({ positions: base.groups.get(5)! }, x0, z0);
+  const grade = (x: number, z: number) => {
+    const h = Math.max(
+      tile.terrain.height(x, z) ?? -Infinity,
+      tile.path.height(x, z) ?? -Infinity,
+      street.height(x, z) ?? -Infinity,
+    );
+    return h === -Infinity ? null : h;
+  };
+  columns.check(
+    tile,
+    (x, z) => grade(x, z) ?? surveyEdgeHeight(x, z, grade),
+    surveyVillage,
+    x0,
+    z0,
+  );
   walls(tile, 'BUILDING', { positions: base.groups.get(7)! }, x0, z0);
   for (const rule of ['street', 'vegetation', 'railways', 'yards', 'walks'] as const) {
     const stamp = rules[rule]?.[tile.key];

@@ -18,10 +18,11 @@ export interface Sitting {
 }
 export interface Body extends Actor {
   sitting?: Sitting | null;
+  mantle?: import('./mantle').MantlePose | null;
   tuck?: number;
 }
 export interface Plan {
-  kind: 'sit' | 'jump';
+  kind: 'sit' | 'jump' | 'mantle';
   readonly facing?: number;
   step(dt: number): boolean;
   cancel(immediate?: boolean): void;

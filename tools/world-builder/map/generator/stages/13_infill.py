@@ -189,7 +189,6 @@ for way_index, rec in enumerate(way_records):
                 continue
             cx, cz, corners = chosen
             roof_mat = infill_roof_material(cx, cz, tx, tz)
-            base = min(terrain_at(px, pz, heights, cell_x, cell_z) for px, pz in corners)
             seed = (int(abs(cx * 13.1 + cz * 7.7 + side * 37)) & 0xffff)
             number = str(seed % 120 + 1)
             front = (-rx * side, -rz * side)
@@ -208,12 +207,11 @@ for way_index, rec in enumerate(way_records):
                 moved = apply_edit(Polygon(corners), edit)
                 # WT-112: the house goes where its edited outline is (E1 dropped the shift here).
                 cx, cz = moved.centroid.x, moved.centroid.y
-                base = min(terrain_at(px, pz, heights, cell_x, cell_z) for px, pz in moved.exterior.coords)
                 print('edits: moved', site_id, flush=True)
-                add_simple_house_at(cx, cz, house_tx, house_tz, base, seed, number, front, edit.get('roof') or roof_mat,
+                add_simple_house_at(cx, cz, house_tx, house_tz, seed, number, front, edit.get('roof') or roof_mat,
                                     edit.get('wall'), HOUSE_L * edit_scale(edit)[0], HOUSE_W * edit_scale(edit)[1], True)
             else:
-                add_simple_house_at(cx, cz, tx, tz, base, seed, number, front, roof_mat)
+                add_simple_house_at(cx, cz, tx, tz, seed, number, front, roof_mat)
             building_ids.append(site_id)
             infill_house_rows.append(drive_buildings[-1])   # WT-136: the footprint row of this house
             plot = private_plots[-1]
@@ -303,9 +301,8 @@ if MICROSOFT:
                 microsoft_additions_rejected.get(ms_add_reason, 0) + 1
             print('Microsoft addition rejected:', ms_add_id, ms_add_reason, flush=True)
             continue
-        ms_add_base = surface_height(ms_add_poly, heights, cell_x, cell_z)
         ms_add_seed = int(ms_add_id.split('/')[1][:8], 16)
-        add_microsoft_house(ms_add_poly, ms_add_base, 'roof_slate', ms_add_seed)
+        add_microsoft_house(ms_add_poly, 'roof_slate', ms_add_seed)
         microsoft_additions_ids.append(ms_add_id)
         microsoft_additions_row_indices.append(len(drive_buildings) - 1)
         microsoft_additions_applied += 1

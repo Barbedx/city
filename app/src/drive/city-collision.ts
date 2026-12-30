@@ -1,6 +1,7 @@
 // Shared 2D collision and terrain queries for the Okhtyrka city: the driving car, the walker
 // and the exit placement search all read the same building OBBs, tight convex parts,
 // parked-car rows and terrain grid.
+import { fitHandrail, footbridges, fitsDeck, HANDRAIL_M } from './footbridges';
 import { boxContact, createContact } from '../destruction/box-contact';
 import { CONTACT_EPS_M, resolveBodyQuad } from './body-contact';
 import { PERSON_HEIGHT, type ImpactPose } from './impact-geometry';
@@ -245,12 +246,17 @@ export interface CityCollision {
     rails?: boolean,
   ): { x: number; z: number; hit: boolean };
   /** Resolve the whole oriented vehicle, ignoring shoveable cars when handled separately. */
-  collideBody(box: GroundBox, buildingsOnly?: boolean): { x: number; z: number; hit: boolean };
+  collideBody(
+    box: GroundBox,
+    buildingsOnly?: boolean,
+    footbridgeWidth?: number,
+  ): { x: number; z: number; hit: boolean };
   /** True when a fence that still stands is within `radius` of (x, z). */
   fenced(x: number, z: number, radius: number): boolean;
   visitFences(x: number, z: number, radius: number, visit: (box: GroundBox) => void): void;
   /** Where the standing breakable things come from. */
   thingsNear: ThingSource;
+  ledgesNear?: ThingSource;
   /** A single actor passing the confirmed contact. Never changes the world's solids. */
   contactClear(x: number, z: number, radius: number, contact: GroundBox, feetY?: number): boolean;
   setThings(source: ThingSource | null): void;
@@ -315,6 +321,9 @@ export function createCityCollision(
   const buildingRows = surface.regionBuildings
     ? [...surface.buildings, ...surface.regionBuildings]
     : surface.buildings;
+  const spans = footbridges(surface.carStops, surface.bridges);
+  const ledges = new Map<GroundBox, number[]>();
+  const fixedRails = new Set<GroundBox>();
   const railTops = new Map<number, number>();
   const rails = railRows(buildingRows, surface.railings ?? [], railTops);
   const brokenRails = new Set<number>();
@@ -364,6 +373,8 @@ export function createCityCollision(
       carIndex: -1,
       gated: false,
     };
+    if (!rail && spans.length && fitHandrail(box, spans)) fixedRails.add(box);
+    else if (!rail && row[9]! - row[8]! <= 3) ledges.set(box, row);
     if (rail) {
       // Map corners are centimetre-rounded. The short (18 cm) side makes a poor
       // normal and skews a long panel across its neighbours at the joints.
@@ -494,6 +505,7 @@ export function createCityCollision(
     body?: GroundBox,
     crossing?: GroundBox,
     feetY = -Infinity,
+    footbridgeWidth?: number,
   ): { x: number; z: number; hit: boolean } => {
     let x = startX;
     let z = startZ;
@@ -535,7 +547,14 @@ export function createCityCollision(
           (buildingsOnly && entry.parked)
         )
           continue;
-        if (entry.carOnly && !body) continue;
+        if (
+          entry.carOnly &&
+          (!body ||
+            (footbridgeWidth !== undefined &&
+              fitsDeck(entry, atCenter(body), spans, footbridgeWidth)))
+        )
+          continue;
+        if (entry === crossing && (fixedRails.has(entry) || ledges.has(entry))) continue;
         // The probe walks over all tiles, so only a car that is touched asks it.
         if (!touch(entry)) continue;
         if (entry.parked) {
@@ -658,19 +677,48 @@ export function createCityCollision(
           }
       }
     },
-    collideBody: (box, buildingsOnly = false) =>
-      resolve(box.cx, box.cz, Math.hypot(box.hu, box.hv), undefined, buildingsOnly, true, {
-        ...box,
-      }),
+    collideBody: (box, buildingsOnly = false, footbridgeWidth) =>
+      resolve(
+        box.cx,
+        box.cz,
+        Math.hypot(box.hu, box.hv),
+        undefined,
+        buildingsOnly,
+        true,
+        {
+          ...box,
+        },
+        undefined,
+        undefined,
+        footbridgeWidth,
+      ),
     visitFences: (x, z, r, visit) => fences.forEach(x, z, r, false, true, visit),
     fenced(x, z, radius) {
       let found = false;
       fences.forEach(x, z, radius, false, true, () => void (found = true));
       return found;
     },
+    ledgesNear(x, z, r, visit) {
+      for (const index of grid.nearby(x, z, r)) {
+        const box = colliders[index]!;
+        if (box.kind !== 'box') continue;
+        const row = ledges.get(box);
+        if (row && boxDistance(box, x, z) <= r)
+          visit({ kind: 'ledge', box, minY: row[8]!, maxY: row[9]! });
+      }
+    },
     thingsNear(x, z, r, visit) {
       fences.nearby(x, z, r, visit);
       supports?.(x, z, r, visit);
+      for (const box of fixedRails) {
+        if (!overlapsBoxBounds(box, x - box.cx, z - box.cz, r)) continue;
+        const along = Math.max(
+          -box.hu,
+          Math.min(box.hu, (x - box.cx) * box.ux + (z - box.cz) * box.uz),
+        );
+        const minY = bridges.heightAt(box.cx + along * box.ux, box.cz + along * box.uz);
+        if (minY !== null) visit({ kind: 'rail', box, minY, maxY: minY + HANDRAIL_M });
+      }
       for (const index of grid.nearbyRails(x, z, r)) {
         const box = colliders[index] as IndexedBox;
         if (box.broken || !overlapsBoxBounds(box, x - box.cx, z - box.cz, r)) continue;

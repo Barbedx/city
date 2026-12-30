@@ -9,6 +9,7 @@ import { createPlayerJump } from './player-jump';
 /** What happened since the last frame. */
 export interface PlayerStep {
   sitting?: import('../../drive/context/sit').Sitting | null;
+  mantle?: import('../../drive/context/mantle').MantlePose | null;
   tuck?: number;
   dt: number;
   /** Way over the ground, m. */

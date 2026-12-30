@@ -1,6 +1,7 @@
 // Re-read all final files on every gate. A previous report is never an authorization.
 import { resolve, join } from 'node:path';
 import { mkdirSync, renameSync, rmSync } from 'node:fs';
+import { regionVillages } from './villages';
 import { Routes } from './routes';
 import { readBridges } from '../../src/traffic/bridge-height';
 import { surveyPackages } from '../../src/app/survey-catalog';
@@ -81,9 +82,13 @@ for (const [name, pack] of Object.entries(surveyPackages)) {
     `${name}: ${audit.counts[name + ':tiles']} tiles, ${audit.counts[name + ':probes']} probes`,
   );
 }
+const region = regionVillages(world.places, drive.regionTerrain);
 for (const chunk of chunks.chunks) {
   const tile = new TileAudit(audit, 'okhtyrka', chunk.id);
-  routes.run(tile, await city(tile, path + '/' + chunk.glb));
+  routes.run(
+    tile,
+    await city(tile, path + '/' + chunk.glb, chunk.glb.startsWith('region-') ? region : undefined),
+  );
 }
 routes.finish();
 if (JSON.stringify(hashes()) !== JSON.stringify(packages) || rules() !== code)

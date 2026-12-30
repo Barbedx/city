@@ -9,7 +9,7 @@ import { CreatePlane } from '@babylonjs/core/Meshes/Builders/planeBuilder';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import type { Scene } from '@babylonjs/core/scene';
-import { BAY, GARAGE_NAME, TOOL_PAD, type Garage } from '../drive/garages';
+import { BAY, GARAGE_NAME, TOOL_PAD, type Garage, type garagePad } from '../drive/garages';
 
 const PAINT = new Color3(0.95, 0.72, 0.1);
 const RUBBER = new Color3(0.06, 0.06, 0.07);
@@ -37,7 +37,7 @@ export function createGarageMesh(
   scene: Scene,
   garage: Garage,
   groundAt: (x: number, z: number) => number,
-  equipment: boolean,
+  pad: ReturnType<typeof garagePad>,
 ): { dispose(): void } {
   const cos = Math.cos(garage.yaw);
   const sin = Math.sin(garage.yaw);
@@ -86,17 +86,17 @@ export function createGarageMesh(
 
   const stand = (mesh: Mesh, v: number, up: number, material: StandardMaterial): Mesh => {
     const [x, z] = world(TOOL_PAD.aside, v);
-    mesh.position.set(x, (equipment ? garage.padY : groundAt(x, z)) + up, z);
+    mesh.position.set(x, (pad?.top ?? groundAt(x, z)) + up, z);
     mesh.rotation.y = garage.yaw;
     mesh.material = material;
     mesh.parent = root;
     return mesh;
   };
-  if (equipment)
+  if (pad)
     stand(
-      CreateBox('garage/pad', TOOL_PAD, scene),
+      CreateBox('garage/pad', { ...TOOL_PAD, height: pad.height }, scene),
       TOOL_PAD.back,
-      -TOOL_PAD.height / 2,
+      -pad.height / 2,
       paint('pad', CONCRETE),
     );
   const steel = paint('steel', STEEL);
@@ -112,7 +112,7 @@ export function createGarageMesh(
       rubber,
     );
   // Classic has no street layer. Keep its original little tool chest instead.
-  if (!equipment) {
+  if (!pad) {
     const chest = { width: 0.45, height: 0.8, depth: 0.7 };
     stand(CreateBox('garage/chest', chest, scene), 1.5, chest.height / 2, paint('chest', CHEST));
     const seam = { width: chest.width + 0.02, height: 0.025, depth: chest.depth + 0.02 };

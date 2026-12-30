@@ -25,6 +25,7 @@ export interface PlayerInput {
 
 export interface PlayerState {
   sitting?: import('../drive/context/sit').Sitting | null;
+  mantle?: import('../drive/context/mantle').MantlePose | null;
   tuck?: number;
   x: number;
   /** feet height, m */

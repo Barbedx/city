@@ -361,7 +361,12 @@ export function createDriving(s: Session, options: DrivingOptions): Driving {
     car.setOffroad(isOffroadModel(driven.model));
     car.setHandling(handlingOf(driven.model));
     const size = drivenSize(s);
-    car.setBody(size.length, size.width);
+    // Only the microcar may try a pedestrian bridge. Count mirrors at its gates.
+    const bridgeWidth =
+      driven.model === 'microlino'
+        ? (s.carLibrary?.spec(driven.model)?.width ?? size.width)
+        : undefined;
+    car.setBody(size.length, size.width, bridgeWidth);
     car.setFloat(floats(driven.model) ? (wx, wz) => s.water?.surfaceAt(wx, wz) ?? null : null);
     car.place(x, z, yaw);
     car.setActive(true);

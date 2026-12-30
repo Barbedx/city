@@ -33,6 +33,19 @@ const GATE_HIGH_M = 1;
 export const blocksPeople = ({ kind, minY, maxY }: FenceThing): boolean =>
   kind === 'fence' || kind === 'masonry' || (kind === 'bench' && maxY - minY > GATE_HIGH_M);
 
+/** The ribbed sheet of a bank fence has one padded static box. Its small
+ * rendered posts are part of the same contact, not walls across the lip. */
+export function fenceRib(wall: GroundBox, thing: FenceThing): boolean {
+  const b = thing.box;
+  if (thing.kind !== 'fence' || b.hu > 0.1 || b.hv > 0.1 || wall.hv > 0.3 || wall.hu < 1)
+    return false;
+  const dx = b.cx - wall.cx,
+    dz = b.cz - wall.cz;
+  return (
+    Math.abs(dx * wall.vx + dz * wall.vz) < 0.06 && Math.abs(dx * wall.ux + dz * wall.uz) <= wall.hu
+  );
+}
+
 export type FenceSource = (
   x: number,
   z: number,
@@ -159,6 +172,7 @@ export function createFences(rows: readonly (readonly number[])[], streamed?: Fe
         things?.(x, z, radius, thing => {
           if (
             thing.box !== crossing &&
+            !(crossing && fenceRib(crossing, thing)) &&
             blocksPeople(thing) &&
             boxDistance(thing.box, x, z) < radius
           )

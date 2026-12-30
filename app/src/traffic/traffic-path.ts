@@ -73,6 +73,8 @@ export interface TrafficSurface {
   /** [kind, [[x,z], …]][] from the package and the OSM way of each row; absent in older ones. */
   roads?: unknown;
   roadIds?: unknown;
+  /** Transverse vehicle barriers at pedestrian crossings. */
+  carStops?: number[][];
   /** Low-detail outer-region roads, same shape as `roads`. */
   regionRoads?: unknown;
   /** `drive.json` bridge decks `[halfWidth, x, z, h, …][]`; traffic rides on top of them. */

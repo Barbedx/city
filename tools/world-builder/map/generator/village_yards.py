@@ -9,6 +9,7 @@ from shapely.geometry import LineString, Point, Polygon
 from shapely.ops import unary_union
 
 import village_halls
+import building_grade
 import village_houses as vh
 from village_houses import Emit, pick
 
@@ -250,7 +251,8 @@ def dress(buildings, polys, osm, villages, roadways, obstacles, height):
                 return True
             return any(int(i) != own for i in houses.query(ring, predicate='intersects'))
 
-        grounds = [height(x, z) for x, z in b['corners']]
+        grounds = building_grade.levels(b['corners'], height)
+        b['base'] = grounds[0] - 0.15
         box = vh.House(b['corners'])
         large = poly.area > vh.LARGEST_HOUSE_M2 or tag == 'ruins'
         irregular = poly.area < vh.RECT_FILL * 4 * box.hl * box.hw
@@ -264,6 +266,7 @@ def dress(buildings, polys, osm, villages, roadways, obstacles, height):
             made = village_halls.build(poly, kind, grounds, roads)
         if made:
             b['village'], b['top'], b['parts'] = made
+            b['ruin'] = kind == 'ruin'
         else:
             before = len(porches)
             b['village'], b['top'] = vh.build(b['corners'], poly.area, grounds, roads, blocked,

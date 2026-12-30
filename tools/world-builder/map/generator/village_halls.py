@@ -5,6 +5,7 @@ is read from its shape, its distance to a road and its neighbours; no sign or na
 An irregular outline is split into rectangular wings, and every wing gets walls and a roof.
 """
 import math
+import building_grade
 
 from shapely import affinity
 from shapely.geometry import Point, Polygon, box
@@ -151,11 +152,13 @@ def _outside(house, out, taken):
     return not taken(x, z)
 
 
-def wing(emit, corners, kind, seed, ground, roads, main, taken):
+def wing(emit, corners, kind, seed, grounds, roads, main, taken):
     """One rectangle of a large building; returns its collision top."""
     house = vh.House(corners)
     sx, sz = seed
-    low = ground - 0.35
+    ground = min(grounds)
+    low = building_grade.floor(ground, max(grounds)) - vh.SKIRT_M
+    vh.foundation(emit, house, ground, low)
     front, _ = vh.front_of(house, roads)
     walls = house.walls()
     if not _outside(house, front, taken):
@@ -248,6 +251,6 @@ def build(outline, kind, grounds, roads):
             for material, tris in triangles.items():
                 emit.parts.setdefault(material, []).extend(tris)
         else:
-            height = wing(emit, corners, kind, seed, ground, roads, index == 0, taken)
+            height = wing(emit, corners, kind, seed, grounds, roads, index == 0, taken)
         top = max(top, height)
     return emit.parts, top, parts

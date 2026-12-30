@@ -158,8 +158,9 @@ export function createPlayerCamera(scene: Scene) {
         {
           dt: Math.min(LONGEST_FRAME_S, dt),
           metres,
-          airborne: !b.grounded,
+          airborne: !b.grounded && !b.mantle,
           sitting: b.sitting ?? null,
+          mantle: b.mantle ?? null,
           tuck: b.tuck ?? 0,
           windup: (b.windup ?? 0) > 0,
           vy: b.vy,

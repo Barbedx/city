@@ -1,3 +1,4 @@
+import { fitPitchedRoofs, groundBuildings } from '../survey-buildings';
 import { walkSurfaces } from '../survey-walks';
 import { buildGroundTile, surfaceHeightAt, type SurfaceGeometry } from '../drive/surface-arrays';
 import type { SurveyPackage } from './survey-catalog';
@@ -78,9 +79,12 @@ const GRAVEL_LIFT_M = 0.055;
 const DRAPE_TOLERANCE_M = 0.03;
 export function surveyGround(pack: SurveyPackage, x0: number, z0: number) {
   const layers: SurfaceGeometry[] = [];
-  const add = (material: string, positions: number[]) => {
+  const soil: SurfaceGeometry[] = [],
+    paving: SurfaceGeometry[] = [];
+  let roofs: ReturnType<typeof groundBuildings> = [];
+  const add = (material: string, positions: number[], target = layers) => {
     if (positions.length)
-      layers.push({
+      target.push({
         material,
         positions,
         indices: Uint32Array.from({ length: positions.length / 3 }, (_, k) => k),
@@ -90,12 +94,29 @@ export function surveyGround(pack: SurveyPackage, x0: number, z0: number) {
     points.map((v, i) => (i % 3 === 0 ? v + x0 : i % 3 === 2 ? v + z0 : v));
   return {
     base(layer: number, points: number[]) {
+      // Compare the terrain and walls in the same local datum before seam blending.
+      if (layer === 0) add('terrain', points, soil);
+      // A raised path can hide the facade. Never stand a house on a bridge (6).
+      if (layer === 4 || layer === 5) add(GROUND_NAMES[layer]!, points, paving);
+      if (layer === 7 && points.length) {
+        const terrain = buildGroundTile(soil, true);
+        const road = buildGroundTile(paving, true);
+        if (terrain) {
+          const sample = (x: number, z: number) => surfaceHeightAt(terrain, x, z);
+          roofs = groundBuildings(
+            points,
+            (x, z) => sample(x, z) ?? surveyEdgeHeight(x, z, sample),
+            road ? (x, z) => surfaceHeightAt(road, x, z) : undefined,
+          );
+        }
+      }
       const clipped = fitSurveyTile(pack, layer, points, x0, z0);
       const name = GROUND_NAMES[layer];
       if (name) add(name, world(clipped));
       return clipped;
     },
     art(kind: number, points: number[]) {
+      if (kind >= 14 && kind <= 18) fitPitchedRoofs(points, roofs);
       const layer = kind === 9 || kind === 31 ? 5 : kind === 10 || kind === 11 ? 4 : 0;
       const clipped = fitSurveyTile(pack, layer, points, x0, z0);
       const surface = walkSurfaces.get(kind);

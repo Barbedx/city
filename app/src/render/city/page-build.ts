@@ -9,6 +9,7 @@ import {
   type PreparedSurface,
   type SurfaceGeometry,
 } from '../../drive/surface-arrays';
+import { paintYaroslavskoho } from '../../site/yaroslavskoho/mural';
 import { decodeMeshoptGlb, type MeshoptLike } from '../tile-decode';
 import { repairTileBuffer } from '../tile-repair-buffer';
 import { repairLandmarks } from './heroes/landmark-repair';
@@ -58,6 +59,7 @@ export async function buildPage(
   options: PackOptions,
 ): Promise<BuiltPage> {
   const read = repairLandmarks(readTile(repairTileBuffer(await decodeMeshoptGlb(file, decoder))));
+  if (options.id === '5_5') paintYaroslavskoho(read);
   const groundAt = groundUnder(read, options.bounds);
   const houses = withoutParkedCars(read.parts, groundAt);
   pitchVillageRoofs(houses);

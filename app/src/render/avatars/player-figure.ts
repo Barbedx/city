@@ -1,6 +1,6 @@
 // The own body: one figure of the crowd renderer in a finer cut, with its soft shadow. The file of a
 // body (public/people/player) is fetched on first use and shared with the seated driver pose.
-import { contactPose } from './context-pose';
+import { contactPose, mantlePose } from './context-pose';
 import { covered, needsScarf, pray, offerCandle } from './devotion';
 import { createWheelFigure } from './wheel-figure';
 import { Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector';
@@ -332,7 +332,16 @@ export function createPlayerFigure(scene: Scene, name: string, height: number): 
         // No shadow floats in the river.
         groundY = -Infinity;
       }
-      if ((offering !== null || (prayer !== null && Number.isFinite(prayer))) && !held && !cuffed) {
+      if (step.mantle && !held && !cuffed) {
+        mantlePose(pose, step.mantle);
+        draw(loaded);
+        pose.target = pose.secondTarget = undefined;
+        pose.leadKnee = pose.stoop = pose.tuck = 0;
+      } else if (
+        (offering !== null || (prayer !== null && Number.isFinite(prayer))) &&
+        !held &&
+        !cuffed
+      ) {
         const { lookPitch, stoop, target, secondTarget } = pose;
         const height = PLAYER_BODIES[look.body].heightM * pose.scale;
         if (offering !== null) offerCandle(pose, height, offering);
