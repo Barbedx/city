@@ -1,7 +1,13 @@
 // The scenarios of the game: the list the player switches in the menu. One entry here is all the
-// menu, the saved choices and the session need (docs/scenarios.md). The start screen reads this
-// file too, so the engine may be imported only as a type.
-import type { Session } from '../app/session';
+// menu, the saved choices and the session need (docs/scenarios.md).
+import type { OrderKind } from '../game/orders';
+
+// The server reads preferences too. Even a type import of Session pulls in the browser UI.
+interface ScenarioControls {
+  cancelInspection: (() => void) | null;
+  orders: { cancel(kind: OrderKind): void } | null;
+  exam: { cancel(): void } | null;
+}
 
 interface ScenarioEntry {
   /** Also the key of the saved choice: never rename or reuse one. */
@@ -14,7 +20,7 @@ interface ScenarioEntry {
   /** Works only together with this scenario. */
   needs?: string;
   /** Ends what is under way; the scenario itself starts nothing new while it is off. */
-  stop?(s: Session): void;
+  stop?(s: ScenarioControls): void;
 }
 
 export const SCENARIOS = [
@@ -113,7 +119,10 @@ export const runningScenarios = (chosen: ScenarioChoices): ScenarioChoices =>
   eachScenario(({ id, needs }) => chosen[id] && (!needs || chosen[needs]));
 
 /** Puts the choices into the running game and ends whatever has just been switched off. */
-export function applyScenarios(s: Session, chosen: ScenarioChoices): void {
+export function applyScenarios(
+  s: ScenarioControls & { scenarios: ScenarioChoices },
+  chosen: ScenarioChoices,
+): void {
   const before = s.scenarios;
   s.scenarios = runningScenarios(chosen);
   for (const { id, stop } of LIST) if (before[id] && !s.scenarios[id]) stop?.(s);
