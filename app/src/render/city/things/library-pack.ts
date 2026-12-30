@@ -14,6 +14,8 @@ import {
 } from './library-types';
 
 const FAR = '_far';
+/** Painted corners of this material get the grain of a log. */
+const CARVED = 'carved_log';
 
 const wearOf = (material: string): number =>
   /^(metal|roof_seam|roof_metal)/.test(material)
@@ -74,7 +76,8 @@ export function packLibrary({ parts, looks }: TileSource, json: LibraryJson): Th
       // Painted equipment has no scan UVs or separate visibility. Keep the same 16-byte stride.
       if (part.rgb) {
         view.setUint8(o + 10, Math.round(part.rgb[from * 3]! * 255));
-        view.setUint8(o + 11, dry ? WEAR.dry : WEAR.paint);
+        const paint = dry ? WEAR.dry : WEAR.paint;
+        view.setUint8(o + 11, part.material === CARVED ? WEAR.carved : paint);
         view.setInt16(o + 12, Math.round(part.rgb[from * 3 + 1]! * 32767), true);
         view.setInt16(o + 14, Math.round(part.rgb[from * 3 + 2]! * 32767), true);
         continue;

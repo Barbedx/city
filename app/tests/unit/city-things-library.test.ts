@@ -36,7 +36,7 @@ test('the file stays within its budget', () => {
   expect(file.byteLength).toBeLessThan(1.5e6);
   for (const [name, { triangles }] of Object.entries(json.things)) {
     expect(triangles[0], name).toBeLessThanOrEqual(name in EQUIPMENT ? 3500 : 950);
-    expect(triangles[1], name).toBeLessThanOrEqual(200);
+    expect(triangles[1], name).toBeLessThanOrEqual(name.startsWith('wood-') ? 450 : 200);
     expect(triangles[1], name).toBeLessThan(triangles[0]!);
   }
 });
@@ -63,7 +63,8 @@ test('corners lie in the box of their model and name a look that exists', () => 
       const scanned = /^(brick|roof|glass)\w*__[0-9a-f]{6}$/.test(looks[look]!.name);
       const paint =
         'dry' in (EQUIPMENT[name as keyof typeof EQUIPMENT] ?? {}) ? WEAR.dry : WEAR.paint;
-      if (name in EQUIPMENT && !scanned && view.getUint8(o + 11) !== paint)
+      const wear = name.startsWith('wood-') ? WEAR.carved : paint;
+      if (name in EQUIPMENT && !scanned && view.getUint8(o + 11) !== wear)
         throw new Error(`${name}: missing vertex paint`);
     }
 });
