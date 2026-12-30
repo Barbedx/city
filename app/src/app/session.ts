@@ -222,6 +222,8 @@ export class Session {
   }[] = [];
   /** The saved option «Фізика водіння». */
   physics: PhysicsChoice = 'real';
+  /** Smoke over the chimneys in winter, by the player's settings. */
+  smoke = true;
   /** Recording and showing the epic moments (replays.ts). */
   replays: Replays | null = null;
   /** Anonymous statistics; null where nothing is counted (play-stats.ts). */

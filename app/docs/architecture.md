@@ -77,14 +77,14 @@ card, gets the classic town, and the diagnostics say why (`app/page-support.ts`)
   and memory budgets allow. Lamp halos and wet streaks join the scene before `zp-postprocess.ts` resolves it.
 - **Layers.** `app/page-layers.ts` lists them: trees (`render/forest`), grass and bushes (`render/cover`), yards
   (`city/ground-map`), water, street things, debris, landmarks (`city/heroes`), the land up to the horizon, lamps
-  and headlights (`city/night`), cars (`render/cars`). They load behind the game and join when they are ready;
-  one that throws is taken out and the town goes on.
+  and headlights (`city/night`), smoke of the chimneys in winter (`city/smoke`), cars (`render/cars`). They load
+  behind the game and join when they are ready; one that throws is taken out and the town goes on.
 - **Pace.** `render/pace/` measures the frames and takes resolution, features and in the end frame rate away until
   the machine keeps up, and gives them back later. `memory-ledger.ts` knows who holds how much GPU memory.
 - **State of WebGL.** Between two frames it belongs to Babylon: work outside the pass goes through `raw()`, which
   makes Babylon forget what it remembers, and the pass sets everything it relies on itself (`setState`).
 - When the browser takes the GPU away, `app/restart.ts` starts the page again at the same place.
-- For comparisons: `?zpOff=forest,cover,lamps` leaves layers out, `?gov=0` stops the governor, and
+- For comparisons: `?zpOff=forest,cover,lamps,smoke` leaves layers out, `?gov=0` stops the governor, and
   `?debug=colour|normal|shade|sun|…` shows one ingredient of the picture (`SHOW_MODES` in `city-pass.ts`).
 
 ## People and vehicles

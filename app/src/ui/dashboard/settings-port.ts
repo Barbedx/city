@@ -39,6 +39,7 @@ export interface SettingsPort {
   camera: Binding<CameraChoice>;
   minimal: Binding<boolean>;
   minimap: Binding<boolean>;
+  smoke: Binding<boolean>;
   speed: Binding<boolean>;
   fps: Binding<boolean>;
   sound: Binding<boolean>;
@@ -83,6 +84,7 @@ export function createStoredSettings(storage: Storage | null): SettingsPort {
       set: value => writeMinimalPreference(value, storage),
     },
     minimap: preference('minimap'),
+    smoke: preference('smoke'),
     speed: diag('speed'),
     fps: diag('fps'),
     sound: {

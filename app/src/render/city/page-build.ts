@@ -19,6 +19,7 @@ import { drapeDashes } from './ground/markings';
 import { markRibbons } from './ground/ribbons';
 import { withoutParkedCars } from './page-cars';
 import { findLights, type LightSite } from './night/light-sites';
+import { findChimneys } from './smoke/chimneys';
 import { bucketOf, groundLevel } from './page-classify';
 import { BUCKET, type CityPage } from './page-format';
 import { groundUnder, packPage, type PackOptions } from './page-pack';
@@ -41,6 +42,8 @@ export interface BuiltPage {
   kinds: GroundKinds | null;
   /** What shines in it besides its windows. */
   lamps: LightSite[];
+  /** Mouths of the chimneys of its private houses. */
+  chimneys: Float32Array;
   /** Height of the bare ground as it is drawn; null in the region around the town. */
   heights: TileHeights | null;
 }
@@ -106,6 +109,7 @@ export async function buildPage(
           )
         : null,
     lamps: findLights(parts),
+    chimneys: findChimneys(parts),
     heights: tileHeights(terrain, options.bounds),
   };
 }

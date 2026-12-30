@@ -64,9 +64,10 @@ export function createGameSettings(s: Session, deps: GameSettingsDeps): Settings
   });
   const applyDisplay = (): void => {
     const chosen = { ...loadPreferences(deps.storage), ...managed };
-    const { minimap, mouseSpeed, invertY, physics } = chosen;
+    const { minimap, smoke, mouseSpeed, invertY, physics } = chosen;
     applyScenarios(s, chosen);
     s.physics = physics;
+    s.smoke = smoke;
     document.body.classList.toggle('bell--no-minimap', !minimap);
     mouseLook.speed = mouseSpeed;
     mouseLook.invertY = invertY;
@@ -136,6 +137,7 @@ export function createGameSettings(s: Session, deps: GameSettingsDeps): Settings
       ),
       applyDisplay,
     ),
+    smoke: live(stored.smoke, applyDisplay),
     speed: diag('speed'),
     fps: diag('fps'),
     sound: { get: () => !s.audio.muted, set: on => s.audio.setMuted(!on) },
