@@ -36,6 +36,7 @@ test('a new player gets the game as it was before the list', () => {
   expect(DEFAULT_SCENARIOS).toEqual({
     police: true,
     tck: false,
+    fairChase: true,
     communityWork: true,
     taxi: true,
     courier: true,

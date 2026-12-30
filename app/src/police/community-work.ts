@@ -153,6 +153,13 @@ export function sortInto(work: Work, piece: number, bin: BinId): boolean {
 const dropped = (work: Work): Work =>
   work.map(place => (place === Place.Bag ? Place.Ground : place));
 
+/** Who comes to the station by themselves finds half of what is left done. */
+export function forgiveWork(work: Work): Work {
+  const left = work.flatMap((place, i) => (place === Place.Bin ? [] : [i]));
+  const forgiven = new Set(left.slice(Math.ceil(left.length / 2)));
+  return work.map((place, i) => (forgiven.has(i) ? Place.Bin : place));
+}
+
 /** What a new arrest costs somebody who ran from the work: the rest of it, or more for more stars. */
 export const workAfter = (owed: Work | null, stars: number, surrendered: boolean): Work =>
   owed && stars <= ESCAPE_STARS ? dropped(owed) : createWork(piecesFor(stars, surrendered));
