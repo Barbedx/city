@@ -10,6 +10,7 @@ import { STREET_GLSL } from '../street-sampling';
 import { FRAGMENT_HEAD } from './fragment-kit';
 import { WALL_ATLAS } from './wall-atlas';
 import { WALL_FACADE } from './wall-facade';
+import { WALL_GATES } from './wall-gates';
 import { WALL_KIT } from './wall-kit';
 import { WALL_WEAR } from './wall-wear';
 import { WALL_WINDOW } from './wall-window';
@@ -24,6 +25,7 @@ ${WALL_FACADE}
 ${WALL_ATLAS}
 ${WALL_WEAR}
 #ifdef CUT
+${WALL_GATES}
 uniform float uSoftEdges; // 1 when the screen has several samples per pixel
 #endif
 /** What stands in a wall: drawn after the reads of its scan, so that those keep few numbers alive.
@@ -152,6 +154,7 @@ void main() {
   float texels = max(length(uvSlope.xy), length(uvSlope.zw)) * 1024.0;
   alpha = mix(clamp((alpha - 0.45) / edge + 0.5, 0.0, 1.0), min(alpha * 1.25, 1.0), smoothstep(1.0, 3.0, texels));
   if (alpha < (uSoftEdges > 0.5 ? 0.12 : 0.45)) discard;
+  if (kind == ${LOOK_KIND.fence}) drawGate(s, w, vUv, uvSlope);
 #endif
 
   // The glass is lit at once: afterwards only its colour has to be remembered.
