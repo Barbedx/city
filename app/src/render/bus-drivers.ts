@@ -10,11 +10,13 @@ import { writeCrowdPose } from './avatars/crowd-pose';
 import { ROW_FLOATS, type CrowdRenderer } from './avatars/crowd-renderer';
 import type { CrowdRowPool } from './avatars/crowd-rows';
 import { hasClip, type PeopleClips } from './avatars/people-clips';
-import { createFigure, listFigure, turnLevel, type Figure } from './pedestrian-figure';
+import { createFigure, FIRST_SHARE, listFigure, turnLevel, type Figure } from './pedestrian-figure';
 import { driverKey } from './pedestrian-guests';
 import { levelFor, type CrowdBudget } from './pedestrian-lod';
 
 const VIEW_M = 44;
+/** The driver comes out behind the glass over this last stretch of the way, m. */
+const COMES_OVER_M = 4;
 interface Driver {
   seating: DriverPose;
   person: Figure;
@@ -122,6 +124,10 @@ export function createBusDrivers(rows: CrowdRowPool) {
         const { pose, rig, row } = person;
         const level = levelFor(distance, person.drawn, used, budget, data.nearReady);
         if (turnLevel(person, level, renderer, dt)) this.stale = true;
+        if (typeof kind === 'string' && person.leaving === null) {
+          const share = (VIEW_M - distance) / COMES_OVER_M;
+          renderer.setShare(row, share < 1 ? Math.max(share, FIRST_SHARE) : 0);
+        }
         this.lastRow = Math.max(this.lastRow, row);
         steerDriver(seating, world, steer, distance, timeS, id, doors);
         writeCrowdPose(rig, pose, renderer.rows, row * ROW_FLOATS);
