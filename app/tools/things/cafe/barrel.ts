@@ -1,7 +1,7 @@
 // The yellow kvass barrel of old streets: a tank on a trailer of two wheels, the tap and the place of
 // the seller at one end, the drawbar at the other. Its front, along -z, has the word on it.
 import type { Vec3 } from '../../cars/soup';
-import { strokesOf } from './letters';
+import { between, lettering } from './letters';
 import { Mesh } from './mesh';
 
 const YELLOW = 0xdca51e;
@@ -30,33 +30,31 @@ const TRACK_M = 0.67;
 /** Legs reach into the ground: it is not level. */
 const FOOT_M = -0.15;
 const LETTERS_M = 0.4;
+const BRUSH_M = 0.066;
 
-/** Points of a way no further apart than `step`: it bends with the tank. */
-function dense(way: readonly (readonly [number, number])[], step: number): [number, number][] {
-  return way.flatMap(([x, y], i) => {
-    if (!i) return [[x, y]];
-    const [ax, ay] = way[i - 1]!;
-    const parts = Math.ceil(Math.hypot(x - ax, y - ay) / step);
-    return Array.from({ length: parts }, (_, k): [number, number] => [
-      ax + ((x - ax) * (k + 1)) / parts,
-      ay + ((y - ay) * (k + 1)) / parts,
-    ]);
-  });
-}
+/** The word lies on the round side in strips: each a little flatter than the tank under it. */
+const STRIP_M = 0.05;
 
 function word(m: Mesh, far: boolean): void {
   const proud = TANK_M + (far ? 0.06 : 0.006);
+  const low = -LETTERS_M / 2 - BRUSH_M;
   for (const side of [1, -1])
-    for (const stroke of strokesOf('КВАС', LETTERS_M))
-      m.brush(
-        INK,
-        (u, v) => {
-          const up = (v - LETTERS_M / 2 + 0.05) / TANK_M;
-          return [-side * u, TANK_Y + proud * Math.sin(up), -side * proud * Math.cos(up)];
-        },
-        far ? stroke : dense(stroke, 0.07),
-        0.06,
-      );
+    for (const face of lettering('КВАС', LETTERS_M, BRUSH_M, far ? 1 : 5))
+      for (let from = low; from < -low; from += far ? 1 : STRIP_M) {
+        const strip = between(
+          face.map(([u, v]) => [u, v - LETTERS_M / 2] as const),
+          from,
+          far ? -low : from + STRIP_M,
+        );
+        if (strip.length < 3) continue;
+        m.face(
+          INK,
+          ...strip.map(([u, v]): Vec3 => {
+            const up = (v + 0.05) / TANK_M;
+            return [-side * u, TANK_Y + proud * Math.sin(up), -side * proud * Math.cos(up)];
+          }),
+        );
+      }
 }
 
 function wheel(m: Mesh, far: boolean, side: number): void {

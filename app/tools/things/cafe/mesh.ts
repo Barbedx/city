@@ -128,21 +128,11 @@ export class Mesh {
     points: readonly (readonly [number, number])[],
     width: number,
   ): void {
-    this.brush(
-      paint,
-      (u, v) => [middle[0] + right[0] * u, middle[1] + v, middle[2] + right[2] * u],
-      points,
-      width,
-    );
-  }
-
-  /** The same on a wall that bends: `place` lays the flat picture on it. */
-  brush(
-    paint: Paint,
-    place: (u: number, v: number) => Vec3,
-    points: readonly (readonly [number, number])[],
-    width: number,
-  ): void {
+    const place = (u: number, v: number): Vec3 => [
+      middle[0] + right[0] * u,
+      middle[1] + v,
+      middle[2] + right[2] * u,
+    ];
     for (let i = 1; i < points.length; i++) {
       const [ax, ay] = points[i - 1]!;
       const [bx, by] = points[i]!;
@@ -156,6 +146,20 @@ export class Mesh {
         place(ax - ex - ey, ay - ey + ex),
       );
     }
+  }
+
+  /** Flat faces painted on a wall, as `stroke` lays them. */
+  sign(
+    paint: Paint,
+    [x, y, z]: Vec3,
+    right: Vec3,
+    faces: readonly (readonly (readonly [number, number])[])[],
+  ): void {
+    for (const points of faces)
+      this.face(
+        paint,
+        ...points.map(([u, v]): Vec3 => [x + right[0] * u, y + v, z + right[2] * u]),
+      );
   }
 
   async glb(title: string, canvas: string): Promise<Uint8Array> {

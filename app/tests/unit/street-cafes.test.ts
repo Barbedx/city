@@ -11,6 +11,7 @@ import { createTownIndex } from '../../src/render/city/ground-map/town-index';
 import { SPECIES_NUMBER } from '../../src/render/forest/species';
 import { townConifers } from '../../src/site/town-conifers';
 import type { Row } from '../../tools/things/site';
+import { lettering } from '../../tools/things/cafe/letters';
 
 const { things } = JSON.parse(
   readFileSync(join(import.meta.dir, '../../public/assets/things/street.json'), 'utf8'),
@@ -103,4 +104,18 @@ test('the kvass barrel stands beside the tent, stops a car and leaves room to pa
     }
   const [tx, , tz] = tent!;
   expect(Math.hypot(x - tx, z - tz)).toBeLessThan(7);
+});
+
+test('the letters of a sign are level and stand evenly', () => {
+  const [height, width] = [6, 1];
+  const span = (text: string): [number, number] => {
+    const xs = lettering(text, height, width).flatMap(face => face.map(([x]) => x));
+    return [Math.min(...xs), Math.max(...xs)];
+  };
+  const ys = lettering('КВАС НА РОЗЛИВ', height, width).flatMap(face => face.map(([, y]) => y));
+  expect(Math.min(...ys)).toBeCloseTo(-width / 2);
+  expect(Math.max(...ys)).toBeCloseTo(height + width / 2);
+  const wide = (text: string): number => span(text)[1] - span(text)[0];
+  const gaps = ['КВ', 'ВА', 'АС'].map(pair => wide(pair) - wide(pair[0]!) - wide(pair[1]!));
+  for (const gap of gaps) expect(gap).toBeWithin(0.55, 0.85);
 });

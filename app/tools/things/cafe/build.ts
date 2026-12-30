@@ -9,7 +9,7 @@ import { EQUIPMENT } from '../../../src/render/city/things/equipment';
 import type { LibraryJson } from '../../../src/render/city/things/library-types';
 import { barrel } from './barrel';
 import { cafe, pole } from './house';
-import { strokesOf } from './letters';
+import { lettering } from './letters';
 import { CANVAS, Mesh } from './mesh';
 
 const WHITE = 0xe9e8e1;
@@ -82,8 +82,7 @@ function tent(far: boolean): Mesh {
       ],
       0.03,
     );
-    for (const stroke of strokesOf(text, 0.165))
-      m.stroke(WHITE, at(0, low + 0.115, ink), [...right], stroke, 0.027);
+    m.sign(WHITE, at(0, low + 0.115, ink), [...right], lettering(text, 0.165, 0.027));
     // Curtains tied to the posts: wide under the eaves, a hand at the ground.
     for (const side of [-1, 1]) {
       const curtain = [
