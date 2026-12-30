@@ -1,6 +1,7 @@
 // Everything that is drawn together with the pages of the town, or that listens to its tiles. One
 // line per feature; a file of its own (`page-<feature>.ts`) does the work.
 import type { WorldSource } from '../render/world';
+import { startBirds } from './birds';
 import { createDayCycle } from './day-cycle';
 import { addPageCars } from './page-cars';
 import type { PageCity } from './page-city';
@@ -38,6 +39,7 @@ export async function addPageLayers(
   startProps(s, city);
   // Sheds, benches, swings, stops: they join what the street furniture has begun to break.
   startThings(s, city, groundMap);
+  startBirds(s, city, groundMap);
   // Landmarks: full models near the player instead of the light ones in the tiles.
   addHeroes(s, city, source.heroes ?? []);
   startFarLand(s, city);

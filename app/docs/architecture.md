@@ -79,6 +79,11 @@ card, gets the classic town, and the diagnostics say why (`app/page-support.ts`)
   (`city/ground-map`), water, street things, debris, landmarks (`city/heroes`), the land up to the horizon, lamps
   and headlights (`city/night`), smoke of the chimneys in winter (`city/smoke`), cars (`render/cars`). They load
   behind the game and join when they are ready; one that throws is taken out and the town goes on.
+- **Birds.** `app/birds.ts` keeps a flock on Успенська площа and hens in two of five private yards, near the player
+  only and at most 24 / 16 / 8 of them (high / medium / low). `nature/birds/` is their behaviour, pure: `danger.ts`
+  counts the seconds a car still needs, so a bird is always gone before it. Hens stay in the run behind the house
+  and off everything the collision knows. `render/city/birds/` draws all of them with one call; the shader moves
+  the wings and legs. The voices are synthetic; the cock crows in the first minutes of a day. `?zpOff=birds`: none.
 - **Pace.** `render/pace/` measures the frames and takes resolution, features and in the end frame rate away until
   the machine keeps up, and gives them back later. `memory-ledger.ts` knows who holds how much GPU memory.
 - **State of WebGL.** Between two frames it belongs to Babylon: work outside the pass goes through `raw()`, which
