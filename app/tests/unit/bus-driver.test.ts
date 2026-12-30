@@ -160,7 +160,13 @@ test('a far driver of a car keeps their row while the viewer looks away and leav
   const clips = parseClips(await read('clips'));
   addMoves(clips, parseClips(await read('moves')));
   const rows = new Float32Array(ROW_FLOATS);
-  const renderer = { rows, setLook() {}, setGround() {}, add() {} } as unknown as CrowdRenderer;
+  const renderer = {
+    rows,
+    setLook() {},
+    setGround() {},
+    setShare() {},
+    add() {},
+  } as unknown as CrowdRenderer;
   const crowd = { data, clips, renderer };
   const pool = createCrowdRowPool(1);
   const drivers = createBusDrivers(pool);
@@ -172,6 +178,7 @@ test('a far driver of a car keeps their row while the viewer looks away and leav
       Vector3.Zero(),
       { near: 0, mid: 0 },
       CROWD_BUDGET.high,
+      0,
       0,
       false,
       (_, show) => {
