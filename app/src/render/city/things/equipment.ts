@@ -117,6 +117,32 @@ const PUMP = {
   },
 } satisfies LibraryJson['things'];
 
+/** A figure carved out of one log: only its stump stops a car, arms and tails reach over it. */
+const figure = (
+  half: number,
+  height: number,
+  back: number,
+  triangles: number[],
+): LibraryJson['things'][string] => ({
+  box: [
+    [-half, -0.35, -0.57],
+    [half, height, back],
+  ],
+  feel: 'solid',
+  solid: [-0.42, -0.42, 0.42, 0.42],
+  triangles,
+});
+
+/** Our own wooden figures in the park above the river: tools/things/sculptures/build.ts. */
+const SCULPTURES = {
+  'wood-owl': figure(0.53, 2.16, 0.53, [1495, 449]),
+  'wood-bear': figure(0.57, 2.02, 0.55, [1500, 449]),
+  'wood-woodsman': figure(0.55, 2.18, 0.55, [1500, 449]),
+  'wood-fox': figure(0.62, 2.01, 0.55, [1500, 450]),
+  'wood-mitten': figure(0.61, 2.06, 0.55, [1491, 444]),
+  'wood-rooster': figure(0.53, 2.11, 0.67, [1493, 445]),
+} satisfies LibraryJson['things'];
+
 export const EQUIPMENT = {
   'tire-changer': machine(1.44, 1.78, 1.4, [3198, 84]),
   'floor-jack': machine(0.6, 1.12, 0.32, [1394, 48], 'light'),
@@ -131,10 +157,11 @@ export const EQUIPMENT = {
   fridge: machine(0.48, 0.87, 0.48, [1042, 60]),
   ...CAFE,
   ...PUMP,
+  ...SCULPTURES,
 };
 
 const folderOf = (name: string): string =>
-  name in CAFE ? 'cafe' : name in PUMP ? 'pump' : 'simready';
+  name in CAFE ? 'cafe' : name in PUMP ? 'pump' : name in SCULPTURES ? 'sculptures' : 'simready';
 
 /** Both levels of every model, from public/assets/things. */
 export const EQUIPMENT_FILES = Object.keys(EQUIPMENT).flatMap(name =>
