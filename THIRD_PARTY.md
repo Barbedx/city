@@ -42,6 +42,11 @@ city ground is generated from map data and open canopy heights, not from photogr
 CC BY-SA 4.0) and page of each file are in the `source.json` next to it. They are not part of the game.
 The carved window surrounds of old houses (`carvedWindow` in `wall-facade.ts`) are drawn in code after
 photos of Okhtyrka by Dmytro Petishkin, CC BY 4.0: [Shyroka 30](https://commons.wikimedia.org/wiki/File:%D0%9E%D1%85%D1%82%D0%B8%D1%80%D0%BA%D0%B0,_%D0%A8%D0%B8%D1%80%D0%BE%D0%BA%D0%B0,_30,_%D0%B2%D1%96%D0%BA%D0%BD%D0%BE.jpg), [Shyroka street](https://commons.wikimedia.org/wiki/File:%D0%9E%D1%85%D1%82%D0%B8%D1%80%D0%BA%D0%B0,_%D0%A8%D0%B8%D1%80%D0%BE%D0%BA%D0%B0_01.jpg), [Hoholia street](https://commons.wikimedia.org/wiki/File:%D0%9E%D1%85%D1%82%D0%B8%D1%80%D0%BA%D0%B0,_%D0%BD%D0%B0_%D0%93%D0%BE%D0%B3%D0%BE%D0%BB%D1%8F.jpg). The photos are not part of the game.
+The flower, diagonal boarding and matching wicket of the sheet gates (`wall-gates.ts`) are drawn
+in code after [Okhtyrka, Shyroka 30](https://commons.wikimedia.org/wiki/File:Охтирка,_Широка,_30.jpg)
+by Dmytro Petishkin (2009), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The photo is
+not shipped.
+
 Pictures under `map/refs/` are the owner's generated images, used as texture references for the procedural ground and house textures.
 
 ## Libraries shipped to the browser
