@@ -30,6 +30,8 @@ import { createFireLadders } from '../render/fire-ladders';
 import { loadCarLibrary, type CarLibrary } from '../traffic/car-library';
 import { createCathedralSite } from '../site/cathedral/site';
 import { createCinema } from './cinema';
+import { createKnezhaPark } from '../site/knezha-park/site';
+import { withFootbridge } from '../site/knezha-park/plan';
 import { createPoliceCar, PATROL_MODELS } from '../police/police-car-mesh';
 import { createLyceumSite } from '../site/lyceum/site';
 import { createStationSite } from '../site/police/site';
@@ -60,8 +62,8 @@ const railed = new WeakSet<Session>();
 export async function ensureCityGround(
   s: Session,
 ): Promise<{ surface: DriveSurface; walker: CityWalker }> {
-  const surface = (s.surface ??= parseDriveSurface(
-    await loadDriveData(s.cityRoot + '/drive.json'),
+  const surface = (s.surface ??= withFootbridge(
+    parseDriveSurface(await loadDriveData(s.cityRoot + '/drive.json')),
   ));
   const collision = (s.collision ??= createCityCollision(surface, s.nearProbe, (x, z, r, visit) =>
     s.survey?.visitFences(x, z, r, visit),
@@ -98,6 +100,7 @@ export async function ensureCityGround(
   registerLoadedTiles(s);
   if (!railed.has(s)) {
     railed.add(s);
+    s.onDispose(createKnezhaPark(s.scene, s.surfaceIndex));
     if (!s.editor && s.params.mode !== 'build')
       s.onDispose(
         drawCrossings(

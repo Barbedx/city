@@ -1,4 +1,5 @@
 // Joins the forest with the session: it loads behind the game and gives the crashes its trunks.
+import { parkPlanting } from '../site/knezha-park/planting';
 import type { TreeTops } from '../render/city/water/tree-tops';
 import { startForest } from '../render/forest/start-forest';
 import { schoolPlanting } from '../site/school-planting';
@@ -35,7 +36,7 @@ export function growForest(
       vegetation,
       quality: s.quality.get(),
       signal: closing.signal,
-      planted: schoolPlanting(),
+      planted: [...schoolPlanting(), ...parkPlanting()],
     }).then(
       forest => {
         resolve(null); // A file without the list of species sent no crowns.

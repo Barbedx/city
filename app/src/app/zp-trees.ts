@@ -6,6 +6,7 @@ import type { Material } from '@babylonjs/core/Materials/material';
 import type { Mesh } from '@babylonjs/core/Meshes/mesh';
 import type { Scene } from '@babylonjs/core/scene';
 import { loadDriveData } from '../drive/drive-data';
+import { classicParkTrees } from '../site/knezha-park/planting';
 import { extractLegacyTrees, hideLegacyTrees } from '../render/legacy-trees';
 import type { Quality } from '../render/quality-levels';
 import {
@@ -39,12 +40,13 @@ async function loadYardTrees(
     const drive = (await readDriveData(root, staged)) as Partial<YardTreeInput> | null;
     if (!drive) return [];
     if (!drive.terrain || !Array.isArray(drive.buildings) || !Array.isArray(drive.roads)) return [];
-    return planYardTrees({
+    const yard = planYardTrees({
       terrain: drive.terrain,
       buildings: drive.buildings,
       roads: drive.roads,
       existing,
     });
+    return [...yard, ...classicParkTrees()];
   } catch {
     return [];
   }

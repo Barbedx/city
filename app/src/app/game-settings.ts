@@ -72,7 +72,10 @@ export function createGameSettings(s: Session, deps: GameSettingsDeps): Settings
     mouseLook.invertY = invertY;
   };
   applyDisplay();
-  const season = (): void => applySeason(s.params.date, navigator.webdriver);
+  const season = (): void => {
+    applySeason(s.params.date, navigator.webdriver);
+    s.holiday?.syncSeason();
+  };
   seasonNow.choice = s.params.season;
   season();
   /** `?quality=` holds until the player picks another level. */

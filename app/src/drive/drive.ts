@@ -83,6 +83,8 @@ export interface DriveSurface {
   regionTerrain?: { x0: number; z0: number; cell: number; n: number; heights: number[][] };
   /** Low-detail outer-region building OBBs, same row shape as `buildings`. */
   regionBuildings?: number[][];
+  /** Transverse vehicle barriers at pedestrian crossings. */
+  carStops?: number[][];
   /** Low-detail outer-region road centrelines, same row shape as `roads`. */
   regionRoads?: [string, number[][]][];
   /** Named outer streets for the HUD street label. */
