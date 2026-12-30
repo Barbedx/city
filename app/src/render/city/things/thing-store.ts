@@ -59,7 +59,7 @@ const NOTHING = -1;
 export const halfSize = ({ box }: ThingModel): number =>
   Math.hypot(box[3] - box[0], box[4] - box[1], box[5] - box[2]) / 2;
 
-export const paintOf = ({ paints }: ThingModel, seed: number): number => {
+export const paintOf = ({ paints }: Pick<ThingModel, 'paints'>, seed: number): number => {
   // One more choice than there are other paints: the paint of the model itself.
   const chosen = Math.floor(((seed * 7.31) % 1) * (paints.length + 1));
   return chosen === 0 ? NOTHING : paints[chosen - 1]!;

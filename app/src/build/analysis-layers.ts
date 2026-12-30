@@ -6,6 +6,7 @@ import { BudgetPreview } from './budget-preview';
 import type { CameraController } from './camera-controller';
 import { AnalysisPanel, type AnalysisId } from './hud-analysis';
 import { UNPLACED_KINDS } from './issue-markers-style';
+import { InventoryOverlay } from './inventory-overlay';
 import { IssueMarkers } from './issue-markers';
 import type { Issue } from './issues';
 import type { Street } from './road-source';
@@ -20,6 +21,7 @@ export class AnalysisLayers {
   readonly budget: BudgetPreview;
   readonly heat: BudgetOverlay;
   readonly markers: IssueMarkers;
+  private inventory?: InventoryOverlay;
   private traffic?: TrafficPreviewLayer;
   private hud?: AnalysisPanel;
   private lastHeat?: TileBudgetHeatmap;
@@ -58,6 +60,15 @@ export class AnalysisLayers {
       if (on) this.syncBudget();
       this.heat.setEnabled(on);
       if (on) this.aim();
+    } else if (id === 'inventory' && import.meta.env?.DEV && this.hud) {
+      this.inventory ??= new InventoryOverlay(
+        this.scene,
+        this.store.heightAt,
+        this.camera,
+        this.hud.inventory,
+        this.loaded?.worldVersion ?? this.loaded?.manifest?.world,
+      );
+      void this.inventory.toggle(on);
     } else if (id === 'traffic') {
       if (on) this.traffic ??= new TrafficPreviewLayer(this.scene, this.store.heightAt);
       this.traffic?.setEnabled(on);
@@ -140,6 +151,7 @@ export class AnalysisLayers {
 
   update(dt: number): void {
     if (this.disposed) return;
+    this.inventory?.update();
     if (this.heat.enabled) {
       this.syncBudget();
       this.aim();
@@ -150,6 +162,7 @@ export class AnalysisLayers {
 
   dispose(): void {
     this.disposed = true;
+    this.inventory?.dispose();
     this.traffic?.dispose();
     this.heat.dispose();
     this.markers.dispose();

@@ -2,7 +2,7 @@
 // no when it does not fit.
 import { GROUND_KIND } from '../../src/render/city/ground-kinds';
 import type { LibraryJson } from '../../src/render/city/things/library-types';
-import { chance } from '../../src/render/city/ground-map/plan-math';
+import { streetSeed } from './appearance';
 import { footprintOf, meet, type Footprint } from '../../src/render/city/things/thing-places';
 import type { TownScan } from './town-scan';
 
@@ -53,7 +53,9 @@ export interface Site {
     gap?: number,
     slope?: number,
   ): boolean;
-  /** Reserve a whole group or nothing, without consuming seeds when it fails. */
+  /** Withdraw a provisional placement and its occupied space together. */
+  withdraw(matches: (name: string, x: number, z: number) => boolean): void;
+  /** Reserve a whole group or nothing. */
   putGroup(items: Placement[], kinds: Kinds, gap: number, slope: number): boolean;
   /** The same for a thing along a street: rare ones keep away from their like. */
   putRare(name: string, x: number, z: number, yaw: number, kinds: Kinds, gap?: number): boolean;
@@ -63,9 +65,8 @@ export interface Site {
 
 export function createSite(town: TownScan, { things }: LibraryJson): Site {
   const rows: Record<string, Row[]> = {};
-  const cells = new Map<string, Footprint[]>();
+  const cells = new Map<string, (Footprint & { row: Row })[]>();
   const cellOf = (v: number): number => Math.floor(v / CELL_M);
-  let count = 0;
 
   function meets(print: Footprint, gap: number): boolean {
     for (let cx = cellOf(print.x) - 1; cx <= cellOf(print.x) + 1; cx++)
@@ -103,13 +104,15 @@ export function createSite(town: TownScan, { things }: LibraryJson): Site {
 
   function place({ name, x, z, yaw }: Placement, print: Footprint, y: number) {
     const key = `${cellOf(print.x)},${cellOf(print.z)}`;
-    const list = cells.get(key);
-    if (list) list.push(print);
-    else cells.set(key, [print]);
-    const seed = chance(++count, 4711);
     const round = (v: number): number => Math.round(v * 100) / 100;
     const turn = Math.round(((yaw % (2 * Math.PI)) + Number.EPSILON) * 1000) / 1000;
-    (rows[name] ??= []).push([round(x), round(y), round(z), turn, round(seed)]);
+    const px = round(x),
+      pz = round(z);
+    const row: Row = [px, round(y), pz, turn, streetSeed(name, px, pz)];
+    (rows[name] ??= []).push(row);
+    const list = cells.get(key) ?? [];
+    list.push({ ...print, row });
+    cells.set(key, list);
   }
 
   const site: Site = {
@@ -126,6 +129,21 @@ export function createSite(town: TownScan, { things }: LibraryJson): Site {
       if (!spot) return false;
       place(item, spot.print, spot.y);
       return true;
+    },
+    withdraw(matches) {
+      const removed = new Set<Row>();
+      for (const [name, list] of Object.entries(rows)) {
+        rows[name] = list.filter(row => {
+          if (!matches(name, row[0], row[2])) return true;
+          removed.add(row);
+          return false;
+        });
+      }
+      for (const [key, list] of cells)
+        cells.set(
+          key,
+          list.filter(item => !removed.has(item.row)),
+        );
     },
     putGroup(items, kinds, gap, slope) {
       const group: { item: Placement; print: Footprint; y: number }[] = [];

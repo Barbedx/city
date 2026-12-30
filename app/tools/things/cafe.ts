@@ -1,4 +1,5 @@
 // The summer cafés come last: nothing that stood in the streets before moves or changes its paint.
+import { squareTentSeed } from './appearance';
 import { putNear, SQUARES } from './places';
 import { SOFT, SOFT_OR_PAVED, type Site } from './site';
 
@@ -42,16 +43,16 @@ export function furnishCafes(site: Site): void {
     throw new Error('The café of Armiiska street does not fit');
   site.rows['summer-tent']!.at(-1)![4] = GREEN_SEED;
   // One tent on every square where people wait and meet.
-  SQUARES.forEach(({ at: middle, from, reach }, n) =>
-    putNear(site, 'summer-tent', middle, {
+  SQUARES.forEach(({ at: middle, from, reach }, n) => {
+    const placed = putNear(site, 'summer-tent', middle, {
       from,
       reach,
       yaw: 'middle',
       kinds: SOFT_OR_PAVED,
       seed: n / SQUARES.length,
-    }),
-  );
-  // After the squares: their tents keep their paint.
+    });
+    if (placed) site.rows['summer-tent']!.at(-1)![4] = squareTentSeed(middle);
+  });
   for (const [name, { along, front }] of [
     ['brick-cafe', HOUSE],
     ['concrete-pole', POLE],

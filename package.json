@@ -17,6 +17,8 @@
     "deploy": "bun deploy/deploy.ts",
     "map:check": "bun scripts/check.ts map",
     "map:quality": "bun app/tools/map-quality/index.ts",
+    "map:inventory": "bun app/tools/map-inventory/index.ts",
+    "map:diff": "bun app/tools/map-diff/index.ts",
     "map:analyze": "map/survey/analyze.sh",
     "map:edit": "map/build.sh edit",
     "packages:pull": "bun scripts/ext-packages.ts pull",

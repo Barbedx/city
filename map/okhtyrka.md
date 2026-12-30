@@ -40,3 +40,33 @@ and fingerprints of the packages and validator. Each gate reruns the check. To s
 markers in local `/build`, enable the issues layer with the matching world version installed.
 For the two streamed regression sites run `bun test ./tests/browser/map-quality.test.ts`
 from `app` under the shared heavy-job lock. Screenshots go to `app/tests/output/quality-*.png`.
+
+## Compare a candidate without installing it
+
+```sh
+bun run map:inventory
+flock /tmp/city-heavy.lock bun app/tools/things/plan-street.ts --map /path/to/merged --out /path/to/candidate/street.json
+bun run map:diff /path/to/merged /path/to/candidate/street.json --inventory .cache/inventory.json
+```
+
+Use fresh output paths under the shared heavy-job lock. `--map` requires `--out`; without either
+option the planner still writes the installed street plan. The preview uses the current checkout's
+models, grounds and placement rules. The independent `world/map/measured/street-appearance.json`
+registry pins paint and wear seeds for 4,988 reviewed placements. Matching uses model and packed
+X/Z, not height or order. A moved object counts as new, except that a square tent keeps its
+square's seed. New seeds are deterministic. The planner checks the registry checksum and never
+updates it. To reproduce the reference, pipe the historical plan into `measure-appearance.ts` as
+documented in its header, redirect to a temporary file and compare before accepting any change.
+
+The baseline is the installed Okhtyrka and its local street plan, not necessarily the live site.
+To compare two saved pairs, supply `--base <dir> --base-street <file>` together. Both plans must
+match their package version. `--inventory` is optional and checks the baseline inputs before linking
+direct observations (`evidence`) separately from other records in the same 25 m cell (`nearby`).
+`--radius 1000` selects the centre summary around the baseline spawn in metres; it never filters the
+full report. The centre uses the row anchor (first point for lines), not polygon intersection.
+
+`.cache/map-diff.json` lists changes by stable ID where available. Without one, an exact model and
+position or geometry is the key. A removal and addition need not mean a loss: `streetHints` suggests
+unique reciprocal matches within 10 m without accepting them. `seedOnly` includes derived paint
+changes; `paint` uses the current client's palette for both plans. `files` compares package bytes,
+not visual equivalence. A successful run means the report was written, not that publication is safe.

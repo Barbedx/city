@@ -4,13 +4,14 @@ import type { TileBudgetHeatmap, TileBudgetCell } from './tile-budget';
 import { button, el } from './hud-widgets';
 import './hud-analysis.css';
 
-export type AnalysisId = 'budget' | 'issues' | 'traffic';
+export type AnalysisId = 'budget' | 'issues' | 'traffic' | 'inventory';
 interface AnalysisActions {
   toggle(id: AnalysisId, on: boolean): void;
   locate(cell: TileBudgetCell): void;
 }
 
 export class AnalysisPanel {
+  readonly inventory = el('div', 'bell-inventory');
   readonly card: BudgetOverlayWidget;
   private readonly controls = new Map<AnalysisId, HTMLButtonElement>();
   private readonly details = el('div', 'bell-analysis__details');
@@ -46,7 +47,8 @@ export class AnalysisPanel {
     option('budget', 'Бюджет', 'Розмір і складність тайла в центрі екрана');
     option('issues', 'Проблеми', 'Позначки проблем на плані');
     option('traffic', 'Трафік', 'Переглянути рух на наявних і нових вулицях');
-    this.traffic.hidden = this.problems.hidden = this.details.hidden = true;
+    if (import.meta.env?.DEV) option('inventory', 'Внески', 'Показати джерела облаштування міста');
+    this.inventory.hidden = this.traffic.hidden = this.problems.hidden = this.details.hidden = true;
     this.card = new BudgetOverlayWidget(this.details);
     this.locate = button(
       '',
@@ -61,13 +63,14 @@ export class AnalysisPanel {
     );
     this.locate.className = 'bell-analysis__locate';
     this.details.append(this.locate);
-    host.append(controls, this.problems, this.traffic, this.details);
+    host.append(controls, this.inventory, this.problems, this.traffic, this.details);
     host.hidden = false;
   }
 
   setEnabled(id: AnalysisId, on: boolean): void {
     this.controls.get(id)?.setAttribute('aria-pressed', String(on));
     const section = {
+      inventory: this.inventory,
       budget: this.details,
       issues: this.problems,
       traffic: this.traffic,

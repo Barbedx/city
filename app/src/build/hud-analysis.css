@@ -41,3 +41,54 @@
     min-height: 36px;
   }
 }
+.bell-inventory {
+  margin-top: 9px;
+  font-size: 12px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.bell-inventory__legend {
+  display: grid;
+  gap: 3px;
+  margin: 5px 0 9px;
+}
+.bell-inventory__legend span::before {
+  content: '';
+  display: inline-block;
+  background: var(--ink);
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  margin-right: 6px;
+}
+.bell-inventory__search {
+  width: 100%;
+  padding: 6px;
+  box-sizing: border-box;
+  border-radius: 5px;
+  background: #12282e;
+  color: #fff;
+  border: 1px solid var(--line);
+}
+.bell-inventory__results {
+  max-height: 120px;
+  overflow-y: auto;
+}
+.bell-inventory__results button {
+  width: 100%;
+  margin-top: 3px;
+  min-height: 28px;
+  text-align: left;
+  font-size: 12px;
+  border-left: 4px solid var(--ink);
+  white-space: normal;
+}
+.bell-inventory__details {
+  border-top: 1px solid var(--line);
+  padding-top: 6px;
+  margin-top: 7px;
+}
+.bell-inventory__details code {
+  display: block;
+  color: var(--mint);
+}

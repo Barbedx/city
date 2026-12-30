@@ -17,6 +17,7 @@ async function start(): Promise<void> {
     canvas,
     visibility,
     worldHash: 'local',
+    cityPackage: { worldVersion: 'fixture' },
     world: { buildingIds: ['osm/1', null] },
     driveUrl: '/drive.json',
   });

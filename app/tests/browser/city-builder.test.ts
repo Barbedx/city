@@ -66,6 +66,7 @@ beforeAll(async () => {
   const bundle = await Bun.build({
     entrypoints: [import.meta.dirname + '/../fixtures/city-builder.ts'],
     target: 'browser',
+    define: { 'import.meta.env': JSON.stringify({ DEV: true }) },
     format: 'esm',
     minify: true,
   });
@@ -211,6 +212,45 @@ test('B4 view tools on an old package give a warning without changing the sessio
         ?.isEnabled(),
     ),
   ).toBe(false);
+  expect(await session()).toEqual(before);
+});
+
+test('local contribution overlay checks the world, locates PR evidence and leaves the session alone', async () => {
+  await open();
+  const before = await session();
+  const toggle = page.locator('[data-analysis="inventory"]');
+  let world = 'other';
+  await page.route('**/__map-inventory.json', route =>
+    route.fulfill({
+      json: {
+        version: 1,
+        world,
+        sources: { file: { prs: [169], commits: [], sha256: '' } },
+        records: [
+          { id: 'tent', source: 'file', origin: 'authored', shape: 'point', points: [[530, 530]] },
+        ],
+        cells: [[21, 21, 0, 0, 0, [0]]],
+      },
+    }),
+  );
+  await toggle.click();
+  await page.getByText(/Немає звіту для цієї мапи/).waitFor();
+  await toggle.click();
+  world = 'fixture';
+  await toggle.click();
+  await page.getByLabel('Пошук внеску').fill('#169');
+  await page.locator('.bell-inventory > .bell-inventory__results button').click();
+  await page.getByText('PR файлу: #169').waitFor();
+  const layer = () =>
+    page.evaluate(
+      () =>
+        (window as unknown as BrowserFixture).cityFixture.scene
+          .getMeshByName('edit/inventory')
+          ?.isEnabled() ?? false,
+    );
+  expect(await layer()).toBe(true);
+  await toggle.click();
+  expect(await layer()).toBe(false);
   expect(await session()).toEqual(before);
 });
 
