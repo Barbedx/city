@@ -5,6 +5,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'generator'))
 
+from shapely.geometry import LineString
+
 import fence_runs
 import gate_ways
 import priority_signs
@@ -122,3 +124,13 @@ def test_a_gate_leaves_the_place_of_a_road_sign():
     pieces = fence_runs.without([((0.0, 0.0), (10.0, 0.0))], [(4.0, -3.0), (30.0, 0.0)], 0.5)
     assert pieces == [((0.0, 0.0), (3.5, 0.0)), ((4.5, 0.0), (10.0, 0.0))]
     assert fence_runs.place_opening(pieces, (0.0, 0.0), 4.0, 2.0) == 4.5
+
+
+def test_a_priority_sign_stands_on_a_paved_square_but_never_on_a_carriageway():
+    road = LineString([(0, 0), (0, 40)]).buffer(3, cap_style=2)
+    crossing = LineString([(-20, 40), (20, 40)]).buffer(3, cap_style=2)
+    clear = road_furniture.clear_of_carriageways([road, crossing])
+    # A square lies all along the road and takes no part: only the carriageways do.
+    assert clear(4.1, 20)
+    assert not clear(0, 20) and not clear(3.1, 20)   # the carriageway and its margin
+    assert not clear(4.1, 40)                        # beside one road, on the one that crosses

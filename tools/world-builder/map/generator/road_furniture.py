@@ -1,6 +1,10 @@
 """Places beside a road measured along its bends: x east, z south, traffic keeps to the right. Pure."""
 import math
 
+from shapely.geometry import Point
+from shapely.ops import unary_union
+from shapely.prepared import prep
+
 
 def along(pts, index, step, distance):
     """(x, z, dx, dz) `distance` m from the vertex `index` towards index + step, stopping at the end."""
@@ -50,3 +54,10 @@ def before(pts, spot, travel, distance, aside):
     if len(line) < 2 or room < distance:
         return None
     return beside(line, 0, 1, distance, aside)
+
+
+def clear_of_carriageways(carriageways, margin=0.25):
+    """(x, z) -> may a priority sign stand here: off every carriageway. A paved square beside the road
+    is no carriageway, and the sign of a junction on such a square stands on it."""
+    ways = prep(unary_union(carriageways).buffer(margin))
+    return lambda x, z: not ways.contains(Point(x, z))

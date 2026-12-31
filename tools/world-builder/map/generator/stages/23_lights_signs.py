@@ -3,7 +3,7 @@ import priority_signs
 import road_furniture
 import signal_sites
 
-SIGN_MORE_BACK_M = (0.0, 3.0, 6.0, 10.0, 14.0, 19.0)   # farther from the junction while the place is on asphalt
+SIGN_MORE_BACK_M = (0.0, 3.0, 6.0, 10.0, 14.0, 19.0)   # farther from the junction while the place is on a carriageway
 
 
 # Use the same polygons as the draped meshes, including divided and crossing streets.
@@ -37,7 +37,7 @@ for wanted in priority_signs.plan(way_records, signal_points):
             places.append((px - dz * side, pz + dx * side, -dx, -dz))
     else:
         places = [road_furniture.beside(pts, idx, step, wanted['back'] + more, side) for more in SIGN_MORE_BACK_M]
-    place = next((spot for spot in places if off_asphalt(spot[0], spot[1])), None)
+    place = next((spot for spot in places if off_carriageway(spot[0], spot[1])), None)
     if place is None or any(row[4] == wanted['kind'] and math.dist(row[:2], place[:2]) < 15
                             and row[2] * place[2] + row[3] * place[3] > 0.7 for row in sign_records):
         continue   # another carriageway lies on every place, or the next junction has said it already

@@ -2,6 +2,7 @@
 from shapely.prepared import prep
 from shapely import affinity
 from shapely.geometry import Point
+import road_furniture
 
 MARKING_KINDS = {'motorway', 'trunk', 'primary', 'secondary', 'tertiary'}
 STREET_TREE_KINDS = {'residential', 'secondary', 'tertiary'}
@@ -64,6 +65,9 @@ def blocked(x, z):
 
 def off_asphalt(x, z):
     return not (asphalt_guard is not None and asphalt_guard.contains(Point(x, z)))
+
+# Priority signs may stand on a paved square, which off_asphalt keeps free of everything else.
+off_carriageway = road_furniture.clear_of_carriageways(asphalt_parts)
 
 # Private-sector residential lanes have no paving slabs: their ribbon is a packed dirt shoulder.
 # A lane is private when private plots line it and no multi-storey block is within 55 m.
