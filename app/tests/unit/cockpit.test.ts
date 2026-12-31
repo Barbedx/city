@@ -167,3 +167,41 @@ test('steering and camera read this frame even if the car was drawn in the last 
     engine.dispose();
   }
 });
+
+test('a sideways glance cannot turn through the shoulder into the seat', () => {
+  for (const sign of [-1, 1]) {
+    const { camera, mesh, body, position, aim } = fixture();
+    const view = createCockpit(mesh, body.model, body)!;
+    view.look(sign * 2000, 2000);
+    view.apply(camera, 1 / 60);
+    expect(aim.z).toBeLessThan(position.z);
+    expect(Math.abs(aim.x - position.x)).toBeGreaterThan(0.9);
+    expect(position.y - aim.y).toBeLessThan(0.34);
+  }
+});
+
+test('Low keeps only the inspected driver, without switching to first person', () => {
+  const { mesh, body } = fixture();
+  const cars = createCarLists(true);
+  const car = {
+    ...body,
+    lights: true,
+    mesh: { ...mesh, uniqueId: 42, isEnabled: () => true },
+    look: new Float32Array(4),
+  } as CarBody;
+  cars.addBody(car);
+  const chase = createChaseCamera(() => 0);
+  chase.fit({ length: 4, height: 1.4 }, createCockpit(car.mesh, car.model, car));
+  const drivers = () => {
+    let count = 0;
+    cars.forEachDriver!(new Vector3(-4, 1.5, -2), () => count++);
+    return count;
+  };
+  expect(drivers()).toBe(0);
+  chase.setView('cockpit');
+  chase.setView('orbit');
+  expect(car.cockpit).toBeUndefined();
+  expect(drivers()).toBe(1);
+  chase.leave();
+  expect(drivers()).toBe(0);
+});

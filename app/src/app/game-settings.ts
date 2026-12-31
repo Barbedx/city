@@ -121,8 +121,19 @@ export function createGameSettings(s: Session, deps: GameSettingsDeps): Settings
       },
     },
     camera: {
-      get: () => s.playerCamera.mode,
+      get() {
+        const view = s.driveActive ? s.drive?.chase.view : undefined;
+        if (!view) return s.playerCamera.mode;
+        return view === 'cockpit' ? 'first' : view === 'orbit' ? 'orbit' : 'third';
+      },
       set(mode) {
+        if (s.driveActive && s.drive) {
+          s.drive.chase.setView(
+            mode === 'first' ? 'cockpit' : mode === 'orbit' ? 'orbit' : 'close',
+          );
+          s.touchControls.refreshCamera();
+          return;
+        }
         stored.camera.set(mode);
         dropLaunchOption('camera');
         deps.setCamera(mode);

@@ -89,7 +89,8 @@ test('orbit circles the car without moving through it, and returns to a wide cha
   const radius = Math.hypot(pos.x, pos.z);
   expect(radius).toBeLessThan(close);
   expect(pos.x).toBeLessThan(-2);
-  chase.look(260, -1000);
+  expect(pos.z).toBeLessThan(-1);
+  chase.look(115, -1000);
   for (let i = 0; i < 90; i++) {
     frame();
     expect(Math.hypot(pos.x, pos.z)).toBeCloseTo(radius, 3);

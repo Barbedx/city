@@ -103,6 +103,7 @@ export function createCarLayer(context: CityContext, options: CarLayerOptions): 
   const mapMiddle = [NaN, NaN];
   let view!: CullView;
   let cockpit: CarBody['cockpit'];
+  let orbit = false;
   let lastFrame = 0;
   let zoom = 1;
   let nearest = Infinity;
@@ -187,6 +188,12 @@ export function createCarLayer(context: CityContext, options: CarLayerOptions): 
     const passenger = lists.passengerCar;
     const occupied =
       passenger && Math.hypot(x - passenger.x, y - passenger.y, z - passenger.z) < 0.35;
+    if (orbit && context.lean) {
+      const nearest = model.levels[0]!;
+      extra.clearsAtlas = nearest.solid === nearest.count;
+      push(open, model, nearest, 1, size, data, at, lean);
+      return;
+    }
     if (cockpit || occupied) {
       const nearest = model.levels[0]!;
       extra.clearsAtlas = nearest.solid === nearest.count;
@@ -283,6 +290,7 @@ export function createCarLayer(context: CityContext, options: CarLayerOptions): 
 
   function forEach(visit: Visit): void {
     cockpit = undefined;
+    orbit = false;
     extra.seatTravel = 0;
     extra.flatTyres = 0;
     extra.roof = 0;
@@ -295,6 +303,7 @@ export function createCarLayer(context: CityContext, options: CarLayerOptions): 
       const model = stock.find(id);
       if (!model || !mesh.isEnabled()) continue;
       cockpit = body.cockpit;
+      orbit = !!body.orbit;
       extra.seatTravel = body.seatTravel ?? 0;
       extra.flatTyres = body.flatTyres ?? 0;
       extra.roof = body.roof ?? 0;

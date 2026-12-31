@@ -13,7 +13,7 @@ import type { FleetCar } from '../drive/car-fleet';
 import { createStandingCars } from '../traffic/standing-cars';
 import type { RoadBody } from '../traffic/traffic-bodies';
 import { carDimensions } from '../traffic/car-model';
-import { bodyDriverId } from '../traffic/car-cabin';
+import { bodyDriverId, CAR_CABINS } from '../traffic/car-cabin';
 import { routeBusKind } from '../bus/seats';
 import { frontWheelAngle } from '../drive/hero/hero-car';
 import { carRenderer } from '../traffic/car-renderer';
@@ -169,23 +169,26 @@ export function startPedestrians(s: Session): void {
       const { wheel } = s.playerCamera;
       const inside = s.drive?.chase.view === 'cockpit';
       let shown = false;
-      carRenderer(s.scene).forEachDriver?.(eye, (id, world, seat, steer, officer, body) => {
+      const drivers = carRenderer(s.scene).forEachDriver;
+      drivers?.(eye, (id, world, seat, steer, officer, body) => {
         if (id === player) {
           shown = wheel.drive(seat, world, steer, inside);
           if (body) body.seatTravel = wheel.travel;
         } else if (id !== s.stage?.driver) visit(id, world, seat, steer, officer);
       });
       s.vanDriver?.(eye, visit);
-      const bus = own && routeBusKind(own.model);
+      // Classic cars have no driver pass. Only pose the local driver, using the same seat.
+      const seat =
+        own && (routeBusKind(own.model) ?? (!drivers && own.model && CAR_CABINS[own.model]));
       if (
         own &&
-        bus &&
+        seat &&
         s.drive &&
         own.mesh.isEnabled() &&
         Vector3.Distance(own.mesh.position, eye) < 18
       )
         shown = wheel.drive(
-          bus,
+          seat,
           own.mesh.computeWorldMatrix(),
           frontWheelAngle(s.drive.motion()),
           inside,
