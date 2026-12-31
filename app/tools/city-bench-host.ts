@@ -61,6 +61,10 @@ export function serveCity(
   distDir: string,
   port: number,
   usePublic = false,
+  /** Packages of other towns to serve instead of those of `public`: folder name in the address, path. */
+  towns: Readonly<Record<string, string>> = {},
+  /** Single files to serve instead: the path in the address, the file. */
+  files: Readonly<Record<string, string>> = {},
 ): { url: string; stop(): void } {
   if (!existsSync(packageDir)) throw new Error(`пакет не знайдено: ${packageDir}`);
   if (!isFile(resolve(distDir, 'index.html'))) {
@@ -81,11 +85,17 @@ export function serveCity(
         }
         if (pathname.includes('\0')) return notFound();
 
+        if (Object.hasOwn(files, pathname)) return fileResponse(files[pathname]!, 'no-store');
         if (usePublic && pathname === '/favicon.ico') return new Response(null, { status: 204 });
         if (pathname === '/' || (MODE_ROUTE_PATHS as readonly string[]).includes(pathname))
           return fileResponse(resolve(distDir, 'index.html'), 'no-cache');
         if (pathname.startsWith('/okhtyrka/')) {
           const file = resolveInside(packageDir, pathname.slice('/okhtyrka/'.length));
+          return file && isFile(file) ? fileResponse(file, 'no-store') : notFound();
+        }
+        const town = pathname.split('/')[1]!;
+        if (Object.hasOwn(towns, town)) {
+          const file = resolveInside(resolve(towns[town]!), pathname.slice(town.length + 2));
           return file && isFile(file) ? fileResponse(file, 'no-store') : notFound();
         }
         const cache = pathname.startsWith('/assets/')

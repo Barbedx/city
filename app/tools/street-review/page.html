@@ -1,0 +1,399 @@
+<!doctype html>
+<html lang="uk">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Вулиці Охтирки: до і після</title>
+  <style>
+    :root {
+      --bg: #f4f3ef;
+      --card: #fff;
+      --ink: #1d232a;
+      --soft: #66707a;
+      --line: #dcdad3;
+      --plate: #183a5f;
+      --ok: #23713f;
+      --no: #a8322b;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #14181c;
+        --card: #1e242a;
+        --ink: #e8e8e3;
+        --soft: #9aa5af;
+        --line: #333c45;
+        --plate: #2b5f96;
+        --ok: #4fae72;
+        --no: #e0726a;
+      }
+    }
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font:
+        16px/1.45 system-ui,
+        sans-serif;
+    }
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 2;
+      background: var(--bg);
+      border-bottom: 1px solid var(--line);
+      padding: 10px 16px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px 14px;
+      align-items: center;
+    }
+    header h1 {
+      font-size: 17px;
+      margin: 0;
+    }
+    header .left {
+      margin-left: auto;
+      color: var(--soft);
+      font-variant-numeric: tabular-nums;
+    }
+    button,
+    select,
+    input,
+    textarea {
+      font: inherit;
+      color: inherit;
+    }
+    button {
+      border: 1px solid var(--line);
+      background: var(--card);
+      border-radius: 8px;
+      padding: 8px 14px;
+      min-height: 40px;
+      cursor: pointer;
+    }
+    button[aria-pressed='true'] {
+      background: var(--ink);
+      color: var(--bg);
+    }
+    :focus-visible {
+      outline: 3px solid var(--plate);
+      outline-offset: 2px;
+    }
+    main {
+      grid-template-columns: minmax(0, 1fr);
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 16px;
+      display: grid;
+      gap: 20px;
+    }
+    article {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 14px;
+      scroll-margin-top: 70px;
+    }
+    article.ok {
+      border-color: var(--ok);
+    }
+    article.no {
+      border-color: var(--no);
+    }
+    article h2 {
+      display: inline-block;
+      margin: 0 0 6px;
+      background: var(--plate);
+      color: #fff;
+      border-radius: 5px;
+      padding: 3px 12px;
+      font-size: 18px;
+    }
+    .facts {
+      margin: 0 0 12px;
+      color: var(--soft);
+    }
+    .pair {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 6px;
+      margin-bottom: 12px;
+    }
+    .pair img {
+      width: 100%;
+      aspect-ratio: 8/5;
+      object-fit: cover;
+      display: block;
+      border-radius: 6px;
+      background: var(--line);
+      cursor: zoom-in;
+    }
+    .pair figure {
+      margin: 0;
+    }
+    .pair figcaption,
+    .why {
+      font-size: 14px;
+      color: var(--soft);
+    }
+    .why {
+      grid-column: 1/-1;
+      margin: 0;
+    }
+    .none {
+      aspect-ratio: 8/5;
+      display: grid;
+      place-items: center;
+      border: 1px dashed var(--line);
+      border-radius: 6px;
+      color: var(--soft);
+    }
+    a {
+      color: inherit;
+    }
+    .answer {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .answer textarea {
+      flex: 1 1 260px;
+      min-height: 40px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 8px;
+      background: var(--bg);
+      resize: vertical;
+    }
+    .answer .yes[aria-pressed='true'] {
+      background: var(--ok);
+      color: #fff;
+    }
+    .answer .nope[aria-pressed='true'] {
+      background: var(--no);
+      color: #fff;
+    }
+    .state {
+      align-self: center;
+      font-size: 14px;
+      color: var(--soft);
+    }
+    .state.bad {
+      color: var(--no);
+    }
+    dialog {
+      border: 0;
+      padding: 0;
+      max-width: 98vw;
+      background: #000;
+    }
+    dialog img {
+      display: block;
+      max-width: 98vw;
+      max-height: 94vh;
+    }
+    @media (max-width: 560px) {
+      main {
+        padding: 8px;
+      }
+      article {
+        padding: 10px;
+      }
+      .pair {
+        gap: 3px;
+      }
+    }
+  </style>
+  <header>
+    <h1>Вулиці: до і після</h1>
+    <span id="filters"></span>
+    <span class="left" id="left"></span>
+  </header>
+  <main id="list"></main>
+  <dialog id="zoom"><img alt="" /></dialog>
+  <script type="module">
+    const WORDS = {
+      'lane-paved-walk': 'прибрано плитку з вузького провулка',
+      'lane-asphalt': 'ґрунт замість асфальту',
+      'gate-blocked': 'звільнено ворота',
+      'gate-aside': 'ворота до вулиці',
+      'sign-on-road': 'знак прибрано з проїзду',
+      'sign-far': 'знак ближче до дороги',
+      'sign-turned': 'знак повернуто до водія',
+      'sign-left': 'знак праворуч',
+      'sign-hidden': 'знак видно з-за дерев',
+      'sign-behind-fence': 'знак перед парканом',
+      'priority-missing': 'знак «Дати дорогу» перед головною',
+      'priority-wrong': 'знак відповідає головній дорозі',
+      'plate-away': 'табличка лицем до вулиці',
+      'dash-in-junction': 'розмітка не йде через перехрестя',
+      'dash-on-dirt': 'без розмітки на ґрунті',
+      'shore-bare': 'зелень на березі',
+      bench: 'лавка біля двору',
+    };
+    const THINGS = { car: 'машина', pole: 'стовп', tree: 'дерево', lamp: 'ліхтар', sign: 'знак' };
+    const say = why => {
+      const [rule, note] = why.split(' ');
+      return (WORDS[rule] ?? rule) + (THINGS[note] ? ` (${THINGS[note]})` : '');
+    };
+    const make = (tag, props = {}, ...children) => {
+      const el = Object.assign(document.createElement(tag), props);
+      el.append(...children);
+      return el;
+    };
+    const [plan, answers, live] = await Promise.all(
+      ['plan.json', 'decisions.json', 'live.json'].map(u => fetch(u).then(r => r.json())),
+    );
+    const list = document.getElementById('list');
+    const zoom = document.getElementById('zoom');
+    zoom.onclick = () => zoom.close();
+    let filter = 'none';
+    let town = '';
+    const verdictOf = slug => answers[slug]?.verdict ?? 'none';
+
+    async function save(slug, verdict, note, state) {
+      state.className = 'state';
+      state.textContent = 'Зберігаю…';
+      try {
+        const r = await fetch('decisions.json', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ slug, verdict, note }),
+        });
+        if (!r.ok) throw Error();
+        answers[slug] = await r.json();
+        state.textContent = 'Збережено';
+        return true;
+      } catch {
+        state.className = 'state bad';
+        state.textContent = 'Не збережено. Перевірте, чи працює сервер, і натисніть ще раз.';
+        return false;
+      }
+    }
+
+    function card(street) {
+      const root = make('article', { id: street.slug });
+      const facts = Object.entries(street.fixed).map(([rule, n]) => `${WORDS[rule] ?? rule}: ${n}`);
+      root.append(
+        make('h2', { textContent: town ? street.name : `${street.town}: ${street.name}` }),
+        make('p', {
+          className: 'facts',
+          textContent: [`${street.length} м`, ...facts].join(' · '),
+        }),
+      );
+      street.shots.forEach((shot, i) => {
+        const half = (side, title) => {
+          const src = `shots/${street.slug}/${i + 1}-${side}.jpg`;
+          const img = make('img', {
+            src,
+            loading: 'lazy',
+            alt: `${street.name}, кадр ${i + 1}, ${title}`,
+          });
+          img.onclick = () => {
+            zoom.firstElementChild.src = src;
+            zoom.showModal();
+          };
+          // No picture yet: the caption and the live link stay.
+          img.onerror = () =>
+            img.replaceWith(make('div', { className: 'none', textContent: 'Кадр ще не знято' }));
+          const caption = make('figcaption', { textContent: title });
+          if (live[side]) {
+            const pose = [shot.x, shot.y, shot.z, shot.yaw, shot.pitch].join(',');
+            const href = `http://${location.hostname}:${live[side]}/drive?time=day&weather=clear&season=summer&minimal=1&freecam=${pose}${{ Суми: '&route=sumy', Полтава: '&route=poltava' }[street.town] ?? ''}`;
+            caption.append(
+              ' · ',
+              make('a', { href, target: '_blank', textContent: 'відкрити в грі' }),
+            );
+          }
+          return make('figure', {}, img, caption);
+        };
+        root.append(
+          make(
+            'div',
+            { className: 'pair' },
+            half('before', 'До'),
+            half('after', 'Після'),
+            make('p', { className: 'why', textContent: shot.why.map(say).join(', ') }),
+          ),
+        );
+      });
+      const note = make('textarea', {
+        placeholder: 'Що не так? (необовʼязково)',
+        value: answers[street.slug]?.note ?? '',
+        rows: 1,
+      });
+      note.setAttribute('aria-label', `Коментар: ${street.name}`);
+      const state = make('span', { className: 'state' });
+      const yes = make('button', { className: 'yes', textContent: 'Прийняти' });
+      const nope = make('button', { className: 'nope', textContent: 'Відхилити' });
+      const paint = () => {
+        const v = verdictOf(street.slug);
+        root.className = v;
+        yes.setAttribute('aria-pressed', v === 'ok');
+        nope.setAttribute('aria-pressed', v === 'no');
+        count();
+      };
+      const press = async verdict => {
+        if (
+          await save(
+            street.slug,
+            verdictOf(street.slug) === verdict ? 'none' : verdict,
+            note.value,
+            state,
+          )
+        )
+          paint();
+      };
+      yes.onclick = () => press('ok');
+      nope.onclick = () => press('no');
+      note.onchange = () => save(street.slug, verdictOf(street.slug), note.value, state);
+      root.append(make('div', { className: 'answer' }, yes, nope, note, state));
+      paint();
+      return root;
+    }
+    function count() {
+      const n = v => plan.filter(s => verdictOf(s.slug) === v).length;
+      document.getElementById('left').textContent =
+        `прийнято ${n('ok')} · відхилено ${n('no')} · лишилось ${n('none')} · знято ${plan.filter(s => s.ready).length} з ${plan.length}`;
+    }
+    function draw() {
+      const rows = plan.filter(
+        s => (filter === 'all' || verdictOf(s.slug) === filter) && (!town || s.town === town),
+      );
+      list.replaceChildren(...rows.map(card));
+      if (!rows.length) list.append(make('p', { textContent: 'Тут порожньо.' }));
+      count();
+    }
+    for (const [key, title] of [
+      ['none', 'Без рішення'],
+      ['ok', 'Прийняті'],
+      ['no', 'Відхилені'],
+      ['all', 'Усі'],
+    ]) {
+      const b = make('button', { textContent: title });
+      b.setAttribute('aria-pressed', key === filter);
+      b.onclick = () => {
+        filter = key;
+        for (const x of document.querySelectorAll('#filters button'))
+          x.setAttribute('aria-pressed', x === b);
+        draw();
+      };
+      document.getElementById('filters').append(b, ' ');
+    }
+    const towns = make(
+      'select',
+      { ariaLabel: 'Місто' },
+      make('option', { value: '', textContent: 'Усі міста' }),
+    );
+    for (const name of new Set(plan.map(s => s.town)))
+      towns.append(make('option', { value: name, textContent: name }));
+    towns.onchange = () => {
+      town = towns.value;
+      draw();
+    };
+    document.getElementById('filters').append(towns);
+    draw();
+  </script>
+</html>
