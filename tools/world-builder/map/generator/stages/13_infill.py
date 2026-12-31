@@ -1,4 +1,6 @@
 # --- private-sector infill: finish the frontage on every residential street --
+import street_numbers
+
 PRIVATE_STREETS = {'residential', 'unclassified', 'living_street'}
 MAIN_STREETS = {'primary', 'secondary', 'tertiary'}
 building_centers = {}
@@ -230,16 +232,20 @@ print('infill registry', infill_ids.REGISTRY['base'], 'matched', len(_legacy_sit
       'absent', len(infill_sites.legacy) - len(_legacy_sites),
       'new', len(infill_sites.claimed) - len(_legacy_sites), flush=True)
 
-# Street-based odd/even numbering for infill plots, instead of random numbers.
+# Numbers run along the whole street, odd on one side and even on the other, not from 1 on every OSM way.
 number_groups = {}
 for plot in private_plots:
     if 'street_key' in plot:
-        number_groups.setdefault(plot['street_key'], []).append(plot)
+        number_groups.setdefault(plot['street_key'][0], []).append(plot)
+_street_lines = {}
+for rec in way_records:
+    if len(rec['pts']) >= 2:
+        _street_lines.setdefault(rec['name'], []).append(rec['pts'])
 for key, plots in number_groups.items():
-    plots.sort(key=lambda item: item.get('street_s', 0.0))
-    start = 1 if key[1] > 0 else 2
-    for index, plot in enumerate(plots):
-        plot['number'] = str(start + index * 2)
+    numbers = street_numbers.numbers(
+        _street_lines.get(key) or [way_records[plots[0]['street_key'][2]]['pts']], [(p['cx'], p['cz']) for p in plots])
+    for plot, number in zip(plots, numbers):
+        plot['number'] = str(number)
         # WT-114: the infill house gets the street it faces and the number of its plot.
         if plot.get('edit_id') and plot.get('street_name'):
             building_addresses[plot['edit_id']] = f"{plot['street_name']} {plot['number']}"

@@ -37,6 +37,14 @@ WAY_ID = {'roads': 'osmId', 'buildings': 'id', 'areas': 'id'}
 GENERATED_ID0 = 10_000_000
 
 
+def check_street(item, where):
+    for field, allowed in (('class', ('street', 'lane')), ('walk', ('none', 'dirt', 'paved'))):
+        if field in item and item[field] not in allowed:
+            raise ValueError(f'{where}: {field} must be one of {", ".join(allowed)}')
+    if not 0 <= item.get('gateBenches', 0) <= 1:
+        raise ValueError(f'{where}: gateBenches is a share from 0 to 1')
+
+
 def entries(kind, root=SOURCES):
     """Items of one kind; raises ValueError naming the file when something is wrong."""
     out, seen = [], {}
@@ -51,6 +59,8 @@ def entries(kind, root=SOURCES):
                 missing = []   # the measured baseline names its origin instead of a reason
             if missing:
                 raise ValueError(f'{kind}/{path.name}: missing {", ".join(missing)}')
+            if kind == 'streets':
+                check_street(item, f'{kind}/{path.name}')
             field = WAY_ID.get(kind)
             if field:
                 item.setdefault(field, -(GENERATED_ID0 + zlib.crc32(f'{kind}/{path.stem}'.encode())))

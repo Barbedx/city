@@ -41,6 +41,27 @@ markers in local `/build`, enable the issues layer with the matching world versi
 For the two streamed regression sites run `bun test ./tests/browser/map-quality.test.ts`
 from `app` under the shared heavy-job lock. Screenshots go to `app/tests/output/quality-*.png`.
 
+## Street furniture: audit and review
+
+The `data` step writes `street-layout.json` beside `data.json`: gates, signs, plates, poles, trees and parked
+cars as numbers. `street_audit.py` reads it without pictures and names what is wrong street by street: a gate
+that is blocked, a sign that looks away from the driver, paving in a lane too narrow for it.
+
+```sh
+python tools/world-builder/map/generator/street_audit.py .map-work/build/street-layout.json --street "Садова вулиця"
+cd app
+bun tools/street-review/plan.ts --before <old build> --after <new build> --out ../.cache/street-review/plan.json
+bun tools/street-review/shoot.ts --plan ../.cache/street-review/plan.json --after /path/to/merged
+bun tools/street-review/serve.ts        # http://127.0.0.1:41080/ : before and after, accept or reject
+```
+
+Priority signs come from `priority_signs.py`, with the ranks the traffic of the game uses
+(`app/src/traffic/traffic-graph.ts`): change both together. Two local streets are equal and stand without signs.
+
+The audit needs shapely from `requirements.txt`. A build folder for `plan.ts` holds `street-layout.json` and
+`audit.json` (`street_audit.py --out`). Answers go to `.cache/street-review/decisions.json`; a rejected street
+gets its own entry in `world/map/sources/streets/`.
+
 ## Compare a candidate without installing it
 
 ```sh

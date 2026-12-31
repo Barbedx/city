@@ -53,6 +53,16 @@ test('the station tent and ballast stay clear; furniture returns to the station 
   expect(site.rows).toEqual(first);
 });
 
+test('a rack proposed on the reviewed Yuriivskyi bench makes way, and only there', () => {
+  const site = createSite(town, library);
+  expect(site.put('bicycle_rack', -176, 627.76, 1.522, SOFT)).toBe(true);
+  expect(site.put('bicycle_rack', -177.11, 645.22, 1.522, SOFT)).toBe(true);
+  applyReviewedLayout(site);
+  checkReviewedLayout(site);
+  expect(site.rows.bicycle_rack?.map(([x, , z]) => [x, z])).toEqual([[-177.11, 645.22]]);
+  expect(site.rows.bench_a).toEqual([[-176, 18, 627.76, 1.522, 0.28]]);
+});
+
 test('a blocked bin stops the plan without forcing its companion bench onto the map', () => {
   const site = createSite(
     { ...town, isTaken: (x, z) => Math.hypot(x + 184.2, z - 702.24) < 0.8 },

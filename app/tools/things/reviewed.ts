@@ -7,7 +7,16 @@ export interface Review {
   gapM: number;
   keep: Placement[];
   // Only these model families may be withdrawn. Other objects still have to fit alongside them.
-  clear: { models: string[]; x: number; z: number; radius: number };
+  clear: Area;
+  // Proposals that may be withdrawn from a kept spot itself, when a new map puts them there.
+  yields?: Area;
+}
+
+interface Area {
+  models: string[];
+  x: number;
+  z: number;
+  radius: number;
 }
 
 export const REVIEWED: readonly Review[] = [
@@ -31,6 +40,7 @@ export const REVIEWED: readonly Review[] = [
       { name: 'bin_a', x: -176.09, z: 629.55, yaw: 1.522 },
     ],
     clear: { models: ['bench_a', 'bin_a'], x: -176.14, z: 620.24, radius: 4 },
+    yields: { models: ['bicycle_rack'], x: -176, z: 627.76, radius: 1 },
   },
   {
     id: 'yuriivskyi-4',
@@ -51,7 +61,7 @@ export const REVIEWED: readonly Review[] = [
 
 const MAX_RISE_M = 0.45;
 
-export function excluded(area: Review['clear'], model: string, x: number, z: number): boolean {
+export function excluded(area: Area, model: string, x: number, z: number): boolean {
   return area.models.includes(model) && Math.hypot(x - area.x, z - area.z) <= area.radius;
 }
 
@@ -60,8 +70,10 @@ export function excluded(area: Review['clear'], model: string, x: number, z: num
 export function applyReviewedLayout(site: Site): void {
   site.withdraw((model, x, z) =>
     REVIEWED.some(
-      ({ keep, clear }) =>
-        excluded(clear, model, x, z) || keep.some(p => model === p.name && x === p.x && z === p.z),
+      ({ keep, clear, yields }) =>
+        excluded(clear, model, x, z) ||
+        (yields && excluded(yields, model, x, z)) ||
+        keep.some(p => model === p.name && x === p.x && z === p.z),
     ),
   );
   for (const { id, keep, gapM } of REVIEWED) {

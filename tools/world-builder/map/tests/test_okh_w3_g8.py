@@ -123,7 +123,7 @@ def test_sign_face_has_one_texture_node_clamped_without_alpha_link():
 
 
 def test_sign_uvs_keep_a_gutter_inside_the_atlas_cell():
-    ns = exec_names('build_data.py', '_sign_box', ns={})
+    ns = exec_names('build_data.py', '_sign_box', '_sign_box_of', ns={})
     ns.update(ATLAS_COLS=4, ATLAS_ROWS=8, ATLAS_CELL=256, SIGN_UV={'x': (1, 2)}, SIGN_GUTTER_PX=2)
     src = build_data.source()
     assert re.search(r'^SIGN_GUTTER_PX = 2$', src, re.M)

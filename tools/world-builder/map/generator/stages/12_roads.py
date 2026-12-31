@@ -108,6 +108,29 @@ def road_width(tags, kind, width):
     return min(max(lanes * LANE_M, 5.0), width)
 
 
+import street_class
+
+# Main road, street or lane: `street_class` says it from the name, the length and the room between the
+# mapped houses. A lane without a surface of its own in OSM or map/sources/streets is packed earth.
+street_classes = street_class.classify(
+    [{'id': el['id'], 'kind': el['tags']['highway'], 'name': (el['tags'].get('name') or '').strip(),
+      'pts': [xy(lon, lat) for lon, lat in way_points(el.get('geometry'))]}
+     for el in osm['elements'] if el['type'] == 'way' and 'highway' in (el.get('tags') or {})],
+    [poly for poly in building_polys if poly.area > 20])
+for _way_id, _choice in STREET_CHOICES.items():
+    if _way_id in street_classes and _choice.get('class'):
+        street_classes[_way_id].update({'class': _choice['class'], 'why': 'source'})
+
+
+def street_surface(element, kind, pts):
+    """`road_material`, except that a lane nobody describes is earth."""
+    tags = element.get('tags') or {}
+    lane = street_classes.get(element['id'], {}).get('class') == 'lane'
+    if lane and not tags.get('_material') and not tags.get('surface'):
+        return 'road_dirt'
+    return road_material(tags, kind, pts)
+
+
 roads = 0
 road_ends = []
 road_pieces = []   # (material, lift, plan polygon, road UV fn or None): draped after the loop, see D6
@@ -120,7 +143,7 @@ for element in osm['elements']:
     layout_width = ROAD_WIDTH.get(kind, 5)   # class width: what infill and drive use
     width = road_width(tags, kind, layout_width)
     pts = [xy(lon, lat) for lon, lat in way_points(element.get('geometry'))]
-    material = road_material(tags, kind, pts)
+    material = street_surface(element, kind, pts)
     if len(pts) < 2:
         continue
     draw_pts, draw_width = divided_overrides.get(element['id'], (pts, width))
@@ -133,7 +156,8 @@ for element in osm['elements']:
         name = (tags.get('name') or '').strip()
         # Street records and junctions keep the OSM centreline; only the asphalt is offset.
         way_records.append({'kind': kind, 'id': element['id'], 'name': name, 'pts': pts,
-                            'width': layout_width, 'drawWidth': draw_width})
+                            'width': layout_width, 'drawWidth': draw_width, 'surface': material,
+                            'class': street_classes.get(element['id'], {}).get('class')})
         if name and kind in ('motorway', 'trunk', 'primary', 'secondary', 'tertiary',
                              'residential', 'unclassified', 'living_street', 'pedestrian'):
             named_line = LineString(pts).simplify(2.0)

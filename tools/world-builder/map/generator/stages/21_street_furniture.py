@@ -2,7 +2,7 @@
 SIGN_ATLAS = ROOT / 'sign-atlas.png'
 ATLAS_COLS, ATLAS_ROWS, ATLAS_CELL = 4, 8, 256
 SIGN_GUTTER_PX = 2
-FONT_PATH = '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf'
+FONT_PATH = os.environ.get('MAP_SIGN_FONT') or '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf'
 atlas = Image.new('RGBA', (ATLAS_COLS * ATLAS_CELL, ATLAS_ROWS * ATLAS_CELL), (0, 0, 0, 0))
 ad = ImageDraw.Draw(atlas)
 SIGN_UV = {
@@ -14,7 +14,11 @@ SIGN_UV = {
     'digit4': (0, 5), 'digit5': (1, 5), 'digit6': (2, 5), 'digit7': (3, 5),
     'digit8': (0, 6), 'digit9': (1, 6),
     'rail_approach_1': (2, 6), 'rail_approach_2': (3, 6), 'rail_approach_3': (0, 7),
+    'ring': (1, 7), 'main_end': (2, 7),
 }
+# Plates «direction of the main road»: quarters of the cell (3, 7), column and row.
+PLATE_CELL = (3, 7)
+PLATE_UV = {'turn_ahead': (0, 0), 'turn_right': (1, 0), 'turn_both': (0, 1)}
 
 def _font(size):
     return ImageFont.truetype(FONT_PATH, size)
@@ -84,6 +88,40 @@ def _main_road_sign(col, row):
     cx, cy = x0 + 128, y0 + 128
     ad.polygon([(cx, cy - 120), (cx + 120, cy), (cx, cy + 120), (cx - 120, cy)], fill=(248, 246, 240, 255))
     ad.polygon([(cx, cy - 96), (cx + 96, cy), (cx, cy + 96), (cx - 96, cy)], fill=(240, 196, 42, 255))
+
+def _main_end_sign(col, row):
+    _main_road_sign(col, row)
+    x0, y0 = _cell(col, row)
+    ink = (24, 24, 24, 255)
+    for shift in (-26, 0, 26):   # stripes from the lower left side to the upper right one
+        ad.line([(x0 + 72 + shift * 0.7, y0 + 184 + shift * 0.7 - 6), (x0 + 184 + shift * 0.7 - 6, y0 + 72 + shift * 0.7)],
+                fill=ink, width=8)
+
+def _ring_sign(col, row):
+    x0, y0 = _cell(col, row)
+    cx, cy = x0 + 128, y0 + 128
+    ad.ellipse([cx - 120, cy - 120, cx + 120, cy + 120], fill=(20, 86, 164, 255))
+    ink = (248, 246, 240, 255)
+    for k in range(3):   # against the clock, as the traffic goes round
+        start = k * 120
+        ad.arc([cx - 78, cy - 78, cx + 78, cy + 78], start + 28, start + 112, fill=ink, width=20)
+        tip, base = math.radians(start - 2), math.radians(start + 30)
+        ad.polygon([(cx + 68 * math.cos(tip), cy + 68 * math.sin(tip)),
+                    (cx + 94 * math.cos(base), cy + 94 * math.sin(base)),
+                    (cx + 42 * math.cos(base), cy + 42 * math.sin(base))], fill=ink)
+
+def _turn_plate(kind):
+    col, row = _cell(*PLATE_CELL)
+    x0, y0 = col + PLATE_UV[kind][0] * 128, row + PLATE_UV[kind][1] * 128
+    cx, cy = x0 + 64, y0 + 64
+    ink = (24, 24, 24, 255)
+    ad.rectangle([x0 + 3, y0 + 3, x0 + 124, y0 + 124], fill=(248, 246, 240, 255), outline=ink, width=4)
+    ad.line([(cx, y0 + 112), (cx, cy), (x0 + 16, cy)], fill=ink, width=20)
+    ad.rectangle([cx - 10, cy - 10, cx + 10, cy + 10], fill=ink)
+    if kind != 'turn_right':
+        ad.line([(cx, cy), (cx, y0 + 16)], fill=ink, width=8)
+    if kind != 'turn_ahead':
+        ad.line([(cx, cy), (x0 + 112, cy)], fill=ink, width=8)
 
 def _no_entry_sign(col, row):
     x0, y0 = _cell(col, row)
@@ -167,6 +205,10 @@ _give_way_sign(0, 1)
 _stop_sign(1, 1)
 _main_road_sign(2, 1)
 _no_entry_sign(3, 1)
+_ring_sign(1, 7)
+_main_end_sign(2, 7)
+for plate_kind in PLATE_UV:
+    _turn_plate(plate_kind)
 _station_sign(0, 2)
 _bus_sign(1, 2)
 _hospital_sign(2, 2)
@@ -240,10 +282,12 @@ for _stem in ('brick-red', 'brick-white', 'panel-gray'):
     if _png.exists():
         Image.open(_png).convert('RGB').save(ROOT / f'{_stem}.jpg', 'JPEG', quality=85, optimize=True)
 street_uvs = []
+plate_records = []   # [x, z, nx, nz, name], for 33_street_layout.py
 
 def add_street_quad(x, z, nx, nz, name, y, width=1.45, height=0.3):
     if name not in STREET_UV:
         return
+    plate_records.append([x, z, nx, nz, name])
     col, row = STREET_UV[name]
     u0 = col / STREET_COLS
     u1 = (col + 1) / STREET_COLS
@@ -265,14 +309,17 @@ print('streets', len(STREET_NAMES), 'atlas rows', STREET_ROWS, flush=True)
 
 sign_face_uvs = []
 sign_positions = []
+sign_records = []   # [x, z, nx, nz, kind], for 33_street_layout.py
 stats = {'signs': 0, 'crossings': 0, 'lights': 0, 'bumps': 0}
 
 def _sign_box(kind):
-    col, row = SIGN_UV[kind]
+    return _sign_box_of(*SIGN_UV[kind], ATLAS_COLS, ATLAS_ROWS)
+
+def _sign_box_of(col, row, cols, rows):
     # D37: a 2 px gutter inside every atlas cell, so CLAMP + bilinear/mips never sample a neighbour.
     gu, gv = SIGN_GUTTER_PX / (ATLAS_COLS * ATLAS_CELL), SIGN_GUTTER_PX / (ATLAS_ROWS * ATLAS_CELL)
-    u0, u1 = col / ATLAS_COLS + gu, (col + 1) / ATLAS_COLS - gu
-    v0, v1 = 1 - (row + 1) / ATLAS_ROWS + gv, 1 - row / ATLAS_ROWS - gv
+    u0, u1 = col / cols + gu, (col + 1) / cols - gu
+    v0, v1 = 1 - (row + 1) / rows + gv, 1 - row / rows - gv
     return u0, u1, v0, v1
 
 def add_sign(x, z, nx, nz, kind, size=0.85):
@@ -296,8 +343,26 @@ def add_sign(x, z, nx, nz, kind, size=0.85):
         [(u0, v0), (u1, v1), (u0, v1)],
     ])
     sign_positions.append((x, z))
+    sign_records.append([x, z, nx, nz, kind])
     stats['signs'] += 1
     return True
+
+def add_sign_plate(x, z, nx, nz, kind, quarters=0, size=0.55, top=1.86):
+    """A second face under the sign that stands at (x, z); `quarters` turns the picture clockwise."""
+    base = terrain_at(x, z, heights, cell_x, cell_z)
+    if kind in PLATE_UV:
+        u0, u1, v0, v1 = _sign_box_of(PLATE_CELL[0] * 2 + PLATE_UV[kind][0], PLATE_CELL[1] * 2 + PLATE_UV[kind][1],
+                                      ATLAS_COLS * 2, ATLAS_ROWS * 2)
+    else:
+        u0, u1, v0, v1 = _sign_box(kind)
+    rx, rz = nz * size / 2, -nx * size / 2
+    y0, y1 = base + top - size, base + top
+    corners = [(x - rx, y0, z - rz), (x + rx, y0, z + rz), (x + rx, y1, z + rz), (x - rx, y1, z - rz)]
+    uvs = [(u0, v0), (u1, v0), (u1, v1), (u0, v1)]
+    uvs = [uvs[(i + quarters) % 4] for i in range(4)]
+    for face in ((0, 1, 2), (0, 2, 3)):
+        groups['sign_face'].append(tuple(corners[i] for i in face))
+        sign_face_uvs.append([uvs[i] for i in face])
 
 def add_vertical_quad(material, x, z, nx, nz, width, height, y_center, offset=0.0):
     rx, rz = nz, -nx

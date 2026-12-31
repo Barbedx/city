@@ -42,6 +42,27 @@ bun run map:edit /path/to/session.edits chosen-slug
 `bun test ./tests/browser/map-quality.test.ts` з `app` під спільним блокуванням важких завдань.
 Скриншоти потраплять до `app/tests/output/quality-*.png`.
 
+## Обладнання вулиць: аудит і перегляд
+
+Крок `data` пише поруч із `data.json` файл `street-layout.json`: ворота, знаки, таблички, стовпи, дерева й
+припарковані машини як числа. `street_audit.py` читає його без жодних картинок і називає помилки по вулицях:
+ворота перекрито, знак відвернуто від водія, плитка лежить у провулку, де для неї немає місця.
+
+```sh
+python tools/world-builder/map/generator/street_audit.py .map-work/build/street-layout.json --street "Садова вулиця"
+cd app
+bun tools/street-review/plan.ts --before <стара збірка> --after <нова збірка> --out ../.cache/street-review/plan.json
+bun tools/street-review/shoot.ts --plan ../.cache/street-review/plan.json --after /path/to/merged
+bun tools/street-review/serve.ts        # http://127.0.0.1:41080/ : до і після, прийняти чи відхилити
+```
+
+Знаки пріоритету ставить `priority_signs.py` за тими самими рангами, що й трафік гри
+(`app/src/traffic/traffic-graph.ts`): міняйте їх разом. Дві місцеві вулиці рівні й стоять без знаків.
+
+Аудиту потрібен shapely з `requirements.txt`. Тека збірки для `plan.ts` містить `street-layout.json` та
+`audit.json` (`street_audit.py --out`). Відповіді лежать у `.cache/street-review/decisions.json`; відхилена
+вулиця отримує власний запис у `world/map/sources/streets/`.
+
 ## Порівняння без встановлення нової мапи
 
 ```sh

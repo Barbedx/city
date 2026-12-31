@@ -219,8 +219,9 @@ for rec in way_records:
     offset = side * road_verge_offset(rec)
     prev = None
     for x, z, tx, tz in props_kit.sample_offset_line(rec['pts'], 36.0, offset):
-        ok = True
-        if blocked(x, z) or not off_asphalt(x, z) or bridge_surface.intersects(Point(x, z)):
+        x, z = gate_ways.step_aside(x, z, tx, tz, lambda px, pz: not blocked(px, pz)) or (x, z)
+        ok = not gate_ways.taken(x, z)
+        if not ok or blocked(x, z) or not off_asphalt(x, z) or bridge_surface.intersects(Point(x, z)):
             ok = False
         elif any(math.hypot(x - q[0], z - q[1]) < 7.5 for q in unique_crossings):
             ok = False

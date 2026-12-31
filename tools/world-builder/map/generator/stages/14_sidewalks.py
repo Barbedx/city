@@ -70,22 +70,44 @@ def closest_dist(sq, x, z):
         return 1e9
     return float(np.sqrt(np.min((sq[:, 0] - x) ** 2 + (sq[:, 1] - z) ** 2)))
 
+PRIVATE_SHARE = 0.7     # of the road between private plots: a block at one corner paves nothing
+PRIVATE_PROBE_M = 40.0
 private_road_segments = set()
 for road_index, (road_kind, road_pts, road_width_m) in enumerate(road_segments):
     if road_kind not in PRIVATE_STREETS:
         continue
-    probes = [road_pts[0], road_pts[len(road_pts) // 2], road_pts[-1]]
-    if all(closest_dist(private_xy, x, z) <= 38.0
-           and closest_dist(block_xy, x, z) > 55.0 for x, z in probes):
+    road_line = LineString(road_pts)
+    probe_count = max(3, int(road_line.length // PRIVATE_PROBE_M))
+    probes = [road_line.interpolate(k / (probe_count - 1), normalized=True) for k in range(probe_count)]
+    homely = sum(closest_dist(private_xy, p.x, p.y) <= 38.0 and closest_dist(block_xy, p.x, p.y) > 55.0
+                 for p in probes)
+    if homely >= PRIVATE_SHARE * probe_count:
         private_road_segments.add(road_index)
+
+
+def street_walk(road_index):
+    """What lies beside the asphalt: `paved` slabs, a `dirt` verge or `none`, grass up to the wheels."""
+    record = way_records[road_index]
+    chosen = STREET_CHOICES.get(record['id'], {}).get('walk')
+    if chosen:
+        return chosen
+    if record['class'] == 'lane':
+        return 'none'
+    # «Провулок» in the name of a main road says nothing about its pavement.
+    quiet = record['class'] != 'main' and street_class.is_lane_name(record['name'])
+    return 'dirt' if quiet or road_index in private_road_segments else 'paved'
+
 
 # sidewalks: a wider ribbon under the asphalt (dirt shoulder on private lanes)
 paved_sidewalks = []
 for road_index, (road_kind, road_pts, road_width_m) in enumerate(road_segments):
     if road_kind not in SIDEWALK_KINDS:
         continue
+    walk = way_records[road_index]['walk'] = street_walk(road_index)
+    if walk == 'none':
+        continue
     extra = 2.2 if road_kind in ('motorway', 'trunk', 'primary', 'secondary') else 1.6
-    material = 'shoulder_dirt' if road_index in private_road_segments else 'sidewalk'
+    material = 'shoulder_dirt' if walk == 'dirt' else 'sidewalk'
     try:
         poly = LineString(road_pts).buffer(road_width_m / 2 + extra, cap_style=2, join_style=2)
         if asphalt is not None:

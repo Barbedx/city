@@ -45,10 +45,24 @@ def along_line(pts, spacing, offset):
         distance += length
     return result
 
+# A centre line needs asphalt under it, and it stops where a road of the same rank or a greater one crosses.
+MARKING_RANK = {'motorway': 0, 'trunk': 0, 'primary': 1, 'secondary': 2, 'tertiary': 3}
+_marked = [(MARKING_RANK[rec['kind']], rec['name'] or rec['id'],
+            LineString(rec['pts']).buffer(rec['drawWidth'] / 2, cap_style=2))
+           for rec in way_records if rec['kind'] in MARKING_KINDS]
+_marked_tree = STRtree([strip for _, _, strip in _marked])
+
+
+def crosses_greater_road(record, x, z):
+    own = MARKING_RANK[record['kind']], record['name'] or record['id']
+    return any(_marked[int(i)][0] <= own[0] and _marked[int(i)][1] != own[1]
+               for i in _marked_tree.query(Point(x, z), predicate='intersects'))
+
+
 markings = 0
 lane_dashes = []
-for kind, pts, width in road_segments:
-    if kind not in MARKING_KINDS:
+for record, (kind, pts, width) in zip(way_records, road_segments):
+    if kind not in MARKING_KINDS or record['surface'] in ('road_dirt', 'road_gravel'):
         continue
     for i in range(len(pts) - 1):
         ax, az = pts[i]; bx, bz = pts[i + 1]
@@ -59,6 +73,8 @@ for kind, pts, width in road_segments:
         step = 14.0
         for start in np.arange(1.5, length - 2.0, step):
             end = min(start + 4.2, length - 0.5)
+            if crosses_greater_road(record, ax + dx * (start + end) / 2, az + dz * (start + end) / 2):
+                continue
             half = 0.11
             p1 = (ax + dx * start - dz * half, az + dz * start + dx * half)
             p2 = (ax + dx * start + dz * half, az + dz * start - dx * half)

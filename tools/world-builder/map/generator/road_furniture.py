@@ -1,0 +1,52 @@
+"""Places beside a road measured along its bends: x east, z south, traffic keeps to the right. Pure."""
+import math
+
+
+def along(pts, index, step, distance):
+    """(x, z, dx, dz) `distance` m from the vertex `index` towards index + step, stopping at the end."""
+    left = distance
+    i = index
+    while True:
+        (ax, az), (bx, bz) = pts[i], pts[i + step]
+        length = math.hypot(bx - ax, bz - az)
+        last = not 0 <= i + 2 * step < len(pts)
+        if length > 1e-6 and (left <= length or last):
+            dx, dz = (bx - ax) / length, (bz - az) / length
+            t = min(left, length)
+            return ax + dx * t, az + dz * t, dx, dz
+        if last:
+            return bx, bz, 1.0, 0.0
+        left -= length
+        i += step
+
+
+def beside(pts, index, step, distance, aside):
+    """(x, z, nx, nz) of a sign for the traffic that drives TO the vertex `index` along this arm."""
+    x, z, dx, dz = along(pts, index, step, distance)
+    # Traffic comes along (-dx, -dz); its right-hand side is (dz, -dx), and the face looks back at it.
+    return x + dz * aside, z - dx * aside, dx, dz
+
+
+def before(pts, spot, travel, distance, aside):
+    """The same for traffic that passes `spot` in the direction `travel`, `distance` m ahead of it.
+    None: the road begins later than that."""
+    best = None
+    for i in range(len(pts) - 1):
+        (ax, az), (bx, bz) = pts[i], pts[i + 1]
+        ex, ez = bx - ax, bz - az
+        length2 = ex * ex + ez * ez
+        if length2 < 1e-6:
+            continue
+        t = max(0.0, min(1.0, ((spot[0] - ax) * ex + (spot[1] - az) * ez) / length2))
+        gap = math.hypot(spot[0] - ax - ex * t, spot[1] - az - ez * t)
+        if best is None or gap < best[0]:
+            best = (gap, i, ex, ez)
+    if best is None:
+        return None
+    _, i, ex, ez = best
+    # Backwards against the travel: to the start of the line when the line runs with the traffic.
+    line = [tuple(spot)] + (list(reversed(pts[:i + 1])) if ex * travel[0] + ez * travel[1] > 0 else list(pts[i + 1:]))
+    room = sum(math.dist(p, q) for p, q in zip(line, line[1:]))
+    if len(line) < 2 or room < distance:
+        return None
+    return beside(line, 0, 1, distance, aside)

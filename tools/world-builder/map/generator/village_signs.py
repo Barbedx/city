@@ -1,10 +1,11 @@
 """Signs on a highway before the turn to a village: where they stand and what they show."""
 import heapq
 import math
+import os
 
 from PIL import Image, ImageDraw, ImageFont
 
-FONT_PATH = '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf'
+FONT_PATH = os.environ.get('MAP_SIGN_FONT') or '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf'
 AHEAD_M = 200.0          # the sign stands this far before the turn
 VILLAGE_REACH_M = 2500.0
 

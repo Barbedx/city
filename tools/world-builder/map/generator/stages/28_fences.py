@@ -70,7 +70,8 @@ def pick_fence_from_mix(pick, mix):
 
 
 def front_fence_type(plot):
-    return pick_fence_from_mix(plot['seed'], FRONT_FENCE_MIX)
+    # Hashed: the seeds of neighbours differ by a constant, and taken as they are they repeat one fence.
+    return pick_fence_from_mix(int(house_hash(plot['seed'], 61) * 1e6), FRONT_FENCE_MIX)
 
 
 # WT-106: street-front fence of a plot facing an overridden street: deterministic weighted pick.

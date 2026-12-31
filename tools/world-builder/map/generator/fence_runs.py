@@ -35,6 +35,24 @@ class Obstacles:
         return [(part.coords[0], part.coords[-1]) for part in pieces]
 
 
+def without(pieces, points, half):
+    """The pieces of one straight line less `half` m on both sides of every point's foot on it."""
+    result = [(tuple(p), tuple(q)) for p, q in pieces]
+    for x, z in points:
+        cut = []
+        for (ax, az), (bx, bz) in result:
+            length = math.hypot(bx - ax, bz - az)
+            if length < 1e-6:
+                continue
+            dx, dz = (bx - ax) / length, (bz - az) / length
+            foot = (x - ax) * dx + (z - az) * dz
+            for start, end in ((0.0, min(length, foot - half)), (max(0.0, foot + half), length)):
+                if end - start > 1e-6:
+                    cut.append(((ax + dx * start, az + dz * start), (ax + dx * end, az + dz * end)))
+        result = cut
+    return result
+
+
 def place_opening(pieces, a, width, wanted):
     """Where an opening of this width starts on the free pieces of a line, as near to `wanted` as it
     fits: metres from the start `a` of the line. None: no piece is long enough."""

@@ -137,7 +137,7 @@ class PlotFrontTest(unittest.TestCase):
         start, end = text.index('GATE_HALF = '), text.index('plot_fronts = ')
         road = {'width': 6.0}
         namespace = {
-            'fence_runs': fence_runs, 'fence_obstacles': Obstacles(obstacles),
+            'sign_positions': [], 'fence_runs': fence_runs, 'fence_obstacles': Obstacles(obstacles),
             'paved_sidewalks': list(sidewalks), 'STREET_FENCE_MIX': [],
             'nearest_road': lambda x, z, **_: (abs(z - road_z), road, x, road_z, 1.0, 0.0, 0),
             'street_fence_type': lambda *_: None, 'front_fence_type': lambda _: 'kit',

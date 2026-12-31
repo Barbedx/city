@@ -2,10 +2,12 @@
 # ways (`_material`) and the weighted street-front fence mix of the plots that face them.
 _street_overrides = sources.entries('streets')
 STREET_FENCE_MIX = {}
+STREET_CHOICES = {}   # way id → the entry of map/sources/streets that names it
 if _street_overrides:
     _street_way_ids = {}
     for _street in _street_overrides:
         _street_way_ids.update(dict.fromkeys(_street['wayIds'], _street.get('surface')))
+        STREET_CHOICES.update(dict.fromkeys(_street['wayIds'], _street))
         _mix = {name: float(weight) for name, weight in (_street.get('fences') or {}).items() if weight > 0}
         if _mix:
             for _way_id in _street['wayIds']:

@@ -94,6 +94,14 @@ _aside = road_trees.move_off_walkways(
     + [poly.buffer(1.0) for poly in building_polys],
     lambda x, z: terrain_at(x, z, heights, cell_x, cell_z))
 print('trees moved off paths and pavements %d, dropped %d' % _aside, flush=True)
+# A trunk stands neither in a gate nor between a driver and the face of a sign.
+SIGN_SIGHT_M, SIGN_SIGHT_HALF_M = 14.0, 1.5
+_sight = [LineString([(x, z), (x + nx * SIGN_SIGHT_M, z + nz * SIGN_SIGHT_M)]).buffer(SIGN_SIGHT_HALF_M)
+          for x, z, nx, nz, _kind in sign_records]
+_at = [(row[0], row[2]) for row in instanced_trees]
+_in_the_way = [a or b for a, b in zip(gate_ways.mask(_at), road_trees.on_carriageway(_at, _sight))]
+print('trees taken out of gates and off signs', road_trees.drop_mask(instanced_trees, tree_row_ranges, _in_the_way),
+      flush=True)
 import shoreline
 _off_water = road_trees.drop_mask(instanced_trees, tree_row_ranges,
                                  shoreline.submerged_trees(instanced_trees, water_union))

@@ -1,4 +1,12 @@
 # Crossings from OSM.
+SIGN_ASIDE_M = 1.1   # from the drawn edge of the asphalt to the post
+CROSSING_SIGN_BACK_M = (3.6, 5.5, 8.0, 11.0)   # farther from the zebra while the place is on asphalt
+
+
+def sign_side(record):
+    return record['drawWidth'] / 2 + SIGN_ASIDE_M
+
+
 paint_asphalt = ('road_major', 'road_minor', 'road_service', 'asphalt_plain')
 paint_blockers = ('road_dirt', 'road_gravel', 'road_concrete', 'path',
                   'sidewalk', 'shoulder_dirt', 'green_park', 'bridge_concrete')
@@ -34,9 +42,12 @@ for point in unique_crossings:
     for sign in (1, -1):
         nx, nz = -dx * sign, -dz * sign
         rx, rz = -dz * sign, dx * sign
-        sx = px - dx * sign * 3.6 + rx * (width / 2 + 1.1)
-        sz = pz - dz * sign * 3.6 + rz * (width / 2 + 1.1)
-        add_sign(sx, sz, nx, nz, 'crossing', 0.8)
+        side = sign_side(rec)
+        places = [(px - dx * sign * back + rx * side, pz - dz * sign * back + rz * side)
+                  for back in CROSSING_SIGN_BACK_M]
+        place = next((spot for spot in places if off_asphalt(*spot)), None)
+        if place is not None:
+            add_sign(*place, nx, nz, 'crossing', 0.8)
 print('crossings', stats['crossings'], flush=True)
 
 # An approach dash can overlap a zebra and extend beyond the rendered road edge.

@@ -36,6 +36,8 @@ detailed_plots = [plot for plot in private_plots if not plot.get('simple')]
 fence_segments = []
 GATE_HALF = 1.45      # half width of the vehicle gate opening, metres
 WICKET_W = 0.95       # pedestrian wicket beside the gate
+SIGN_BEFORE_GATE_M = 12.0   # a road sign this near before the front moves the gate aside
+SIGN_FREE_M = 0.6
 YARD_MIN = 0.8        # a front fence stands at least this far from the house, metres
 yard_obstacles = fence_runs.Obstacles(fence_obstacles.shapes + paved_sidewalks)
 
@@ -84,8 +86,16 @@ def plot_front(plot):
         half = front_half - 0.5 * step
         ground = yard_obstacles if step else fence_obstacles
         pieces = ground.clear(at(half_along, half), at(-half_along, half))
-        start = fence_runs.place_opening(pieces, at(half_along, half), 2 * GATE_HALF + WICKET_W,
-                                         half_along - (gate_mid + GATE_HALF + WICKET_W))
+        middle = at(0.0, half)
+        signs = [spot for spot in sign_positions
+                 if 0 < (spot[0] - middle[0]) * out[0] + (spot[1] - middle[1]) * out[1] < SIGN_BEFORE_GATE_M
+                 and abs((spot[0] - middle[0]) * along[0] + (spot[1] - middle[1]) * along[1]) < half_along + 1]
+        # Beside a road sign when there is room for it, else where the fence alone allows.
+        for free in ([fence_runs.without(pieces, signs, SIGN_FREE_M)] if signs else []) + [pieces]:
+            start = fence_runs.place_opening(free, at(half_along, half), 2 * GATE_HALF + WICKET_W,
+                                             half_along - (gate_mid + GATE_HALF + WICKET_W))
+            if start is not None:
+                break
         length = sum(math.dist(a, b) for a, b in pieces)
         if start is not None or length > most + 0.1:
             most, best = length, (half, ground)

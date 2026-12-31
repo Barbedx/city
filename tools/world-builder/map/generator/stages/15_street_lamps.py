@@ -47,12 +47,11 @@ def thin_even(items, cap):
     return [items[int(k * stride)] for k in range(cap)]
 
 lamps = 0
+lamp_posts = []   # drawn by 29_a_gate_ways.py, once the gates are known
 lamp_candidates = (thin_even(gather_lamps(MAIN_ROAD_KINDS, 100, 6.8, 11), 600)
                    + thin_even(gather_lamps(LOCAL_ROAD_KINDS, 150, 6.0, 23), 300))
 for x, z, tx, tz, side, height in lamp_candidates:
-    base = terrain_at(x, z, heights, cell_x, cell_z)
-    toward = (tz * side, -tx * side)
-    props_kit.add_street_lamp(add_triangle, x, z, base, tx, tz, toward[0], toward[1], height=height)
+    lamp_posts.append((x, z, tx, tz, side, height))
     lamp_sites.append((x, z))
     lamp_site_cells.setdefault((int(x // 5), int(z // 5)), []).append((x, z))
     lamps += 1

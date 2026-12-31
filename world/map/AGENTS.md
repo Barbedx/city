@@ -28,7 +28,7 @@
 | `areas`           | parking or square polygon with OSM `tags`                                   |
 | `parking`         | row of parked cars                                                          |
 | `canopies`        | canopy over a polygon                                                       |
-| `streets`         | fences and surface of OSM ways                                              |
+| `streets`         | choices for OSM ways `wayIds`: `surface`, `fences`, `class` (`street`, `lane`), `walk` (`none`, `dirt`, `paved`), `gateBenches` (share 0–1) |
 | `no-infill`       | polygon where no private houses are invented, with `reason`; `everyHouse`: found ones go too |
 | `sports-grounds`  | pitch: size, turn, surface                                                  |
 | `road-exceptions` | building that may touch a carriageway: `x`, `z`, `radius`, `reason`         |

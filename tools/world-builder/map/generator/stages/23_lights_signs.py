@@ -1,5 +1,10 @@
 # Traffic lights from OSM.
+import priority_signs
+import road_furniture
 import signal_sites
+
+SIGN_MORE_BACK_M = (0.0, 3.0, 6.0, 10.0, 14.0, 19.0)   # farther from the junction while the place is on asphalt
+
 
 # Use the same polygons as the draped meshes, including divided and crossing streets.
 signal_roads = STRtree([piece[2] for piece in road_pieces])
@@ -16,7 +21,36 @@ for point in signal_points:
             add_traffic_light(sx, sz, -tx, -tz)
 print('signals', stats['lights'], flush=True)
 
-# Priority signs on the minor approach of primary/secondary junctions.
+# Priority signs of every junction with a main road: before its edge, on the right, facing the drivers.
+_one_way = {element['id'] for element in osm['elements']
+            if element['type'] == 'way' and str((element.get('tags') or {}).get('oneway', '')) == 'yes'}
+for record in way_records:
+    record['oneway'] = record['id'] in _one_way
+priority = {}
+for wanted in priority_signs.plan(way_records, signal_points):
+    record = way_records[wanted['road']]
+    pts, idx, step, side = record['pts'], wanted['idx'], wanted['step'], sign_side(record)
+    if wanted['kind'] == 'no_entry':   # for those who would drive away from the junction
+        places = []
+        for more in SIGN_MORE_BACK_M:
+            px, pz, dx, dz = road_furniture.along(pts, idx, step, wanted['back'] + more)
+            places.append((px - dz * side, pz + dx * side, -dx, -dz))
+    else:
+        places = [road_furniture.beside(pts, idx, step, wanted['back'] + more, side) for more in SIGN_MORE_BACK_M]
+    place = next((spot for spot in places if off_asphalt(spot[0], spot[1])), None)
+    if place is None or any(row[4] == wanted['kind'] and math.dist(row[:2], place[:2]) < 15
+                            and row[2] * place[2] + row[3] * place[3] > 0.7 for row in sign_records):
+        continue   # another carriageway lies on every place, or the next junction has said it already
+    if not add_sign(*place, wanted['kind'], 0.8 if wanted['kind'] == 'no_entry' else 0.9):
+        continue
+    if wanted['plate'] == 'ring':
+        add_sign_plate(*place, 'ring', size=0.7)
+    elif wanted['plate']:
+        add_sign_plate(*place, *wanted['plate'])
+    priority[wanted['kind']] = priority.get(wanted['kind'], 0) + 1
+print('priority signs', priority, flush=True)
+
+# Street-name sign jobs at named intersections; fences or posts are chosen later.
 node_ways = {}
 for wi, rec in enumerate(way_records):
     if rec['kind'] not in DRIVE_KINDS:
@@ -24,53 +58,8 @@ for wi, rec in enumerate(way_records):
     for x, z in rec['pts']:
         key = (round(x * 2) / 2, round(z * 2) / 2)
         node_ways.setdefault(key, set()).add(wi)
-seen_junctions = []
-signal_xy = signal_points
-priority = 0
-for (x, z), indices in sorted(node_ways.items()):
-    if len(indices) < 2 or priority >= 150:
-        continue
-    if any(math.hypot(x - sx, z - sz) < 30 for sx, sz in signal_xy):
-        continue
-    if any(math.hypot(x - jx, z - jz) < 18 for jx, jz in seen_junctions):
-        continue
-    records = [way_records[i] for i in indices]
-    major = min(CLASS_RANK.get(r['kind'], 9) for r in records)
-    if major > 1:  # only primary/secondary junctions
-        continue
-    minors = [r for r in records if CLASS_RANK.get(r['kind'], 9) > major]
-    if not minors:
-        continue
-    seen_junctions.append((x, z))
-    for rec in minors:
-        pts = rec['pts']
-        idx = min(range(len(pts)), key=lambda i: (pts[i][0] - x) ** 2 + (pts[i][1] - z) ** 2)
-        if math.hypot(pts[idx][0] - x, pts[idx][1] - z) > 1.2:
-            continue
-        for neighbor in (idx - 1, idx + 1):
-            if not (0 <= neighbor < len(pts)):
-                continue
-            nx, nz = pts[neighbor]
-            dx, dz = x - nx, z - nz
-            length = math.hypot(dx, dz)
-            if length < 1.0:
-                continue
-            dx, dz = dx / length, dz / length
-            rx, rz = -dz, dx
-            add_sign(
-                x - dx * 8.0 + rx * (rec['width'] / 2 + 1.1),
-                z - dz * 8.0 + rz * (rec['width'] / 2 + 1.1),
-                -dx, -dz, 'give_way', 0.9,
-            )
-            priority += 1
-            if priority >= 150:
-                break
-        if priority >= 150:
-            break
-print('priority signs', priority, flush=True)
-
-# Street-name sign jobs at named intersections; fences or posts are chosen later.
 street_jobs = []
+PLATE_CORNER_M = 4.0   # from the edge of the crossing street to the plate
 street_junction_seen = []
 for (x, z), indices in sorted(node_ways.items()):
     if len(indices) < 2:
@@ -91,19 +80,21 @@ for (x, z), indices in sorted(node_ways.items()):
         idx = min(range(len(pts)), key=lambda i: (pts[i][0] - x) ** 2 + (pts[i][1] - z) ** 2)
         if math.hypot(pts[idx][0] - x, pts[idx][1] - z) > 1.2:
             continue
-        neighbours = [pts[i] for i in (idx - 1, idx + 1) if 0 <= i < len(pts)]
-        if not neighbours:
-            continue
-        dx = sum(px for px, pz in neighbours) / len(neighbours) - x
-        dz = sum(pz for px, pz in neighbours) / len(neighbours) - z
-        length = math.hypot(dx, dz) or 1.0
-        dx, dz = dx / length, dz / length
-        rx, rz = -dz, dx
-        street_jobs.append({
-            'x': x - dz * 1.5 + rx * (way['width'] / 2 + 2.0),
-            'z': z + dx * 1.5 + rz * (way['width'] / 2 + 2.0),
-            'nx': rx, 'nz': rz, 'name': street_name,
-        })
+        # Behind a corner, facing the street. Every corner of the junction is a candidate; the one with
+        # a fence or a wall to hang the plate on wins (28_street_names.py).
+        back = max(w['drawWidth'] for w in ways) / 2 + PLATE_CORNER_M
+        corners = []
+        for step in (1, -1):
+            if not 0 <= idx + step < len(pts):
+                continue
+            px, pz, dx, dz = road_furniture.along(pts, idx, step, back)
+            for side in (1, -1):
+                rx, rz = -dz * side, dx * side
+                corners.append({
+                    'x': px + rx * (way['drawWidth'] / 2 + 2.0), 'z': pz + rz * (way['drawWidth'] / 2 + 2.0),
+                    'nx': -rx, 'nz': -rz, 'name': street_name,
+                })
+        street_jobs.append(corners)
 print('street signs', len(street_jobs), flush=True)
 
 # 50 km/h at primary/secondary entrances to the city.
@@ -114,15 +105,12 @@ for rec in way_records:
     edge = min((HALF_X - abs(x) for x, z in rec['pts']), default=HALF_X)
     if edge > 160:
         continue
-    # point closest to the edge, then move 30 m inward
-    px, pz = min(rec['pts'], key=lambda p: min(HALF_X - abs(p[0]), HALF_Z - abs(p[1])))
-    length = math.hypot(px, pz)
-    if length < 1e-3:
-        continue
-    ix, iz = -px / length, -pz / length
-    sx, sz = px + ix * 30, pz + iz * 30
-    rx, rz = -iz, ix
-    add_sign(sx + rx * (rec['width'] / 2 + 1.1), sz + rz * (rec['width'] / 2 + 1.1), -ix, -iz, '50', 0.8)
+    # From the end at the edge of the map 30 m into the town, along the road itself.
+    ends = (0, len(rec['pts']) - 1)
+    idx = min(ends, key=lambda i: min(HALF_X - abs(rec['pts'][i][0]), HALF_Z - abs(rec['pts'][i][1])))
+    step = 1 if idx == 0 else -1
+    px, pz, dx, dz = road_furniture.along(rec['pts'], idx, step, 30.0)
+    add_sign(px - dz * sign_side(rec), pz + dx * sign_side(rec), -dx, -dz, '50', 0.8)
     entrances += 1
 print('entrance signs', entrances, flush=True)
 
@@ -167,14 +155,10 @@ for sx, sz, school_name in schools:
     for _, rec, px, pz, dx, dz, _ in chosen:
         width = rec['width']
         for sign in (1, -1):
-            rx, rz = -dz * sign, dx * sign
-            nx, nz = -dx * sign, -dz * sign
-            side = width / 2 + 1.1
             for distance, kind, size in ((38, 'children', 0.9), (58, '30', 0.8)):
-                add_sign(
-                    px - dx * sign * distance + rx * side,
-                    pz - dz * sign * distance + rz * side,
-                    nx, nz, kind, size,
-                )
+                # Along the bends of the street, and only while it goes on.
+                place = road_furniture.before(rec['pts'], (px, pz), (dx * sign, dz * sign), distance, sign_side(rec))
+                if place is not None:
+                    add_sign(*place, kind, size)
             add_speed_bump(px - dx * sign * 7.0, pz - dz * sign * 7.0, dx, dz, width)
 print('school furniture signs', stats['signs'], 'bumps', stats['bumps'], flush=True)
