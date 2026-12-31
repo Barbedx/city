@@ -1,5 +1,6 @@
 // The own body: one figure of the crowd renderer in a finer cut, with its soft shadow. The file of a
 // body (public/people/player) is fetched on first use and shared with the seated driver pose.
+import { pivotRide, MAN_HIP_M } from './ride-pose';
 import { climbPose, dropHands } from './climb-pose';
 import { contactPose, mantlePose } from './context-pose';
 import { covered, needsScarf, pray, offerCandle } from './devotion';
@@ -193,8 +194,12 @@ export function createPlayerFigure(scene: Scene, name: string, height: number): 
     if (seat) pose.y += (seat.y - pose.y) * seat.share;
     pose.z = root.position.z + down.z;
     const feetY = root.position.y + down.y;
-    if (pose.riding?.lean)
-      turn.multiplyInPlace(Quaternion.RotationYawPitchRoll(0, 0, pose.riding.lean));
+    if (pose.riding) {
+      pivotRide(pose, root.rotation.y, pose.riding, (rig.hipM * pose.scale) / MAN_HIP_M);
+      turn.multiplyInPlace(
+        Quaternion.RotationYawPitchRoll(0, pose.riding.pitch ?? 0, pose.riding.lean),
+      );
+    }
     turn.multiplyInPlace(TURNED);
     turn.toArray(pose.root);
     if (cuffed) holdBehind(pose);

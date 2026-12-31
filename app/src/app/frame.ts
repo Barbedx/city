@@ -100,7 +100,7 @@ export function createFrame(s: Session, driving: Driving, panels: Panels): Frame
     const touchPadVisible = s.touchControls.visible;
     s.hud.setFlyControlsHint(
       flyKeyboardHintVisible({
-        flyActive: flying,
+        flyActive: flying && !s.localHud,
         touchPadVisible,
         // A media query every frame is asked only when the answer counts.
         finePointer: flying && !touchPadVisible && hasFinePointer(),
@@ -162,6 +162,7 @@ export function createFrame(s: Session, driving: Driving, panels: Panels): Frame
   };
 
   const updateSpeed = (): void => {
+    if (s.localHud) return s.hud.setSpeed(null);
     if (s.gliding) return s.hud.setSpeed(s.gliding.kmh);
     if (s.heliActive && s.helicopter)
       return s.hud.setSpeed(Math.abs(s.helicopter.pose().speed) * MPS_TO_KMH);
@@ -248,6 +249,7 @@ export function createFrame(s: Session, driving: Driving, panels: Panels): Frame
     if (!observing) s.rescue?.update(dt);
     driving.update(cityDt);
     if (!observing) inspection(dt);
+    if (!observing) s.kicks?.update();
     updateSpeed();
     const slowFlight = !s.walk && !s.driveActive && !s.heliActive && !s.gliding && s.free.isSlow();
     s.hud.setSpeedMode(slowFlight ? 'повільно · C' : null);
@@ -262,7 +264,6 @@ export function createFrame(s: Session, driving: Driving, panels: Panels): Frame
     if (!observing) {
       s.orders?.update(dt);
       s.exam?.update(dt);
-      s.kicks?.update();
     }
     s.friends?.frame(dt);
     s.replays?.record(dt);

@@ -3,6 +3,7 @@
 import { findExitPlacement, type Ride } from '../drive/onfoot';
 import { spotAt } from '../drive/potholes';
 import {
+  canLift,
   closingSpeed,
   CRASH_MPS,
   HOLE_MPS,
@@ -15,7 +16,7 @@ import { rideContact } from '../drive/ride-contact';
 import type { SurfaceKind } from '../drive/surface-kind';
 import { RENTAL } from '../game/economy';
 import { animateRide, COAST_TURN, transition, type RideView } from './ride-action';
-import { MAN_HIP_M } from '../render/avatars/ride-pose';
+import { pivotRide, MAN_HIP_M } from '../render/avatars/ride-pose';
 export { RIDE_CLIPS, type RideView } from './ride-action';
 export { MAN_HIP_M } from '../render/avatars/ride-pose';
 import { BUTTON, type PlayerInput } from '../game/state';
@@ -120,6 +121,7 @@ export function createRides(s: Session): Rides {
       state,
       {
         throttle: input.forward,
+        lift: !!(input.buttons & (BUTTON.JUMP | BUTTON.HANDBRAKE)),
         steer: input.strafe,
         sprint: (input.buttons & BUTTON.SPRINT) !== 0,
       },
@@ -129,6 +131,7 @@ export function createRides(s: Session): Rides {
     );
     const speed = Math.abs(state.speed);
     view.steer = state.steer;
+    view.pitch = state.pitch ?? 0;
     const clear = rideContact(collision, vehicle.kind, before, state, s.walker!.get().y);
     const closing = closingSpeed(state, clear.pushX, clear.pushZ);
     state.x = clear.x;
@@ -205,6 +208,8 @@ export function createRides(s: Session): Rides {
     model.root.rotation.y = yaw;
     model.root.scaling.setAll((body().hipM() ?? MAN_HIP_M) / MAN_HIP_M);
     model.root.rotation.z = view.lean;
+    model.root.rotation.x = view.pitch ?? 0;
+    pivotRide(model.root.position, yaw, view, model.root.scaling.x);
     model.turn(view.metres, view.steer, view.turns);
   });
 
@@ -241,6 +246,7 @@ export function createRides(s: Session): Rides {
           steer: 0,
           turns: COAST_TURN,
           lean: 0,
+          axle: shape.wheel_r?.pivot,
         },
         inHole: false,
         rideS: 0,
@@ -254,7 +260,7 @@ export function createRides(s: Session): Rides {
     leave() {
       if (ridden?.phase !== 'ride') return;
       ridden.phase = 'off';
-      ridden.view.lean = ridden.view.steer = 0;
+      ridden.view.pitch = ridden.view.lean = ridden.view.steer = 0;
       ridden.phaseS = 0;
       ridden.state.speed = 0;
     },
@@ -284,7 +290,7 @@ export function createRides(s: Session): Rides {
       let text: string | null = null;
       if (ridden) {
         const kmh = Math.round(Math.abs(ridden.state.speed) * 3.6);
-        text = `${RIDE_NAMES[ridden.vehicle.kind]} · ${kmh} км/год · W — їхати · S — гальмо · A / D — кермо · Shift — швидше · G — злізти`;
+        text = `${RIDE_NAMES[ridden.vehicle.kind]} · ${kmh} км/год · W — їхати · S — гальмо · A / D — кермо · Shift — швидше${canLift(ridden.vehicle.kind) ? ' · W + Пробіл — на заднє колесо' : ''} · G — злізти`;
       } else if (closest) {
         const { unlock, perMin } = RENTAL[closest.vehicle.kind];
         text = `G — взяти ${RIDE_NAMES[closest.vehicle.kind]} · ${unlock} ₴ + ${perMin} ₴/хв`;

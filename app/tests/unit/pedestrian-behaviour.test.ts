@@ -76,12 +76,15 @@ test('some people wave at a calm viewer in front of them, nobody at a racing one
   const waves = (speed: number, z: number): number =>
     Array.from({ length: 60 }, (_, i) => {
       const who = walker(i + 1);
-      stepMood(who, undefined, STEP_S, { x: 0, z, speed }, undefined);
+      const viewer = { x: 0, z, speed };
+      stepMood(who, undefined, STEP_S, viewer, undefined);
+      expect(who.mood.waveS).toBe(0);
+      for (let i = 0; i < 60; i++) stepMood(who, undefined, STEP_S, viewer, undefined);
       return who.mood.waveS > 0;
     }).filter(Boolean).length;
   // Yaw 0 looks to -z.
-  expect(waves(0, -6)).toBeGreaterThan(15);
-  expect(waves(0, -6)).toBeLessThan(55);
+  expect(waves(0, -6)).toBeGreaterThan(0);
+  expect(waves(0, -6)).toBeLessThan(12);
   expect(waves(20, -6)).toBe(0);
   expect(waves(0, 6)).toBe(0);
 });

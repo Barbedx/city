@@ -403,7 +403,16 @@ export function createDriving(s: Session, options: DrivingOptions): Driving {
   /** Takes the candidate car out of its owner; null when it is gone or has no model. */
   const claim = (
     candidate: EnterCandidate,
-  ): (DrivenCar & { x: number; z: number; yaw: number; y?: number; speed: number }) | null => {
+  ):
+    | (DrivenCar & {
+        npc?: import('../traffic/npc-trip').TownNpc | undefined;
+        x: number;
+        z: number;
+        yaw: number;
+        y?: number;
+        speed: number;
+      })
+    | null => {
     const { fleet, collision, parkedMask } = s;
     if (!fleet || !collision || !parkedMask) return null;
     if (candidate.source === 'runtime') {
@@ -430,6 +439,7 @@ export function createDriving(s: Session, options: DrivingOptions): Driving {
     let paint: number;
     let model: string | undefined;
     let key: string;
+    let npc: import('../traffic/npc-trip').TownNpc | undefined;
     let place: { x: number; z: number; yaw: number; y?: number; speed?: number };
     if (candidate.source === 'parked') {
       const info = candidate.info;
@@ -452,6 +462,7 @@ export function createDriving(s: Session, options: DrivingOptions): Driving {
       if (!peek?.model) return null;
       const info = s.traffic?.take(candidate.index);
       if (!info) return null;
+      npc = info.npc;
       kind = info.kind;
       paint = info.paint;
       model = info.model || undefined;
@@ -464,6 +475,7 @@ export function createDriving(s: Session, options: DrivingOptions): Driving {
       paint,
       ...(model ? { model } : {}),
       mesh,
+      npc,
       source: candidate.source,
       key,
       x: place.x,
@@ -487,11 +499,18 @@ export function createDriving(s: Session, options: DrivingOptions): Driving {
   };
 
   const enterClaimed = async (
-    claimed: DrivenCar & { x: number; z: number; y?: number; yaw: number; speed: number },
+    claimed: DrivenCar & {
+      npc?: import('../traffic/npc-trip').TownNpc | undefined;
+      x: number;
+      z: number;
+      y?: number;
+      yaw: number;
+      speed: number;
+    },
     driver: number | null,
   ): Promise<void> => {
     // The vehicle stays in the fleet and collision index while the player reaches its door.
-    const { x, z, yaw, y, speed, ...driven } = claimed;
+    const { x, z, yaw, y, speed, npc, ...driven } = claimed;
     const { kind, paint, model, mesh } = driven;
     const door = doorOf(model ?? `hero/${kind}`) ?? doorOf(`hero/${kind}`)!;
     const height = y ?? s.surfaceIndex.heightAt(x, z) ?? s.walker!.groundAt(x, z);
@@ -511,7 +530,7 @@ export function createDriving(s: Session, options: DrivingOptions): Driving {
     s.friends?.cars?.setEnteringMesh(mesh);
     let seated = false;
     try {
-      seated = await playCarEntry(s, { car, door, driver, speed }, aftermath);
+      seated = await playCarEntry(s, { car, door, driver, speed, npc }, aftermath);
     } finally {
       s.friends?.cars?.setEnteringMesh(null);
     }

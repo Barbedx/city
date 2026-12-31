@@ -1,3 +1,4 @@
+import { removeCages } from './stadium-goals';
 // Geometry repairs of a decoded city tile, made in place inside the tile worker before anything
 // is planned from it. No vertex or index is added, so batches, surfaces and draw calls stay the
 // same.
@@ -272,12 +273,17 @@ function trimRiver({ positions, values, indices }: RepairPart): void {
 }
 
 export const needsRepair = (material: string) =>
-  material === 'water' || BLOCK_WALLS.test(material) || DOMES.test(material);
+  material === 'fence_mesh' ||
+  material === 'fence_metal' ||
+  material === 'water' ||
+  BLOCK_WALLS.test(material) ||
+  DOMES.test(material);
 
 /** Applies every repair to the tile the parts are views of. */
 export function repairTile(parts: readonly RepairPart[]): void {
   for (const part of parts) {
     if (BLOCK_WALLS.test(part.material)) turnInvertedWalls(part);
+    else if (part.material === 'fence_mesh' || part.material === 'fence_metal') removeCages(part);
     else if (DOMES.test(part.material)) smoothDomes(part);
     else if (part.material === 'water' && part.name === 'static/okhtyrka/water') trimRiver(part);
   }

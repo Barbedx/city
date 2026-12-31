@@ -18,6 +18,7 @@ export interface QualityControl {
    * from it.
    */
   viewDistance(): number;
+  focus(radius: number): () => void;
 }
 
 /** Switches quality in place: resolution, fog and texture filtering. No scene reload. */
@@ -30,7 +31,8 @@ export function createQualityControl(
   onQualityChange?: (quality: Quality) => void,
 ): QualityControl {
   let current: Quality = initial;
-  const viewDistance = (): number => CITY_VIEW_DISTANCE_M[current];
+  let limit = Infinity;
+  const viewDistance = (): number => Math.min(limit, CITY_VIEW_DISTANCE_M[current]);
   const apply = (): void => {
     const s = QUALITY_SETTINGS[current];
     engine.setHardwareScalingLevel(s.scaling(window.devicePixelRatio));
@@ -54,5 +56,12 @@ export function createQualityControl(
       apply();
     },
     viewDistance,
+    focus(radius) {
+      const old = limit;
+      limit = radius;
+      return () => {
+        limit = old;
+      };
+    },
   };
 }

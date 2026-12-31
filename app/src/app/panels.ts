@@ -8,6 +8,7 @@ import { createWaypointHud } from '../ui/waypoint-hud';
 import { createCoordinates } from '../ui/coordinates';
 import { isTextField } from '../ui/escape';
 import { mountStatus, heading } from '../ui/player-status';
+import { createPlaceInfo, type Interior } from '../ui/context-hud';
 import { symbol } from '../ui/hud-symbol';
 import type { Session } from './session';
 import {
@@ -32,6 +33,13 @@ export interface Panels {
   closeCoordinates(): void;
 }
 
+function interior(s: Session): Interior | null {
+  if (!s.indoors) return null;
+  for (const key of ['cathedral', 'school', 'lyceum', 'station', 'cinema'] as const)
+    if (s.site === s[key]) return key;
+  return 'intake';
+}
+
 function createPlaceName(s: Session): () => void {
   const element = document.createElement('div');
   element.id = 'bell-place';
@@ -41,8 +49,13 @@ function createPlaceName(s: Session): () => void {
   const bearing = document.createElement('b');
   element.append(symbol('place'), road, bearing);
   s.onDispose(mountStatus(element));
+  const info = createPlaceInfo();
+  s.onDispose(info.dispose);
   let checked = 0;
   return () => {
+    info.update(interior(s));
+    if (element.hidden !== s.localHud) element.hidden = s.localHud;
+    if (element.hidden) return;
     const now = performance.now();
     if (now - checked < PLACE_CHECK_MS) return;
     checked = now;
@@ -147,10 +160,13 @@ export function createPanels(s: Session, closeRadio: () => void): Panels {
     update() {
       coordinates?.update();
       map?.update();
-      guide?.update(s.replays?.playing || s.site ? null : waypoint());
+      guide?.update(s.replays?.playing || s.site || s.watchingFootball ? null : waypoint());
       updatePlace?.();
       const drivingOrFlying = s.driveActive || s.heliActive || !s.walk;
-      const pose = map && !s.editor && !s.replays?.playing && drivingOrFlying ? cityPose(s) : null;
+      const pose =
+        map && !s.localHud && !s.editor && !s.replays?.playing && drivingOrFlying
+          ? cityPose(s)
+          : null;
       if (pose && s.surface && !minimap) {
         minimap = createDriveHud(s.surface, {
           onOpenMap: openMap,

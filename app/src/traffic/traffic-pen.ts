@@ -1,6 +1,7 @@
 // The pen that draws a car's ribbon: along a lane, over a junction on a smooth curve into the next
 // street, round the end of a dead-end street. Also notes the junctions ahead. Pure; allocates
 // nothing after creation.
+import { planDrive } from './npc-trip';
 import { Detours } from './traffic-detours';
 import { nextRandom, sampleRoad, type RoadSample } from './traffic-roads';
 import { shiftRoom, type RoadEdge, type TrafficGraph } from './traffic-graph';
@@ -59,7 +60,10 @@ function laneExit(edge: RoadEdge, direction: 1 | -1): number {
   return direction === 1 ? edge.length - edge.trimEnd : edge.trimStart;
 }
 
-export function createPen(graph: TrafficGraph) {
+export function createPen(
+  graph: TrafficGraph,
+  obstructed?: (end: number, x: number, z: number) => boolean,
+) {
   const { edges, nodes } = graph;
   const detours = new Detours(graph);
 
@@ -70,6 +74,17 @@ export function createPen(graph: TrafficGraph) {
       const planned = route.detour.pop()!;
       if (ends.includes(planned) && !detours.blocked(planned)) return planned;
       route.detour.length = 0;
+    }
+    const step = route.itinerary.pop();
+    if (step && ends.includes(step.end)) {
+      const planned = step.end;
+      route.seed = step.seed;
+      if (!detours.blocked(planned) && !obstructed?.(planned, route.x, route.z)) return planned;
+      detours.close(planned);
+      detours.rejoin(route, node, planned);
+      const alternative = route.detour.pop();
+      if (alternative !== undefined) return alternative;
+      return planned;
     }
     let total = 0;
     let fallback = -1;
@@ -97,6 +112,15 @@ export function createPen(graph: TrafficGraph) {
     return chosen < 0 ? fallback : chosen;
   };
 
+  const forecast = (route: Route) => {
+    const copy = { ...route, itinerary: [], detour: [] };
+    planDrive(graph, route, (node, arrived) => {
+      const edge = edges[arrived >> 1]!;
+      const dir = arrived & 1 ? 1 : -1;
+      lanePose(edge, laneExit(edge, dir), dir, copy);
+      return { end: chooseExit(copy, node, arrived), seed: copy.seed };
+    });
+  };
   const noteJunction = (
     route: Route,
     zone: number,
@@ -128,6 +152,21 @@ export function createPen(graph: TrafficGraph) {
     const from = edges[route.edge]!;
     const arrived = route.edge * 2 + (route.direction === 1 ? 1 : 0);
     const node = route.direction === 1 ? from.to : from.from;
+    const plan = route.npc?.plan;
+    if (plan?.destination && !route.itinerary.length && !route.detour.length) {
+      // The pen turns well before the vehicle. Keep the current destination
+      // until the driver actually reaches this junction, even on takeover.
+      const { destination, remaining } = plan;
+      plan.destination = { ...destination, node };
+      plan.remaining = 0;
+      forecast(route);
+      route.arrivals.push({
+        at: ribbonLength,
+        destination: plan.destination,
+        remaining: plan.remaining,
+      });
+      Object.assign(plan, { destination, remaining });
+    }
     const end = chooseExit(route, node, arrived);
     if (end < 0) {
       route.mode = U_TURN;
@@ -269,6 +308,9 @@ export function createPen(graph: TrafficGraph) {
       route.edge = edge;
       route.direction = direction;
       route.distance = start;
+      route.arrivals.length = 0;
+      route.itinerary.length = 0;
+      if (route.npc) forecast(route);
       route.progress = 0;
       route.junctionFirst = route.junctionEnd = 0;
       lanePose(road, start, direction, route);
@@ -290,6 +332,8 @@ export function createPen(graph: TrafficGraph) {
       const along = ribbon.along(index);
       sampleRoad(edges[edge]!, along, sample);
       route.detour.length = 0;
+      route.arrivals.length = 0;
+      route.itinerary.length = 0;
       route.mode = U_TURN;
       route.edge = edge;
       route.direction = sample.fx * ribbon.hx(index) + sample.fz * ribbon.hz(index) > 0 ? 1 : -1;

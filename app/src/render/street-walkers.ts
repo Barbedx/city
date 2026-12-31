@@ -3,7 +3,7 @@
 import { cancelMovement } from './pedestrian-context';
 import { STREET_PEOPLE, type StreetLayer, type WalkerRow } from '../net/street';
 import { PEOPLE_VARIANTS } from './avatars/people-variants';
-import { errand, joinErrand } from './pedestrian-errand';
+import { townNpc, joinErrand } from './pedestrian-errand';
 import { samplePath, type SidewalkNetwork, type SidewalkPath } from './pedestrian-network';
 import type { SimPed } from './pedestrian-sim';
 import type { createCrossingWalks } from './pedestrian-crossing';
@@ -120,7 +120,8 @@ export function streetWalkers(
         m.partner = partner;
         m.follows = !!follows;
         m.laneM = m.sideM = lane / 100;
-        m.plan = errand(id, PEOPLE_VARIANTS[p.variantId]!.category, p.running);
+        p.npc = townNpc(id, PEOPLE_VARIANTS[p.variantId]!.category, p.running);
+        m.plan = p.npc.plan;
         m.plan.returning = remaining === 0;
         m.plan.remaining = remaining ? remaining / 100 : Infinity;
         p.offX = p.offZ = p.hurryS = 0;

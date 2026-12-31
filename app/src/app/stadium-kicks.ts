@@ -1,3 +1,4 @@
+import { createStadiumReplay } from './stadium-replay';
 // «У дев’ятку» in the running game: a ball lies on the pitch of «Нафтовик»; five kicks from five
 // places at one goal, no keeper. The rules are in game/five-shots.ts, the flight in game/goal-shot.ts.
 import {
@@ -35,6 +36,8 @@ export const GOAL_AT = { x: 189.4, z: 1486.2 };
 /** The ball is on the pitch while the player is this near, m, and may be kicked from here, m. */
 const SEEN_M = 160;
 const REACH_M = 2.6;
+/** Keep the spare practice ball out of the match until the walker approaches it. */
+const PRACTICE_M = 7;
 const LEVEL_M = 1.5;
 /** The run to the ball, s. */
 const RUN_S = 0.36;
@@ -77,6 +80,7 @@ export function createStadiumKicks(s: Session, storage: Storage | null): Stadium
     at: { x: number; z: number };
     leaveEscape: () => void;
   } | null = null;
+  const replay = createStadiumReplay(s);
   const { view, stand } = createStance(s);
   const { best, keep } = createShotsRecord(storage);
 
@@ -264,15 +268,18 @@ export function createStadiumKicks(s: Session, storage: Storage | null): Stadium
         !!at &&
         !!s.walker &&
         Math.hypot(at.x - GOAL_AT.x, at.z - GOAL_AT.z) < SEEN_M;
+      replay(findIt(), !!round || panel.isOpen);
       const g = wanted ? findIt() : null;
-      if (!g) {
+      if (!g || !at) {
         if (round) release();
         if (panel.isOpen) panel.close();
         return drop();
       }
-      scene ??= createStadiumBall(s.scene, g);
       if (round) return;
       const from = lying(g);
+      const spare = toWorld(g, from);
+      if (Math.hypot(at.x - spare.x, at.z - spare.z) > PRACTICE_M) return drop();
+      scene ??= createStadiumBall(s.scene, g);
       scene.ball(from, from.up - BALL_M);
     },
     prompt(hint) {

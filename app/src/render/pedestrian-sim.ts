@@ -5,7 +5,9 @@ import { pedestrianContext, cancelMovement } from './pedestrian-context';
 import type { Body, Plan } from '../drive/context/sit';
 import { roomWord } from '../net/room-time';
 import { streetWalkers, type StreetWalkers } from './street-walkers';
-import { advanceErrand, errand, joinErrand } from './pedestrian-errand';
+import { pavementLinks, streetDestinations } from './pedestrian-route';
+import { pavementSpacing } from './pedestrian-spacing';
+import { townNpc, joinErrand } from './pedestrian-errand';
 import { loadOf } from './avatars/body-load';
 import type { CityCollision } from '../drive/city-collision';
 import { hitsPerson, type MovingBody } from '../drive/impact-geometry';
@@ -119,6 +121,7 @@ export interface SimPed extends Body {
   s: number;
   dir: 1 | -1;
   speed: number;
+  pace?: number;
   running: boolean;
   distanceWalked: number;
   timeOffset: number;
@@ -149,6 +152,7 @@ export interface SimPed extends Body {
   hits: number;
   blows: number;
   /** Came out of a car and does not count among the passers-by. */
+  npc?: import('./pedestrian-errand').TownNpc;
   guest: boolean;
   /** Preserve a driver's face and clothes across the handover at the door. */
   driverSeed?: number;
@@ -198,7 +202,13 @@ export interface PedestrianSim {
   /** A driver at (x, z) for a scene; null where nobody could ever walk away. */
   /** The player says boo. */
   scare(id: number, from: Spot): void;
-  addDriver(seed: number, x: number, z: number, role?: 'patrol' | 'bus'): Guest | null;
+  addDriver(
+    seed: number,
+    x: number,
+    z: number,
+    role?: 'patrol' | 'bus',
+    npc?: import('../traffic/npc-trip').TownNpc | undefined,
+  ): Guest | null;
   /** A police officer on the pavement nearest to (x, z). */
   addOfficer(
     seed: number,
@@ -254,6 +264,9 @@ export function createPedestrianSim(
 ): PedestrianSim {
   const network = buildSidewalkNetwork(surface);
   const peds = new Map<number, SimPed>();
+  const continuation = pavementLinks(network.paths);
+  const destinations = streetDestinations(collision);
+  const spacing = pavementSpacing();
   const viewer = { x: 0, z: 0, yaw: 0, speed: 0 };
   const sampleScratch = { x: 0, z: 0, tx: 0, tz: 0 };
   const stepFrom = { x: 0, y: 0, z: 0 };
@@ -326,7 +339,9 @@ export function createPedestrianSim(
       : running
         ? 2.4 + rng() * 0.8
         : range[0]! + rng() * (range[1]! - range[0]!);
+    const npc = townNpc(id, variant.category, running);
     const ped: SimPed = {
+      npc,
       id,
       key,
       variantId,
@@ -349,7 +364,7 @@ export function createPedestrianSim(
       laneX: tx,
       laneZ: tz,
       walking: true,
-      mood: { ...createMood(), plan: errand(id, variant.category, running) },
+      mood: { ...createMood(), plan: npc.plan },
       deed: null,
       offX: 0,
       offZ: 0,
@@ -611,6 +626,7 @@ export function createPedestrianSim(
         !collision.isClear(x - tz * side, z + tx * side, 0.29))
     ) {
       // A car may startle a walker but must not put them inside a wall or onto the road.
+      ped.mood.shiftM = ped.mood.passM = 0;
       ped.mood.sideM = 0;
       ped.mood.hopS = Infinity;
     }
@@ -664,14 +680,27 @@ export function createPedestrianSim(
     }
     ped.walking = mood.waitS <= 0;
     if (!ped.walking) {
+      ped.pace = 0;
       settle(ped, dt);
       return;
     }
     ped.hurryS = Math.max(0, ped.hurryS - dt);
     ped.strayed ||= ped.hurryS > 0;
-    const speed = ped.hurryS > 0 ? FLEE_MPS : ped.speed;
+    const remaining = destinations.distance(ped);
+    if (remaining === 0) {
+      ped.walking = false;
+      ped.pace = 0;
+      settle(ped, dt);
+      return;
+    }
+    const forward = -(Math.sin(ped.yaw) * ped.laneX + Math.cos(ped.yaw) * ped.laneZ) * ped.dir;
+    const wanted = Math.min(1, Math.max(0, forward * 1.25), Math.sqrt(remaining));
+    ped.pace = Math.min(wanted, (ped.pace ?? 1) + dt * 2.5);
+    const speed = ped.hurryS > 0 ? FLEE_MPS : ped.speed * ped.pace;
+    ped.walking = speed > 0.02;
     const nextS = ped.s + ped.dir * speed * dt;
-    let blockAhead = nextS >= path.total - 0.2 || nextS <= 0.2;
+    const atEnd = ped.dir > 0 ? nextS >= path.total - 0.2 : nextS <= 0.2;
+    let blockAhead = atEnd;
     if (!blockAhead) {
       samplePathAt(path, nextS, sampleScratch);
       // Who runs away does not look for the paving, and who has left it so may walk back.
@@ -685,30 +714,35 @@ export function createPedestrianSim(
       if ((ped.running || ped.hurryS > 0) && !ped.guest && context.cross(ped, speed)) return;
       blockAhead = true;
     }
-    const plan = mood.plan;
-    if (ped.hurryS === 0 && plan && !plan.returning && !ped.guest && !ped.officer) {
-      const stop = advanceErrand(plan, blockAhead ? plan.remaining : speed * dt);
-      if (stop) {
-        mood.waitS = stop;
+    if (blockAhead) {
+      const link =
+        atEnd &&
+        !ped.hurryS &&
+        !ped.offX &&
+        !ped.offZ &&
+        continuation(ped, (x, z) => isValidAt(x, z) && collision.isClear(x, z, DEED_RADIUS_M));
+      if (link) {
+        ped.path = link.path;
+        ped.dir = link.dir;
+        ped.s = link.dir === 1 ? 0.2 : link.path.total - 0.2;
+        if (partner?.mood.follows && partner.path === path) {
+          partner.path = ped.path;
+          partner.dir = ped.dir;
+          partner.s = ped.s;
+        }
+      } else {
+        if (!ped.hurryS) {
+          pauseAtEnd(ped.id, mood);
+          mood.faceYaw = ped.yaw;
+          ped.walking = false;
+          ped.pace = 0;
+        }
         ped.dir = ped.dir === 1 ? -1 : 1;
-        ped.walking = false;
-        settle(ped, dt);
-        return;
       }
-    }
-    if (blockAhead && ped.hurryS === 0) pauseAtEnd(ped.id, mood);
-    if (nextS >= path.total - 0.2) {
-      ped.s = path.total - 0.2;
-      ped.dir = -1;
-    } else if (nextS <= 0.2) {
-      ped.s = 0.2;
-      ped.dir = 1;
-    } else if (blockAhead) {
-      ped.dir = ped.dir === 1 ? -1 : 1;
     } else {
       ped.s = nextS;
+      ped.distanceWalked += speed * dt;
     }
-    ped.distanceWalked += speed * dt;
     settle(ped, dt);
     ped.collisionTimer -= dt;
     if (ped.collisionTimer <= 0) {
@@ -742,14 +776,14 @@ export function createPedestrianSim(
 
   /** Walks one step, but turns back rather than entering (or going deeper into) the car. */
   const walkAround = (ped: SimPed, dt: number, car: MovingBody | null): void => {
-    const { s, dir, x, y, z, distanceWalked } = ped;
+    const { path, s, dir, x, y, z, distanceWalked } = ped;
     updatePed(ped, dt);
     if (!car || !hitsPerson(car, ped, ped, undefined, heightOf(ped))) return;
     const from = { x, y, z };
     const inside = hitsPerson(car, from, from, undefined, heightOf(ped));
     const fromCentre = Math.hypot(x - car.to.x, z - car.to.z);
     if (inside && Math.hypot(ped.x - car.to.x, ped.z - car.to.z) >= fromCentre) return;
-    Object.assign(ped, { s, x, y, z, distanceWalked });
+    Object.assign(ped, { path, s, x, y, z, distanceWalked });
     ped.dir = dir === 1 ? -1 : 1;
   };
 
@@ -802,9 +836,12 @@ export function createPedestrianSim(
         refresh(viewerX, viewerZ, shared ? 0 : viewerYaw);
       }
       context.begin();
+      destinations.begin();
+      spacing(peds, step, viewerX, viewerZ);
       const sweepsAt =
         step > 0 && peds.size && vehicles?.length ? prepareSweeps(vehicles) : undefined;
       for (const ped of peds.values()) {
+        const fromPath = ped.path;
         const fromS = ped.s;
         const fromDistance = ped.distanceWalked;
         const scripted = underOrders(ped);
@@ -867,7 +904,7 @@ export function createPedestrianSim(
           DEED_RADIUS_M,
         ).hit;
         if (!inside && !scripted && !ped.crossing && !ped.deed && !ped.offX && !ped.offZ) {
-          Object.assign(ped, stepFrom, { s: fromS, distanceWalked: fromDistance });
+          Object.assign(ped, stepFrom, { path: fromPath, s: fromS, distanceWalked: fromDistance });
           ped.dir = ped.dir === 1 ? -1 : 1;
           ped.mood.follows = false;
         } else {
@@ -927,7 +964,7 @@ export function createPedestrianSim(
       const ped = peds.get(id);
       if (ped && !ped.officer && !ped.knock && !ped.deed) startle(ped, from);
     },
-    addDriver(seed, x, z, role) {
+    addDriver(seed, x, z, role, npc) {
       const lane = nearestLane(network, x, z);
       if (disposed || !lane) return null;
       samplePathAt(lane.path, lane.s, sampleScratch);
@@ -948,6 +985,12 @@ export function createPedestrianSim(
       );
       ped.key = driverKey(seed);
       ped.driverSeed = seed;
+      if (npc && !role) {
+        ped.npc = npc;
+        ped.mood.plan = npc.plan;
+        const dest = npc.plan.destination;
+        if (dest) ped.dir = (dest.x - x) * tx + (dest.z - z) * tz >= 0 ? 1 : -1;
+      }
       ped.transitDriver = role === 'bus';
       ped.variantId = Math.floor(ped.key / 2);
       ped.look = ped.key % 2 === 1 ? 'b' : 'a';

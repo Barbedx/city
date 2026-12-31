@@ -15,6 +15,7 @@ import type { Target } from '../game/five-shots';
 import { BALL_M, toWorld, type Goal, type Spot } from '../game/goal-shot';
 
 export interface StadiumBall {
+  visible(on: boolean): void;
   /** Puts the ball down, or lets it roll on to there. */
   ball(at: Spot, grass: number): void;
   targets(list: readonly Target[]): void;
@@ -121,6 +122,10 @@ export function createStadiumBall(scene: Scene, goal: Goal): StadiumBall {
   eye.setEnabled(false);
 
   return {
+    visible(on) {
+      ball.setEnabled(on);
+      shadow.setEnabled(on);
+    },
     ball(at, grass) {
       const next = place(at);
       const way = next.subtract(last);

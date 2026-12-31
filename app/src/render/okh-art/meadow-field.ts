@@ -1,3 +1,4 @@
+import { onPitch } from '../../game/naftovyk';
 /** Where the dense grass around the player stands. Pure: triangles in, instance buffers out. */
 import { lawnTint } from '../lawn-look';
 import { OBSTACLES, PATCH_M, patchKey } from './detail-field';
@@ -179,7 +180,8 @@ function* writeTufts(
   cz: number,
 ): Generator<void, MeadowPlan | null> {
   const order: number[] = [];
-  for (let i = 0; i < px.length; i++) if (soil.y[i] !== -Infinity) order.push(i);
+  for (let i = 0; i < px.length; i++)
+    if (soil.y[i] !== -Infinity && !onPitch(px[i]!, pz[i]!)) order.push(i);
   const count = order.length;
   if (!count) return null;
   // Far cells draw only the first tufts, so the order has to be a fair draw over the square.

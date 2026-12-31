@@ -9,6 +9,24 @@ export interface RidingPose {
   kind: RideKind;
   steer: number;
   lean: number;
+  pitch?: number;
+  axle?: { y: number; z: number } | undefined;
+}
+/** Translate the origin so the pitched frame and its rider rotate about the rear hub. */
+export function pivotRide(
+  at: { x: number; y: number; z: number },
+  yaw: number,
+  ride: RidingPose,
+  scale: number,
+) {
+  const { pitch, axle } = ride;
+  if (!pitch || !axle) return;
+  const s = Math.sin(pitch),
+    c = 1 - Math.cos(pitch);
+  const back = (axle.z * c - axle.y * s) * scale;
+  at.x += Math.sin(yaw) * back;
+  at.z += Math.cos(yaw) * back;
+  at.y += (axle.y * c + axle.z * s) * scale;
 }
 const ankle = new Vector3(),
   before = new Vector3();

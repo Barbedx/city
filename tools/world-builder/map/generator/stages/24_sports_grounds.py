@@ -58,7 +58,7 @@ def sports_pitch(cx, cz, ux, uz, ground_l, ground_w, surface):
             if chord > 1e-3:
                 sports_quad(LINE_MATERIAL, mx, mz, (bx - ax) / chord, (bz - az) / chord, chord / 2, LINE_W, lift=0.11, cell=1.0)
     for sign in (1, -1):
-        sports_goal(cx + ux * hl * sign, cz + uz * hl * sign, ux * sign, uz, 7.32 * scale)
+        sports_goal(cx + ux * hl * sign, cz + uz * hl * sign, ux * sign, uz * sign, 7.32 * scale)
 
 
 def sports_goal(cx, cz, ux, uz, width):

@@ -27,6 +27,13 @@ export interface JunctionAhead {
 export interface Route extends Seeded {
   /** Directed edge ends to rejoin the road beyond an obstruction, last first. */
   readonly detour: number[];
+  npc?: import('./npc-trip').TownNpc | undefined;
+  readonly arrivals: {
+    at: number;
+    destination: NonNullable<import('../render/pedestrian-errand').Errand['destination']>;
+    remaining: number;
+  }[];
+  readonly itinerary: { end: number; seed: number }[];
   mode: number;
   edge: number;
   direction: 1 | -1;
@@ -55,6 +62,8 @@ export function createRoute(seed: number): Route {
   return {
     seed,
     detour: [],
+    arrivals: [],
+    itinerary: [],
     mode: LANE,
     edge: 0,
     direction: 1,

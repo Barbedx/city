@@ -32,10 +32,10 @@ const PRIORITY = 230;
 
 /** Index bits: vertex, the row, one that moves a prop to the second hand, one for a level that goes. */
 export const VERTEX_BITS = 18;
-export const ROW_BITS = 7;
+export const ROW_BITS = 9;
 export const SECOND_HAND_BIT = 1 << (VERTEX_BITS + ROW_BITS);
 export const LEAVING_BIT = SECOND_HAND_BIT << 1;
-export const CROWD_ROWS = 1 << ROW_BITS;
+export const CROWD_ROWS = 128;
 export const GEOMETRY_TEXTURE_WIDTH = 1024;
 
 /**
@@ -135,7 +135,7 @@ vec3 bellCrowdP = vec3(0.0);
   float w0 = bellMix.x;
   float w1 = bellMix.y;`
       : `int id = gl_VertexID;
-  int row = (id >> ${VERTEX_BITS}) & ${CROWD_ROWS - 1};
+  int row = (id >> ${VERTEX_BITS}) & ${(1 << ROW_BITS) - 1};
   int hand = (id >> ${VERTEX_BITS + ROW_BITS}) & 1;
   bool leaving = id >= ${LEAVING_BIT};
   int vertex = id & ${(1 << VERTEX_BITS) - 1};

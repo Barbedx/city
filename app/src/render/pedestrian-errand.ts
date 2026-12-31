@@ -3,7 +3,22 @@ import type { PeopleCategory } from './avatars/people-variants';
 import { isMinor } from './pedestrian-hours';
 import { habitOf, personRoll } from './pedestrian-traits';
 
+export interface TownNpc {
+  id: number;
+  plan: Errand;
+  vehicle: number | null;
+}
+export function townNpc(
+  id: number,
+  category: PeopleCategory,
+  running: boolean,
+  vehicle: number | null = null,
+): TownNpc {
+  return { id, plan: errand(id, category, running), vehicle };
+}
+
 export interface Errand {
+  destination?: { x: number; z: number; node: number };
   character: 'outgoing' | 'private' | 'curious';
   goal: 'exercise' | 'shopping' | 'meeting' | 'stroll' | 'escort';
   party: 'family' | 'friends' | null;

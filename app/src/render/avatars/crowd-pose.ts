@@ -71,6 +71,7 @@ export interface CrowdPose {
   stoop: number;
   /** Left, right. */
   arms: [ArmPose, ArmPose];
+  trackedLegs?: [ArmPose, ArmPose];
   /** Turn of the body space into the world, and the place of the ground under it. */
   root: Float32Array;
   x: number;
@@ -276,23 +277,28 @@ function poseBody(rig: CrowdRig, pose: CrowdPose): void {
       if (i === BONE.thigh_l || i === BONE.thigh_r) bend(i, 1, 0, -pose.tuck);
       else if (i === BONE.calf_l || i === BONE.calf_r) bend(i, 1, 0, pose.tuck * SHIN_SHARE);
     }
-    if (i === BONE.spine_01) bend(i, 1, 0, stoop);
+    if (pose.trackedLegs && (i === BONE.thigh_l || i === BONE.calf_l))
+      poseLimb(rig, i, pose.trackedLegs[0], 1);
+    else if (pose.trackedLegs && (i === BONE.thigh_r || i === BONE.calf_r))
+      poseLimb(rig, i, pose.trackedLegs[1], -1);
+    else if (i === BONE.spine_01) bend(i, 1, 0, stoop);
     else if (i === BONE.neck_01) {
       bend(i, 1, 0, pose.lookPitch * NECK_SHARE - stoop * 0.7);
       bend(i, 0, 1, pose.lookYaw * NECK_SHARE);
     } else if (i === BONE.head) {
       bend(i, 1, 0, pose.lookPitch * (1 - NECK_SHARE));
       bend(i, 0, 1, pose.lookYaw * (1 - NECK_SHARE));
-    } else if (i === BONE.upperarm_l || i === BONE.lowerarm_l) poseArm(rig, i, pose.arms[0], 1);
-    else if (i === BONE.upperarm_r || i === BONE.lowerarm_r) poseArm(rig, i, pose.arms[1], -1);
+    } else if (i === BONE.upperarm_l || i === BONE.lowerarm_l) poseLimb(rig, i, pose.arms[0], 1);
+    else if (i === BONE.upperarm_r || i === BONE.lowerarm_r) poseLimb(rig, i, pose.arms[1], -1);
   }
   if (end === BONES) pose.legs?.fit(place, turn);
 }
 
-/** Lets what the hand holds take over from the clip; `out` = x that leads away from the body. */
-function poseArm(rig: CrowdRig, i: number, arm: ArmPose, out: 1 | -1): void {
+/** Blends a tracked limb into the clip; `out` = x that leads away from the body. */
+function poseLimb(rig: CrowdRig, i: number, arm: ArmPose, out: 1 | -1): void {
   if (arm.weight <= 0) return;
-  const upper = i === BONE.upperarm_l || i === BONE.upperarm_r;
+  const upper =
+    i === BONE.upperarm_l || i === BONE.upperarm_r || i === BONE.thigh_l || i === BONE.thigh_r;
   aim(rig, i, i + 1, out, upper ? arm.upper : arm.lower, arm.weight);
 }
 

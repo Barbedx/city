@@ -215,6 +215,13 @@ export class Session {
   exam: DrivingExam | null = null;
   /** Five shots at the goal of the stadium (stadium-kicks.ts). */
   kicks: StadiumKicks | null = null;
+  watchingFootball = false;
+  get indoors() {
+    return !!this.site && !this.boating?.aboard();
+  }
+  get localHud() {
+    return this.watchingFootball || this.indoors;
+  }
   rescue: Rescue | null = null;
   /** What the player has switched on in the list of scenarios (scenarios/scenarios.ts). */
   scenarios: ScenarioChoices = { ...DEFAULT_SCENARIOS };

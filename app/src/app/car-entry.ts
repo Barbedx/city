@@ -39,6 +39,7 @@ export interface Stage {
 }
 
 export interface CarEntryOptions {
+  npc?: import('../traffic/npc-trip').TownNpc | undefined;
   car: FleetCar;
   door: CarDoor;
   /** Who drives it: the same number is the same person; null in an empty car. */
@@ -100,7 +101,7 @@ export function createAftermath(): Aftermath & { add(play: (dt: number) => boole
  */
 export function playCarEntry(
   s: Session,
-  { car, door, driver, speed: speedAtFirst, patrol }: CarEntryOptions,
+  { car, door, driver, npc, speed: speedAtFirst, patrol }: CarEntryOptions,
   aftermath: ReturnType<typeof createAftermath>,
 ): Promise<boolean> {
   const { body } = s.playerCamera;
@@ -400,7 +401,7 @@ export function playCarEntry(
 
     if (seed !== null) {
       const role = patrol || policeDriver(car.model) ? 'patrol' : bus ? 'bus' : undefined;
-      guest = s.pedestrians?.addDriver(seed, car.x, car.z, role) ?? null;
+      guest = s.pedestrians?.addDriver(seed, car.x, car.z, role, npc) ?? null;
       if (guest) seatGuest(guest);
     }
     s.stage = {

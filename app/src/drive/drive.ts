@@ -1,3 +1,4 @@
+import { correctGoalRows } from '../game/naftovyk';
 // Free-drive experiment for the Okhtyrka OSM world: a normal-size arcade car with a chase camera.
 // It is deliberately independent of the walk/race simulation: the city package has no nav graph
 // or vehicle colliders, so the car samples the DEM height grid and pushes out of building and
@@ -248,6 +249,7 @@ export function parseDriveSurface(raw: unknown): DriveSurface {
   ) {
     throw new Error('drive.json: regionTerrain grid is malformed');
   }
+  correctGoalRows(value.buildings);
   return value as DriveSurface;
 }
 
