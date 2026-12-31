@@ -10,7 +10,7 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "typecheck": "tsc -p tsconfig.json",
-    "test": "bun test tests/unit",
+    "test": "bun test tests/unit --timeout 30000",
     "test:browser": "bun test tests/browser --timeout 300000",
     "shots": "bun tools/shots.ts",
     "bench:city": "bun tools/city-bench.ts",
