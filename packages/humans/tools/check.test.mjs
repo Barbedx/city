@@ -206,3 +206,34 @@ test('generated quality levels preserve bounded secondary-motion channels and th
     }
   }
 });
+
+test('pair scenes keep both roles in phase for every combination of bodies', async () => {
+  const { pairs, playPair } = await import('../demo/pairs.js');
+  const actors = CHARACTERS.map((id) => ({
+    _active: { info: info(id) },
+    root: {
+      position: {
+        set(x) {
+          this.x = x;
+        },
+      },
+    },
+    setVelocity(v) {
+      assert.equal(v, null);
+    },
+    play(clip, options) {
+      assert.ok(options.loop && options.restart);
+      this.period = this._active.info.clips[clip].duration / options.speed;
+    },
+  }));
+  for (const id of Object.keys(pairs)) {
+    for (const a of actors)
+      for (const model of actors) {
+        const b = { ...model, root: { position: { ...model.root.position } } };
+        playPair(a, b, id);
+        assert.ok(Math.abs(a.period - b.period) < 1e-8);
+        assert.ok(a.root.position.x < b.root.position.x);
+        assert.equal(a.root.position.x + b.root.position.x, 0);
+      }
+  }
+});

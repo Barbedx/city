@@ -96,8 +96,7 @@ export function createPanels(s: Session, closeRadio: () => void): Panels {
   const onKeyDown = (event: KeyboardEvent): void => {
     if (event.code !== 'KeyM' || event.repeat) return;
     if (event.ctrlKey || event.metaKey || event.altKey) return;
-    if (s.editor || s.law?.detained() || isTextField(event.target) || s.keyboardOwned('map'))
-      return;
+    if (s.law?.detained() || isTextField(event.target) || s.keyboardOwned('map')) return;
     event.preventDefault();
     map?.toggle();
   };
@@ -114,8 +113,9 @@ export function createPanels(s: Session, closeRadio: () => void): Panels {
       const cityMap = createCityMapUi({
         canPin: !!guide,
         places,
-        ...(!s.editor && {
-          corridor: { bounds: CORRIDOR_BOUNDS, places: remote },
+        corridor: { bounds: CORRIDOR_BOUNDS, places: remote },
+        editor: s.params.mode === 'build',
+        ...(s.params.mode !== 'build' && {
           snapPoint: (x, z) => mapRoadSpot(s.surface, x, z),
         }),
         bounds: readCityMapBounds(source.json, s.surface?.map),

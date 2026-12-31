@@ -3,7 +3,14 @@ import { MeshoptDecoder } from 'meshoptimizer/decoder';
 import { parseCrowd } from '../../src/render/avatars/crowd-data';
 import { createCrowdPose } from '../../src/render/avatars/crowd-pose';
 import { dress } from '../../src/render/avatars/crowd-wardrobe';
-import { COVER_S, CROSS_S, needsScarf, pray } from '../../src/render/avatars/devotion';
+import {
+  COVER_S,
+  CROSS_S,
+  needsScarf,
+  pray,
+  scarfStage,
+  scarfDrape,
+} from '../../src/render/avatars/devotion';
 import { PEOPLE_VARIANTS } from '../../src/render/avatars/people-variants';
 import { DEFAULT_LOOK } from '../../src/render/avatars/player-look';
 import { outfitOf } from '../../src/render/avatars/player-outfit';
@@ -83,5 +90,29 @@ test('the congregation blocks their own footprints but not the aisle', () => {
   for (let u = -5; u < 5; u += 0.25) expect(walkable(u, 0, 0.28)).toBe(true);
   for (const { u, v } of SERVICE) {
     expect(walkable(u, v, 0.28)).toBe(false);
+  }
+});
+
+test('the cloth rises over the hair before the ends close; skipping or cancelling clears its motion', () => {
+  const look = { ...DEFAULT_LOOK, body: 'woman' as const, hair: 'long' };
+  const parts = (t: number | null) => outfitOf(look, null, false, false, scarfStage(t)).parts;
+  expect(parts(0)).not.toContain('scarf');
+  expect(parts(0.6)).toContain('long');
+  expect(parts(0.6)).toContain('scarf');
+  expect(parts(1.3)).not.toContain('long');
+  expect(parts(Infinity)).toEqual(parts(COVER_S));
+  expect(parts(null)).toEqual(parts(0));
+  const motion = new Float32Array(4);
+  for (const end of [null, Infinity, COVER_S]) {
+    scarfDrape(motion, 1, 0.55);
+    expect(motion[2]).toBeLessThan(0);
+    expect(motion[3]).toBeGreaterThan(0.1);
+    scarfDrape(motion, 1, 0.92);
+    expect(motion[2]).toBeGreaterThan(0);
+    scarfDrape(motion, 1, 1.55);
+    expect(motion[1]).toBeGreaterThan(0);
+    expect(motion[1]).toBeLessThan(1);
+    scarfDrape(motion, 1, end);
+    expect([...motion]).toEqual([0, 0, 0, 0]);
   }
 });

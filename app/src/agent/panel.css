@@ -1,0 +1,130 @@
+.city-agent,
+.city-agent-toggle,
+.city-agent-picker {
+  font: 500 14px/1.45 system-ui;
+  color: #fdf7ed;
+  background: #211933;
+  border: 1px solid #9986ab;
+  border-radius: 16px;
+  box-shadow: 0 8px 32px #07061555;
+  padding: 14px;
+  pointer-events: auto;
+}
+.city-agent-toggle {
+  padding: 6px 12px;
+  cursor: pointer;
+}
+.city-agent:not([hidden]) {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  position: fixed;
+  z-index: 505;
+  right: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: min(342px, calc(100vw - 24px));
+  max-height: 95dvh;
+  box-sizing: border-box;
+  overflow: auto;
+}
+.city-agent :is(header, div) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.city-agent header {
+  font-size: 19px;
+  font-weight: 750;
+}
+.city-agent :is(button, textarea, select) {
+  border: 1px solid #897497;
+  border-radius: 10px;
+  background: #382b4c;
+  color: inherit;
+  font: inherit;
+  padding: 8px 10px;
+  cursor: pointer;
+}
+.city-agent small {
+  color: #a6f4d0;
+}
+.city-agent button:enabled:hover,
+.city-agent-toggle:hover {
+  border-color: #80ffd2;
+}
+.city-agent button:disabled {
+  opacity: 0.6;
+}
+.city-agent header button {
+  line-height: 1;
+  padding: 6px 9px;
+}
+.city-agent section {
+  overflow: auto;
+  min-height: 72px;
+  max-height: 34dvh;
+  scrollbar-width: thin;
+}
+.city-agent p {
+  margin: 0 0 8px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.city-agent .own {
+  background: #493962;
+  padding: 8px;
+  border-radius: 10px;
+  margin-left: 20px;
+}
+.city-agent form {
+  display: grid;
+  gap: 8px;
+}
+.city-agent textarea {
+  resize: vertical;
+  min-width: 0;
+  cursor: text;
+  background: #161024;
+}
+.city-agent textarea::placeholder {
+  color: #c9bbd7;
+}
+.city-agent form button,
+.city-agent .apply {
+  background: #8df0c5;
+  color: #162e2b;
+  font-weight: 700;
+}
+.city-agent article {
+  padding: 10px;
+  background: #42374f;
+  border-radius: 10px;
+}
+.city-agent article div {
+  margin-top: 8px;
+}
+.city-agent-marker {
+  position: fixed;
+  z-index: 504;
+  translate: -50% -50%;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 3px solid #fff;
+  box-shadow:
+    0 0 0 3px #312141,
+    0 0 15px #152234;
+  background: #43dfad99;
+  pointer-events: none;
+}
+.city-agent-picker {
+  position: fixed;
+  inset: 0;
+  z-index: 506;
+  background: linear-gradient(#161024cc, transparent 90px);
+  text-align: center;
+  cursor: crosshair;
+  font-size: 17px;
+}

@@ -1,4 +1,5 @@
 import './loading.css';
+import { loadingOptions } from './loading-options';
 import { createArt } from '../start/art';
 import {
   createLoadModel,
@@ -14,6 +15,7 @@ import {
 export interface Overlay {
   /** Real progress of one loading stage (fraction 0..1); see load-progress.ts. */
   setStage(stage: LoadStage, fraction: number): void;
+  connect?: ReturnType<typeof loadingOptions>;
   hideLoading(): void;
   /** The graphics context was lost. Keep the scene covered until the restart. */
   showRestoring(): void;
@@ -40,7 +42,7 @@ function action(id: string, text: string, click: () => void): HTMLButtonElement 
   return button;
 }
 
-export function createOverlay(): Overlay {
+export function createOverlay(quick = false): Overlay {
   const model: LoadModel = createLoadModel();
   const loading = el('div', 'bell-load');
   loading.id = 'bell-loading';
@@ -92,6 +94,7 @@ export function createOverlay(): Overlay {
   render(model.view());
 
   return {
+    ...(quick && { connect: loadingOptions(loading) }),
     setStage(stage, fraction) {
       if (restoring) return;
       model.set(stage, fraction);

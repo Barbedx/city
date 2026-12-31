@@ -1,3 +1,4 @@
+import { pairs, playPair } from './pairs.js';
 import { AvatarLibrary, DEFAULTS } from '../babylon/avatar-babylon.js';
 import { Car } from '../babylon/car-babylon.js';
 import { Ride } from '../babylon/ride-babylon.js';
@@ -66,7 +67,7 @@ shadow.bias = 0.0025;
 shadow.normalBias = 0.012;
 const lib = new AvatarLibrary(B, scene);
 const WHO = ['man', 'woman', 'girl', 'boy'],
-  TABS = ['move', 'hair', 'wear', 'gear', 'face', 'make', 'car', 'anat'];
+  TABS = ['move', 'pair', 'hair', 'wear', 'gear', 'face', 'make', 'car', 'anat'];
 // An outfit replaces every garment and accessory; hair changes only where an outfit names it (Everyday restores it).
 const NOTHING = { outer: null, gloves: null, neck: null, mask: null, glasses: null, hat: null, back: null, bag: null };
 const own = (o) =>
@@ -177,11 +178,12 @@ const PRESETS = Object.fromEntries(
   WHO.map((w) => [w, { everyday: own(DEFAULTS[w]), ...FUN[w], ...BEACH[w], ...UNIFORM[w] }]),
 );
 const PLAIN = { print: null, printBack: null, pattern: null };
-const dress = (p) => {
+const outfit = (p) => {
   const q = { ...NOTHING, ...p };
   for (const s of ['top', 'outer', 'bottom', 'back', 'bag']) if (q[s]) q[s] = { ...PLAIN, ...q[s] };
-  return set(q);
+  return q;
 };
+const dress = (p) => set(outfit(p));
 const GROUPS = [
   [
     'locomotion',
@@ -253,6 +255,51 @@ let who = 'woman',
   look = {},
   quality = 'high',
   focus = null;
+let partner = null,
+  partnerKind = 'man',
+  partnerOutfit = 'everyday',
+  pairId = 'greeting';
+let soloPosition, soloHeading;
+
+async function changePartner(kind, preset = 'everyday') {
+  if (busy) return;
+  busy = true;
+  say('loading');
+  draw();
+  try {
+    const next = await lib.create(kind, outfit(PRESETS[kind][preset]), { quality });
+    if (!partner) {
+      soloPosition = man.root.position.clone();
+      soloHeading = man.heading;
+      target = null;
+      dropCar();
+      dropRide();
+    }
+    partner?.dispose();
+    partner = next;
+    partnerKind = kind;
+    partnerOutfit = preset;
+    playPair(man, partner, pairId);
+    shadows();
+    say('pairHint');
+  } catch (error) {
+    console.error(error);
+    if (!partner) tab = 'move';
+    say('loadError');
+  } finally {
+    busy = false;
+    draw();
+  }
+}
+function endPair() {
+  partner.dispose();
+  partner = null;
+  man.root.position.copyFrom(soloPosition);
+  man.heading = soloHeading;
+  man.play('idle');
+  say('tapGround');
+  shadows();
+}
 let said = 'loading';
 const say = (k) => {
   said = k;
@@ -290,7 +337,7 @@ const set = guard(async (c) => {
 });
 function shadows() {
   const L = [];
-  for (const h of [man, npc, anat]) if (h) L.push(...h.meshes.filter((m) => m.isEnabled()));
+  for (const h of [man, npc, anat, partner]) if (h) L.push(...h.meshes.filter((m) => m.isEnabled()));
   if (car) L.push(...car.meshes.filter((m) => !m.material?.name.includes('glass')));
   if (ride) L.push(...ride.meshes);
   shadow.getShadowMap().renderList = L;
@@ -425,15 +472,22 @@ function draw() {
       TABS,
       tab,
       (k) => {
+        if (k === 'pair' && (partner || onRide() || car?.driver === man)) return;
+        if (partner) endPair();
         tab = k;
         focus = k === 'face' || k === 'make' || k === 'hair';
         if (k !== 'anat') setLayer('skin');
+        if (k === 'pair') return changePartner(partnerKind, partnerOutfit);
         draw();
       },
     ],
   ])
     $(r).replaceChildren(
-      ...L.map((k) => btn(t(r + '.' + k), k === v, () => !busy && f(k), { disabled: busy && r === 'who' })),
+      ...L.map((k) =>
+        btn(t(r + '.' + k), k === v, () => !busy && f(k), {
+          disabled: busy || (k === 'pair' && (onRide() || car?.driver === man)),
+        }),
+      ),
     );
   const y = $('body'),
     c = man?.config;
@@ -444,6 +498,43 @@ function draw() {
   const O = man.options,
     K = [],
     child = who === 'girl' || who === 'boy';
+  if (tab === 'pair' && partner) {
+    K.push(
+      ...sec(
+        t('pairAction'),
+        ...Object.keys(pairs).map((id) =>
+          btn(
+            t('pair.' + id),
+            id === pairId,
+            () => {
+              pairId = id;
+              playPair(man, partner, id);
+              draw();
+            },
+            { disabled: busy },
+          ),
+        ),
+      ),
+      ...sec(
+        t('firstLook') + ': ' + t('who.' + who),
+        ...Object.entries(PRESETS[who]).map(([id, preset]) =>
+          btn(t('preset.' + id), false, () => dress(preset).then(draw), { disabled: busy }),
+        ),
+      ),
+      ...sec(
+        t('secondActor'),
+        ...WHO.map((kind) =>
+          btn(t('who.' + kind), kind === partnerKind, () => changePartner(kind), { disabled: busy }),
+        ),
+      ),
+      ...sec(
+        t('presets'),
+        ...Object.keys(PRESETS[partnerKind]).map((id) =>
+          btn(t('preset.' + id), id === partnerOutfit, () => changePartner(partnerKind, id), { disabled: busy }),
+        ),
+      ),
+    );
+  }
   if (tab === 'move') {
     K.push(
       ...sec(
@@ -738,6 +829,7 @@ const setLayer = guard(async (k) => {
 });
 const switchTo = guard(async (k) => {
   busy = true;
+  if (partner) endPair();
   who = k;
   draw();
   say('loading');
@@ -755,6 +847,7 @@ const switchTo = guard(async (k) => {
   man = await lib.create(k, look[k] ?? {}, { heading: 0.2, quality });
   busy = false;
   shadows();
+  if (tab === 'pair') return changePartner(partnerKind, partnerOutfit);
   say('tapGround');
   draw();
 });
@@ -976,7 +1069,7 @@ function walkTo(e, around = car) {
   });
 }
 scene.onPointerObservable.add((p) => {
-  if (p.type !== B.PointerEventTypes.POINTERTAP || !man || busy || car?.driver === man) return;
+  if (p.type !== B.PointerEventTypes.POINTERTAP || partner || !man || busy || car?.driver === man) return;
   const h = scene.pick(scene.pointerX, scene.pointerY, (m) => m === ground);
   if (h.hit && h.pickedPoint.length() < 30) target = h.pickedPoint;
 });
@@ -1001,11 +1094,12 @@ scene.onBeforeRenderObservable.add(() => {
     anat.speed = 0;
   }
   const inCar = !!car && man.root.parent === car.root,
-    h = man._active?.info.height ?? 1.6,
+    h = Math.max(man._active?.info.height ?? 1.6, partner?._active.info.height ?? 0),
     H = focus && !man.root.parent ? h * 0.93 : h * 0.54,
     q = 1 - Math.exp(-Math.min(0.1, engine.getDeltaTime() / 1000) * 7);
   let cx = p.x,
     cz = p.z;
+  if (partner) cx = cz = 0;
   if (inCar) {
     const w = B.Vector3.TransformCoordinates(new B.Vector3(-1.2, 0, -0.3), car.root.getWorldMatrix());
     cx = w.x;
@@ -1014,7 +1108,15 @@ scene.onBeforeRenderObservable.add(() => {
   cam.target.x += (cx - cam.target.x) * q;
   cam.target.z += (cz - cam.target.z) * q;
   cam.target.y += (H - cam.target.y) * q;
-  const want = inCar ? 5.6 : man.root.parent ? (4.4 * h) / 1.7 : focus ? (0.95 * h) / 1.7 + 0.15 : (zoom * h) / 1.7;
+  const want = partner
+    ? Math.max(3.7, 3.8 / engine.getAspectRatio(cam))
+    : inCar
+      ? 5.6
+      : man.root.parent
+        ? (4.4 * h) / 1.7
+        : focus
+          ? (0.95 * h) / 1.7 + 0.15
+          : (zoom * h) / 1.7;
   if (want !== lastWant) {
     aim = want;
     lastWant = want;

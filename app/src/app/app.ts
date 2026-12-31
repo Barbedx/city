@@ -198,7 +198,7 @@ export async function startApp(
   const initialQuality = s.resume?.quality ?? params.quality ?? s.autoQuality;
   const layers = createLayerControls(s, storage, location.search);
   s.layerControls = layers.controls;
-  const { driving, panels, carRadio } = installControls(s, {
+  const { driving, panels, carRadio, port } = installControls(s, {
     storage,
     coarsePointer: hasCoarsePointer(),
     layersReady: () => s.layers !== null,
@@ -218,6 +218,7 @@ export async function startApp(
       }
     },
   });
+  overlay.connect?.(port);
   s.zp = createZpLook({
     scene,
     lighting: s.lighting,

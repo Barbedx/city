@@ -47,7 +47,12 @@ function initialTouchMode(s: Session, storage: Storage | null): TouchMode {
 export function installControls(
   s: Session,
   options: ControlsOptions,
-): { driving: Driving; panels: Panels; carRadio: CarRadio } {
+): {
+  driving: Driving;
+  panels: Panels;
+  carRadio: CarRadio;
+  port: ReturnType<typeof createGameSettings>;
+} {
   const { storage } = options;
   const { playerCamera, params } = s;
   let touchMode = initialTouchMode(s, storage);
@@ -173,21 +178,22 @@ export function installControls(
     },
   });
 
+  const port = createGameSettings(s, {
+    storage,
+    coarsePointer: options.coarsePointer,
+    getDiag: options.getDiag,
+    setDiag: options.setDiag,
+    getTouch: () => touchMode,
+    setTouch(next) {
+      touchMode = next;
+      s.touchControls.setMode(next);
+      s.input.setTouch(next);
+    },
+    setCamera,
+    carRadio,
+  });
   s.settings = createGameDashboard(s, {
-    port: createGameSettings(s, {
-      storage,
-      coarsePointer: options.coarsePointer,
-      getDiag: options.getDiag,
-      setDiag: options.setDiag,
-      getTouch: () => touchMode,
-      setTouch(next) {
-        touchMode = next;
-        s.touchControls.setMode(next);
-        s.input.setTouch(next);
-      },
-      setCamera,
-      carRadio,
-    }),
+    port,
     getDiag: options.getDiag,
     setDiag: options.setDiag,
     layersReady: options.layersReady,
@@ -204,5 +210,5 @@ export function installControls(
     appearanceEditor.dispose();
     unmountHud(s.hudTop);
   });
-  return { driving, panels, carRadio };
+  return { driving, panels, carRadio, port };
 }

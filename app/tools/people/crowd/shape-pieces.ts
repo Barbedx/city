@@ -85,7 +85,7 @@ function bakeShape(dir: string, { key, detail, parts }: ShapeRequest): BakedShap
     finest.set(name, simplify(dense, levels[kindOf(name)][0]!, bones));
   }
   const map = measureHead(finest.get('head')!, face);
-  for (const hat of OWN_HATS[key] || []) finest.set(hat, buildHat(hat, map, NEAR_CAP));
+  for (const hat of OWN_HATS[key] || []) finest.set(hat, buildHat(hat, map, NEAR_CAP, !crowd));
 
   const worn = DRESSED.map(names => names.find(name => finest.has(name))!);
   const rough = worn.map(name => simplify(finest.get(name)!, ROUGH_OCCLUDER, bones));

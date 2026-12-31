@@ -1,3 +1,4 @@
+import { kerchief } from './kerchief';
 // Hats of the town that `humans` has not got, cut to fit each head.
 import { BONE } from '../../../src/render/avatars/people-bones';
 import { REGION } from '../../../src/render/avatars/crowd-format';
@@ -33,7 +34,7 @@ function brim(
   return grid(rows, true, { skin: onHead, region });
 }
 
-export function buildHat(hat: Hat, head: HeadMap, shape: CapShape): Piece {
+export function buildHat(hat: Hat, head: HeadMap, shape: CapShape, player = false): Piece {
   const s = head.size;
   const { columns } = shape;
   const crown = (front: number, back: number, top: number, side: number, region: number): Piece =>
@@ -58,46 +59,8 @@ export function buildHat(hat: Hat, head: HeadMap, shape: CapShape): Piece {
         crown(66, 88, 0.2, 0.26, accent),
         brim(head, 70 * DEG, a => 0.42 * smooth(0.3, 0.9, Math.cos(a)), 0.12, columns, accent),
       );
-    case 'scarf': {
-      const cap = skullCap(
-        head,
-        {
-          line: [
-            [0, 52],
-            [40, 60],
-            [66, 104],
-            [95, 140],
-            [180, 128],
-          ],
-          top: 0.19,
-          side: 0.17,
-          region: accent,
-        },
-        shape,
-      );
-      const chin = head.at(0, 140 * DEG, 0.1 * s);
-      const knot = (side: number): Piece =>
-        tube(
-          [
-            chin,
-            add(chin, [side * 0.22 * s, -0.12 * s, 0.1 * s]),
-            add(chin, [side * 0.3 * s, -0.5 * s, 0.1 * s]),
-          ],
-          [0.07 * s, 0.14 * s, 0.05 * s],
-          5,
-          { skin: onHead, region: accent },
-        );
-      const strap = (side: number): Piece =>
-        tube(
-          [90, 112, 132].map(down =>
-            head.at(side * mix(78, 24, (down - 90) / 42) * DEG, down * DEG, 0.08 * s),
-          ),
-          [0.12 * s, 0.13 * s, 0.09 * s],
-          5,
-          { skin: onHead, region: accent },
-        );
-      return join(cap, knot(1), knot(-1), strap(1), strap(-1));
-    }
+    case 'scarf':
+      return kerchief(head, player);
     case 'wreath': {
       const flowers = columns > 12 ? 14 : 9;
       const colors = [REGION.accent, REGION.prop, REGION.leaf, REGION.propTrim, REGION.paper];

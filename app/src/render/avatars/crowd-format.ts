@@ -51,6 +51,8 @@ export const REGION = {
   neckTrim: 35,
   glassesLens: 36,
   glassesOpacity: 37,
+  kerchief: 38,
+  knot: 39,
 } as const;
 export const PALETTE_SLOTS = 12;
 export const WARDROBE_PALETTE_SLOTS = 40;

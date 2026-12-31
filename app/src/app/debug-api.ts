@@ -315,6 +315,11 @@ export function installDebugApi(s: Session, options: DebugApiOptions): BellDebug
   window.__bell = debug;
   // The Inspector and Spector bridges exist only in Vite dev mode.
   if (import.meta.env.DEV) {
+    if (import.meta.env.VITE_CITY_AGENT) {
+      void import('../agent/panel').then(({ installAgent }) => {
+        if (window.__bell === debug && !scene.isDisposed) s.onDispose(installAgent(s, debug));
+      });
+    }
     void import('../debug/dev-bootstrap').then(({ installDevTools }) => {
       s.onDispose(installDevTools(debug, scene, s.canvas).dispose);
     });

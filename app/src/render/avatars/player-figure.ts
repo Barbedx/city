@@ -3,7 +3,8 @@
 import { pivotRide, MAN_HIP_M } from './ride-pose';
 import { climbPose, dropHands } from './climb-pose';
 import { contactPose, mantlePose } from './context-pose';
-import { covered, needsScarf, pray, offerCandle } from './devotion';
+import { SHARE_TEXEL } from './crowd-material';
+import { scarfStage, scarfDrape, needsScarf, pray, offerCandle } from './devotion';
 import { drinkAtPump, type PumpMoment } from './pump-drink';
 import { createWheelFigure } from './wheel-figure';
 import { Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector';
@@ -143,7 +144,7 @@ export function createPlayerFigure(scene: Scene, name: string, height: number): 
       serviceUniform,
       atWheel,
       eyes && visible,
-      covered(prayer) && needsScarf(look.body),
+      needsScarf(look.body) && scarfStage(prayer),
     );
     if (look.art && !serviceUniform) {
       artwork ??= createPlayerArtTexture(scene);
@@ -210,6 +211,7 @@ export function createPlayerFigure(scene: Scene, name: string, height: number): 
     cuffs?.place(renderer.rows, visible && !obscured && cuffed);
     const fade = Math.max(0, 1 - Math.max(0, feetY - groundY) / SHADOW_FADE_M);
     renderer.setGround(0, pose.x, groundY, pose.z, heightM * pose.scale * SHADOW_PER_M * fade);
+    if (needsScarf(look.body)) scarfDrape(renderer.rows, SHARE_TEXEL * 4 + 1, prayer);
     renderer.uploadRows(0, 1);
     const eye = scene.activeCamera?.globalPosition;
     if (eye) renderer.shadows.setEye(eye);
@@ -273,7 +275,7 @@ export function createPlayerFigure(scene: Scene, name: string, height: number): 
       offering = time;
     },
     pray(time) {
-      const changed = covered(time) !== covered(prayer);
+      const changed = scarfStage(time) !== scarfStage(prayer);
       if (prayer === null && time !== null) motion.stop();
       prayer = time;
       if (changed && loaded && needsScarf(look.body)) dress(loaded);

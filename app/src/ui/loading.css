@@ -124,3 +124,46 @@ body:has(#bell-loading) > :not(#bell-loading, #scene) {
   outline: 2px solid var(--city-paper);
   outline-offset: 3px;
 }
+.bell-load__options {
+  position: absolute;
+  top: max(4vh, env(safe-area-inset-top));
+  right: var(--right);
+  left: var(--left);
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.bell-load__options label {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 0 6px;
+  color: var(--city-paper);
+  background: #1b1129de;
+  border: 1px solid #fff7da55;
+  border-radius: 10px;
+  font: 700 clamp(12px, 1.5vw, 15px)/1.2 system-ui;
+  padding: 10px 12px 2px;
+  width: min(220px, 42vw);
+  min-width: 0;
+}
+.bell-load__options span {
+  color: var(--city-mint);
+  font-variant-numeric: tabular-nums;
+}
+.bell-load__options input {
+  grid-column: 1/-1;
+  accent-color: var(--city-mint);
+  width: 100%;
+  margin: 0;
+  height: 34px;
+  cursor: pointer;
+}
+.bell-load:has(
+    .bell-load__choices,
+    .bell-load__panel--error,
+    .bell-load__track:not([aria-valuenow])
+  )
+  .bell-load__options {
+  display: none;
+}

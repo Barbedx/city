@@ -154,11 +154,32 @@ vec3 bellCrowdP = vec3(0.0);
   float under = max(-n.z, 0.0);
   n.xy -= vec2(n.x < 0.0 ? -under : under, n.y < 0.0 ? -under : under);
   n = normalize(n);
+  vec4 print = ${read(PRINT_TEXEL)};
+  vec4 motion = ${read(SHARE_TEXEL)};
+  if (region == ${REGION.kerchief} || region == ${REGION.knot}) {
+    // Work in fractions of body height. The free ends spread at the cheeks;
+    // the back initially hangs down, then slips over the crown.
+    vec3 p = rest * print.z;
+    float loose = motion.y;
+    float held = smoothstep(0.015, 0.13, motion.w);
+    float below = 1.0 - smoothstep(0.84, 0.97, p.y);
+    float ends = below * smoothstep(0.005, 0.04, p.z);
+    if (region == ${REGION.knot}) {
+      p = mix(p, vec3(0.0,0.85,0.055), loose);
+    } else {
+      p.x += loose * (smoothstep(-0.018,0.018,p.x)*2.0-1.0) * (0.015+0.065*ends);
+      p.y += loose * (0.04*below + 0.054*ends);
+      p.y -= held * (0.042 + 0.36*p.z);
+      p.z *= 1.0 - 0.75*held;
+    }
+    p.yz += motion.zw;
+    rest = p / print.z;
+  }
   vec3 turned = vec3(0.0);
   bellBone(row, bones.x, w0, rest, n, bellCrowdP, turned);
   bellBone(row, bones.y, w1, rest, n, bellCrowdP, turned);
   bellBone(row, bones.z, 1.0 - w0 - w1 < 0.008 ? 0.0 : 1.0 - w0 - w1, rest, n, bellCrowdP, turned);
-  float shown = ${read(SHARE_TEXEL)}.x;
+  float shown = motion.x;
   // Above zero the share of a level that comes, below it that of the one that goes.
   vBellCrowdNormal = vec4(turned, leaving ? min(shown - 1.0, -0.001) : shown);
   vec3 color = bellRegionColor(row, region);
@@ -166,7 +187,6 @@ vec3 bellCrowdP = vec3(0.0);
   if (share > 0.0) color = mix(color, bellRegionColor(row, ${attributes ? 'int(bellMix.z)' : 'int(((w.w >> 8u) & 31u) | (((w.w >> 20u) & 1u) << 5u))'}), share);
   vBellCrowdColor = vec4(color, region == ${REGION.glassesLens}
     ? bellRegionColor(row, ${REGION.glassesOpacity}).r : ${attributes ? 'bellSurface.z' : 'float(w.w & 255u) / 255.0'});
-  vec4 print = ${read(PRINT_TEXEL)};
   vBellCrowdRest = vec4(vec3(rest.x, rest.y - print.w, rest.z) * print.z + vec3(0.0, 0.735, 0.0), float(region));
   bool field = int(print.x) == ${PATTERN.field} &&
     (region == ${REGION.pants} || region == ${REGION.policeVest});

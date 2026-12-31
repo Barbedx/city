@@ -1,4 +1,5 @@
 // Interactive Okhtyrka city & surrounding settlements fast-travel map + searchable menu.
+import { country, countryZoom, overviewCities, paintUkraine } from './ukraine-map';
 import { symbol } from './hud-symbol';
 import MACHINES from '../drive/vending-spots.json';
 import { drawFoodPin, FOOD_ICON, GARAGE_ICON, MACHINE_RADIUS_PX, showFoodPins } from './food-pin';
@@ -40,6 +41,7 @@ export interface CityMapOptions {
   mapUrl?: string;
   snapPoint?(x: number, z: number): CityMapPose | null;
   canPin?: boolean;
+  editor?: boolean;
   toggleParent?: HTMLElement;
   getPose(): CityMapPose | null;
   /** Places of the day's quest (calendar). */
@@ -72,7 +74,9 @@ const DRAG_THRESHOLD_PX = 6;
 const PIN_HIT_RADIUS_PX = 16;
 const WAYPOINT_RADIUS_PX = 12;
 const DRAW_INTERVAL_MS = 85;
-const SCALE_CANDIDATES_M = [50000, 20000, 10000, 5000, 2000, 1000, 500, 250, 100, 50];
+const SCALE_CANDIDATES_M = [
+  300000, 200000, 100000, 50000, 20000, 10000, 5000, 2000, 1000, 500, 250, 100, 50,
+];
 
 interface LabelRect {
   x0: number;
@@ -133,9 +137,40 @@ function badgeForPlace(place: CityPlace): string {
 
 export function createCityMapUi(options: CityMapOptions): CityMapUi {
   const imageBounds = options.bounds ?? DEFAULT_CITY_MAP_BOUNDS;
-  const bounds = options.corridor?.bounds ?? imageBounds;
-  const remotePlaces = options.corridor?.places ?? [];
-  const minZoom = options.corridor ? (0.85 * imageBounds.size) / bounds.size : MIN_ZOOM;
+  const route = options.corridor?.bounds;
+  const bounds = route
+    ? {
+        x0: country.x - country.width / 2,
+        z0: country.z - country.height / 2,
+        size: country.width,
+        height: country.height,
+      }
+    : { ...imageBounds, height: imageBounds.size };
+  const remotePlaces = options.corridor ? [...options.corridor.places, ...overviewCities] : [];
+  const overview = ({
+    x,
+    z,
+    id,
+    unsnapped,
+  }: {
+    x: number;
+    z: number;
+    id?: string;
+    unsnapped?: boolean;
+  }) =>
+    !!route &&
+    !inOkhtyrkaMap(x, z) &&
+    (options.editor ||
+      id?.startsWith('ua-') === true ||
+      unsnapped === true ||
+      x < route.x0 ||
+      z < route.z0 ||
+      x > route.x0 + route.size ||
+      z > route.z0 + route.size);
+  const unavailable = options.editor
+    ? 'Лише огляд · редагування доступне в Охтирці'
+    : 'Лише огляд · тут ще немає 3D';
+  const minZoom = () => (route ? countryZoom(imageBounds.size, viewW, viewH) : MIN_ZOOM);
   const mapUrl = options.mapUrl ?? MAP_IMAGE_URL;
   const allPlaces = [...options.places];
   const landmarkCount = allPlaces.filter(p => p.category === 'landmark').length;
@@ -145,7 +180,7 @@ export function createCityMapUi(options: CityMapOptions): CityMapUi {
   toggle.type = 'button';
   toggle.id = 'bell-map-toggle';
   toggle.className = 'bell-hud-button bell-map__toggle';
-  toggle.title = 'Карта міста та населених пунктів (M)';
+  toggle.title = 'Карта (M)';
   toggle.setAttribute('aria-label', 'Карта');
   toggle.setAttribute('aria-expanded', 'false');
   const toggleIcon = document.createElement('span');
@@ -162,10 +197,7 @@ export function createCityMapUi(options: CityMapOptions): CityMapUi {
   modal.className = 'bell-map__modal';
   modal.setAttribute('role', 'dialog');
   modal.setAttribute('aria-modal', 'true');
-  modal.setAttribute(
-    'aria-label',
-    options.corridor ? 'Карта міжміського маршруту' : 'Карта Охтирки та району',
-  );
+  modal.setAttribute('aria-label', options.corridor ? 'Карта України' : 'Карта Охтирки та району');
 
   // --- header ---------------------------------------------------------------
   const header = document.createElement('div');
@@ -173,7 +205,7 @@ export function createCityMapUi(options: CityMapOptions): CityMapUi {
   const titleWrap = document.createElement('div');
   titleWrap.className = 'bell-map__title-wrap';
   const heading = document.createElement('h2');
-  heading.textContent = options.corridor ? 'Карта міжміського маршруту' : 'Карта Охтирки та району';
+  heading.textContent = options.corridor ? 'Карта України' : 'Карта Охтирки та району';
   const hintTop = document.createElement('span');
   hintTop.className = 'bell-map__shortcut';
   hintTop.textContent = 'M';
@@ -188,7 +220,11 @@ export function createCityMapUi(options: CityMapOptions): CityMapUi {
   const btnRegion = document.createElement('button');
   btnRegion.type = 'button';
   btnRegion.className = 'bell-map__chip';
-  btnRegion.textContent = options.corridor ? 'Весь маршрут' : 'Весь район';
+  btnRegion.textContent = options.corridor ? 'Н-12' : 'Весь район';
+  const btnCountry = document.createElement('button');
+  btnCountry.type = 'button';
+  btnCountry.className = 'bell-map__chip';
+  btnCountry.textContent = 'Україна';
   const btnMe = document.createElement('button');
   btnMe.type = 'button';
   btnMe.className = 'bell-map__chip';
@@ -198,6 +234,7 @@ export function createCityMapUi(options: CityMapOptions): CityMapUi {
   closeBtn.className = 'bell-map__close';
   closeBtn.textContent = '×';
   closeBtn.setAttribute('aria-label', 'Закрити карту');
+  if (route) headerActions.append(btnCountry);
   headerActions.append(btnCity, btnRegion, btnMe, closeBtn);
   header.append(titleWrap, headerActions);
 
@@ -209,7 +246,7 @@ export function createCityMapUi(options: CityMapOptions): CityMapUi {
   stage.className = 'bell-map__stage';
   const canvas = document.createElement('canvas');
   canvas.className = 'bell-map__canvas';
-  canvas.setAttribute('aria-label', 'Інтерактивна карта Охтирки та району');
+  canvas.setAttribute('aria-label', 'Інтерактивна карта');
   // The player and the destination move over a finished map.
   const marks = document.createElement('canvas');
   marks.className = 'bell-map__marks';
@@ -268,7 +305,7 @@ export function createCityMapUi(options: CityMapOptions): CityMapUi {
   searchInput.type = 'search';
   searchInput.id = 'bell-map-search';
   searchInput.className = 'bell-map__search';
-  searchInput.placeholder = 'Пошук місця або села…';
+  searchInput.placeholder = 'Місто, село, місце…';
   searchInput.autocomplete = 'off';
   searchInput.spellcheck = false;
   searchInput.setAttribute('aria-label', 'Пошук місця або населеного пункту');
@@ -335,9 +372,9 @@ export function createCityMapUi(options: CityMapOptions): CityMapUi {
   };
 
   const clampView = (): void => {
-    view.zoom = clamp(view.zoom, minZoom, MAX_ZOOM);
+    view.zoom = clamp(view.zoom, minZoom(), MAX_ZOOM);
     view.x = clamp(view.x, bounds.x0, bounds.x0 + bounds.size);
-    view.z = clamp(view.z, bounds.z0, bounds.z0 + bounds.size);
+    view.z = clamp(view.z, bounds.z0, bounds.z0 + bounds.height);
   };
 
   const pxPerMeter = (): number => {
@@ -357,7 +394,7 @@ export function createCityMapUi(options: CityMapOptions): CityMapUi {
     const scale = pxPerMeter();
     return {
       wx: clamp(view.x + (sx - viewW * 0.5) / scale, bounds.x0, bounds.x0 + bounds.size),
-      wz: clamp(view.z + (sy - viewH * 0.5) / scale, bounds.z0, bounds.z0 + bounds.size),
+      wz: clamp(view.z + (sy - viewH * 0.5) / scale, bounds.z0, bounds.z0 + bounds.height),
     };
   };
 
@@ -383,6 +420,7 @@ export function createCityMapUi(options: CityMapOptions): CityMapUi {
   };
 
   const teleportToPlace = (place: CityPlace): void => {
+    if (overview(place)) return selectPlace(place, true, false);
     close();
     options.onTeleport({
       x: place.x,
@@ -394,7 +432,7 @@ export function createCityMapUi(options: CityMapOptions): CityMapUi {
   };
 
   const teleportToCustomPin = (): void => {
-    if (!customPin) return;
+    if (!customPin || overview(customPin)) return;
     const pin = customPin;
     close();
     options.onTeleport(pin);
@@ -406,10 +444,16 @@ export function createCityMapUi(options: CityMapOptions): CityMapUi {
     if (centerMap) {
       view.x = place.x;
       view.z = place.z;
-      view.zoom = Math.max(view.zoom, place.category === 'landmark' ? 5.5 : 3.2);
+      view.zoom = overview(place)
+        ? Math.max(minZoom(), 0.12)
+        : Math.max(view.zoom, place.category === 'landmark' ? 5.5 : 3.2);
       clampView();
     }
-    selection.show({ x: place.x, z: place.z, label: place.name }, place.subtitle);
+    selection.show(
+      { x: place.x, z: place.z, label: place.name },
+      overview(place) ? unavailable : place.subtitle,
+      overview(place),
+    );
     updateListSelection();
     if (scrollRow) {
       const row = itemButtons.get(place.id);
@@ -477,8 +521,8 @@ export function createCityMapUi(options: CityMapOptions): CityMapUi {
       const goBtn = document.createElement('button');
       goBtn.type = 'button';
       goBtn.className = 'bell-map__go';
-      goBtn.textContent = 'Перейти';
-      goBtn.title = `Перейти до: ${place.name}`;
+      goBtn.textContent = overview(place) ? 'Огляд' : 'Перейти';
+      goBtn.title = `${goBtn.textContent}: ${place.name}`;
 
       main.addEventListener('click', () => selectPlace(place, true, false));
       main.addEventListener('dblclick', () => teleportToPlace(place));
@@ -514,10 +558,20 @@ export function createCityMapUi(options: CityMapOptions): CityMapUi {
     return true;
   };
 
+  const wide = () => !!route && view.zoom < 0.14;
+  const majorPlaces = [...allPlaces, ...remotePlaces].filter(
+    p =>
+      p.id === 'okhtyrka-center' ||
+      p.name === 'Суми' ||
+      p.name === 'Полтава' ||
+      p.id.startsWith('ua-'),
+  );
   const mapPlaces = (): readonly CityPlace[] =>
-    !query.trim() && category !== 'landmark'
-      ? [...filteredPlaces, ...remotePlaces]
-      : filteredPlaces;
+    wide() && !query.trim() && category !== 'landmark'
+      ? majorPlaces
+      : !query.trim() && category !== 'landmark'
+        ? [...filteredPlaces, ...remotePlaces]
+        : filteredPlaces;
 
   /** Everything a tick can find changed under the marks; the rest calls `drawCanvas(true)`. */
   const mapState = (pins: readonly QuestMapPin[]): string =>
@@ -538,7 +592,7 @@ export function createCityMapUi(options: CityMapOptions): CityMapUi {
     const dpr = pixelRatio();
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, viewW, viewH);
-    ctx.fillStyle = '#152017';
+    ctx.fillStyle = wide() ? '#102435' : '#152017';
     ctx.fillRect(0, 0, viewW, viewH);
 
     // Subtle metric coordinate grid
@@ -546,6 +600,7 @@ export function createCityMapUi(options: CityMapOptions): CityMapUi {
     const scale = pxPerMeter();
     const mapPx = imageBounds.size * scale;
 
+    if (route && view.zoom < 1) paintUkraine(ctx, worldToScreen);
     const mapImage = background.picture();
     if (mapImage) {
       ctx.imageSmoothingEnabled = true;
@@ -579,7 +634,7 @@ export function createCityMapUi(options: CityMapOptions): CityMapUi {
 
     // Pins & collision-culled labels
     const visiblePins: { place: CityPlace; sx: number; sy: number }[] = [];
-    if (options.corridor) {
+    if (options.corridor && !wide()) {
       const a = screenToWorld(0, 0),
         b = screenToWorld(viewW, viewH);
       paintCorridorRoads(
@@ -599,7 +654,7 @@ export function createCityMapUi(options: CityMapOptions): CityMapUi {
     const food = showFoodPins(view.zoom, scale);
     const key = food ? 'Автомат з їжею' : 'Їжа (наблизьте)';
     const caption = `${FOOD_ICON} ${key} · ${GARAGE_ICON} СТО`;
-    setText(legend, caption);
+    setText(legend, wide() ? 'Україна · огляд' : caption);
     if (food) {
       for (const machine of MACHINES) {
         const { sx, sy } = worldToScreen(machine.x, machine.z);
@@ -618,6 +673,8 @@ export function createCityMapUi(options: CityMapOptions): CityMapUi {
       ctx.arc(sx, sy, r, 0, Math.PI * 2);
       if (isSelected) {
         ctx.fillStyle = '#5ee68d';
+      } else if (overview(place)) {
+        ctx.fillStyle = '#b8c9c9';
       } else if (place.kind === 'center' || place.kind === 'school') {
         ctx.fillStyle = '#f6c453';
       } else if (isSettlement) {
@@ -778,7 +835,7 @@ export function createCityMapUi(options: CityMapOptions): CityMapUi {
 
   const customPinAt = (sx: number, sy: number) => {
     const { wx, wz } = screenToWorld(sx, sy);
-    const point = options.snapPoint?.(wx, wz) ?? { x: wx, z: wz };
+    const point = options.snapPoint?.(wx, wz) ?? { x: wx, z: wz, unsnapped: !!options.snapPoint };
     const { lat, lon } = localToLatLon(point.x, point.z);
     return { ...point, label: `${lat.toFixed(5)}, ${lon.toFixed(5)}` };
   };
@@ -792,13 +849,13 @@ export function createCityMapUi(options: CityMapOptions): CityMapUi {
     selectedPlace = null;
     customPin = customPinAt(sx, sy);
     updateListSelection();
-    selection.show(customPin);
+    selection.show(customPin, overview(customPin) ? unavailable : undefined, overview(customPin));
     drawCanvas(true);
   };
 
   const zoomAt = (factor: number, sx = viewW * 0.5, sy = viewH * 0.5): void => {
     const before = screenToWorld(sx, sy);
-    view.zoom = clamp(view.zoom * factor, minZoom, MAX_ZOOM);
+    view.zoom = clamp(view.zoom * factor, minZoom(), MAX_ZOOM);
     const nextScale = pxPerMeter();
     view.x = before.wx - (sx - viewW * 0.5) / nextScale;
     view.z = before.wz - (sy - viewH * 0.5) / nextScale;
@@ -899,6 +956,7 @@ export function createCityMapUi(options: CityMapOptions): CityMapUi {
       return;
     }
     const pin = customPinAt(sx, sy);
+    if (overview(pin)) return handleCanvasClick(sx, sy);
     close();
     options.onTeleport(pin);
   });
@@ -967,9 +1025,13 @@ export function createCityMapUi(options: CityMapOptions): CityMapUi {
     clampView();
     drawCanvas(true);
   });
+  btnCountry.addEventListener('click', () => {
+    view = { x: country.x, z: country.z, zoom: minZoom() };
+    drawCanvas(true);
+  });
   btnRegion.addEventListener('click', () => {
-    view = options.corridor
-      ? { x: -12000, z: bounds.z0 + bounds.size / 2, zoom: minZoom }
+    view = route
+      ? { x: -12000, z: route.z0 + route.size / 2, zoom: (0.85 * imageBounds.size) / route.size }
       : { ...REGION_VIEW };
     clampView();
     drawCanvas(true);

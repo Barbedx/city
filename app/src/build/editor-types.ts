@@ -46,6 +46,10 @@ export interface BuildMode {
 
 /** What `__bell.build` exposes (see `src/debug/bell-debug.ts`). */
 export interface BuildApi {
+  treePreview?(
+    x: number,
+    z: number,
+  ): { x: number; z: number; kind: string; apply(): boolean } | null;
   category(): string;
   setCategory(id: string): void;
   tool(): string;
