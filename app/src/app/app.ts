@@ -1,6 +1,6 @@
-import { surveyPackages } from './survey-catalog';
+import { signedSurveyDistance, surveyPackages } from './survey-catalog';
 // Boot order of the game. Each step lives in its own module; shared state lives in `session.ts`.
-import { flyFloor } from '../camera/fly-floor';
+import { flyFloor, surveyFlyFloor } from '../camera/fly-floor';
 import { createFreeCamera } from '../camera/free-camera';
 import { CITY_TOUCH_FLY_BOOST_FACTOR, CITY_TOUCH_FLY_SPEED_MPS } from '../camera/fly-touch';
 import { createPlayerCamera } from '../camera/player-camera';
@@ -170,9 +170,11 @@ export async function startApp(
   if (!s.walk) s.free.setSpeeds(FLY_SPEED_MPS, FLY_BOOST_FACTOR, FLY_SLOW_SPEED_MPS);
   s.free.setFloor((x, z, fromY) => {
     if (!s.collision) return -Infinity;
-    // Outside the regional grid its clamped DEM edge can be above the entire next town.
-    const survey = s.survey?.heightAt(x, z);
-    if (survey != null) return flyFloor({ ground: survey, surface: null, deck: null }, fromY);
+    if (s.survey) {
+      const beyond = signedSurveyDistance(surveyPackages[s.survey.id]!, x, z) > 0;
+      const floor = surveyFlyFloor(s.survey.heightAt(x, z), beyond, fromY);
+      if (floor !== null) return floor;
+    }
     const terrain = s.collision.heightAt(x, z);
     const surface = s.surfaceIndex.heightAt(x, z);
     // The coarse terrain can sit above the river. Trust the loaded bed where we see it.

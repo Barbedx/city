@@ -102,7 +102,7 @@ def road_inputs(path):
     return tiled, objects
 
 
-def roads(layers, origin, samples):
+def roads(layers, origin, samples, free=lambda x, z: True):
     deck = Surface(layers["road"], layers["bridge"])
     dirt = Surface(layers["ground"], layers["path"])
     # Clipped against the actual asphalt. Paint cannot go onto fields or float over it.
@@ -126,6 +126,8 @@ def roads(layers, origin, samples):
 
     for x, z, tx, tz, ex, ez, i, in_town in samples:
         x, z, ex, ez = x - ox, z - oz, ex - ox, ez - oz
+        if not free(x, z) or not free(ex, ez):
+            continue
         if i % 2 == 0:
             line(x, z, tx, tz, ex, ez, 0, 0.58)
         if in_town:

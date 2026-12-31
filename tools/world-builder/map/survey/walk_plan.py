@@ -6,15 +6,16 @@ import shapely as s
 from navigation import LOCAL, MAJOR, project
 from urban_form import positive
 from urban_inputs import WIDTH
+from street_plan import SOFT, Plan
 from urban_plan import plan_rows
 
 PAVED, LAWN, GRAVEL = 1, 2, 3
 STREETS = (LOCAL | MAJOR) - {'motorway', 'trunk', 'service'}
-SOFT = {'ground', 'unpaved', 'gravel', 'fine_gravel', 'compacted', 'sand', 'dirt', 'earth', 'grass'}
 
 
-def profile(tags, side):
-    """Side is relative to the original OSM direction (City +Z is south)."""
+def profile(tags, side, road=None):
+    """Side is relative to the original OSM direction (City +Z is south). `road` (street_plan.py) decides
+    where nothing is mapped: an earth lane has no profile at all, a street of private houses a gravel verge."""
     general = tags.get('sidewalk:both', tags.get('sidewalk'))
     value = tags.get('sidewalk:' + side, general)
     if value in ('no', 'none') or (value in ('left', 'right') and value != side):
@@ -23,6 +24,10 @@ def profile(tags, side):
         return LAWN
     if value in ('yes', 'both', side):
         return PAVED
+    if road and road['soft'] and road['class'] == 'lane':
+        return 0
+    if road and (road['private'] or road['class'] == 'lane'):
+        return GRAVEL
     return GRAVEL if tags.get('surface') in SOFT or tags.get('highway') == 'living_street' else PAVED
 
 
@@ -35,10 +40,11 @@ class Streets:
         self.protected = s.STRtree(protected)
 
     @classmethod
-    def load(cls, target, path):
+    def load(cls, target, path, package):
         fronts = [r['front']['curb'] for r in plan_rows(target, path)
                   if r['front'] and r['use'] not in ('utility', 'industrial') and r['areaM2'] >= 35]
         axes, crossings, protected = [], [], []
+        roads = Plan.load(target, path, package).by_id
         for obj in osmium.FileProcessor(str(path)).with_locations():
             tags = obj.tags
             kind = tags.get('highway')
@@ -58,7 +64,7 @@ class Streets:
                 protected.append(line.buffer(3))
             elif line.length and tags.get('bridge', 'no') == 'no' and tags.get('area') != 'yes':
                 radius = (positive(tags.get('width')) or WIDTH.get(kind, 4)) / 2
-                axes.append((line, radius, profile(tags, 'left'), profile(tags, 'right')))
+                axes.append((line, radius, *(profile(tags, side, roads.get(obj.id)) for side in ('left', 'right'))))
         return cls(axes, fronts, crossings, protected)
 
     def classify(self, mid, normal):

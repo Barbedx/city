@@ -45,6 +45,7 @@ packages, and updates the City pins for the World output manifests.
 For visual-only iteration on the cached package, run
 `bun run map:build poltava --only=roads,vegetation`.
 The rules are `land`, `roads`, `buildings`, `vegetation`, `fields`, `street` and `railways`.
+An urban build also has `yards`, `walks` and `signs`.
 `--only=all` refreshes the whole visual pass over the same geometry. A changed geometry
 digest requires all visual rules to run again. The generated results live in `.survey/`
 and are installed in `app/public`. Set `HEAVY_LOCK` to the machine's shared build lock
@@ -139,7 +140,8 @@ existing paths (`verge`), apartment courtyards (`court`), private gardens (`gard
 shrubs (`shrub`). Only `actual` positions come from OSM tree nodes. Totals in the build log
 cover the whole extract, not municipal boundaries. Candidates are snapped to the 2 cm grid
 before checking the finished terrain and obstacles. Frontage access, junctions and mapped
-street objects reserve space. A missing path needs a 1.8 m walking strip. Material 13 uses
+street objects reserve space. A missing path needs a 1.8 m walking strip. Willows and bushes
+(`shore`) stand in clumps along drawn water. Material 13 uses
 heights below 2 m for ground-level foliage, without trunks. No collision shapes are added.
 
 ### Private yards
@@ -177,8 +179,10 @@ SURVEY_URBAN_DIR="$PWD/.survey/urban" bun run map:build poltava --only=walks
 `walk_plan.py` matches the outer edges of the packed asphalt to OSM street sides near
 building fronts. Check Old Podil in Poltava: the existing parallel path keeps a grass
 verge; the opposite side can receive new paving. A mapped earth street such as Okhtyrska
-in Sumy gets gravel shoulders, not concrete kerbs. The underlying road material does not
-change. These are estimates, not a continuous pedestrian routing network.
+in Sumy gets gravel shoulders, not concrete kerbs. Where nothing is mapped, a street of private
+houses gets a gravel verge and an earth lane gets no profile. `walks` leaves the road surface as
+it is (earth lanes are drawn by `roads`, see below). These are estimates, not a continuous
+pedestrian routing network.
 
 `art_walks.py` checks space against the tile, slopes, buildings, rail corridors, water,
 trees and fences. It shortens spans across grade changes, narrows the profile or omits
@@ -187,3 +191,37 @@ road-edge XYZ and outer ground XYZ (2 cm horizontally, 1 cm vertically), kerb ri
 (10 or 0), profile (1 paving, 2 grass verge, 3 gravel). Keep `survey-walks.ts` in sync.
 The renderer and wheel support use the same expanded triangles. A raised kerb over a
 packed driveway fails verification. Packages without `walks` still load.
+
+### Street signs, earth lanes, zebras and poles
+
+```sh
+SURVEY_URBAN_DIR="$PWD/.survey/urban" bun run map:build sumy --only=street,roads
+```
+
+With `SURVEY_URBAN_DIR` the `roads`, `street` and `signs` rules are planned together from the mapped
+streets (`street_plan.py`, `art_streets.py`), so asking for one rebuilds all three. Once a package
+has `signs`, rebuilding its streets without the variable is refused. Road geometry and building
+outlines do not change. Everything here is an **estimate, not a surveyed fact**:
+
+- `signs` (group 50): priority signs by the ranks of the game traffic, `no_entry` at the ends of
+  one-way streets, signs at mapped crossings and near schools. They stand on the driver's right, off
+  every road and never behind a fence; where there is no room the sign moves back or a little aside.
+  Roads the package does not draw get none. Trees and bushes keep out of the 14 m in front of a face.
+- `roads`: earth over narrow or unpaved lanes (group 51), no centre line there, and zebras at
+  mapped crossings.
+- `street`: poles along private streets, lamps along other built-up streets where OSM has none
+  nearby, and benches beside some gates.
+
+A sign record is eight uint16s: foot XYZ (2 cm horizontally, 1 cm vertically), face normal X and Z
+(× 1000, shifted by 1), atlas cell, plate code and 0. `app/public/assets/survey/signs.webp` is a
+static copy of the sign atlas drawn by the Okhtyrka generator. Keep `survey-signs.ts` in sync.
+
+The pass writes `.survey/<target>/street-layout.json`. Audit it without pictures (needs shapely):
+
+```sh
+python tools/world-builder/map/generator/street_audit.py .survey/sumy/street-layout.json
+```
+
+The survey layout has no plots or trees, so only the findings about signs and lanes apply.
+Yards, walks and water-side planting belong to `vegetation`: rebuild it too after changing the
+street classes.

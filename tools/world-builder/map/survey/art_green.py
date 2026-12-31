@@ -19,7 +19,8 @@ AVENUES = (MAJOR | LOCAL) - {'motorway', 'trunk', 'service'}
 MARGIN = 4.5
 EPS = 1e-6
 TREE_GAP = 5
-PRIORITY = ('actual', 'avenue', 'verge', 'court', 'garden', 'shrub')
+PRIORITY = ('actual', 'avenue', 'verge', 'court', 'garden', 'shore', 'shrub')
+SHORE_STEP, SHORE_CLUMP, SHORE_SHARE = 9, 70, 0.6   # willows and bushes in clumps, meadow between them
 
 
 def avenue(line, width, setback=SIDEWALK + 1.15):
@@ -71,6 +72,26 @@ def courtyard(row):
             if depth + 3 < front['yardDepthM']:
                 rx, rz = front['yardOrigin']
                 yield rx + side * shift * tx - tz * depth, rz + side * shift * tz + tx * depth
+
+
+def shore(layers, origin):
+    """Willows and bushes 3 to 17 m from the drawn water of one tile, on either side of its edge."""
+    water = plan(layers['water'])
+    if not len(water):
+        return
+    edge = s.union_all(water, grid_size=0.02).simplify(1).boundary
+    for ring in s.get_parts(edge):
+        for k in range(int(ring.length // SHORE_STEP)):
+            d = (k + 0.5) * SHORE_STEP
+            a, b = ring.interpolate(d), ring.interpolate(min(ring.length, d + 1))
+            length = a.distance(b)
+            x, z = a.x + origin[0], a.y + origin[1]
+            if not length or houses.pick(x // SHORE_CLUMP, z // SHORE_CLUMP, 131) > SHORE_SHARE:
+                continue
+            off = 3 + 14 * houses.pick(x, z, 132) ** 1.5
+            height = 1.6 if houses.pick(x, z, 133) < 0.55 else 7 + 4 * houses.pick(x, z, 134)
+            for side in (-off, off):
+                yield 'shore', x - (b.y - a.y) / length * side, z + (b.x - a.x) / length * side, height
 
 
 def spacing(a, b):
@@ -172,7 +193,8 @@ class Greenery:
         return cls(*proposals(plan_rows(target, path), path))
 
     def add(self, layers, origin, output, ground, blocked):
-        candidates = self.tiles.get(origin)
+        candidates = [*self.tiles.get(origin, ()), *((kind, round(x * 50) / 50, round(z * 50) / 50, h)
+                                                    for kind, x, z, h in shore(layers, origin))]
         if not candidates:
             return
         buildings = s.STRtree(plan(layers['house']))

@@ -19,3 +19,15 @@ export function flyFloor({ ground, surface, deck }: FlyGround, fromY: number): n
   for (const y of [surface, deck]) if (y !== null && y > top && fromY >= y - OVERHEAD_M) top = y;
   return top + FLY_CLEARANCE_M;
 }
+
+/** The floor in a survey package: of its own ground, none while that loads beyond the seam, and
+ * null where the town map decides. The town terrain is clamped at its edge there, and can be far
+ * above the whole next town: a camera that starts or lands there would stay lifted. */
+export function surveyFlyFloor(
+  height: number | null,
+  beyondSeam: boolean,
+  fromY: number,
+): number | null {
+  if (height !== null) return flyFloor({ ground: height, surface: null, deck: null }, fromY);
+  return beyondSeam ? -Infinity : null;
+}

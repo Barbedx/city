@@ -89,6 +89,8 @@ def layout(rows, streets, mapped, keep):
     nearby = s.STRtree(s.points(homes)) if homes else s.STRtree([])
     lines, drives = [], []
     for line, style in sorted(mapped, key=lambda pair: pair[0].wkb):
+        # One owner built the whole fence: it does not change its material on the way.
+        material = style if style is not None else STYLES[int(houses.pick(*line.coords[0], 136) * len(STYLES))]
         for a, b in zip(line.coords, list(line.coords)[1:]):
             edge = s.LineString([a, b])
             if not len(nearby.query(edge, predicate='dwithin', distance=24)):
@@ -98,7 +100,6 @@ def layout(rows, streets, mapped, keep):
             for p, q in zip(coords, coords[1:]):
                 piece = s.LineString([p, q])
                 if len(nearby.query(piece.centroid, predicate='dwithin', distance=26)):
-                    material = style if style is not None else STYLES[int(houses.pick(*p, 136) * len(STYLES))]
                     lines.append(('mapped', piece, material))
     for _, group in sorted(fronts.items()):
         group.sort(key=lambda g: g[:2])

@@ -1,3 +1,4 @@
+import { EARTH } from '../survey-signs';
 import { walkSurfaces } from '../survey-walks';
 import { buildGroundTile, surfaceHeightAt, type SurfaceGeometry } from '../drive/surface-arrays';
 import type { SurveyPackage } from './survey-catalog';
@@ -96,7 +97,8 @@ export function surveyGround(pack: SurveyPackage, x0: number, z0: number) {
       return clipped;
     },
     art(kind: number, points: number[]) {
-      const layer = kind === 9 || kind === 31 ? 5 : kind === 10 || kind === 11 ? 4 : 0;
+      const layer =
+        kind === 9 || kind === 31 || kind === EARTH ? 5 : kind === 10 || kind === 11 ? 4 : 0;
       const clipped = fitSurveyTile(pack, layer, points, x0, z0);
       const surface = walkSurfaces.get(kind);
       if (surface) add(surface, world(clipped));

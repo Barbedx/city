@@ -2,6 +2,7 @@ import { WALK, KERB, VERGE, SHOULDER } from './survey-walks';
 // The survey uses the same material scans and ground treatment as the city.
 // Mesh UVs stay in the tile's metre frame even when the viewer rebases the camera.
 import { isPanel, panelUV, YARD_DRIVE, YARD_PANEL } from './survey-yards';
+import { EARTH, isSign, SIGN, signUV } from './survey-signs';
 import { AtlasFacade, FACADE } from './survey-facades';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { MaterialPluginBase } from '@babylonjs/core/Materials/materialPluginBase';
@@ -23,6 +24,8 @@ const looks: Record<number, [string, string, string?]> = {
   [YARD_PANEL]: ['survey-fence', '#ffffff'],
   [YARD_DRIVE]: ['survey-drive', '#cebfa9', 'gravel'],
   [FACADE]: ['survey-urban', '#ffffff'],
+  [SIGN]: ['survey-sign', '#ffffff'],
+  [EARTH]: ['road_dirt', '#cdbda3', 'dirt_road'],
   0: ['ground_grass_1', '#a5b184', 'grass_wild'],
   1: ['green_forest', '#677b52', 'grass_wild'],
   2: ['survey-stream', '#638183'],
@@ -105,6 +108,7 @@ export function createSurveyPalette(scene: Scene): SurveyPalette {
     materials,
     slot(kind) {
       if (isPanel(kind)) kind = YARD_PANEL;
+      if (isSign(kind)) kind = SIGN;
       const existing = slots.get(kind);
       if (existing !== undefined) return existing;
       const [name, colour, scan] = looks[kind] ?? looks[0]!;
@@ -138,9 +142,11 @@ export function createSurveyPalette(scene: Scene): SurveyPalette {
       }
       if (!material.pluginManager?.getPlugin(GROUND_PLUGIN_NAME)) new GroundPlugin(material);
       if (kind === 7) new SurveyFacade(material);
-      if (kind === YARD_PANEL) {
-        const atlas = new Texture('/assets/survey/fences.webp', scene);
+      if (kind === YARD_PANEL || kind === SIGN) {
+        const sheet = kind === SIGN ? 'signs' : 'fences';
+        const atlas = new Texture(`/assets/survey/${sheet}.webp`, scene);
         atlas.hasAlpha = true;
+        if (kind === SIGN) atlas.wrapU = Texture.CLAMP_ADDRESSMODE;
         atlas.wrapV = Texture.CLAMP_ADDRESSMODE;
         material.diffuseTexture = atlas;
         material.transparencyMode = Material.MATERIAL_ALPHATEST;
@@ -208,6 +214,8 @@ export function surveyMesh(
           uvs.push(facadeUV[j]!, facadeUV[j + 1]!);
         } else if (isPanel(kind)) {
           panelUV(kind, points, vertex, uvs);
+        } else if (isSign(kind)) {
+          signUV(kind, vertex / 3, uvs);
         } else if (kind === 7) {
           const along = (x * nz - z * nx) / magnitude;
           uvs.push(along / 3.2, (y - Math.min(ay, ay + by, ay + cy)) / 3);

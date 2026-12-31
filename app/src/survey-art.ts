@@ -1,5 +1,6 @@
 import { WALK, WALK_FIELDS, streetProfiles } from './survey-walks';
 import { PANEL_FIELDS, YARD_PANEL, yardPanels } from './survey-yards';
+import { SIGN, SIGN_FIELDS, streetSigns } from './survey-signs';
 import type { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { surveyMesh, type SurveyGeometry, type SurveyPalette } from './survey-materials';
 
@@ -14,6 +15,7 @@ const RULES = [
   'facades',
   'yards',
   'walks',
+  'signs',
 ] as const;
 type Rule = (typeof RULES)[number];
 export type SurveyArtIndex = Partial<Record<Rule, Record<string, string>>>;
@@ -132,6 +134,7 @@ export function decodeSurveyArt(
 ) {
   const groups: SurveyGeometry = new Map();
   const panels: Uint16Array[] = [];
+  const signs: Uint16Array[] = [];
   for (const [rule, buffer] of art) {
     if (rule === 'facades') continue;
     const view = new DataView(buffer);
@@ -141,12 +144,13 @@ export function decodeSurveyArt(
       offset += 8;
       if ((rule === 'walks') !== (kind === WALK) || !count) throw Error('Invalid survey rule');
       const fields =
-        kind === WALK ? WALK_FIELDS : kind === 13 ? 5 : kind === YARD_PANEL ? PANEL_FIELDS : 3;
+        kind === WALK ? WALK_FIELDS : kind === 13 ? 5 : kind === YARD_PANEL ? PANEL_FIELDS : kind === SIGN ? SIGN_FIELDS : 3; // prettier-ignore
       if (offset + fields * count * 2 > buffer.byteLength)
         throw new Error('Invalid survey artwork');
       const values = new Uint16Array(buffer, offset, fields * count);
       if (kind === WALK) streetProfiles(groups, values);
       else if (kind === YARD_PANEL) panels.push(values);
+      else if (kind === SIGN) signs.push(values);
       else if (kind === 13) {
         for (let i = 0; i < values.length; i += fields)
           plant(
@@ -167,6 +171,7 @@ export function decodeSurveyArt(
   }
   if (adapt) for (const [kind, points] of groups) groups.set(kind, adapt(kind, points));
   for (const rows of panels) yardPanels(groups, rows, adapt, solids);
+  for (const rows of signs) streetSigns(groups, rows, adapt);
   return groups;
 }
 
