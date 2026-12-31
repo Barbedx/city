@@ -19,7 +19,7 @@ const panel = (height: number): FenceThing => ({
 });
 
 /** One press of the jump key before a fence; which moves ran, frame by frame, and the end. */
-function press(height: number, forward: number, free = true) {
+function press(height: number, forward: number | null, free = true) {
   const heights = [0, 0, 0].map(() => [0, 0, 0]);
   const city = createCityCollision({
     terrain: { x0: -200, z0: -200, cell: 200, n: 2, heights },
@@ -44,7 +44,7 @@ function press(height: number, forward: number, free = true) {
     }
     return w.get();
   };
-  run(1, BUTTON.JUMP, forward);
+  if (forward !== null) run(1, BUTTON.JUMP, forward);
   return { w, run, moves };
 }
 
@@ -95,4 +95,26 @@ test('where climbing is forbidden the mantle stays what it was', () => {
   const { run, moves } = press(1.8, 1, false);
   run(90);
   expect([...moves]).toEqual(['mantle']);
+});
+
+test('sit astride a narrow mantled lip and stand on it again', () => {
+  const { w, run } = press(1.8, 1);
+  run(90);
+  expect(w.sit()).toBeTrue();
+  const seated = run(45);
+  expect(seated.sitting?.dangling).toBeTrue();
+  expect(seated.z).toBeCloseTo(-1);
+  w.stand();
+  const up = run(40);
+  expect(up.grounded).toBeTrue();
+  expect(up.y).toBeCloseTo(1.8, 1);
+});
+
+test('sit from below uses the pull-up, not a teleport', () => {
+  const { w, run, moves } = press(1.7, null);
+  expect(w.sit()).toBeTrue();
+  expect(run(3).mantle).toBeTruthy();
+  expect(run(100).sitting?.share).toBe(1);
+  expect(moves.has('mantle')).toBeTrue();
+  expect(press(4, null).w.sit()).toBeFalse();
 });

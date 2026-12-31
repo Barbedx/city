@@ -114,3 +114,14 @@ export function eaves(
   });
   return found;
 }
+
+/** A car that has rolled this far is no longer where it was climbed. */
+const ROLLED_M = 0.05;
+/** Bodies are described anew on every look, so the car or thing is found again by its place. */
+export function stays(roofs: Roofs, { shape, x, z }: TopBody): boolean {
+  let found = false;
+  roofs.bodies?.(x, z, 0, now => {
+    found ||= now.shape === shape && !now.moving && Math.hypot(now.x - x, now.z - z) < ROLLED_M;
+  });
+  return found;
+}

@@ -114,6 +114,7 @@ export function mantle(
     return found;
   };
   const top: WalkerHeights = {
+    mantleBox: box,
     floorAt(px, pz, limit) {
       if (boxDistance(box, px, pz) > TOUCH_M || !present()) return null;
       const height = lipHeight(w, thing, px, pz);

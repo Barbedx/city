@@ -3,10 +3,9 @@
 import { boxDistance } from '../city-collision';
 import type { Roofs } from '../climb-world';
 import { PERSON_HEIGHT } from '../impact-geometry';
-import { eaves, fences, GAP_M, LAYER_M, REACH_M, type Edge } from './climb-edges';
+import { eaves, fences, GAP_M, LAYER_M, REACH_M, stays, type Edge } from './climb-edges';
 import { climbPath, type Spot } from './climb-path';
 import { sides, slopes } from './climb-slopes';
-import type { TopBody } from '../tops';
 import type { Ground } from './seats';
 import type { Body, Plan } from './sit';
 
@@ -59,8 +58,6 @@ const KNEES_M = 0.25;
 const WALL_SHARE = 0.8;
 /** The body has left the wall this far for the edge: what it touches from now on is what it climbs. */
 const STARTED_M = 0.005;
-/** A car that has rolled this far is no longer where it was climbed. */
-const ROLLED_M = 0.05;
 /** Eaves this far over the reach are told as too high, not overlooked. */
 const TOLD_M = 40;
 
@@ -283,15 +280,6 @@ function roughDeck(roofs: Roofs, e: Edge, r: number): Spot | ClimbBar {
     bar = 'blocked';
   }
   return bar;
-}
-
-/** Bodies are described anew on every look, so the car or thing is found again by its place. */
-function stays(roofs: Roofs, { shape, x, z }: TopBody): boolean {
-  let found = false;
-  roofs.bodies?.(x, z, 0, now => {
-    found ||= now.shape === shape && !now.moving && Math.hypot(now.x - x, now.z - z) < ROLLED_M;
-  });
-  return found;
 }
 
 function standing(w: Ground, { panel, x, z }: Edge): boolean {

@@ -58,9 +58,9 @@ function town(house: ReturnType<typeof gable> | null, bodies: TopBody[] = [], an
     for (let t = 0; t < seconds; t += DT) way.push(w.step({ ...stand, yaw }, DT));
     return way;
   };
-  const go = (yaw: number, seconds: number): PlayerState[] => {
+  const go = (yaw: number, seconds: number, forward = 1): PlayerState[] => {
     const way: PlayerState[] = [];
-    for (let t = 0; t < seconds; t += DT) way.push(w.step({ ...stand, yaw, forward: 1 }, DT));
+    for (let t = 0; t < seconds; t += DT) way.push(w.step({ ...stand, yaw, forward }, DT));
     return way;
   };
   return { city, w, press, go };
@@ -281,5 +281,54 @@ test('a bumper that stands out of the drawn body does not end a climb half way',
           expect(w.aloft()).toBeTrue();
         }
     }
+  }
+});
+
+test('a drawn sloping eave is a seat just after pulling up', () => {
+  const { w, press, go } = town(gable(2.4, 3.9));
+  w.place(-2.95, 0, EAST);
+  press(EAST);
+  expect(w.aloft()).toBeTrue();
+  expect(w.sit()).toBeTrue();
+  go(0, 1.6, 0);
+  expect(w.get().sitting?.dangling).toBeTrue();
+  expect(w.get().x).toBeCloseTo(-2.84, 1);
+  w.stand();
+  go(0, 1, 0);
+  expect(w.aloft()).toBeTrue();
+  expect(w.get().grounded).toBeTrue();
+});
+
+test('a shed and a stationary vehicle have seats on their climbable edges', () => {
+  for (const body of [
+    { ...car('gazelle'), shape: boxShape(3, 4, 2) },
+    car('gazelle'),
+    car('jetta'),
+  ]) {
+    const { w, press, go } = town(null, [body]);
+    w.place(body.shape.x0 + body.shape.nx * body.shape.cell + 0.5, 0.3, WEST);
+    press(WEST);
+    expect(w.aloft()).toBeTrue();
+    expect(w.sit()).toBeTrue();
+    go(WEST, 1.6, 0);
+    expect(w.get().sitting?.dangling).toBeTrue();
+    body.moving = true;
+    go(WEST, 0.4, 0);
+    expect(w.sitting()).toBeFalse();
+  }
+});
+
+test('sit from below climbs to the eave; cancelling leaves the normal landing', () => {
+  for (const cancel of [false, true]) {
+    const { w, go } = town(gable(2.4, 3.9));
+    w.place(-2.95, 0, EAST);
+    expect(w.sit()).toBeTrue();
+    go(EAST, 0.25, 0);
+    expect(w.clambering()).toBeTrue();
+    if (cancel) w.stand();
+    go(EAST, 4, 0);
+    expect(w.aloft()).toBeTrue();
+    expect(w.sitting()).toBe(!cancel);
+    expect(w.get().grounded).toBeTrue();
   }
 });

@@ -1,5 +1,6 @@
 // What the helicopter can stand on or run into: building colliders of drive.json with their
 // heights, bridge decks and tree crowns. Pure, no Babylon, so unit tests drive it directly.
+import CORNICES from './roof-cornices.json';
 import {
   CROWN_PER_HEIGHT,
   OLD_HEIGHT_M,
@@ -46,6 +47,9 @@ const SKID_POINTS = [
 ] as const;
 
 export type SurfaceKind = 'ground' | 'deck' | 'roof' | 'tree';
+
+// Twice the edge midpoint in cm, independent of the collider winding.
+const cornices = new Set(CORNICES.map(([x, z]) => `${x}:${z}`));
 
 export interface Floor {
   height: number;
@@ -157,11 +161,15 @@ export function createHelicopterWorld(options: HelicopterWorldOptions): Helicopt
             dz = c[j + 1]! - c[i + 1]!;
           const width = Math.hypot(dx, dz);
           if (width < 0.3) continue;
+          const mx = Math.round((c[i]! + c[j]!) * 100);
+          const mz = Math.round((c[i + 1]! + c[j + 1]!) * 100);
+          const cornice = !rim && cornices.has(`${mx}:${mz}`);
           // CCW winding: the right normal points off the roof.
           visit({
             key: `roof:${c[i]}:${c[i + 1]}:${i}`,
             kind: 'deck',
-            rim,
+            rim: cornice ? 0.06 : rim,
+            overhang: cornice ? 0.26 : 0,
             width,
             depth: 0.6,
             x: c[i]! + dx / 2 - (0.3 * dz) / width,

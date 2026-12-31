@@ -82,6 +82,7 @@ export function roofHeights(world: Roofs, pose: RoofPose, heli: GroundBox): Walk
   const parked = quadOfBox(heli);
   const out = { x: 0, z: 0 };
   return {
+    roofs: world,
     ...(world.deckEdges && { deckEdges: world.deckEdges }),
     floorAt: (x, z, limit) => world.roofAt(x, z, limit)?.top ?? null,
     blocks(x, z, limit) {

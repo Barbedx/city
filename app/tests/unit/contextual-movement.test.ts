@@ -358,3 +358,32 @@ test('a shelter admits sitting from the open front only, until destroyed', () =>
   expect(hero.sitting()).toBeFalse();
   expect(hero.sit()).toBeFalse();
 });
+
+test('sits beyond the projecting cornice facing Uspenska Square and returns to the deck', () => {
+  const row = [618.7, 379.82, 630.35, 322.63, 617.14, 319.94, 605.49, 377.12, 27.27, 40.21];
+  const world = createHelicopterWorld({ surface: { buildings: [row] }, groundAt: flat });
+  const w = walker(
+    ground({
+      terrain: {
+        x0: 500,
+        z0: 250,
+        cell: 50,
+        n: 4,
+        heights: Array.from({ length: 5 }, () => [0, 0, 0, 0, 0]),
+      },
+    }),
+  );
+  w.placeAloft(612.3, 39.9, 348.73, 1.37, {
+    deckEdges: world.deckEdges!,
+    floorAt: (x, z, y) => world.roofAt(x, z, y)?.top ?? null,
+    push: world.walkPush,
+  });
+  expect(w.sit()).toBeTrue();
+  const p = advance(w);
+  // Wall midpoint x=611.315. The lip extends 26 cm, hips sit 16 cm behind it.
+  expect(p.x).toBeCloseTo(611.22, 1);
+  expect(p.sitting?.height).toBeCloseTo(0.06);
+  w.stand();
+  expect(advance(w).x).toBeGreaterThan(611.7);
+  expect(w.aloft()).toBeTrue();
+});

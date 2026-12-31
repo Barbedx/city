@@ -2,6 +2,7 @@
 
     python3 app/tools/roofs/flat_roofs.py .map-work/build/data.json app/src/drive
 
+roof-cornices.json: twice the facade midpoint in cm for each projecting street cornice.
 flat-roofs.json: [x, z, under], the middle of the row in decimetres and how far the roof deck lies
 under the collider top, cm. roof-rooms.json: [x, z, x, z, x, z, x, z, top], the lift and stair
 rooms standing on those decks, decimetres. Both need a new run after a map rebuild that moves or
@@ -59,6 +60,34 @@ long_rail = (np.ptp(rails[:, :, 1], axis=1) > 0.4) & (np.ptp(rails[:, :, 1], axi
 rails = rails[long_rail]
 rail_mid = rails.mean(1)[:, [0, 2]]
 rail_y = rails[:, :, 1].max(1)
+# Street cornices (22_frontage.py) project beyond the collider on the street side only.
+trim = np.asarray([t for g in data['groups'] if g['material'] == 'facade_trim'
+                   for t in g['triangles']], float).reshape(-1, 3, 3)
+trim = trim[np.ptp(trim[:, :, 1], axis=1) < 0.001]
+trim_mid = trim.mean(1)
+cornices = []
+
+
+def cornice_edges(corners, deck):
+    nearby = trim[(abs(trim_mid[:, 1] - deck - 0.04) < 0.055)
+                  & (np.linalg.norm(trim_mid[:, [0, 2]] - corners.mean(0), axis=1) < 100)]
+    if not len(nearby):
+        return
+    for a, b in zip(corners, np.roll(corners, -1, axis=0)):
+        length = np.linalg.norm(b - a)
+        along = (b - a) / length
+        normal = np.array([-along[1], along[0]])
+        if (a - corners.mean(0)) @ normal < 0:
+            normal = -normal
+        rel = nearby[:, :, [0, 2]] - a
+        depth = rel @ normal
+        # Both triangles of a full-length cap span the wall and its outer lip.
+        matches = ((abs(np.ptp(rel @ along, axis=1) - length) < 0.15)
+                   & (abs(depth.max(1) - 0.26) < 0.06) & (abs(depth.min(1) + 0.06) < 0.06))
+        if matches.any():
+            yield [int(round(v * 200)) for v in (a + b) / 2]
+
+
 rims = []
 out = []
 for index, row in enumerate(data['driveBuildings']):
@@ -101,6 +130,7 @@ for index, row in enumerate(data['driveBuildings']):
         continue
     key = [int(round(coord * 10)) for coord in centre]
     out.append([*key, int(round((top - deck) * 100))])
+    cornices.extend(cornice_edges(corners, deck))
     if top - base >= 8.4:
         delta = rail_mid - centre
         near_edge = np.maximum(np.abs(delta @ u) - lu / 2, np.abs(delta @ v) - lv / 2)
@@ -167,5 +197,6 @@ def hero_rooms():
 ROOMS = rooms() + hero_rooms()
 write('flat-roofs.json', out)
 write('roof-rims.json', rims)
+write('roof-cornices.json', cornices)
 write('roof-rooms.json', ROOMS)
 print(len(out), 'flat roofs of', len(data['driveBuildings']), 'rows,', len(ROOMS), 'roof rooms')

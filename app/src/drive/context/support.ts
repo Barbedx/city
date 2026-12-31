@@ -13,6 +13,7 @@ export type Support = {
   depth: number;
   /** Height of a coping or rail above the standing surface, m. */
   rim?: number;
+  overhang?: number;
   kind: 'backed' | 'slab' | 'disk' | 'deck';
 };
 export type VisitDeck = (
