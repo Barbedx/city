@@ -1,3 +1,4 @@
+import { contactScene } from './pair-arms.js';
 import { pairs, playPair } from './pairs.js';
 import { AvatarLibrary, DEFAULTS } from '../babylon/avatar-babylon.js';
 import { Car } from '../babylon/car-babylon.js';
@@ -259,7 +260,14 @@ let partner = null,
   partnerKind = 'man',
   partnerOutfit = 'everyday',
   pairId = 'greeting';
-let soloPosition, soloHeading;
+let soloPosition, soloHeading, contact;
+function startPair() {
+  playPair(man, partner, pairId);
+  contact = ['handshake', 'highFive', 'hug', 'linked'].includes(pairId)
+    ? contactScene(man, partner, pairId, pairs[pairId][2])
+    : null;
+}
+scene.onAfterAnimationsObservable.add(() => contact?.(Math.min(0.1, engine.getDeltaTime() / 1000)));
 
 async function changePartner(kind, preset = 'everyday') {
   if (busy) return;
@@ -279,7 +287,7 @@ async function changePartner(kind, preset = 'everyday') {
     partner = next;
     partnerKind = kind;
     partnerOutfit = preset;
-    playPair(man, partner, pairId);
+    startPair();
     shadows();
     say('pairHint');
   } catch (error) {
@@ -292,6 +300,7 @@ async function changePartner(kind, preset = 'everyday') {
   }
 }
 function endPair() {
+  contact = null;
   partner.dispose();
   partner = null;
   man.root.position.copyFrom(soloPosition);
@@ -508,7 +517,7 @@ function draw() {
             id === pairId,
             () => {
               pairId = id;
-              playPair(man, partner, id);
+              startPair();
               draw();
             },
             { disabled: busy },

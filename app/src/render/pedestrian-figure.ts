@@ -1,3 +1,4 @@
+import { applyPedestrianPair, pedestrianPair, type Companion } from './pedestrian-pairs';
 // One pedestrian as the crowd renderer draws them: outfit, pose and the pieces of each level of
 // detail. Everything per frame works in place.
 import { contactPose } from './avatars/context-pose';
@@ -281,6 +282,7 @@ export function poseFigure(
   timeS: number,
   dt: number,
   observing = false,
+  companion?: Companion,
 ): void {
   const { pose, doing, row, pet } = figure;
   const { rows } = renderer;
@@ -300,29 +302,32 @@ export function poseFigure(
   doing.talking = !observing && mood.company === 'chat';
   doing.down = ped.knock !== null || ped.deed?.clip != null;
   const { category } = PEOPLE_VARIANTS[figure.variantId]!;
-  const wanted = observing
-    ? null
-    : actOf({
-        id: ped.id,
-        category,
-        habit: figure.habit,
-        still: !ped.walking && !doing.down && !doing.startled,
-        talksTo: doing.talking ? mood.partner : null,
-        waving: doing.waving,
-        timeS,
-      });
+  const pair = !observing ? pedestrianPair(ped, figure.habit, companion) : undefined;
+  const wanted =
+    observing || pair
+      ? null
+      : actOf({
+          id: ped.id,
+          category,
+          habit: figure.habit,
+          still: !ped.walking && !doing.down && !doing.startled,
+          talksTo: doing.talking ? mood.partner : null,
+          waving: doing.waving,
+          timeS,
+        });
   const hit = stepKnockPose(pose, ped, figure.rig.clips, dt);
   if (ped.sitting && !hit) pose.actS += dt;
   else if (!hit && (observing || !stepDeedPose(pose, ped, figure.rig.clips, dt)))
     stepAct(pose, wanted, figure.rig.clips, dt);
   lookAround(figure, ped, eyeY, dt, observing);
   gesture(pose, doing, dt);
+  applyPedestrianPair(pose, pair);
   contactPose(figure.rig, pose, hit ? null : ped.sitting, figure.wanted !== 2);
   pose.tuck = ped.tuck ?? 0;
   const at = row * ROW_FLOATS;
   writeCrowdPose(figure.rig, pose, rows, at);
   const height = figure.shape.heightM * pose.scale;
-  renderer.setGround(row, ped.x, ped.y, ped.z, height * SHADOW_PER_M);
+  renderer.setGround(row, pose.x, ped.y, pose.z, height * SHADOW_PER_M);
   if (!pet) return;
   if (observing) pet.body.speed = 0;
   else stepPet(pet.body, ped, dt);

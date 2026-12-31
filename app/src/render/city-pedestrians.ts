@@ -281,7 +281,18 @@ export function createCityPedestrians(
       const every = poseEvery(distanceM, visible);
       figure.sincePoseS += dt;
       if (isNew || (frame + figure.row) % every === 0) {
-        poseFigure(figure, ped, renderer, eyeY, timeS, figure.sincePoseS, observing);
+        const friend = ped.mood.company === 'none' ? undefined : sim.get(ped.mood.partner);
+        const partner = friend && figures.get(friend.id);
+        poseFigure(
+          figure,
+          ped,
+          renderer,
+          eyeY,
+          timeS,
+          figure.sincePoseS,
+          observing,
+          friend && partner ? { ped: friend, habit: partner.habit } : undefined,
+        );
         figure.sincePoseS = 0;
       }
       lastRow = Math.max(lastRow, figure.row, figure.pet?.row ?? 0);

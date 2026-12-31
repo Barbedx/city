@@ -1,3 +1,4 @@
+import { pedestrianPair } from '../../src/render/pedestrian-pairs';
 // What pedestrians do besides walking: company, waiting, noticing cars and the viewer.
 import { describe, expect, test } from 'bun:test';
 import type { CityCollision } from '../../src/drive/city-collision';
@@ -136,6 +137,25 @@ describe('company in the simulation', () => {
     expect(walkers.length).toBeGreaterThan(0);
     for (let i = 0; i < 300; i++) sim.update(STEP_S, 150, 80, 0);
     for (const [a, b] of walkers) expect(Math.hypot(a.x - b.x, a.z - b.z)).toBeWithin(0.5, 1);
+  });
+
+  test('a conversation ends with a mutual gesture only if both partners are free', () => {
+    const sim = crowd();
+    for (let i = 0; i < 120; i++) sim.update(STEP_S, 150, 80, 0);
+    const [a, b] = pairs(sim, 'chat')[0]!;
+    const gesture = (p: SimPed, other: SimPed) =>
+      pedestrianPair(p, 'plain', { ped: other, habit: 'plain' });
+    expect(gesture(a, b)).toBeUndefined();
+    a.mood.waitS = b.mood.waitS = 2.5;
+    expect(gesture(a, b)?.contact.target.weight).toBe(1);
+    expect(gesture(a, b)?.kind).toBe(gesture(b, a)?.kind);
+    expect(pedestrianPair(a, 'plain', { ped: b, habit: 'phone' })).toBeUndefined();
+    b.hurryS = 1;
+    expect(gesture(a, b)).toBeUndefined();
+    expect(gesture(b, a)).toBeUndefined();
+    b.hurryS = 0;
+    b.x += 3;
+    expect(gesture(a, b)).toBeUndefined();
   });
 
   test('people who talk stand still a step apart', () => {

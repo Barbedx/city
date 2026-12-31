@@ -1,5 +1,9 @@
 // [first clip, second clip, distance in metres, turn towards each other]
 export const pairs = {
+  handshake: ['idle', 'idle', 0.92, Math.PI / 2],
+  highFive: ['idle', 'idle', 0.84, Math.PI / 2],
+  hug: ['idle', 'idle', 0.8, Math.PI / 2],
+  linked: ['walk', 'walk', 0.62, 0],
   greeting: ['wave', 'wave', 1.55, 1.25],
   conversation: ['talk', 'nod_yes', 1.25, 1.35],
   bow: ['bow', 'bow', 1.8, Math.PI / 2],
