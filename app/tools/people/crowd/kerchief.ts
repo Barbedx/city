@@ -18,13 +18,13 @@ export function kerchief(head: HeadMap, player: boolean) {
       const back = smooth(0.5, -0.85, front);
       const side = smooth(0.84, 0.23, front);
       const down = t * mix(0.87, 2.42, side);
-      const folds = (0.055 * Math.sin(6 * a + 2 * t) + 0.035 * Math.cos(9 * a - t)) * t;
-      const lift = mix(0.33, 0.14, t) + back * 0.19 + folds;
+      const folds = (0.096 * Math.sin(7 * a + 1.6 * t) + 0.048 * Math.cos(11 * a - t)) * t;
+      const lift = mix(0.34, 0.245, t) + back * 0.31 * smooth(0, 1.5, down) + folds;
       const p = head.at(a, Math.min(down, 1.65), s * lift);
       const fall = smooth(1.42, 2.42, down);
-      p[0] *= 1 - 0.32 * fall;
-      p[1] -= s * (Math.max(0, down - 1.65) * 1.28 + fall * back * 0.26);
-      p[2] += s * (fall * (0.49 - 0.53 * back) - 0.13 * back * t);
+      p[0] *= 1 - (0.31 - back * 0.34) * fall;
+      p[1] -= s * (Math.max(0, down - 1.65) * 1.28 + fall * back * (0.28 + 0.25 * back));
+      p[2] += s * (fall * (0.49 - 0.73 * back) - 0.13 * back * t);
       return p;
     }),
   );
@@ -33,16 +33,17 @@ export function kerchief(head: HeadMap, player: boolean) {
     const edge = cloth[rows]!;
     const cheek = edge[side > 0 ? columns / 4 : (3 * columns) / 4]!;
     const tip = add(chin, [side * 0.34 * s, -(side > 0 ? 0.48 : 0.37) * s, 0.16 * s]);
+    const end = add(chin, [side * 0.095 * s, 0, 0]);
     return join(
       tube(
-        [cheek, add(chin, [side * 0.46 * s, 0.09 * s, -0.12 * s]), chin],
-        [0.16 * s, 0.15 * s, 0.08 * s],
+        [cheek, add(chin, [side * 0.46 * s, 0.09 * s, -0.12 * s]), end],
+        [0.12 * s, 0.105 * s, 0.068 * s],
         7,
         paint,
       ),
       tube(
-        [chin, add(chin, [side * 0.22 * s, -0.17 * s, 0.12 * s]), tip],
-        [0.055 * s, 0.13 * s, 0.018 * s],
+        [end, add(chin, [side * 0.29 * s, -0.17 * s, 0.12 * s]), tip],
+        [0.044 * s, 0.094 * s, 0.018 * s],
         6,
         paint,
       ),

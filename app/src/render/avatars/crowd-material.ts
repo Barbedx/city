@@ -163,13 +163,15 @@ vec3 bellCrowdP = vec3(0.0);
     float loose = motion.y;
     float held = smoothstep(0.015, 0.13, motion.w);
     float below = 1.0 - smoothstep(0.84, 0.97, p.y);
-    float ends = below * smoothstep(0.005, 0.04, p.z);
+    float ends = below * smoothstep(0.012, 0.046, p.z);
     if (region == ${REGION.knot}) {
       p = mix(p, vec3(0.0,0.85,0.055), loose);
     } else {
-      p.x += loose * (smoothstep(-0.018,0.018,p.x)*2.0-1.0) * (0.015+0.065*ends);
-      p.y += loose * (0.04*below + 0.054*ends);
-      p.y -= held * (0.042 + 0.36*p.z);
+      float side = mix(smoothstep(-0.035,0.035,p.x)*2.0-1.0, sign(p.x), ends);
+      p.x += loose * side * (0.009 + 0.061*ends);
+      p.x *= 1.0 - 0.18*held;
+      p.y += loose * (0.006*below + 0.006*ends);
+      p.y -= held * (0.027 + 0.22*p.z);
       p.z *= 1.0 - 0.75*held;
     }
     p.yz += motion.zw;
