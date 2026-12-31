@@ -2,7 +2,16 @@
 // swimming, building and parked-car collision, plus the safe exit placement search.
 // Pure of Babylon and DOM so unit tests can drive it with synthetic surfaces.
 import { sit, type Plan } from './context/sit';
+import { mantle } from './context/mantle';
 import { jump } from './context/jump';
+import {
+  climbOver,
+  climbRefusal,
+  type ClimbPlan,
+  type ClimbRefusal,
+  type ClimbWay,
+} from './context/climb-over';
+import type { Roofs } from './climb-world';
 import { footGrip, iceAt } from '../season/ice';
 import { BUTTON, type PlayerInput, type PlayerState } from '../game/state';
 import { boxDistance, boxFromPose, type CityCollision, type GroundBox } from './city-collision';
@@ -80,10 +89,14 @@ function blankState(): PlayerState {
 
 /** What a walker above the street stands on and runs into (roof-walk.ts). */
 export interface WalkerHeights {
+  roofs?: Roofs;
+  mantleBox?: import('./city-collision').GroundBox;
   deckEdges?: import('./context/support').VisitDeck;
   /** Height of the roof under the feet, not above `limit`; null over open ground. */
   floorAt(x: number, z: number, limit: number): number | null;
   push(x: number, z: number, radius: number, y: number): { x: number; z: number };
+  /** The upper part of a car or a shed rises over `limit` there: a walker on it stops before it. */
+  blocks?(x: number, z: number, limit: number): boolean;
 }
 
 /** Where a ride puts the walker after a tick. */
@@ -105,7 +118,23 @@ const ROOF_STEP_M = 0.4;
 /** Closer to the street than this, parked cars and walls stop a falling walker as usual, m. */
 const STREET_REACH_M = 1.5;
 
+/** Somebody who can not climb a wall reaches up for it this long, s, and this high, m. */
+const REACH_UP_S = 0.45;
+const REACH_UP_M = 2.05;
+
+/** Roofs, sheds and cars to climb, and what a walker up there stands on. */
+export interface Climbable {
+  roofs: Roofs;
+  heights(): WalkerHeights;
+}
+
 export interface CityWalker {
+  /** What a jump would climb from here; null = it is an ordinary jump. */
+  climbAhead(): ClimbWay | null;
+  /** Why the last jump climbed nothing though something stands ahead, once. */
+  takeRefusal(): ClimbRefusal | null;
+  /** On the way over a fence, onto a roof or down from it. */
+  clambering(): boolean;
   sit(): boolean;
   sitting(): boolean;
   seatYaw(): number;
@@ -154,6 +183,8 @@ export function createCityWalker(
   surfaceYAt?: (x: number, z: number) => number | null,
   bodyScale: () => number = () => 1,
   surveyHeight?: (x: number, z: number) => number | null,
+  /** null forbids it, such as to somebody the police hold. */
+  climbable: () => Climbable | null = () => null,
 ): CityWalker {
   const state = blankState();
   let slideVx = 0;
@@ -170,6 +201,9 @@ export function createCityWalker(
   let ladder: Ladder | null = null;
   let steppingOff = 0;
   let ride: Ride | null = null;
+  let refusal: ClimbRefusal | null = null;
+  /** Where the hands reach in vain, and for how long still. */
+  let reaching: { x: number; z: number; left: number } | null = null;
   let rideOnGround = false;
 
   const groundAt = (x: number, z: number): number => {
@@ -212,6 +246,10 @@ export function createCityWalker(
   const floatAt = (x: number, z: number): number =>
     floatY(water.surfaceAt(x, z)!, bedAt(x, z, collision.deckAt(x, z) !== null));
 
+  /** On the street or on the roof at height `y`. */
+  const standsAt = (x: number, y: number, z: number): boolean =>
+    y <= Math.max(streetAt(x, z, y), above?.floorAt(x, z, y + ROOF_STEP_M) ?? -Infinity) + 0.05;
+
   let plan: Plan | null = null;
   const surroundings = () => ({
     city: collision,
@@ -220,7 +258,40 @@ export function createCityWalker(
     allowDrop: true,
     wet: (x: number, z: number) => depthAt(x, z, groundAt(x, z)) > 0.08,
   });
+  /** `onBar` hears why nothing here can be climbed. */
+  const climbFrom = (
+    onBar?: (bar: ClimbRefusal | null) => void,
+  ): { plan: ClimbPlan; heights: WalkerHeights } | null => {
+    if (plan || ladder || ride || !state.grounded || state.swimming || state.windup) return null;
+    if (depthAt(state.x, state.z, state.y) > 0) return null;
+    const world = climbable();
+    if (!world) return null;
+    const { yaw } = state;
+    const [dx, dz] = [-Math.sin(yaw), -Math.cos(yaw)];
+    const ahead = [
+      surroundings(),
+      world.roofs,
+      state,
+      bodyScale(),
+      WALKER_RADIUS_M,
+      dx,
+      dz,
+    ] as const;
+    const next = climbOver(...ahead);
+    if (!next) onBar?.(climbRefusal(...ahead));
+    return next && { plan: next, heights: world.heights() };
+  };
+  // Keep the normal climb physics and cancel only the queued seat on movement.
+  let sitOnLanding = false;
+  const settle = () => sit(surroundings(), state, bodyScale(), WALKER_RADIUS_M);
+  const finishPlan = () => {
+    plan = sitOnLanding && above && state.grounded ? settle() : null;
+    sitOnLanding = false;
+  };
   const resetPlan = () => {
+    sitOnLanding = false;
+    if (reaching) state.climb = null;
+    reaching = refusal = null;
     plan?.cancel(true);
     plan = null;
   };
@@ -291,12 +362,48 @@ export function createCityWalker(
     get: () => ({ ...state }),
     sit() {
       if (plan || ladder || ride || !state.grounded || state.swimming || state.windup) return false;
-      plan = sit(surroundings(), state, bodyScale(), WALKER_RADIUS_M);
+      plan = settle();
+      if (!plan && !above && !depthAt(state.x, state.z, state.y)) {
+        const way = climbFrom();
+        if (way?.plan.way === 'up') {
+          plan = way.plan;
+          above = way.heights;
+          leftAt = state.y;
+          sitOnLanding = true;
+          return true;
+        }
+        if (!climbable()) return false;
+        const { yaw } = state;
+        const up = mantle(
+          surroundings(),
+          state,
+          bodyScale(),
+          WALKER_RADIUS_M,
+          -Math.sin(yaw),
+          -Math.cos(yaw),
+          top => {
+            above = top;
+          },
+        );
+        if (up) {
+          plan = up;
+          leftAt = state.y;
+          sitOnLanding = true;
+        }
+      }
       return !!plan;
     },
-    sitting: () => plan?.kind === 'sit',
+    sitting: () => sitOnLanding || plan?.kind === 'sit',
+    climbAhead: () => climbFrom()?.plan.way ?? null,
+    clambering: () => plan?.kind === 'climb',
+    takeRefusal() {
+      const told = refusal;
+      refusal = null;
+      return told;
+    },
     seatYaw: () => plan?.facing ?? state.yaw,
     stand(immediate) {
+      sitOnLanding = false;
       if (plan?.kind === 'sit') {
         plan.cancel(immediate);
         if (immediate) plan = null;
@@ -434,32 +541,83 @@ export function createCityWalker(
         step > 0
       ) {
         plan = jump(surroundings(), state, bodyScale(), WALKER_RADIUS_M, dx / step, dz / step);
+        plan ??= mantle(surroundings(), state, bodyScale(), WALKER_RADIUS_M, dx, dz, top => {
+          above = top;
+        });
         if (plan) {
           leftAt = state.y;
           state.windup = 0;
         }
       }
-      if (plan) {
-        const flight = plan.kind === 'jump';
-        if (!flight && (len || input.buttons)) plan.cancel();
-        const oldY = state.y;
-        const moving = plan.step(step);
-        if (flight) {
-          state.yaw = input.yaw;
-          state.grounded = !moving && state.y <= groundAt(state.x, state.z) + 0.03;
-          if (state.grounded) {
-            state.vy = 0;
-            fall = { drop: leftAt - state.y, wet: false };
-          } else if (moving && step > 0) state.vy = (state.y - oldY) / step;
+      // Somebody who runs over a roof leaps off its edge; anybody else climbs down.
+      if (!plan && jumpEdge && step > 0 && !(above && sprint && len > STANDING_INPUT)) {
+        const way = climbFrom(bar => {
+          refusal = bar;
+          if (bar) reaching = { x: bar.x, z: bar.z, left: REACH_UP_S };
+        });
+        if (way) {
+          plan = way.plan;
+          leftAt = state.y;
+          if (way.plan.way !== 'over') above = way.heights;
         }
-        if (!moving) plan = null;
+      }
+      if (len || input.buttons) sitOnLanding = false;
+      if (plan?.kind === 'climb') {
+        const { y } = state;
+        const moving = plan.step(step);
+        state.grounded = moving
+          ? (plan as ClimbPlan).walking()
+          : standsAt(state.x, state.y, state.z);
+        state.vy = state.grounded || step === 0 ? 0 : (state.y - y) / step;
+        if (!moving) {
+          if (state.grounded && above && above.floorAt(state.x, state.z, state.y) === null)
+            above = null;
+          leftAt = state.y;
+          finishPlan();
+        }
         state.pitch = input.pitch ?? 0;
         state.buttons = input.buttons;
         state.lastSeq = input.seq;
         return { ...state };
       }
+      if (plan) {
+        const flight = plan.kind !== 'sit';
+        if (!flight && (len || input.buttons)) plan.cancel();
+        const oldY = state.y;
+        const moving = plan.step(step);
+        if (flight) {
+          if (plan.kind === 'jump') state.yaw = input.yaw;
+          if (!moving && plan.kind === 'mantle' && above) {
+            state.grounded = true;
+            state.y += SOLE_SURFACE_LIFT_M;
+            state.vy = 0;
+            leftAt = state.y;
+          } else {
+            state.grounded = !moving && state.y <= groundAt(state.x, state.z) + 0.03;
+            if (state.grounded) {
+              state.vy = 0;
+              fall = { drop: leftAt - state.y, wet: false };
+            } else if (moving && step > 0) state.vy = (state.y - oldY) / step;
+          }
+        }
+        if (!moving) finishPlan();
+        state.pitch = input.pitch ?? 0;
+        state.buttons = input.buttons;
+        state.lastSeq = input.seq;
+        return { ...state };
+      }
+      if (reaching) {
+        // The body jumps as usual, the arms go up the wall.
+        reaching.left -= step;
+        const share = Math.sin(Math.PI * Math.max(0, reaching.left / REACH_UP_S));
+        const y = state.y + REACH_UP_M * bodyScale();
+        state.climb =
+          reaching.left > 0 ? { x: reaching.x, y, z: reaching.z, grip: share, rise: 0 } : null;
+        if (!state.climb) reaching = null;
+      }
       let nx = state.x + dx;
       let nz = state.z + dz;
+      if (above?.blocks?.(nx, nz, state.y + ROOF_STEP_M)) [nx, nz] = [state.x, state.z];
       // During car loading the temporary walker already stands on the survey tile.
       // At its unloaded edge wait in place instead of snapping back to Okhtyrka.
       const bounds = collision.bounds();
@@ -478,14 +636,14 @@ export function createCityWalker(
       if (!above) resolved = collision.collideCircle(nx, nz, WALKER_RADIUS_M);
       else {
         resolved = above.push(nx, nz, WALKER_RADIUS_M, state.y);
-        const street = groundAt(resolved.x, resolved.z);
-        if (
-          state.y - street < STREET_REACH_M &&
-          above.floorAt(resolved.x, resolved.z, state.y + ROOF_STEP_M) === null
-        )
-          resolved = collision.collideCircle(resolved.x, resolved.z, WALKER_RADIUS_M);
       }
-      if (!above || state.y - groundAt(resolved.x, resolved.z) < STREET_REACH_M) {
+      // Near the street walls and cars stop whoever has nothing under the feet.
+      const low =
+        !above ||
+        (state.y - groundAt(resolved.x, resolved.z) < STREET_REACH_M &&
+          above.floorAt(resolved.x, resolved.z, state.y + ROOF_STEP_M) === null);
+      if (above && low) resolved = collision.collideCircle(resolved.x, resolved.z, WALKER_RADIUS_M);
+      if (low) {
         resolved = collision.collideVehicles(resolved.x, state.y, resolved.z, WALKER_RADIUS_M);
       }
       state.x = resolved.x;

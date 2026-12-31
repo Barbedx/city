@@ -40,6 +40,14 @@ export function gripOf(food: Food) {
   return held;
 }
 
+/** Turn of a wrist whose fingers point along `f` and whose palm is open to `p`, at right angles. */
+export function openHand(left: boolean, f: Vector3, p: Vector3): Quaternion {
+  const [f0, p0] = left ? [leftFingers, leftPalm] : [fingers, palm];
+  const rest = Quaternion.RotationQuaternionFromAxis(f0, p0, Vector3.Cross(f0, p0));
+  const now = Quaternion.RotationQuaternionFromAxis(f, p, Vector3.Cross(f, p));
+  return now.multiply(Quaternion.Inverse(rest));
+}
+
 export const tip = {
   drink: fingers.scale(0.05).add(palm.scale(0.046)).add(thumb.scale(0.092)),
   eat_bite: fingers.scale(0.054).add(palm.scale(0.046)).add(thumb.scale(0.038)),

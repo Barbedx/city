@@ -2,11 +2,13 @@
 import { extractCityPlaces, readCityMapBounds } from '../drive/city-places';
 import { createDriveHud, type DriveHud } from '../drive/drive-hud';
 import { createStreetLocator } from '../drive/street-locator';
+import { squareName } from '../site/yaroslavskoho/square';
 import { createCityMapUi, type CityMapUi } from '../ui/city-map';
 import { createWaypointHud } from '../ui/waypoint-hud';
 import { createCoordinates } from '../ui/coordinates';
 import { isTextField } from '../ui/escape';
 import { mountStatus, heading } from '../ui/player-status';
+import { createPlaceInfo, type Interior } from '../ui/context-hud';
 import { symbol } from '../ui/hud-symbol';
 import type { Session } from './session';
 import {
@@ -31,6 +33,13 @@ export interface Panels {
   closeCoordinates(): void;
 }
 
+function interior(s: Session): Interior | null {
+  if (!s.indoors) return null;
+  for (const key of ['cathedral', 'school', 'lyceum', 'station', 'cinema'] as const)
+    if (s.site === s[key]) return key;
+  return 'intake';
+}
+
 function createPlaceName(s: Session): () => void {
   const element = document.createElement('div');
   element.id = 'bell-place';
@@ -40,8 +49,13 @@ function createPlaceName(s: Session): () => void {
   const bearing = document.createElement('b');
   element.append(symbol('place'), road, bearing);
   s.onDispose(mountStatus(element));
+  const info = createPlaceInfo();
+  s.onDispose(info.dispose);
   let checked = 0;
   return () => {
+    info.update(interior(s));
+    if (element.hidden !== s.localHud) element.hidden = s.localHud;
+    if (element.hidden) return;
     const now = performance.now();
     if (now - checked < PLACE_CHECK_MS) return;
     checked = now;
@@ -51,7 +65,7 @@ function createPlaceName(s: Session): () => void {
     const { x, z } = pose;
     void corridorStreets.preload(x, z);
     const cityStreet = s.streetLocator.nearest(x, z);
-    let name = cityStreet ?? CITY_NAME;
+    let name = squareName(x, z) ?? cityStreet ?? CITY_NAME;
     if (!inOkhtyrkaMap(x, z)) {
       const settlement = corridorSettlement(x, z);
       const street = cityStreet ?? corridorStreets.nearest(x, z);
@@ -82,8 +96,7 @@ export function createPanels(s: Session, closeRadio: () => void): Panels {
   const onKeyDown = (event: KeyboardEvent): void => {
     if (event.code !== 'KeyM' || event.repeat) return;
     if (event.ctrlKey || event.metaKey || event.altKey) return;
-    if (s.editor || s.law?.detained() || isTextField(event.target) || s.keyboardOwned('map'))
-      return;
+    if (s.law?.detained() || isTextField(event.target) || s.keyboardOwned('map')) return;
     event.preventDefault();
     map?.toggle();
   };
@@ -100,12 +113,17 @@ export function createPanels(s: Session, closeRadio: () => void): Panels {
       const cityMap = createCityMapUi({
         canPin: !!guide,
         places,
-        ...(!s.editor && {
-          corridor: { bounds: CORRIDOR_BOUNDS, places: remote },
+        corridor: { bounds: CORRIDOR_BOUNDS, places: remote },
+        editor: s.params.mode === 'build',
+        ...(s.params.mode !== 'build' && {
           snapPoint: (x, z) => mapRoadSpot(s.surface, x, z),
         }),
         bounds: readCityMapBounds(source.json, s.surface?.map),
-        questPins: () => s.holiday?.pins() ?? [],
+        questPins: () => {
+          const ball = s.kicks?.pin();
+          const mark = ball && { ...ball, label: 'П’ять ударів', done: false, icon: '⚽' };
+          return [...(s.holiday?.pins() ?? []), ...(mark ? [mark] : [])];
+        },
         toggleParent: s.hudTop,
         getPose: () => {
           const pose = s.editor ? { ...s.editor.position(), yaw: 0 } : cityPose(s);
@@ -142,10 +160,13 @@ export function createPanels(s: Session, closeRadio: () => void): Panels {
     update() {
       coordinates?.update();
       map?.update();
-      guide?.update(s.replays?.playing || s.site ? null : waypoint());
+      guide?.update(s.replays?.playing || s.site || s.watchingFootball ? null : waypoint());
       updatePlace?.();
       const drivingOrFlying = s.driveActive || s.heliActive || !s.walk;
-      const pose = map && !s.editor && !s.replays?.playing && drivingOrFlying ? cityPose(s) : null;
+      const pose =
+        map && !s.localHud && !s.editor && !s.replays?.playing && drivingOrFlying
+          ? cityPose(s)
+          : null;
       if (pose && s.surface && !minimap) {
         minimap = createDriveHud(s.surface, {
           onOpenMap: openMap,

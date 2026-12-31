@@ -1,9 +1,12 @@
-// The places of the day's quest on the city map: a numbered flag with the name of the thing.
+// The places of the day's quest on the city map: a numbered flag with the name of the thing. A
+// place of its own, such as the ball of the stadium, has an icon.
 export interface QuestMapPin {
   x: number;
   z: number;
   label: string;
   done: boolean;
+  /** Instead of the number. */
+  icon?: string;
 }
 
 const RADIUS_PX = 11;
@@ -31,7 +34,7 @@ export function drawQuestPins(
     ctx.fillStyle = '#fff';
     ctx.font = 'bold 12px system-ui, sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText(pin.done ? '✓' : String(i + 1), sx, sy + 0.5);
+    ctx.fillText(pin.icon ?? (pin.done ? '✓' : String(i + 1)), sx, sy + 0.5);
     ctx.textAlign = 'left';
     ctx.lineWidth = 3;
     ctx.strokeStyle = '#000c';

@@ -1,4 +1,5 @@
 // The bicycle and the scooter: the ridden one with its rider, and those that wait nearby.
+import { pivotRide } from '../render/avatars/ride-pose';
 import { placeBody } from '../camera/player-knockdown';
 import { createPlayerFigure } from '../render/avatars/player-figure';
 import { DEFAULT_LOOK, type PlayerLook } from '../render/avatars/player-look';
@@ -24,6 +25,8 @@ export const rideKind: ActorKind = {
     metres('rolled'),
     ratio('bars'),
     ratio('turns'),
+    ratio('pitch'),
+    ratio('lean'),
   ],
   capture(s, around, add) {
     const view = s.rides?.view();
@@ -39,6 +42,8 @@ export const rideKind: ActorKind = {
         view.metres,
         view.steer,
         view.turns,
+        view.pitch ?? 0,
+        view.lean,
       ]);
     for (const v of s.rides?.waiting(around.x, around.z, NEAR_M / 2) ?? [])
       add(`ride${v.id}`, JSON.stringify({ kind: v.kind } satisfies Info), [
@@ -46,6 +51,8 @@ export const rideKind: ActorKind = {
         s.walker!.groundAt(v.x, v.z),
         v.z,
         v.yaw,
+        0,
+        0,
         0,
         0,
         0,
@@ -84,13 +91,22 @@ export const rideKind: ActorKind = {
             model.root.rotation.y = v.yaw!;
             if (!body) return;
             model.root.scaling.setAll((body.hipM() ?? MAN_HIP_M) / MAN_HIP_M);
+            const ride = {
+              kind: info.kind,
+              steer: v.bars ?? 0,
+              lean: v.lean ?? 0,
+              pitch: v.pitch ?? 0,
+              axle: shape.wheel_r?.pivot,
+            };
+            model.root.rotation.x = ride.pitch;
+            model.root.rotation.z = ride.lean;
+            pivotRide(model.root.position, v.yaw!, ride, model.root.scaling.x);
             model.turn(v.rolled ?? 0, v.bars ?? 0, v.turns ?? 0);
             const clip = RIDE_CLIPS[Math.round(v.clip ?? 0)] ?? 'ride_wait';
             body.hold({
               clip,
               timeS: v.time ?? 0,
-              riding:
-                clip === 'bike_ride' ? { kind: info.kind, steer: v.bars ?? 0, lean: 0 } : undefined,
+              riding: clip === 'bike_ride' ? ride : undefined,
             });
             placeBody(body.root, feet, HEIGHT_M, v.yaw!, 0, false);
             body.step({ dt, metres: 0, airborne: false }, feet.y);

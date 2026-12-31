@@ -446,12 +446,15 @@ export function filterCityPlaces(
   category: CityPlaceFilter,
 ): CityPlace[] {
   const normQuery = normalizePlaceSearch(query);
-  return places.filter(place => {
+  const matches = places.filter(place => {
     if (category !== 'all' && place.category !== category) return false;
     if (!normQuery) return true;
     const hay = normalizePlaceSearch(`${place.name} ${place.subtitle}`);
     return hay.includes(normQuery);
   });
+  if (!normQuery) return matches;
+  const exact = (place: CityPlace) => Number(normalizePlaceSearch(place.name) === normQuery);
+  return matches.sort((a, b) => exact(b) - exact(a));
 }
 
 const SAFE_RING_RADII_M = [8, 16, 24, 34, 46, 60, 80, 100];

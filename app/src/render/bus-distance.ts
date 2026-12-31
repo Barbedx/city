@@ -9,19 +9,37 @@ import type { CarDoor } from '../traffic/car-doors';
 import { busBracket } from './bus-mirrors';
 import { BusDetails } from './bus-details';
 import { WHEEL_M } from './bus-panels';
-import { detailedMesh, sharedPart, type Colour } from './bus-parts';
+import { busBoxes, detailedMesh, sharedPart, type Box, type Colour } from './bus-parts';
 import { busFrame, DARK, LIVERY } from './bus-shell';
 import { vanShell } from './minibus';
+import { compiling, showShare, showWhole } from './bus-turn';
 import { rake } from './bus-windows';
+import { LEVEL_TURN_S } from './level-turn';
 
 const LEAVE_M = 48;
 const RETURN_M = 42;
+/** A slow frame moves a change of bodies on by no more than this, s. */
+const LONGEST_STEP_S = 0.05;
 const TYRE: Colour = [0.09, 0.091, 0.102];
 const STEEL: Colour = [0.617, 0.641, 0.65];
 
+/** Seats as the windows show them, in the colours of the saloon. */
+function rowsOf(kind: BusKind): Box[] {
+  const coach = kind === 'intercity' || kind === 'sprinter';
+  const cloth: Colour = coach ? [0.767, 0.386, 0.193] : [0.139, 0.279, 0.396];
+  const h = coach ? 0.754 : 0.566;
+  return placesOf(kind)
+    .filter(seat => seat.seated)
+    .map(seat => [cloth, 0.421, h, 0.121, seat.x, seat.floor + 0.452 + h / 2, seat.z + 0.239]);
+}
+
 export function roadBody(kind: BusKind, driver: CarDoor, seats = true) {
   const shape = SHAPES[kind];
-  if (shape.van) return vanShell(kind, true).body;
+  if (shape.van) {
+    const van = vanShell(kind, true).body;
+    if (seats) van.merge(busBoxes(rowsOf(kind)), true);
+    return van;
+  }
   const { length, width, floor: f } = shape;
   const { grille: coach, body, band } = LIVERY[kind];
   const data = busFrame(kind, shape, driver);
@@ -63,13 +81,7 @@ export function roadBody(kind: BusKind, driver: CarDoor, seats = true) {
     }
   }
   m.boxes.push([DARK, 2.01, 0.359, 0.054, 0, f + 0.794, end + 0.042]);
-  const cloth: Colour = coach ? [0.767, 0.386, 0.193] : [0.139, 0.279, 0.396];
-  if (seats)
-    for (const seat of placesOf(kind)) {
-      if (!seat.seated) continue;
-      const h = coach ? 0.754 : 0.566;
-      m.boxes.push([cloth, 0.421, h, 0.121, seat.x, seat.floor + 0.452 + h / 2, seat.z + 0.239]);
-    }
+  if (seats) m.boxes.push(...rowsOf(kind));
   data.merge(m.data(), true);
   return rake(data, shape);
 }
@@ -77,12 +89,41 @@ export function roadBody(kind: BusKind, driver: CarDoor, seats = true) {
 export function distantBus(root: Mesh, kind: BusKind, driver: CarDoor, near: Mesh[]) {
   const scene = root.getScene();
   let road: Mesh | undefined,
-    far = false;
+    far = false,
+    // How much of the wanted body is drawn; 1 = no change is under way.
+    share = 1,
+    shown = false;
+  const showBoth = () => {
+    showShare(road!, share, !far);
+    for (const mesh of near) showShare(mesh, share, far);
+  };
+  const settle = () => {
+    share = 1;
+    if (road) {
+      road.setEnabled(far);
+      showWhole(road);
+    }
+    for (const mesh of near) {
+      mesh.setEnabled(!far);
+      showWhole(mesh);
+    }
+  };
   // The simulation can be paused or the last camera can be replaced by an
   // orbit view. Decide after the final camera transform, before culling.
   const before = scene.onBeforeActiveMeshesEvaluationObservable;
   const observer = before.add(() => {
-    if (!root.isEnabled()) return;
+    if (!root.isEnabled()) {
+      if (share < 1) settle();
+      shown = false;
+      return;
+    }
+    if (share < 1) {
+      if ((far ? [road!] : near).some(compiling)) return;
+      share += Math.min(scene.getEngine().getDeltaTime() / 1000, LONGEST_STEP_S) / LEVEL_TURN_S;
+      if (share < 1) showBoth();
+      else settle();
+      return;
+    }
     const eye = scene.activeCamera?.globalPosition;
     const range = far ? RETURN_M : LEAVE_M;
     const away =
@@ -91,17 +132,21 @@ export function distantBus(root: Mesh, kind: BusKind, driver: CarDoor, near: Mes
         (eye.y - root.position.y) ** 2 +
         (eye.z - root.position.z) ** 2 >
         range * range;
-    if (far !== away) {
-      far = away;
-      if (!road) {
-        road = sharedPart(scene, 'bus/road', kind, () =>
-          detailedMesh(scene, 'bus/road', roadBody(kind, driver)),
-        );
-        road.parent = root;
-      }
-      road.setEnabled(far);
-      for (const mesh of near) mesh.setEnabled(!far);
+    // Whoever comes into being has nothing to change from.
+    if (shown && far !== away) share = 0;
+    shown = true;
+    if (far === away) return;
+    far = away;
+    if (!road) {
+      road = sharedPart(scene, 'bus/road', kind, () =>
+        detailedMesh(scene, 'bus/road', roadBody(kind, driver)),
+      );
+      road.parent = root;
     }
+    if (share === 1) return settle();
+    road.setEnabled(true);
+    for (const mesh of near) mesh.setEnabled(true);
+    showBoth();
   });
   root.onDisposeObservable.addOnce(() => before.remove(observer));
 }

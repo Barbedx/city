@@ -4,6 +4,7 @@ import { ask, quiz, snap, take, type Day } from './types';
 export const DECEMBER: readonly Day[] = [
   {
     day: '12-25',
+    winterOnly: true,
     name: 'Різдво',
     about:
       'Різдво Христове. З 2023 року Православна церква України та Українська греко-католицька церква святкують його 25 грудня. До свята ставлять дідуха — сніп із колосків.',
@@ -57,7 +58,7 @@ export const DECEMBER: readonly Day[] = [
     name: 'Сліди на снігу',
     about: 'Звірів узимку рідко видно, зате на снігу лишаються їхні сліди.',
     observance: false,
-    snow: true,
+    winterOnly: true,
     task: 'Сфотографуйте три ланцюжки слідів і вгадайте, чиї вони.',
     steps: [
       snap(
@@ -170,6 +171,7 @@ export const DECEMBER: readonly Day[] = [
   },
   {
     day: '12-29',
+    winterOnly: true,
     name: 'Дерева за корою',
     about: 'Узимку листя немає, тож дерева можна впізнавати за корою та плодами.',
     observance: false,
@@ -201,7 +203,7 @@ export const DECEMBER: readonly Day[] = [
     name: 'Сніг і лід',
     about: 'Сніг — це кришталики льоду, що виростають у хмарах.',
     observance: false,
-    snow: true,
+    winterOnly: true,
     task: 'Роздивіться сніжинку, зберіть три снігові кулі та зліпіть сніговика.',
     steps: [
       take(
@@ -252,6 +254,7 @@ export const DECEMBER: readonly Day[] = [
   },
   {
     day: '12-31',
+    winterOnly: true,
     name: 'Щедрий вечір і переддень Нового року',
     about: 'Увечері 31 грудня щедрують і чекають Нового року.',
     observance: true,

@@ -50,7 +50,7 @@ export function outfitOf(
   inside = false,
   /** The player looks out of this body: it ends at the collar. */
   eyes = false,
-  scarf = false,
+  scarf: boolean | 'lifting' = false,
 ): PlayerOutfit {
   const issued = serviceUniform !== null && PLAYER_BODIES[look.body].adult;
   const field = issued && serviceUniform === 'field';
@@ -78,7 +78,7 @@ export function outfitOf(
             ? `${bottom}-bare-waist`
             : bottom,
         look.shoes === 'none' ? 'bare-feet' : look.shoes,
-        ...(headless || scarf ? [] : hairPart(look, look.hat)),
+        ...(headless || scarf === true ? [] : hairPart(look, scarf ? 'none' : look.hat)),
         ...(headless ? [] : scarf ? ['scarf'] : look.hat === 'none' ? [] : [look.hat]),
         ...(wornCoat ? [wardrobePart('outer', look.outer)] : []),
         ...accessorySlots.flatMap(slot =>
@@ -109,7 +109,9 @@ export function outfitOf(
   set(REGION.pants, issued ? colors.navy : color('bottom', hex(APPEARANCE_PANTS[look.pants]!)));
   set(REGION.shoes, issued ? colors.boots : color('shoes', SHOE_COLORS[look.shoes] ?? WHITE));
   set(REGION.hair, color('hair', hex(HAIR_TONES[look.hairTone]!)));
-  set(REGION.accent, scarf ? 0xf1dfc3 : issued ? colors.navy : color('hat', accent));
+  set(REGION.kerchief, 0xf1dfc3);
+  set(REGION.knot, 0xe8cfab);
+  set(REGION.accent, issued ? colors.navy : color('hat', accent));
   set(REGION.prop, prop);
   set(REGION.propTrim, trim('back', light(prop) ? DARK_PRINT : WHITE));
   set(REGION.outer, issued ? colors.navy : color('outer', shirt));

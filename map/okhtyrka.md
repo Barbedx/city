@@ -35,6 +35,15 @@ A route gap, buried rail, interior obstruction or step over 3 cm blocks installa
 publication and deployment. Edge cases such as an object at the verge or a crossing outside
 the mapped corridor are warnings. A build stopped at `--to verify` does **not** install a package.
 
+The audit also checks wall columns across Okhtyrka’s outer region and every streamed survey
+tile, even outside settlements and away from roads. A missing ground sample, a gap over 10 cm
+under the wall or its connected footing, or less than 1 m of exposed wall blocks the package.
+Only mapped ruin edges can be lower, and they must still reach above ground. In the report,
+`villageColumns` and `village:<name>` count sampled uprights, not houses. Settlement boundaries
+or place radii affect reporting only; `wallColumns` includes isolated buildings too.
+The `villages` summary lists centres on the map with no sampled walls under `empty`;
+these are coverage gaps, not successful wall checks.
+
 `.cache/quality.json` contains counts, representative coordinates grouped by tile and 20 m cell,
 and fingerprints of the packages and validator. Each gate reruns the check. To see critical
 markers in local `/build`, enable the issues layer with the matching world version installed.

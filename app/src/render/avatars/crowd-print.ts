@@ -105,8 +105,27 @@ float bellPicture(int kind, vec2 q) {
   float seven = min(bellSegment(q, vec2(0.14, 0.62), vec2(0.82, 0.62)), bellSegment(q, vec2(0.82, 0.62), vec2(0.38, -0.62)));
   return bellDisc(min(six, seven), 0.13);
 }
+// A jersey number in the rest coordinates of the cloth. Two digits share the same strokes.
+float bellDigit(int digit, vec2 q) {
+  int mask = digit==0?63:digit==1?6:digit==2?91:digit==3?79:digit==4?102:digit==5?109:digit==6?125:digit==7?7:digit==8?127:111;
+  vec2 a = abs(q);
+  float lane = abs(a.y-0.5);
+  float bar = a.y<0.5?64.0:q.y>0.0?1.0:8.0;
+  float edge = q.x>0.0?(q.y>0.0?2.0:4.0):(q.y>0.0?32.0:16.0);
+  float h = mod(floor(float(mask)/bar),2.0)*bellDisc(max(a.x-0.52,abs(lane-0.5)-0.11),0.0);
+  float v = mod(floor(float(mask)/edge),2.0)*bellDisc(max(abs(a.x-0.5)-0.1,lane-0.5),0.0);
+  return max(h,v);
+}
 /** Cover of the print; p is the rest place in body heights with the chest at 0.735. */
 float bellPrint(int kind, vec3 p) {
+  if (kind>=100) {
+    int number=kind-100;
+    vec2 local=vec2(-p.x,p.y-0.71)/0.072;
+    if(p.z>0.0) local=vec2(p.x+0.034,p.y-0.735)/0.025;
+    float trim=bellDisc(abs(abs(p.x)-0.092),0.004)*step(0.59,p.y);
+    float mark=number<10?bellDigit(number,local):local.x<0.0?bellDigit(number/10,local+vec2(0.69,0.0)):bellDigit(number-number/10*10,local-vec2(0.69,0.0));
+    return max(trim,mark);
+  }
   if (kind == ${PATTERN.stripes}) return bellStripe(p.y * 34.0, 0.24);
   if (kind == ${PATTERN.plaid})
     return 0.45 * bellStripe(p.y * 22.0, 0.22) + 0.45 * bellStripe(bellCloth(p).x * 22.0, 0.22);

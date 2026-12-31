@@ -73,6 +73,7 @@ export function createFrame(s: Session, driving: Driving, panels: Panels): Frame
     if (!s.onFoot() || !s.walker) return;
     // Moves that lead the player to somebody, and those that end with the first step.
     s.emotes?.steer(sample);
+    s.pumps?.steer(sample);
     if (!observing) s.brawl?.steer(sample, s.walker.get());
     s.previous = s.current ?? s.walker.get();
     const waiting = s.cathedral?.threshold.busy();
@@ -99,7 +100,7 @@ export function createFrame(s: Session, driving: Driving, panels: Panels): Frame
     const touchPadVisible = s.touchControls.visible;
     s.hud.setFlyControlsHint(
       flyKeyboardHintVisible({
-        flyActive: flying,
+        flyActive: flying && !s.localHud,
         touchPadVisible,
         // A media query every frame is asked only when the answer counts.
         finePointer: flying && !touchPadVisible && hasFinePointer(),
@@ -161,6 +162,7 @@ export function createFrame(s: Session, driving: Driving, panels: Panels): Frame
   };
 
   const updateSpeed = (): void => {
+    if (s.localHud) return s.hud.setSpeed(null);
     if (s.gliding) return s.hud.setSpeed(s.gliding.kmh);
     if (s.heliActive && s.helicopter)
       return s.hud.setSpeed(Math.abs(s.helicopter.pose().speed) * MPS_TO_KMH);
@@ -177,6 +179,7 @@ export function createFrame(s: Session, driving: Driving, panels: Panels): Frame
     if (s.world) culling.update();
     s.refreshStreaming();
     s.replays!.play(dt);
+    s.birds?.hide();
     const eye = scene.activeCamera?.globalPosition;
     if (eye) s.parkedCars?.update(eye);
     s.city?.renderer.prepareFrame();
@@ -242,9 +245,11 @@ export function createFrame(s: Session, driving: Driving, panels: Panels): Frame
     // Place the drivers against this frame's bus transforms.
     s.buses?.frame(cityDt);
     updatePedestrians(s, dt, impacts);
+    s.birds?.update(dt, impacts?.moving);
     if (!observing) s.rescue?.update(dt);
     driving.update(cityDt);
     if (!observing) inspection(dt);
+    if (!observing) s.kicks?.update();
     updateSpeed();
     const slowFlight = !s.walk && !s.driveActive && !s.heliActive && !s.gliding && s.free.isSlow();
     s.hud.setSpeedMode(slowFlight ? 'повільно · C' : null);

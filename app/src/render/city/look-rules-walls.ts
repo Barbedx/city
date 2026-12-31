@@ -1,5 +1,6 @@
 // Material names of everything that stands. First match wins.
 import { blankHouse, FACADE_STYLES, FACADE_SURFACE, type FacadeStyle } from './facade-contract';
+import { GOAL_NET } from './goal-nets';
 import { LOOK_KIND, SURFACE_TRAIT, type LookRule, type RuleRow } from './look-kinds';
 
 /** Mirror colour of leaf gold, of zinc in the weather. */
@@ -71,6 +72,7 @@ const sheet = (kind: LookRule['kind'], rough = 0.86): LookRule => ({
 export function drawnWall(name: string): LookRule | null {
   if (name === 'kit_atlas') return sheet(LOOK_KIND.kit);
   if (name === 'house_facade_tex') return sheet(LOOK_KIND.house);
+  if (name === GOAL_NET) return { ...sheet(LOOK_KIND.net, 0.8), tone: 'paint' };
   if (name === 'fence_tex') return sheet(LOOK_KIND.fence, 0.7);
   const panels = /^panel_gray_tex(?:_([bc]))?$/.exec(name);
   if (panels) return facade('panel', PANEL_TONES[panels[1] ?? 'a']!);
@@ -91,6 +93,9 @@ export const isGilded = ([r, g, b]: readonly [number, number, number]): boolean 
 /** Landmark panes stand in real frames; only the bare ones of old packages get one drawn. */
 export const paneFrame = (name: string): number =>
   /^(landmark_glass|window_glass)$/.test(name) ? FRAME_M : 0;
+
+/** Concrete poles of the streets; wooden and steel ones are never limed. */
+export const LIMED_POLE = 'pole_concrete';
 
 export const TRAIT_OF: Readonly<Record<string, NonNullable<LookRule['trait']>>> = {
   roof_slate: SURFACE_TRAIT.slate,

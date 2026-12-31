@@ -1,5 +1,5 @@
 // Finish the plan last, without displacing a bench or changing the seed of another street thing.
-import { GARAGES, TOOL_PAD } from '../../src/drive/garages';
+import { garagePad, GARAGES, TOOL_PAD } from '../../src/drive/garages';
 import machines from '../../src/drive/vending-spots.json';
 import { GROUND_KIND } from '../../src/render/city/ground-kinds';
 import { SOFT_OR_PAVED, yawTowards, type Site } from './site';
@@ -21,7 +21,10 @@ const TOOLS = [
 ] as const;
 
 export function furnishEquipment(site: Site): void {
-  for (const { x, z, yaw, padY } of GARAGES) {
+  for (const garage of GARAGES) {
+    const { x, z, yaw } = garage;
+    const pad = garagePad(garage, site.town.heightAt);
+    if (!pad) throw new Error(`Missing garage surface at ${x}, ${z}`);
     const c = Math.cos(yaw),
       s = Math.sin(yaw);
     for (const [name, u, v, turn] of TOOLS) {
@@ -29,7 +32,7 @@ export function furnishEquipment(site: Site): void {
         pz = z - s * u + c * v;
       if (!site.put(name, px, pz, yaw + turn, FORECOURT, GAP_M, TOOL_PAD.height))
         throw new Error(`${name} does not fit at ${x}, ${z}`);
-      site.rows[name]!.at(-1)![1] = padY;
+      site.rows[name]!.at(-1)![1] = Math.round(pad.top * 100) / 100;
     }
   }
   // The panel of this model faces +Z, opposite to the usual front of a thing.

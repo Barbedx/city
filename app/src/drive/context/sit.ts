@@ -18,10 +18,12 @@ export interface Sitting {
 }
 export interface Body extends Actor {
   sitting?: Sitting | null;
+  mantle?: import('./mantle').MantlePose | null;
   tuck?: number;
+  climb?: import('./climb-over').Climbing | null;
 }
 export interface Plan {
-  kind: 'sit' | 'jump';
+  kind: 'sit' | 'jump' | 'mantle' | 'climb';
   readonly facing?: number;
   step(dt: number): boolean;
   cancel(immediate?: boolean): void;
@@ -109,14 +111,15 @@ export function sit(w: Ground, a: Body, scale: number, r: number): Plan | null {
       const share = t * t * (3 - 2 * t);
       // From above, move to the lip before lowering the feet over it.
       const travel = deck ? 1 - (1 - share) ** 2 : share;
-      a.x = stand.x + (c.x - stand.x) * travel;
-      a.z = stand.z + (c.z - stand.z) * travel;
-      a.y = floor;
+      const overhang = c.support.overhang ?? 0;
+      a.x = stand.x + (c.x - Math.sin(c.yaw) * overhang - stand.x) * travel;
+      a.z = stand.z + (c.z - Math.cos(c.yaw) * overhang - stand.z) * travel;
+      a.y = deck ? floor + (c.y - floor) * travel : floor;
       a.yaw = c.yaw;
       if (t === 0) return finish();
       a.sitting = {
         share,
-        height: c.y - floor + (c.support.rim ?? 0),
+        height: c.y - a.y + (c.support.rim ?? 0),
         dangling: deck || c.y - floor > 0.53 * scale,
       };
       return true;

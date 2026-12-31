@@ -22,10 +22,9 @@ in `bell/work/nb3/quests/`.
 
 ## Snow and relief
 
-A day with `snow: true` (12-26, 12-30) lays snow round each of its places (`render/snow.ts`: up to
-six discs in the frame block; `light/snow-glsl.ts` puts it on ground, roofs and ledges and thins the
-grass). One disc with a huge radius is the way to a winter over the whole map. The pages renderer
-only: `?city=classic` has no snow. Footprints are height fields (`render/holiday-prints.ts`), snow
+Days marked `winterOnly` are available only on the winter map. Switching to summer hides their
+objects, pins and UI without erasing progress. The season controls snow for the entire map, not
+individual quest sites. Footprints are height fields (`render/holiday-prints.ts`), snow
 things are lumpy balls (`holiday-shapes-snow.ts`).
 
 ## Candidate spots

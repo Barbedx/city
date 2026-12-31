@@ -12,6 +12,7 @@ import { readCarFile } from '../../src/render/cars/car-file';
 import { CAR_VERTEX_BYTES, MODEL_TEXEL, PLACE_STEPS } from '../../src/render/cars/car-format';
 import { packCar } from '../../src/render/cars/car-pack';
 import { decodeMeshoptGlb } from '../../src/render/tile-decode';
+import { CAR_CABINS } from '../../src/traffic/car-cabin';
 import { parseCarManifest } from '../../src/traffic/car-catalog';
 import { partClassByte, WHEEL_KIND } from '../../src/traffic/car-parts';
 import { withWheels, type CarGeometryData } from '../../src/traffic/car-wheels';
@@ -60,6 +61,20 @@ function checkPlateClearance(shell: CarGeometryData, body: CarGeometryData) {
   }
 }
 
+/** Glass from side to side before the eyes of the driver. */
+function hasWindscreen({ positions: p, colours, indices }: CarGeometryData, id: string): boolean {
+  const { eye, z } = CAR_CABINS[id]!;
+  for (let i = 0; i < indices.length; i += 3) {
+    const face = [...indices.subarray(i, i + 3)];
+    if (!face.every(v => colours[v * 4 + 3] === partClassByte('glass') && p[v * 3 + 2]! < z))
+      continue;
+    const [xs, ys] = [face.map(v => p[v * 3]!), face.map(v => p[v * 3 + 1]!)];
+    const wide = Math.max(...xs) - Math.min(...xs) > 0.8;
+    if (wide && Math.min(...ys) < eye && Math.max(...ys) > eye) return true;
+  }
+  return false;
+}
+
 describe.each(specs.map(spec => [spec.id, spec] as const))('%s', (id, spec) => {
   test('packs into levels that stand on the road', async () => {
     const { file, wheels, length, width, height } = spec;
@@ -82,15 +97,23 @@ describe.each(specs.map(spec => [spec.id, spec] as const))('%s', (id, spec) => {
     }
     const levels = bodies.map((body, i) => {
       const shell = fitBody(i === 0 ? refined : body, id, height, i);
+      // The files give these two a dark panel instead.
+      if (i === 2 && (id === 'samara' || id === 'octavia'))
+        expect(hasWindscreen(shell, id)).toBe(true);
       if (i === 0) {
         checkPlateClearance(shell, refined);
         const fittings = shell.colours.subarray(refined.colours.length);
         for (const part of ['frontLamp', 'rearLamp'] as const)
           expect(fittings.some((n, k) => k % 4 === 3 && n === partClassByte(part))).toBe(true);
         expect(shell.indices.length - refined.indices.length).toBeLessThan(6000);
-      } else if (id === 'jetta' && i === 1) {
-        expect(shell.indices.length - body.indices.length).toBeLessThan(1800);
-      } else if (spec.role !== 'police') expect(shell).toBe(body);
+      } else if (i === 1) {
+        // The lamps and the trim of the first level, so that nobody sees the two change places.
+        const added = (fitted: typeof shell, from: typeof shell): number =>
+          fitted.indices.length - from.indices.length;
+        expect(added(shell, body)).toBeGreaterThan(400);
+        expect(added(shell, body)).toBeLessThan(6000);
+      } else if (spec.role !== 'police')
+        expect(shell.indices.length).toBeLessThanOrEqual(body.indices.length);
       if (id === 'police-corolla') {
         // Both triangles of each headlight corner should show the front picture.
         const { positions: p, colours, indices, uvs } = shell;
@@ -202,7 +225,7 @@ test('Jetta LOD 0 fits 15k including its cabin, blades and four wheels', async (
     const car = packCar([model], {
       id,
       size: spec,
-      cabin,
+      cabins: [cabin],
       wipers,
       wheelRadius: () => spec.wheels!.front.radius,
     });

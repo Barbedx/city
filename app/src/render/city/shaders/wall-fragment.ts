@@ -10,6 +10,7 @@ import { STREET_GLSL } from '../street-sampling';
 import { FRAGMENT_HEAD } from './fragment-kit';
 import { WALL_ATLAS } from './wall-atlas';
 import { WALL_FACADE } from './wall-facade';
+import { WALL_GATES } from './wall-gates';
 import { WALL_KIT } from './wall-kit';
 import { WALL_WEAR } from './wall-wear';
 import { WALL_WINDOW } from './wall-window';
@@ -24,7 +25,18 @@ ${WALL_FACADE}
 ${WALL_ATLAS}
 ${WALL_WEAR}
 #ifdef CUT
+${WALL_GATES}
 uniform float uSoftEdges; // 1 when the screen has several samples per pixel
+const float MESH_M = 0.12, THREAD_M = 0.007;
+/** Share of a pixel that the threads of a goal net cover. Far threads stay about a pixel wide. */
+float netShare(vec2 at, vec2 px) {
+  vec2 wide = max(vec2(THREAD_M), min(px, 0.03) * 0.8);
+  vec2 away = abs(fract(at / MESH_M) - 0.5) * MESH_M;
+  vec2 share = clamp((wide * 0.5 - away) / px + 0.5, 0.0, 1.0);
+  // Seen along its side a net has several threads in a pixel: their average.
+  share = mix(share, wide / MESH_M, smoothstep(0.3, 0.8, px / MESH_M));
+  return 1.0 - (1.0 - share.x) * (1.0 - share.y);
+}
 #endif
 /** What stands in a wall: drawn after the reads of its scan, so that those keep few numbers alive.
  *  Iris runs half as many pixels at a time when a shader holds more than its registers. */
@@ -102,6 +114,11 @@ void main() {
   float seed = floor(vMore.z * 255.0 + 0.5) / 255.0;
   vec2 metres = vScan * 0.99 / max(fract(vLook.w), 0.01);
   int trait = int(floor(vLook.w));
+#if !defined(CUT) || defined(LOOSE)
+  // Under its lime a pole ages like any concrete.
+  bool limed = trait == ${SURFACE_TRAIT.limed};
+  if (limed) trait = ${SURFACE_TRAIT.panel};
+#endif
 
   // First what the wall is made of: the place of the scan depends on it.
   Coat coat = Coat(vTint.rgb, vTint.a, vScan);
@@ -142,11 +159,14 @@ void main() {
       wallRelief(s, w, coat.uv, slope, coat.layer, kind == ${LOOK_KIND.facade} ? 1.0 : vLook.z);
   }
 #ifdef CUT
+  bool net = kind == ${LOOK_KIND.net};
+  if (net) alpha = netShare(vUv, abs(uvSlope.xy) + abs(uvSlope.zw) + 1e-5);
   // Holes: a clean edge near by; far away the share of threads becomes a share of the samples.
   float edge = max(fwidth(alpha), 1e-3);
   float texels = max(length(uvSlope.xy), length(uvSlope.zw)) * 1024.0;
-  alpha = mix(clamp((alpha - 0.45) / edge + 0.5, 0.0, 1.0), min(alpha * 1.25, 1.0), smoothstep(1.0, 3.0, texels));
+  if (!net) alpha = mix(clamp((alpha - 0.45) / edge + 0.5, 0.0, 1.0), min(alpha * 1.25, 1.0), smoothstep(1.0, 3.0, texels));
   if (alpha < (uSoftEdges > 0.5 ? 0.12 : 0.45)) discard;
+  if (kind == ${LOOK_KIND.fence}) drawGate(s, w, vUv, uvSlope);
 #endif
 
   // The glass is lit at once: afterwards only its colour has to be remembered.
@@ -168,6 +188,10 @@ void main() {
     }
   } else if (trait >= ${SURFACE_TRAIT.slate} && trait <= ${SURFACE_TRAIT.felt})
     roofWear(s, w, vPlace + uEye.xyz, metres, trait, seed);
+#if !defined(CUT) || defined(LOOSE)
+  // Outside of the walls above: a pole that was knocked down keeps it.
+  if (limed) limeWash(s, w, vUv, length(uvSlope.yw), seed);
+#endif
   s.shade *= cavity;
 
 #if defined(SHOW_COLOUR) || defined(SHOW_LAYER) || defined(SHOW_AMBIENT) || defined(SHOW_NORMAL) || defined(SHOW_OPEN) || defined(SHOW_SHADE) || defined(SHOW_SUN)

@@ -13,6 +13,7 @@ const feeder = (name: string, question: Step['ask'], fact: string): Step => ({
 export const JANUARY_A: readonly Day[] = [
   {
     day: '01-01',
+    winterOnly: true,
     name: 'Новий рік і Глобальний день сім’ї',
     about:
       '1 січня починається новий рік. Цього дня відзначають і Глобальний день сім’ї: він виріс із заклику ООН присвятити 1 січня миру та спільній трапезі.',
@@ -172,6 +173,7 @@ export const JANUARY_A: readonly Day[] = [
   },
   {
     day: '01-05',
+    winterOnly: true,
     name: 'День птахів',
     about:
       'Національний день птахів (започаткований у США) нагадує берегти пернатих. Узимку їм допомагають годівнички.',
@@ -223,6 +225,7 @@ export const JANUARY_A: readonly Day[] = [
   },
   {
     day: '01-06',
+    winterOnly: true,
     name: 'Богоявлення (Водохреще)',
     about: 'На Водохреще освячують воду. Вода буває рідиною, льодом і парою.',
     observance: true,
@@ -263,6 +266,7 @@ export const JANUARY_A: readonly Day[] = [
   },
   {
     day: '01-07',
+    winterOnly: true,
     name: 'Хто спить узимку',
     about: 'Деякі тварини засинають до весни, бо взимку мало їжі.',
     observance: false,

@@ -3,13 +3,16 @@
 import { shareCarVertices } from './car-vertices';
 import { PART_CLASS, PART_CLASS_STEP, splitCarGlass, WHEEL_KIND } from '../../traffic/car-parts';
 import { ROOF_PIECES } from '../../traffic/car-roof';
+import { CAR_CABINS, type CarCabin } from '../../traffic/car-cabin';
 import type { CarGeometryData } from '../../traffic/car-wheels';
+import type { CabinGeometry } from './cabin-shell';
 import {
   CAR_VERTEX_BYTES,
   classOfByte,
   MODEL_TEXEL,
   PLACE_STEPS,
   DRIVER_SEAT,
+  EYE_RANGE_M,
   PLAIN_TINT,
   ROOF_SHIFT,
   ROW_FLOATS,
@@ -25,8 +28,10 @@ export interface CarLevel {
   solid: number;
   /** The model has geometry behind its glass. */
   interior?: boolean;
-  /** Leading indices for the fitted interior, skipped when the glass is opaque. */
+  /** Leading indices of the fitted interior, skipped when the glass is opaque. */
   cabin?: number;
+  /** Indices of lamps and trim behind those; the level after this one is the same without. */
+  trim?: number;
 }
 
 export interface PackedCar {
@@ -135,6 +140,7 @@ function modelRow(
   size: CarSize,
   wheels: Float32Array | null,
   radiusAt: (kind: number) => number,
+  seat: CarCabin | undefined,
 ): Float32Array<ArrayBuffer> {
   const row = new Float32Array(ROW_FLOATS);
   const put = (texel: number, ...values: number[]): void => row.set(values, texel * 4);
@@ -155,7 +161,8 @@ function modelRow(
     : [length * -0.5 + 0.12, length * 0.5 - 0.12];
   const side = real ? glass.max[0]! : width / 2 - 0.06;
   const rows = Math.max(2, Math.round((back - front) / SEAT_ROW_M));
-  put(MODEL_TEXEL.cabinMin, -side, low, front, rows);
+  const { z, eye, rear } = seat ?? { z: front + 1.02, eye: low + 0.22, rear: 0 };
+  put(MODEL_TEXEL.cabinMin, z, low, front, (rear === null ? 1 : rows) + eye / EYE_RANGE_M);
   put(MODEL_TEXEL.cabinMax, side, high, back, -1);
   const lamps = [lampBox(frontLamp, size, -1), lampBox(rearLamp, size, 1)] as const;
   lamps.forEach(({ min, max }, i) => {
@@ -172,7 +179,10 @@ function modelRow(
 
 export interface PackOptions {
   wipers?: CarGeometryData;
-  cabin?: import('./cabin-shell').CabinGeometry;
+  /** The interiors of the finest levels, in their order; the others have none. */
+  cabins?: readonly (CabinGeometry | undefined)[];
+  /** Lamps and trim the coarsest level wears at its near end only. */
+  trim?: CarGeometryData;
   id: string;
   size: CarSize;
   /** Radius of the wheels, m, by WHEEL_KIND. */
@@ -181,10 +191,14 @@ export interface PackOptions {
 
 /** `levels`: finest first. */
 export function packCar(levels: readonly CarGeometryData[], options: PackOptions): PackedCar {
-  // Prefix the finest level with solid triangles. Glass must stay at the end of its draw.
-  const pieces = [...levels];
-  if (options.wipers) pieces.unshift(options.wipers);
-  if (options.cabin) pieces.unshift(options.cabin);
+  // Solid triangles lead the level they belong to. Glass must stay at the end of its draw.
+  const { cabins = [], wipers, trim } = options;
+  const pieces = levels.flatMap((level, i): CarGeometryData[] => [
+    ...(cabins[i] ? [cabins[i]] : []),
+    ...(i === 0 && wipers ? [wipers] : []),
+    ...(i === levels.length - 1 && trim ? [trim] : []),
+    level,
+  ]);
   const vertexCount = pieces.reduce((n, { positions }) => n + positions.length / 3, 0);
   const vertices = new Uint8Array(vertexCount * CAR_VERTEX_BYTES);
   const shorts = new Int16Array(vertices.buffer);
@@ -194,10 +208,13 @@ export function packCar(levels: readonly CarGeometryData[], options: PackOptions
   const out: CarLevel[] = [];
   let base = 0;
   let first = 0;
+  /** Where the leading triangles of the level begin. */
+  let start = 0;
   for (const level of pieces) {
     const { positions, normals, uvs, colours, wheels } = level;
     const { plates } = level === levels[0] ? measures : measure(level, options.size);
     const count = positions.length / 3;
+    const cabin = cabins.find(made => made === level);
     let interior = false;
     for (let v = 0; v < count; v++) {
       const part = classOfByte(colours[v * 4 + 3]!);
@@ -211,7 +228,7 @@ export function packCar(levels: readonly CarGeometryData[], options: PackOptions
       shorts[at + 2] = Math.round(z * PLACE_STEPS);
       const wheel = wheelCode(wheels, v);
       const plain = uvs && uvs[v * 2]! <= -1 && uvs[v * 2 + 1]! <= -1;
-      const seat = level === options.cabin && v < options.cabin.seatVertices ? DRIVER_SEAT : 0;
+      const seat = cabin && v < cabin.seatVertices ? DRIVER_SEAT : 0;
       // The middle of a class is the fixed shell; the values below it are the moving pieces.
       const piece = (colours[v * 4 + 3]! % PART_CLASS_STEP) % ROOF_PIECES;
       shorts[at + 3] =
@@ -249,20 +266,31 @@ export function packCar(levels: readonly CarGeometryData[], options: PackOptions
       indices.subarray(first, first + level.indices.length),
       base,
     );
-    if (level !== options.wipers && level !== options.cabin) {
-      const prefix = level === levels[0] ? first : 0;
+    if (level !== wipers && level !== trim && !cabin) {
+      const prefix = first - start;
+      const own = cabins[out.length];
+      const dressed = trim && level === levels.at(-1);
       out.push({
-        first: first - prefix,
+        first: start,
         count: sorted.length + prefix,
         solid: solid + prefix,
         interior,
-        ...(level === levels[0] && options.cabin && { cabin: options.cabin.indices.length }),
+        ...(own && { cabin: own.indices.length }),
+        ...(dressed && { trim: trim.indices.length }),
       });
+      if (dressed) out.push({ first, count: sorted.length, solid, interior });
+      start = first + sorted.length;
     }
     base += count;
     first += sorted.length;
   }
-  const row = modelRow(measures, options.size, levels[0]!.wheels, options.wheelRadius);
+  const row = modelRow(
+    measures,
+    options.size,
+    levels[0]!.wheels,
+    options.wheelRadius,
+    CAR_CABINS[options.id],
+  );
   return {
     id: options.id,
     levels: out,

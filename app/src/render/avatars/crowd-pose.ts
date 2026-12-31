@@ -63,6 +63,7 @@ export interface CrowdPose {
   pastWeight: number;
   /** Knees drawn up in a jump, rad. */
   tuck: number;
+  leadKnee?: number;
   /** Turn of the head, rad; positive to the person's left and down. */
   lookYaw: number;
   lookPitch: number;
@@ -70,6 +71,7 @@ export interface CrowdPose {
   stoop: number;
   /** Left, right. */
   arms: [ArmPose, ArmPose];
+  trackedLegs?: [ArmPose, ArmPose];
   /** Turn of the body space into the world, and the place of the ground under it. */
   root: Float32Array;
   x: number;
@@ -269,27 +271,34 @@ function poseBody(rig: CrowdRig, pose: CrowdPose): void {
     rotate(turn, parent * 4, x, y, z, v, 0);
     for (let k = 0; k < 3; k++) place[at + k] = place[parent * 3 + k]! + v[k]!;
     mulQuat(turn, parent * 4, turns, i * 4, turn, i * 4);
-    if (pose.tuck !== 0) {
+    if (pose.leadKnee && (i === BONE.thigh_r || i === BONE.calf_r)) {
+      bend(i, 1, 0, i === BONE.thigh_r ? -pose.leadKnee : pose.leadKnee * 1.38);
+    } else if (pose.tuck !== 0) {
       if (i === BONE.thigh_l || i === BONE.thigh_r) bend(i, 1, 0, -pose.tuck);
       else if (i === BONE.calf_l || i === BONE.calf_r) bend(i, 1, 0, pose.tuck * SHIN_SHARE);
     }
-    if (i === BONE.spine_01) bend(i, 1, 0, stoop);
+    if (pose.trackedLegs && (i === BONE.thigh_l || i === BONE.calf_l))
+      poseLimb(rig, i, pose.trackedLegs[0], 1);
+    else if (pose.trackedLegs && (i === BONE.thigh_r || i === BONE.calf_r))
+      poseLimb(rig, i, pose.trackedLegs[1], -1);
+    else if (i === BONE.spine_01) bend(i, 1, 0, stoop);
     else if (i === BONE.neck_01) {
       bend(i, 1, 0, pose.lookPitch * NECK_SHARE - stoop * 0.7);
       bend(i, 0, 1, pose.lookYaw * NECK_SHARE);
     } else if (i === BONE.head) {
       bend(i, 1, 0, pose.lookPitch * (1 - NECK_SHARE));
       bend(i, 0, 1, pose.lookYaw * (1 - NECK_SHARE));
-    } else if (i === BONE.upperarm_l || i === BONE.lowerarm_l) poseArm(rig, i, pose.arms[0], 1);
-    else if (i === BONE.upperarm_r || i === BONE.lowerarm_r) poseArm(rig, i, pose.arms[1], -1);
+    } else if (i === BONE.upperarm_l || i === BONE.lowerarm_l) poseLimb(rig, i, pose.arms[0], 1);
+    else if (i === BONE.upperarm_r || i === BONE.lowerarm_r) poseLimb(rig, i, pose.arms[1], -1);
   }
   if (end === BONES) pose.legs?.fit(place, turn);
 }
 
-/** Lets what the hand holds take over from the clip; `out` = x that leads away from the body. */
-function poseArm(rig: CrowdRig, i: number, arm: ArmPose, out: 1 | -1): void {
+/** Blends a tracked limb into the clip; `out` = x that leads away from the body. */
+function poseLimb(rig: CrowdRig, i: number, arm: ArmPose, out: 1 | -1): void {
   if (arm.weight <= 0) return;
-  const upper = i === BONE.upperarm_l || i === BONE.upperarm_r;
+  const upper =
+    i === BONE.upperarm_l || i === BONE.upperarm_r || i === BONE.thigh_l || i === BONE.thigh_r;
   aim(rig, i, i + 1, out, upper ? arm.upper : arm.lower, arm.weight);
 }
 
@@ -361,5 +370,39 @@ export function writeCrowdPose(
     out[o + 5] = pose.y + v[4]!;
     out[o + 6] = pose.z + v[5]!;
     out[o + 7] = scale;
+  }
+}
+
+/** Bones and anchors of one person, as writeCrowdPose leaves them. */
+export const POSE_FLOATS = (ANCHOR_BASE + 2) * BONE_FLOATS;
+const UPRIGHT = new Float32Array([0, 0, 0, 1]);
+
+/** The pose in body space, for `carryPose`. */
+export function writeStillPose(rig: CrowdRig, pose: CrowdPose, out: Float32Array): void {
+  const { root, x, y, z } = pose;
+  pose.root = UPRIGHT;
+  pose.x = pose.y = pose.z = 0;
+  writeCrowdPose(rig, pose, out, 0);
+  pose.root = root;
+  pose.x = x;
+  pose.y = y;
+  pose.z = z;
+}
+
+/** Puts a still pose where the body is now: a fraction of the work of posing it again. */
+export function carryPose(
+  still: Float32Array,
+  { root, x, y, z }: CrowdPose,
+  out: Float32Array,
+  at: number,
+): void {
+  for (let i = 0; i < POSE_FLOATS; i += BONE_FLOATS) {
+    const o = at + i;
+    mulQuat(root, 0, still, i, out, o);
+    rotate(root, 0, still[i + 4]!, still[i + 5]!, still[i + 6]!, v, 0);
+    out[o + 4] = x + v[0]!;
+    out[o + 5] = y + v[1]!;
+    out[o + 6] = z + v[2]!;
+    out[o + 7] = still[i + 7]!;
   }
 }

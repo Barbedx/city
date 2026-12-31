@@ -47,6 +47,7 @@ import embankments
 import village_signs
 import village_houses
 import village_yards
+import building_grade
 import sources as map_sources
 import fetch_meta_canopy
 from PIL import Image, ImageDraw
@@ -797,8 +798,10 @@ def main():
     inner_seam = box(-INNER_HALF, -INNER_HALF, INNER_HALF, INNER_HALF)
 
     def building_conflict(poly, c):
-        """True when a footprint belongs to the city or overlaps a road corridor / water."""
-        if abs(c.x) > HALF or abs(c.y) > HALF:
+        """Reject road, water and seam conflicts, including unsupported outer corners."""
+        # Even where the walls use the outline, the collider and some village
+        # models use the entire rotated box. A centre inside the map is not enough.
+        if not outer_box.covers(poly.minimum_rotated_rectangle):
             return True
         if abs(c.x) <= INNER_HALF and abs(c.y) <= INNER_HALF:
             return True
@@ -1074,8 +1077,10 @@ def main():
             else:
                 wall_h = 12.5
             wall_h += (hash01(cx, cz, 3) - 0.5) * 1.4
-        base = min(mesh_height(x, z) for x, z in ring) - 0.15
-        top = base + max(2.4, wall_h)
+        low, high = building_grade.levels(ring, mesh_height)
+        base = low - 0.15
+        floor = building_grade.floor(low, high)
+        top = floor + max(2.4, wall_h)
         wh = hash01(cx, cz, 5)
         wall_mat = ('region_wall_a', 'region_wall_b', 'region_wall_c')[
             min(2, int(wh * 3.0))]
@@ -1083,10 +1088,16 @@ def main():
             min(3, int(hash01(cx, cz, 7) * 4.0))]
         buildings.append({
             'corners': corners, 'ring': ring, 'cx': cx, 'cz': cz, 'base': base, 'top': top,
-            'wall': wall_mat, 'roof': roof_mat, 'source': 'osm' if is_osm else 'microsoft',
+            'floor': floor if floor > low else base, 'wall': wall_mat, 'roof': roof_mat,
+            'source': 'osm' if is_osm else 'microsoft',
         })
-    fruit_trees, village_fences = village_yards.dress(buildings, all_polys, osm_all, map_sources.entries('villages'),
+    villages_drawn = list(map_sources.entries('villages'))
+    fruit_trees, village_fences = village_yards.dress(buildings, all_polys, osm_all, villages_drawn,
                          [(rec['pts'], rec['width']) for rec in roads], road_corridors + water_shapes, mesh_height)
+    for b in buildings:
+        outlines = b.get('parts') or [b['corners'] if 'village' in b else b['ring']]
+        for outline in outlines:
+            building_grade.check(outline, mesh_height, b['base'], b['top'], b.get('ruin', False))
     print(f'outer buildings: {len(buildings)} (OSM snapped {n_osm}, Microsoft aligned {len(ms_polys)})',
           flush=True)
 
@@ -1468,7 +1479,9 @@ def main():
                             add_flat_tri(mesh, p0, p1, p2, outward, uv)
                     continue
                 ring = b.get('ring') or b['corners']
-                base, top = b['base'], b['top']
+                # The renderer counts storeys from the height of the wall. A tall
+                # downhill footing must not acquire a row of underground windows.
+                base, floor, top = b['base'], b['floor'], b['top']
                 wall_mesh = meshes.setdefault(b['wall'], MeshData())
                 roof_mesh = meshes.setdefault(b['roof'], MeshData())
                 n = len(ring)
@@ -1478,14 +1491,19 @@ def main():
                 for k in range(n):
                     ax, az = ring[k]
                     bx, bz = ring[(k + 1) % n]
-                    a0 = (ax, base, az)
-                    b0 = (bx, base, bz)
+                    a0 = (ax, floor, az)
+                    b0 = (bx, floor, bz)
                     b1 = (bx, top, bz)
                     a1 = (ax, top, az)
                     ex, ez = bx - ax, bz - az
                     nx, nz = orient * ez, -orient * ex
                     length = math.hypot(nx, nz) or 1.0
                     nrm = (nx / length, 0.0, nz / length)
+                    if floor > base:
+                        footing = meshes.setdefault(village_houses.CONCRETE, MeshData())
+                        a_low, b_low = (ax, base, az), (bx, base, bz)
+                        add_flat_tri(footing, a_low, b_low, b0, nrm)
+                        add_flat_tri(footing, a_low, b0, a0, nrm)
                     add_flat_tri(wall_mesh, a0, b0, b1, nrm)
                     add_flat_tri(wall_mesh, a0, b1, a1, nrm)
                 for tri in triangulate_ring(ring):
@@ -1738,6 +1756,9 @@ def main():
         print(f'region instanced trees: {len(region_trees)}', flush=True)
     sources = {
         'format': 'bell-okhtyrka.region-sources',
+        'villageRadii': {v['name']: v['radius'] for v in villages_drawn},
+        # Footprints of deliberately broken walls, not a blanket exemption for red brick.
+        'ruinWings': [part for b in buildings if b.get('ruin') for part in b['parts']],
         'version': 1,
         'halfM': HALF,
         'tileGrid': [GRID, GRID],

@@ -1,0 +1,113 @@
+.bell-place-info:not([hidden]) {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  max-width: min(100%, 278px);
+  gap: 6px;
+  pointer-events: auto;
+}
+.bell-place-info button,
+.bell-place-info > div,
+.bell-match-score,
+.bell-match button {
+  color: var(--hud-text);
+  background: var(--hud-glass);
+  border: 1px solid var(--hud-edge);
+  box-shadow: var(--hud-shadow);
+  border-radius: 10px;
+  font:
+    650 14px/1.35 system-ui,
+    sans-serif;
+}
+.bell-place-info button {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  color: var(--hud-mint);
+  border-radius: 50%;
+  cursor: pointer;
+}
+.bell-place-info button svg {
+  width: 25px;
+  height: 25px;
+}
+.bell-place-info > div {
+  padding: 12px;
+  font-weight: 500;
+}
+.bell-place-info strong {
+  display: block;
+  color: var(--hud-mint);
+  margin-bottom: 4px;
+}
+.bell-match:not([hidden]) {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  font-variant-numeric: tabular-nums;
+}
+.bell-match-score {
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+  border-left: 5px solid #ff8000;
+  border-right: 5px solid #fff;
+  font-size: clamp(12px, 1.4vw, 15px);
+  font-weight: 800;
+}
+.bell-match-score span {
+  padding: 6px 9px;
+  text-align: center;
+}
+.bell-match-score b {
+  padding: 6px 10px;
+  background: var(--hud-gold);
+  color: var(--city-ink);
+  font-size: 18px;
+  white-space: nowrap;
+}
+.bell-match-score time {
+  padding: 4px 9px;
+  border-left: 1px solid var(--hud-edge);
+  color: var(--hud-mint);
+  text-align: center;
+}
+.bell-match-score time[data-replay] {
+  color: var(--hud-gold);
+}
+.bell-match-controls {
+  display: flex;
+  gap: 6px;
+  justify-content: center;
+  flex-wrap: wrap;
+  pointer-events: auto;
+}
+.bell-match button {
+  cursor: pointer;
+  padding: 6px 10px;
+  font-size: 13px;
+}
+.bell-match button:hover,
+.bell-place-info button:hover {
+  border-color: var(--hud-mint);
+}
+@media (max-width: 850px) {
+  .bell-match-score span,
+  .bell-match-score b,
+  .bell-match-score time {
+    padding: 5px;
+  }
+  .bell-match button {
+    font-size: 12px;
+    padding: 6px;
+  }
+}
+@media (max-width: 640px) {
+  .bell-hud__top:has(.bell-match:not([hidden])) .bell-hud__region--top-center {
+    order: 1;
+    flex: 1 0 100%;
+  }
+}

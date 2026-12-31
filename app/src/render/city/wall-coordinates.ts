@@ -1,5 +1,6 @@
 // Texture coordinates for walls and panes that the map left without any: panes get one window
-// each, blank private houses get bays with windows (facade-contract.ts). Pure, runs in the worker.
+// each, blank private houses get bays with windows (facade-contract.ts), poles the way around them.
+// Pure, runs in the worker.
 import {
   VILLAGE_WALL,
   blankHouse,
@@ -9,6 +10,7 @@ import {
   facadeV,
 } from './facade-contract';
 import { bareName } from './heroes/hero-names';
+import { LIMED_POLE } from './look-rules-walls';
 import type { SourcePart } from './page-source';
 
 const PANES = /^(landmark_glass|window_glass)$/;
@@ -36,6 +38,11 @@ const VILLAGE_PLINTH_M = 0.41;
 const VILLAGE_FLOOR_M = 2.72;
 const LOWEST_HOUSE_M = 2.9;
 const NARROWEST_SIDE_M = 4.5;
+/** Poles are prisms of three sides that start this far under the ground, m. */
+const POLE_HALF_SIDE = Math.PI / 3;
+const POLE_SUNK_M = 0.3;
+/** Radius of its foot: turns the way around it into metres. */
+export const POLE_RADIUS_M = 0.14;
 /** Share of a side that its triangles must fill: gables and cut corners stay blank. */
 const FULL_SHARE = 0.97;
 
@@ -214,6 +221,17 @@ function panelOf(side: Side): Place {
   ];
 }
 
+/** Poles: metres around the foot and above the ground. They stay with a pole that falls. */
+function poleOf({ tx, tz, left, right, low }: Side): Place {
+  const facing = Math.atan2(tx, -tz);
+  const middle = (left + right) / 2;
+  const half = Math.max((right - left) / 2, 0.01);
+  return (along, up) => [
+    (facing - ((along - middle) / half) * POLE_HALF_SIDE) * POLE_RADIUS_M,
+    up - low - POLE_SUNK_M,
+  ];
+}
+
 function withCoordinates(part: SourcePart, placeOf: (side: Side) => Place): SourcePart {
   const { of, sides } = flatSides(part);
   const places = sides.map(placeOf);
@@ -245,6 +263,7 @@ export function addWallCoordinates(part: SourcePart, match?: MatchPane): SourceP
   if (material === 'landmark_glass' && match)
     return withCoordinates(part, side => paneOf(side, match(part, side)));
   if (PANES.test(material)) return withCoordinates(part, paneOf);
+  if (material === LIMED_POLE) return withCoordinates(part, poleOf);
   if (blankHouse(material))
     return withCoordinates(part, side => houseOf(side, VILLAGE_WALL.test(material)));
   return part;

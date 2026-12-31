@@ -8,6 +8,7 @@ from shapely import STRtree
 from shapely.geometry import LineString, Polygon, box
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'generator'))
+import building_grade  # noqa: E402
 import village_halls as halls  # noqa: E402
 import village_houses as vh  # noqa: E402
 import village_yards as yards  # noqa: E402
@@ -29,6 +30,14 @@ def door_outs(parts):
 
 
 class VillageHouses(unittest.TestCase):
+    def test_grade_includes_the_middle_of_a_wall_and_extends_its_foundation(self):
+        grades = building_grade.levels(CORNERS, lambda x, z: 16 if 3 < x < 7 and z == 0 else 10)
+        self.assertEqual(grades, (10, 16))
+        parts, top = vh.build(CORNERS, 70, grades, road_at(30), lambda ring: False, door=False)
+        self.assertGreater(top, 18)
+        self.assertLess(min(v[1] for t in parts[vh.CONCRETE] for v in t[:3]), 10)
+        self.assertEqual(building_grade.floor(-4, -3.9), -4)
+
     def test_same_footprint_same_house(self):
         self.assertEqual(build(), build())
 
@@ -228,6 +237,21 @@ class Fences(unittest.TestCase):
         for gate in gates:
             for row in rows:
                 self.assertLess(gate.buffer(0.3, cap_style=2).intersection(LineString([row[:2], row[2:]])).length, 0.06)
+
+
+class VillageGrade(unittest.TestCase):
+    def test_final_outline_samples_both_ends_and_mid_wall(self):
+        with self.assertRaisesRegex(ValueError, 'Buried building'):
+            building_grade.check(CORNERS, lambda x, z: 14 if 3 < x < 7 else 10, 10, 13)
+        with self.assertRaisesRegex(ValueError, 'Unsupported building'):
+            building_grade.check(CORNERS, lambda x, z: 9 if x == 0 else 10, 10, 13)
+        with self.assertRaisesRegex(ValueError, 'Missing ground'):
+            building_grade.check(CORNERS, lambda x, z: math.nan, 10, 13)
+
+    def test_ruins_still_need_ground(self):
+        building_grade.check(CORNERS, lambda x, z: 10, 10, 10.5, ruin=True)
+        with self.assertRaisesRegex(ValueError, 'Unsupported building'):
+            building_grade.check(CORNERS, lambda x, z: 9, 10, 10.5, ruin=True)
 
 
 if __name__ == '__main__':

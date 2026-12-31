@@ -9,6 +9,8 @@ from shapely.geometry import LineString, Point, Polygon
 from shapely.ops import unary_union
 
 import village_halls
+import building_grade
+import gate_patterns
 import village_houses as vh
 from village_houses import Emit, pick
 
@@ -26,6 +28,7 @@ NEIGHBOUR_M = 60.0
 CLEAR_M = 0.35            # from a fence to a road, a porch and another fence
 WALL_M = 0.05             # from the end of a fence to the wall it meets
 FENCE_STRIPS = (0, 1, 2, 3, 4, 5)   # painted and bare boards, profiled sheet
+SHEET_STRIPS = (4, 5)               # of them the sheet: a gate of it has a drawing
 FENCE_TILE_M = 1.2
 
 def plot_lines(corners, road, neighbours):
@@ -88,18 +91,23 @@ def open_gate(gate, cx, cz):
     return [LineString([(x, z), (x + nx * half, z + nz * half)]) for x, z in ((ax, az), (bx, bz))]
 
 
-def fence_parts(emit, line, strip, height, tall=FENCE_H_M):
-    """One upright strip along a straight line, following the ground."""
+def fence_parts(emit, line, strip, height, tall=FENCE_H_M, pattern=0):
+    """One upright strip along a straight line, following the ground. pattern: the drawing on the
+    leaf of a gate (gate_patterns.py), 0 for none."""
     count = max(1, math.ceil(line.length / FENCE_STEP_M))
     points = [line.interpolate(i / count, normalized=True) for i in range(count + 1)]
     for p, q in zip(points, points[1:]):
         length = math.hypot(q.x - p.x, q.y - p.y) or 1.0
         out = ((q.y - p.y) / length, 0.0, -(q.x - p.x) / length)
         a, b = height(p.x, p.y), height(q.x, q.y)
-        v, u = (strip + 0.5) / 9.0, length / FENCE_TILE_M
+        v, u0, u = (strip + 0.5) / 9.0, 0.0, length / FENCE_TILE_M
+        low = high = v
+        if pattern and length >= gate_patterns.NARROWEST_M:
+            u0, u, foot, top = gate_patterns.leaf_uv(pattern, length, tall + 0.1)
+            low, high = (strip + 1.0 - foot) / 9.0, (strip + 1.0 - top) / 9.0   # v runs down here
         emit.quad(vh.FENCE, (p.x, a - 0.1, p.y), (q.x, b - 0.1, q.y),
                   (q.x, b + tall, q.y), (p.x, a + tall, p.y), out,
-                  ((0.0, v), (u, v), (u, v), (0.0, v)))
+                  ((u0, low), (u, low), (u, high), (u0, high)))
 
 
 def clear_of(line, tree, shapes, clear=CLEAR_M):
@@ -222,7 +230,7 @@ def dress(buildings, polys, osm, villages, roadways, obstacles, height):
     road_lines = [line for line, _ in roadways]
     lines = STRtree(road_lines)
     fenced, fenced_tree, pending = [], None, []
-    drawn, leaves = [], []     # (line, owner, strip); gate leaves (leaf, owner, strip)
+    drawn, leaves = [], []     # (line, owner, strip); gate leaves (leaf, owner, strip, drawing)
     porches, trees, doors = [], [], {}
     blockers = STRtree(obstacles)
     houses = STRtree(polys)
@@ -250,7 +258,8 @@ def dress(buildings, polys, osm, villages, roadways, obstacles, height):
                 return True
             return any(int(i) != own for i in houses.query(ring, predicate='intersects'))
 
-        grounds = [height(x, z) for x, z in b['corners']]
+        grounds = building_grade.levels(b['corners'], height)
+        b['base'] = grounds[0] - 0.15
         box = vh.House(b['corners'])
         large = poly.area > vh.LARGEST_HOUSE_M2 or tag == 'ruins'
         irregular = poly.area < vh.RECT_FILL * 4 * box.hl * box.hw
@@ -264,6 +273,7 @@ def dress(buildings, polys, osm, villages, roadways, obstacles, height):
             made = village_halls.build(poly, kind, grounds, roads)
         if made:
             b['village'], b['top'], b['parts'] = made
+            b['ruin'] = kind == 'ruin'
         else:
             before = len(porches)
             b['village'], b['top'] = vh.build(b['corners'], poly.area, grounds, roads, blocked,
@@ -330,9 +340,10 @@ def dress(buildings, polys, osm, villages, roadways, obstacles, height):
                                          if fenced_tree is not None else [piece]):
                                 drawn.append((part, index, fence))
                                 fenced.append(part)
+        drawing = (gate_patterns.pattern_of(pick(b['cx'], b['cz'], 37)) if gate_strip in SHEET_STRIPS else 0)
         for leaf in open_gate(gate, b['cx'], b['cz']):
             if all(len(t.query(leaf, predicate='intersects')) == 0 for t in (blockers, walls)):
-                leaves.append((leaf, index, gate_strip))
+                leaves.append((leaf, index, gate_strip, drawing))
         fenced_tree = STRtree(fenced) if fenced else None
     shut = open_the_way(doors, solids, walls, drawn, roads)
     standing = [line for line, *_ in drawn]
@@ -345,8 +356,8 @@ def dress(buildings, polys, osm, villages, roadways, obstacles, height):
     emits = {}
     for line, index, strip in drawn:
         fence_parts(emits.setdefault(index, Emit()), line, strip, height)
-    for line, index, strip in leaves:
-        fence_parts(emits.setdefault(index, Emit()), line, strip, height, FENCE_H_M + 0.2)
+    for line, index, strip, drawing in leaves:
+        fence_parts(emits.setdefault(index, Emit()), line, strip, height, FENCE_H_M + 0.2, drawing)
     for index, emit in emits.items():
         for material, triangles in emit.parts.items():
             buildings[index]['village'].setdefault(material, []).extend(triangles)

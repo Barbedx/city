@@ -5,7 +5,7 @@ import type { LayerArray } from './blocks/layer-press';
 import type { RawGl } from './city-layer';
 import type { LayerDecoder } from './layer-decoder';
 import type { LayerWorkshop } from './layer-workshop';
-import { SHOP_ROOMS, SHOP_SHEET } from './shop-sheet';
+import { SHOP_SHEET } from './shop-sheet';
 import { createSmallLayers } from './small-layers';
 
 // A single optional layer for twelve furnished walls and four foreground plants.
@@ -70,7 +70,7 @@ export function createPictureLayers(
         ? { kind: 'shops', side }
         : {
             kind: 'picture',
-            colours: url === SHOP_ROOMS || url === HOME_ROOMS ? publicUrl(url) : `${root}/${url}`,
+            colours: url.startsWith('/assets/things/') ? publicUrl(url) : `${root}/${url}`,
             side,
           },
     );

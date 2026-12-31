@@ -79,3 +79,18 @@ test('the climbing loop goes on with the height', () => {
   expect(climbTime(0.13)).toBeCloseTo(0.225, 5);
   expect(climbTime(0.13 + 0.64)).toBeCloseTo(climbTime(0.13), 5);
 });
+
+test('wheelies need speed and power; braking settles the front wheel', () => {
+  for (const kind of STAND_ROW) {
+    const state = still();
+    const input = { throttle: 1, steer: 0, sprint: false, lift: true };
+    stepRide(kind, state, input, 'asphalt', 0, 1 / 60);
+    expect(state.pitch).toBe(0);
+    for (let i = 0; i < 150; i++) stepRide(kind, state, input, 'asphalt', 0, 1 / 60);
+    if (kind === 'ural' || kind === 'scooter') expect(state.pitch).toBe(0);
+    else expect(state.pitch).toBeGreaterThan(0.65);
+    input.throttle = -1;
+    for (let i = 0; i < 45; i++) stepRide(kind, state, input, 'asphalt', 0, 1 / 60);
+    expect(state.pitch).toBe(0);
+  }
+});

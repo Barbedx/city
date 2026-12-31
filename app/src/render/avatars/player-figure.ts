@@ -1,7 +1,11 @@
 // The own body: one figure of the crowd renderer in a finer cut, with its soft shadow. The file of a
 // body (public/people/player) is fetched on first use and shared with the seated driver pose.
-import { contactPose } from './context-pose';
-import { covered, needsScarf, pray, offerCandle } from './devotion';
+import { pivotRide, MAN_HIP_M } from './ride-pose';
+import { climbPose, dropHands } from './climb-pose';
+import { contactPose, mantlePose } from './context-pose';
+import { SHARE_TEXEL } from './crowd-material';
+import { scarfStage, scarfDrape, needsScarf, pray, offerCandle } from './devotion';
+import { drinkAtPump, type PumpMoment } from './pump-drink';
 import { createWheelFigure } from './wheel-figure';
 import { Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
@@ -46,6 +50,8 @@ export interface PlayerFigure {
   needsScarf(): boolean;
   candle(seconds: number | null): void;
   pray(seconds: number | null): void;
+  /** One hand on the lever of a street pump, the other one brings the water to the mouth. */
+  pump(moment: PumpMoment | null): void;
   /** Height of the tallest body, m; children are smaller in proportion. */
   setHeight(height: number): void;
   setLook(look: PlayerLook): void;
@@ -108,6 +114,7 @@ export function createPlayerFigure(scene: Scene, name: string, height: number): 
   let tall = height;
   let look = DEFAULT_LOOK;
   let serviceUniform: 'police' | 'field' | null = null;
+  let climbs = false;
   let artwork: ReturnType<typeof createPlayerArtTexture> | null = null;
   let visible = true;
   let seat: { y: number; share: number } | undefined;
@@ -129,6 +136,7 @@ export function createPlayerFigure(scene: Scene, name: string, height: number): 
 
   let offering: number | null = null;
   let prayer: number | null = null;
+  let pumping: PumpMoment | null = null;
   let atWheel = false;
   const dress = ({ renderer, shape }: Loaded): void => {
     const outfit = outfitOf(
@@ -136,7 +144,7 @@ export function createPlayerFigure(scene: Scene, name: string, height: number): 
       serviceUniform,
       atWheel,
       eyes && visible,
-      covered(prayer) && needsScarf(look.body),
+      needsScarf(look.body) && scarfStage(prayer),
     );
     if (look.art && !serviceUniform) {
       artwork ??= createPlayerArtTexture(scene);
@@ -187,8 +195,12 @@ export function createPlayerFigure(scene: Scene, name: string, height: number): 
     if (seat) pose.y += (seat.y - pose.y) * seat.share;
     pose.z = root.position.z + down.z;
     const feetY = root.position.y + down.y;
-    if (pose.riding?.lean)
-      turn.multiplyInPlace(Quaternion.RotationYawPitchRoll(0, 0, pose.riding.lean));
+    if (pose.riding) {
+      pivotRide(pose, root.rotation.y, pose.riding, (rig.hipM * pose.scale) / MAN_HIP_M);
+      turn.multiplyInPlace(
+        Quaternion.RotationYawPitchRoll(0, pose.riding.pitch ?? 0, pose.riding.lean),
+      );
+    }
     turn.multiplyInPlace(TURNED);
     turn.toArray(pose.root);
     if (cuffed) holdBehind(pose);
@@ -199,6 +211,7 @@ export function createPlayerFigure(scene: Scene, name: string, height: number): 
     cuffs?.place(renderer.rows, visible && !obscured && cuffed);
     const fade = Math.max(0, 1 - Math.max(0, feetY - groundY) / SHADOW_FADE_M);
     renderer.setGround(0, pose.x, groundY, pose.z, heightM * pose.scale * SHADOW_PER_M * fade);
+    if (needsScarf(look.body)) scarfDrape(renderer.rows, SHARE_TEXEL * 4 + 1, prayer);
     renderer.uploadRows(0, 1);
     const eye = scene.activeCamera?.globalPosition;
     if (eye) renderer.shadows.setEye(eye);
@@ -262,10 +275,14 @@ export function createPlayerFigure(scene: Scene, name: string, height: number): 
       offering = time;
     },
     pray(time) {
-      const changed = covered(time) !== covered(prayer);
+      const changed = scarfStage(time) !== scarfStage(prayer);
       if (prayer === null && time !== null) motion.stop();
       prayer = time;
       if (changed && loaded && needsScarf(look.body)) dress(loaded);
+    },
+    pump(moment) {
+      if (!pumping && moment) motion.stop();
+      pumping = moment;
     },
     setHeight(next) {
       tall = next;
@@ -326,17 +343,34 @@ export function createPlayerFigure(scene: Scene, name: string, height: number): 
       swims = step.swim === true;
       motion.step(loaded.rig, pose, { ...step, eyes });
       contactPose(loaded.rig, pose, held ? null : step.sitting, true);
+      if (step.climb && !held) climbPose(loaded.rig, pose, step.climb);
+      else if (climbs) dropHands(pose);
+      climbs = !!step.climb && !held;
       if (step.tuck && !held) pose.tuck = step.tuck;
       if (step.swim && motion.playing() === null && hasClip(loaded.rig.clips, 'swim')) {
         pose.y = swimLiftM(loaded.rig.hipM * pose.scale);
         // No shadow floats in the river.
         groundY = -Infinity;
       }
-      if ((offering !== null || (prayer !== null && Number.isFinite(prayer))) && !held && !cuffed) {
+      if (step.mantle && !held && !cuffed) {
+        mantlePose(pose, step.mantle);
+        draw(loaded);
+        pose.target = pose.secondTarget = undefined;
+        pose.leadKnee = pose.stoop = pose.tuck = 0;
+      } else if (
+        (offering !== null || (prayer !== null && Number.isFinite(prayer))) &&
+        !held &&
+        !cuffed
+      ) {
         const { lookPitch, stoop, target, secondTarget } = pose;
         const height = PLAYER_BODIES[look.body].heightM * pose.scale;
         if (offering !== null) offerCandle(pose, height, offering);
         else pray(pose, height, prayer!, needsScarf(look.body));
+        draw(loaded);
+        Object.assign(pose, { lookPitch, stoop, target, secondTarget });
+      } else if (pumping && !held && !cuffed) {
+        const { lookPitch, stoop, target, secondTarget } = pose;
+        drinkAtPump(pose, PLAYER_BODIES[look.body].heightM * pose.scale, pumping);
         draw(loaded);
         Object.assign(pose, { lookPitch, stoop, target, secondTarget });
       } else draw(loaded);

@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { BAY, GARAGES, TOOL_PAD } from '../../src/drive/garages';
+import { BAY, GARAGES, garagePad, toolGarage, TOOL_PAD } from '../../src/drive/garages';
 import { EQUIPMENT } from '../../src/render/city/things/equipment';
 import type { Row } from '../../tools/things/site';
 
@@ -18,7 +18,10 @@ test('every garage has a complete set on the pad, outside the repair bay', () =>
       const nearby = rows.filter(([x, , z]) => Math.hypot(x - garage.x, z - garage.z) < BAY.length);
       expect(nearby, garage.street).toHaveLength(1);
       const [x, y, z, yaw] = nearby[0]!;
-      expect(y).toBe(garage.padY);
+      expect(toolGarage(name, x, z)).toBe(garage);
+      expect(y).toBe(
+        things.compressor!.find(([cx, , cz]) => toolGarage('compressor', cx, cz) === garage)![1],
+      );
       const c = Math.cos(garage.yaw),
         s = Math.sin(garage.yaw);
       const u = (x - garage.x) * c - (z - garage.z) * s - TOOL_PAD.aside;
@@ -52,4 +55,15 @@ test('fridges face the street alongside a kiosk and generators are spaced out', 
     expect(generators.slice(i + 1).every(([gx, , gz]) => Math.hypot(x - gx, z - gz) > 31.98)).toBe(
       true,
     );
+});
+
+test('pad and tools use the current surface including a raised strip across the middle', () => {
+  const garage = { ...GARAGES[0]!, x: 0, z: 0, yaw: 0 };
+  for (const y of [-5, 33]) {
+    const pad = garagePad(garage, (x, z) => (Math.abs(z) < 0.3 && x > 2 ? y + 2 : y))!;
+    expect(pad.top).toBeCloseTo(y + 2.08);
+    expect(pad.top - pad.height).toBeLessThan(y);
+  }
+  expect(garagePad(garage, (x, z) => (z > 2 ? null : 5))).toBeNull();
+  expect(toolGarage('generator', 0, 0)).toBeUndefined();
 });

@@ -42,6 +42,11 @@ city ground is generated from map data and open canopy heights, not from photogr
 CC BY-SA 4.0) and page of each file are in the `source.json` next to it. They are not part of the game.
 The carved window surrounds of old houses (`carvedWindow` in `wall-facade.ts`) are drawn in code after
 photos of Okhtyrka by Dmytro Petishkin, CC BY 4.0: [Shyroka 30](https://commons.wikimedia.org/wiki/File:%D0%9E%D1%85%D1%82%D0%B8%D1%80%D0%BA%D0%B0,_%D0%A8%D0%B8%D1%80%D0%BE%D0%BA%D0%B0,_30,_%D0%B2%D1%96%D0%BA%D0%BD%D0%BE.jpg), [Shyroka street](https://commons.wikimedia.org/wiki/File:%D0%9E%D1%85%D1%82%D0%B8%D1%80%D0%BA%D0%B0,_%D0%A8%D0%B8%D1%80%D0%BE%D0%BA%D0%B0_01.jpg), [Hoholia street](https://commons.wikimedia.org/wiki/File:%D0%9E%D1%85%D1%82%D0%B8%D1%80%D0%BA%D0%B0,_%D0%BD%D0%B0_%D0%93%D0%BE%D0%B3%D0%BE%D0%BB%D1%8F.jpg). The photos are not part of the game.
+The flower, diagonal boarding and matching wicket of the sheet gates (`wall-gates.ts`) are drawn
+in code after [Okhtyrka, Shyroka 30](https://commons.wikimedia.org/wiki/File:Охтирка,_Широка,_30.jpg)
+by Dmytro Petishkin (2009), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The photo is
+not shipped.
+
 Pictures under `map/refs/` are the owner's generated images, used as texture references for the procedural ground and house textures.
 
 ## Libraries shipped to the browser
@@ -58,3 +63,33 @@ The car radio plays the public live streams of Ukrainian stations listed in
 
 Wall textures made from the owner's Gemini sheets (`map/refs/materials`, photo tiles) and other generated
 art are usable by the owner under Google's terms; copyright protection of generated images is limited.
+
+## Stadium football
+
+`app/public/football/`: match 1925299, events, extrapolated tracking and limb directions adapted from
+[SkillCorner Open Data](https://github.com/SkillCorner/opendata/tree/master/data/matches/1925299) and
+[SkillCorner Body Pose](https://huggingface.co/datasets/SkillCorner/opendata-bodypose) (MIT).
+Gaps are interpolated, and the final ball flight of the scoring shot is reconstructed.
+Original Ukrainian commentary synthesised locally with [Piper Ukrainian TTS](https://huggingface.co/rhasspy/piper-voices/tree/main/uk/uk_UA/ukrainian_tts/medium) (CC0 training data); no broadcast audio.
+
+The MIT License
+
+Copyright (c) 2020 SkillCorner. https://skillcorner.com
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.

@@ -10,9 +10,9 @@ import { CAR_TEXEL, MODEL_ROWS, ROW_FLOATS } from './car-format';
  * levels; `doors`: cars with an open door, twice each; `marks`: the ground around cars; `shadows`: what stands in the sun map. */
 const SECTION_ROWS = {
   solid: 256,
-  open: 32,
+  open: 96,
   riding: 1, // The local passenger needs both sides of their shell.
-  fading: 96,
+  fading: 256,
   doors: 8,
   marks: 128,
   shadows: 256,
@@ -138,6 +138,31 @@ export function pushRow(
         ? -1 - door.rake
         : (door?.rake ?? extra.seatTravel ?? 0);
   return index;
+}
+
+/** Windows blend over each other, and those of farther cars are nearly opaque: draw these first. */
+export function farthestFirst({ data }: CarRows, section: Section): void {
+  const { first, used, counts, offsets, glassCounts, glassOffsets } = section;
+  const away = (i: number): number => {
+    const o = (first + i) * ROW_FLOATS;
+    return data[o + 3]! ** 2 + data[o + 7]! ** 2 + data[o + 11]! ** 2;
+  };
+  for (let i = 0; i < used - 1; i++) {
+    let far = i;
+    for (let k = i + 1; k < used; k++) if (away(k) > away(far)) far = k;
+    if (far === i) continue;
+    for (const numbers of [counts, offsets, glassCounts, glassOffsets]) {
+      const kept = numbers[i]!;
+      numbers[i] = numbers[far]!;
+      numbers[far] = kept;
+    }
+    const [a, b] = [(first + i) * ROW_FLOATS, (first + far) * ROW_FLOATS];
+    for (let k = 0; k < ROW_FLOATS; k++) {
+      const kept = data[a + k]!;
+      data[a + k] = data[b + k]!;
+      data[b + k] = kept;
+    }
+  }
 }
 
 /** Keep glass at the end and skip the leading cabin triangles behind opaque glass.

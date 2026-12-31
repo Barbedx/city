@@ -12,7 +12,7 @@ import { compactCarLevel } from './car-compact';
 import { jettaPanels } from './jetta-panels';
 import { refinePanels } from './car-curves';
 import { carDownloads } from './car-downloads';
-import { fitBody } from './car-fittings';
+import { carTrim, fitBody } from './car-fittings';
 import { readCarFile } from './car-file';
 import { packCar, type CarSize, type PackedCar } from './car-pack';
 import { carCabin } from './cabin-shell';
@@ -93,14 +93,16 @@ async function make(
   { finest, highDetail, pictureSide }: CarsRequest,
   bytes: ArrayBuffer | null,
 ): Promise<{ packed: PackedCar; picture: ImageBitmap | null }> {
-  const cabin = carCabin(id, finest !== 0, wheels);
+  // Behind clear glass a plain cabin does for the coarser levels.
+  const cabins = [carCabin(id, finest !== 0, wheels)];
+  if (finest === 0) for (let i = 1; i < 3; i++) cabins.push(carCabin(id, true, wheels));
   let wipers = finest === 0 ? carWipers(id) : undefined;
   if (hero) {
     const levels = (await heroLevels(hero)).slice(finest).map(compactCarLevel);
     const wheelRadius =
       hero === 'cybertruck' ? CYBERTRUCK_WHEEL.radius : HERO_SPECS[hero].wheelRadius;
     return {
-      packed: packCar(levels, { id, size, cabin, wipers, wheelRadius: () => wheelRadius }),
+      packed: packCar(levels, { id, size, cabins, wipers, wheelRadius: () => wheelRadius }),
       picture: null,
     };
   }
@@ -127,7 +129,14 @@ async function make(
   const radiusOf = (kind: number): number =>
     (kind === WHEEL_KIND.front ? wheels?.front : wheels?.rear)?.radius ?? 0.3;
   return {
-    packed: packCar(levels, { id, size, cabin, wipers, wheelRadius: radiusOf }),
+    packed: packCar(levels, {
+      id,
+      size,
+      cabins,
+      wipers,
+      ...(finest === 0 && levels.length === 3 && { trim: carTrim(id) }),
+      wheelRadius: radiusOf,
+    }),
     picture: file.picture && (await decodeCarPicture(file.picture, pictureSide)),
   };
 }

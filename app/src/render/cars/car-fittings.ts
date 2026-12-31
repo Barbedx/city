@@ -1,7 +1,7 @@
 // Fixed fittings are baked once in the car worker, sharing the body's draw and damage transform.
 import { PANEL_COLUMNS, PANEL_ROWS } from './cabin-instruments';
 import { COLUMN_RANGE_M, LENS_UV_RADIUS } from './car-format';
-import { clearFootwell, clearWagonCabin } from './clear-cabin';
+import { clearFootwell, glazeScreen, clearWagonCabin } from './clear-cabin';
 import { coachwork } from './coachwork';
 import { alignCorollaLamps } from './corolla-trim';
 import { modelTrim } from './model-trim';
@@ -267,6 +267,23 @@ function patrolBar(mesh: Fittings, roof: number, z: number, close: boolean): voi
 }
 
 /** Body only, before adding the spinning wheels. Dimensions are in metres. */
+/** Lamps, grille and trim of the near models on their own. */
+export function carTrim(id: string): CarGeometryData {
+  const mesh = new Fittings();
+  addOptics(mesh, id, true);
+  nearTrim(mesh, id);
+  if (id === 'jetta') jettaTrim(mesh, false);
+  return mesh.geometry();
+}
+
+function nearTrim(mesh: Fittings, id: string): void {
+  modelTrim(mesh, id);
+  coachwork(mesh, id);
+  if (id === 'police-duster') dusterTrim(mesh);
+  if (id === 'vaz2107') classicGrille(mesh);
+  if (id === 'jetta') grille(mesh);
+}
+
 export function fitBody(
   body: CarGeometryData,
   id: string,
@@ -277,18 +294,14 @@ export function fitBody(
   const patrol = id === 'police-duster' || id === 'police-corolla';
   const jetta = id === 'jetta' && level <= 1;
   const lean = finest === 1 && level === 1;
-  if (level > 0 && !patrol && !jetta && !lean) return body;
   if (id === 'vaz2104') body = clearWagonCabin(body);
-  body = clearFootwell(body, id);
+  body = glazeScreen(clearFootwell(body, id), id);
+  /** The second level comes next to the first in one picture: the same lamps, grille and trim. */
+  const twin = level === 0 || (level === 1 && finest === 0);
+  if (!twin && !patrol && !jetta && !lean) return body;
   const mesh = new Fittings();
-  if (lean || level === 0) addOptics(mesh, id, lean);
-  if (level === 0) {
-    modelTrim(mesh, id);
-    coachwork(mesh, id);
-    if (id === 'police-duster') dusterTrim(mesh);
-    if (id === 'vaz2107') classicGrille(mesh);
-    if (jetta) grille(mesh);
-  }
+  if (lean || twin) addOptics(mesh, id, lean);
+  if (twin) nearTrim(mesh, id);
   if (jetta) jettaTrim(mesh, level === 0);
   if (patrol) patrolBar(mesh, height, lightbarZ(id), level === 0);
   const fitted = mesh.attach(body);

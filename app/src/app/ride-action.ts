@@ -1,3 +1,4 @@
+import type { RidingPose } from '../render/avatars/ride-pose';
 import { followShare } from '../game/motion';
 import { isMotor, hasPedals, type RideKind } from '../drive/ride-spots';
 import { METRES_PER_TURN } from '../render/ride-mesh';
@@ -16,14 +17,11 @@ const PUSH_FROM_S = 1,
   PUSH_BELOW_MPS = 3.5;
 const PEDAL_SETTLE_PER_S = 12;
 export const COAST_TURN = 0.25;
-export interface RideView {
-  kind: RideKind;
+export interface RideView extends RidingPose {
   clip: RideClip;
   timeS: number;
   metres: number;
-  steer: number;
   turns: number;
-  lean: number;
 }
 
 export function animateRide(

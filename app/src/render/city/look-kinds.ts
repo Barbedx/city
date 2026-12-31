@@ -15,6 +15,8 @@ export const LOOK_KIND = {
   kit: 7,
   house: 8,
   fence: 9,
+  /** Net of a goal (goal-nets.ts): texture coordinates in metres, threads drawn by the shader. */
+  net: 10,
   // What lies on the ground (shaders/ground-fragment.ts); `lawn` belongs to them.
   asphalt: 16,
   paving: 17,
@@ -49,6 +51,8 @@ export const SURFACE_TRAIT = {
   plaster: 7,
   leaf: 8,
   shop: 9,
+  /** Concrete whose foot gets a coat of lime in spring: poles along the streets. */
+  limed: 10,
 } as const;
 export type SurfaceTrait = (typeof SURFACE_TRAIT)[keyof typeof SURFACE_TRAIT];
 

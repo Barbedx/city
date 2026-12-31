@@ -44,6 +44,7 @@ import { mountHud, unmountHud } from '../ui/hud-regions';
 import { carAtStart, restoreParkingSpace } from './car-start';
 import type { DrivenCar, Session } from './session';
 import { createHeliBoarding } from './heli-boarding';
+import { createClimbHint } from './climb-hint';
 import { createLadderClimb } from './ladder-climb';
 import { createRides } from './rides';
 import { createBuses, type BusTarget } from './buses';
@@ -53,6 +54,7 @@ import { busAxles, halfTrack, BUS_TYRE_WIDTH_M } from '../bus/ground';
 import { routeBusKind, routeBusModel, SHAPES } from '../bus/seats';
 import { attemptPatrol } from './patrol-entry';
 import { roadBoardingTarget } from './road-boarding-target';
+import { createPumps } from './pumps';
 import { createSchoolTest } from './school-test';
 import { createVending } from './vending';
 import { createGliderPlay } from './glider-play';
@@ -238,6 +240,7 @@ export function createDriving(s: Session, options: DrivingOptions): Driving {
   });
 
   const ladderClimb = createLadderClimb(s);
+  const climbHint = createClimbHint(s);
   const gliderPlay = createGliderPlay(s);
   const rides = createRides(s);
   s.rides = rides;
@@ -247,6 +250,8 @@ export function createDriving(s: Session, options: DrivingOptions): Driving {
   s.localCarPassenger = passenger.riding;
   s.localPassengerModel = passenger.model;
   const vending = createVending(s);
+  const pumps = createPumps(s);
+  s.pumps = pumps;
   const schoolTest = createSchoolTest(s);
 
   const ensureDrive = async (): Promise<DriveMode> => {
@@ -361,7 +366,12 @@ export function createDriving(s: Session, options: DrivingOptions): Driving {
     car.setOffroad(isOffroadModel(driven.model));
     car.setHandling(handlingOf(driven.model));
     const size = drivenSize(s);
-    car.setBody(size.length, size.width);
+    // Only the microcar may try a pedestrian bridge. Count mirrors at its gates.
+    const bridgeWidth =
+      driven.model === 'microlino'
+        ? (s.carLibrary?.spec(driven.model)?.width ?? size.width)
+        : undefined;
+    car.setBody(size.length, size.width, bridgeWidth);
     car.setFloat(floats(driven.model) ? (wx, wz) => s.water?.surfaceAt(wx, wz) ?? null : null);
     car.place(x, z, yaw);
     car.setActive(true);
@@ -393,7 +403,16 @@ export function createDriving(s: Session, options: DrivingOptions): Driving {
   /** Takes the candidate car out of its owner; null when it is gone or has no model. */
   const claim = (
     candidate: EnterCandidate,
-  ): (DrivenCar & { x: number; z: number; yaw: number; y?: number; speed: number }) | null => {
+  ):
+    | (DrivenCar & {
+        npc?: import('../traffic/npc-trip').TownNpc | undefined;
+        x: number;
+        z: number;
+        yaw: number;
+        y?: number;
+        speed: number;
+      })
+    | null => {
     const { fleet, collision, parkedMask } = s;
     if (!fleet || !collision || !parkedMask) return null;
     if (candidate.source === 'runtime') {
@@ -420,6 +439,7 @@ export function createDriving(s: Session, options: DrivingOptions): Driving {
     let paint: number;
     let model: string | undefined;
     let key: string;
+    let npc: import('../traffic/npc-trip').TownNpc | undefined;
     let place: { x: number; z: number; yaw: number; y?: number; speed?: number };
     if (candidate.source === 'parked') {
       const info = candidate.info;
@@ -442,6 +462,7 @@ export function createDriving(s: Session, options: DrivingOptions): Driving {
       if (!peek?.model) return null;
       const info = s.traffic?.take(candidate.index);
       if (!info) return null;
+      npc = info.npc;
       kind = info.kind;
       paint = info.paint;
       model = info.model || undefined;
@@ -454,6 +475,7 @@ export function createDriving(s: Session, options: DrivingOptions): Driving {
       paint,
       ...(model ? { model } : {}),
       mesh,
+      npc,
       source: candidate.source,
       key,
       x: place.x,
@@ -477,11 +499,18 @@ export function createDriving(s: Session, options: DrivingOptions): Driving {
   };
 
   const enterClaimed = async (
-    claimed: DrivenCar & { x: number; z: number; y?: number; yaw: number; speed: number },
+    claimed: DrivenCar & {
+      npc?: import('../traffic/npc-trip').TownNpc | undefined;
+      x: number;
+      z: number;
+      y?: number;
+      yaw: number;
+      speed: number;
+    },
     driver: number | null,
   ): Promise<void> => {
     // The vehicle stays in the fleet and collision index while the player reaches its door.
-    const { x, z, yaw, y, speed, ...driven } = claimed;
+    const { x, z, yaw, y, speed, npc, ...driven } = claimed;
     const { kind, paint, model, mesh } = driven;
     const door = doorOf(model ?? `hero/${kind}`) ?? doorOf(`hero/${kind}`)!;
     const height = y ?? s.surfaceIndex.heightAt(x, z) ?? s.walker!.groundAt(x, z);
@@ -501,7 +530,7 @@ export function createDriving(s: Session, options: DrivingOptions): Driving {
     s.friends?.cars?.setEnteringMesh(mesh);
     let seated = false;
     try {
-      seated = await playCarEntry(s, { car, door, driver, speed }, aftermath);
+      seated = await playCarEntry(s, { car, door, driver, speed, npc }, aftermath);
     } finally {
       s.friends?.cars?.setEnteringMesh(null);
     }
@@ -648,6 +677,12 @@ export function createDriving(s: Session, options: DrivingOptions): Driving {
   const boating = createBoating(s);
   s.boating = boating;
 
+  /** A pump at hand goes before a car that is further away: traffic passes close to most of them. */
+  const boardingTarget = () => {
+    const target = roadBoardingTarget(s, buses, ownParked);
+    return target && pumps.within(target.dist) ? null : target;
+  };
+
   // Keep the action key and the prompt in agreement when a bus opens its doors
   // beside a parked car. A passenger must still be able to get off.
 
@@ -663,10 +698,16 @@ export function createDriving(s: Session, options: DrivingOptions): Driving {
     parkCybertruck();
     boating.frame();
     ladderClimb.animate();
+    climbHint.frame(dt);
     rides.frame();
     passenger.frame();
     vending.frame();
+    pumps.frame(dt);
     s.holiday?.frame();
+    if (pumps.busy()) {
+      s.heliCandidate = null;
+      return clearCandidate();
+    }
     if (s.stage || s.impacts.kind() || !s.onFoot() || !collision || !fleet) {
       s.heliCandidate = null;
       if (schoolTest.prompt(hint)) {
@@ -705,7 +746,7 @@ export function createDriving(s: Session, options: DrivingOptions): Driving {
       return clearCandidate();
     }
     const { x, y, z } = s.walker!.get();
-    const target = roadBoardingTarget(s, buses, ownParked);
+    const target = boardingTarget();
     const carDist = target?.dist;
     const near = heliBoarding.near(x, y, z);
     s.heliCandidate = near && !(carDist !== undefined && carDist <= near.dist) ? near : null;
@@ -714,8 +755,9 @@ export function createDriving(s: Session, options: DrivingOptions): Driving {
     // Match toggle(): a timetable or a nearby bike must not hide an available shop.
     if (s.heliCandidate) vehicleHint(hint, s.touchControls, 'G — сісти в гелікоптер');
     else if (gliderPlay.prompt(hint)) return;
-    else if (!target && vending.prompt(hint)) return;
-    else if (!target) vehicleHint(hint, s.touchControls, null);
+    else if (!target && (vending.prompt(hint) || pumps.prompt(hint) || s.kicks?.prompt(hint)))
+      return;
+    else if (!target) vehicleHint(hint, s.touchControls, climbHint.text(), false);
     else if (target.type === 'friend') s.friends!.passenger!.prompt(hint, target.friend);
     else if (target.type === 'bus' && target.passenger) buses.prompt(hint, target.bus);
     else if (target.type === 'patrol')
@@ -731,7 +773,9 @@ export function createDriving(s: Session, options: DrivingOptions): Driving {
       vehicleHint(
         hint,
         s.touchControls,
-        target.passenger ? 'G — сісти пасажиром' : 'G — сісти за кермо',
+        [target.passenger ? 'G — сісти пасажиром' : 'G — сісти за кермо', climbHint.text()]
+          .filter(Boolean)
+          .join(' · '),
       );
     const bike = rides.reach();
     if (!s.heliCandidate && bike !== null && !(carDist !== undefined && carDist < bike))
@@ -780,6 +824,7 @@ export function createDriving(s: Session, options: DrivingOptions): Driving {
     },
     toggle() {
       if (s.impacts.kind() || s.law?.detained() || sinking.active()) return;
+      if (pumps.busy()) return;
       if (s.stage) s.stage.skip();
       else if (schoolTest.toggle()) return;
       else if (s.cathedral && s.site === s.cathedral) s.cathedral.action();
@@ -794,11 +839,11 @@ export function createDriving(s: Session, options: DrivingOptions): Driving {
       else {
         if (s.onFoot() && (s.walker!.climbing() || !busy) && ladderClimb.toggle()) return;
         if (busy) return;
-        const target = roadBoardingTarget(s, buses, ownParked);
+        const target = boardingTarget();
         const reach = rides.reach();
         if (s.onFoot() && s.heliCandidate) heliBoarding.board();
         else if (s.onFoot() && gliderPlay.toggle()) return;
-        else if (!target && vending.toggle()) return;
+        else if (!target && (vending.toggle() || pumps.toggle() || s.kicks?.toggle())) return;
         else if (!target && s.holiday?.toggle()) return;
         else if (s.onFoot() && reach !== null && (!target || reach < target.dist)) rides.mount();
         else if (target?.type === 'friend') s.friends!.passenger!.board(target.friend);

@@ -27,11 +27,26 @@ const HALF_M = 0.08;
 const CELL_M = 8;
 /** A drawn panel this near to a point of a village fence is that fence, m. */
 const PANEL_M = 0.6;
+/** A village segment this near to the middle line of a panel is the same fence, m. */
+const SAME_LINE_M = 0.04;
 /** A closed gate is as high as this at least; benches and bins are lower, m. */
 const GATE_HIGH_M = 1;
 
 export const blocksPeople = ({ kind, minY, maxY }: FenceThing): boolean =>
   kind === 'fence' || kind === 'masonry' || (kind === 'bench' && maxY - minY > GATE_HIGH_M);
+
+/** The ribbed sheet of a bank fence has one padded static box. Its small
+ * rendered posts are part of the same contact, not walls across the lip. */
+export function fenceRib(wall: GroundBox, thing: FenceThing): boolean {
+  const b = thing.box;
+  if (thing.kind !== 'fence' || b.hu > 0.1 || b.hv > 0.1 || wall.hv > 0.3 || wall.hu < 1)
+    return false;
+  const dx = b.cx - wall.cx,
+    dz = b.cz - wall.cz;
+  return (
+    Math.abs(dx * wall.vx + dz * wall.vz) < 0.06 && Math.abs(dx * wall.ux + dz * wall.uz) <= wall.hu
+  );
+}
 
 export type FenceSource = (
   x: number,
@@ -119,6 +134,7 @@ export function createFences(rows: readonly (readonly number[])[], streamed?: Fe
       panels: boolean,
       visit: (box: GroundBox) => void,
       crossing?: GroundBox,
+      asideM = SAME_LINE_M,
     ): void {
       const handle = (box: GroundBox): void => {
         if (boxDistance(box, x, z) >= radius) return;
@@ -128,7 +144,7 @@ export function createFences(rows: readonly (readonly number[])[], streamed?: Fe
           crossing &&
           Math.abs(box.ux * crossing.ux + box.uz * crossing.uz) > 0.999 &&
           Math.abs((at.x - crossing.cx) * crossing.vx + (at.z - crossing.cz) * crossing.vz) <
-            0.04 &&
+            asideM &&
           Math.abs((at.x - crossing.cx) * crossing.ux + (at.z - crossing.cz) * crossing.uz) +
             radius <=
             crossing.hu
@@ -159,6 +175,7 @@ export function createFences(rows: readonly (readonly number[])[], streamed?: Fe
         things?.(x, z, radius, thing => {
           if (
             thing.box !== crossing &&
+            !(crossing && fenceRib(crossing, thing)) &&
             blocksPeople(thing) &&
             boxDistance(thing.box, x, z) < radius
           )

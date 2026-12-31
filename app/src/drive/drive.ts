@@ -1,3 +1,4 @@
+import { correctGoalRows } from '../game/naftovyk';
 // Free-drive experiment for the Okhtyrka OSM world: a normal-size arcade car with a chase camera.
 // It is deliberately independent of the walk/race simulation: the city package has no nav graph
 // or vehicle colliders, so the car samples the DEM height grid and pushes out of building and
@@ -83,6 +84,8 @@ export interface DriveSurface {
   regionTerrain?: { x0: number; z0: number; cell: number; n: number; heights: number[][] };
   /** Low-detail outer-region building OBBs, same row shape as `buildings`. */
   regionBuildings?: number[][];
+  /** Transverse vehicle barriers at pedestrian crossings. */
+  carStops?: number[][];
   /** Low-detail outer-region road centrelines, same row shape as `roads`. */
   regionRoads?: [string, number[][]][];
   /** Named outer streets for the HUD street label. */
@@ -147,7 +150,7 @@ export interface DriveMode {
   /** Pull, top speed, and turning of the boarded model. */
   setHandling(handling: Handling): void;
   /** Bumper-to-bumper length and body width without mirrors, m. */
-  setBody(length: number, width: number): void;
+  setBody(length: number, width: number, footbridgeWidth?: number): void;
   /** How worn the suspension is, 0…1: the car weaves and sways. */
   setSlack(slack: number): void;
   /** Realistic figures of the boarded car; null = the arcade physics. */
@@ -246,6 +249,7 @@ export function parseDriveSurface(raw: unknown): DriveSurface {
   ) {
     throw new Error('drive.json: regionTerrain grid is malformed');
   }
+  correctGoalRows(value.buildings);
   return value as DriveSurface;
 }
 
@@ -340,6 +344,7 @@ export function createDriveMode(
   let fallMps = 0;
   let floating = false;
   let halfLength = CAR_DIMENSIONS.sedan.length / 2;
+  let bridgeWidth: number | undefined;
   let halfWidth = CAR_DIMENSIONS.sedan.width / 2;
   const bodyAt = (x: number, z: number, yaw: number) =>
     boxFromPose(x, z, yaw, halfLength, halfWidth);
@@ -411,7 +416,7 @@ export function createDriveMode(
         crashed = true;
       }
     }
-    const pushed = collision.collideBody(body, !!contacts);
+    const pushed = collision.collideBody(body, !!contacts, bridgeWidth);
     if (pushed.hit) {
       const depth = Math.hypot(pushed.x - toX, pushed.z - toZ);
       if (depth > 1e-9) {
@@ -503,7 +508,8 @@ export function createDriveMode(
       punctures = 0;
       input.handling = handling;
     },
-    setBody(length, width) {
+    setBody(length, width, footbridgeWidth) {
+      bridgeWidth = footbridgeWidth;
       arm.fit(length, width);
       halfLength = length / 2;
       halfWidth = width / 2;
@@ -549,7 +555,7 @@ export function createDriveMode(
         const nx = x + dx * t,
           nz = z + dz * t;
         if (
-          collision.collideBody(bodyAt(nx, nz, car.yaw + turn * t)).hit ||
+          collision.collideBody(bodyAt(nx, nz, car.yaw + turn * t), false, bridgeWidth).hit ||
           arm.collide(px, pz, nx, nz, car.yaw + turn * t).stopped
         ) {
           stopVehicle(car);

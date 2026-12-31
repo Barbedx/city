@@ -19,9 +19,21 @@ export { FLY_TOUCH_HINT_TEXT } from './touch-fly-hint';
 
 export type TouchMode = 'auto' | 'on' | 'off';
 type EntryAction =
-  'enter' | 'climb' | 'descend' | 'photo' | 'candle' | 'tickets' | 'kiosk' | 'machine' | 'quiz';
+  | 'enter'
+  | 'climb'
+  | 'descend'
+  | 'photo'
+  | 'candle'
+  | 'tickets'
+  | 'kiosk'
+  | 'machine'
+  | 'quiz'
+  | 'water'
+  | 'ball';
 export type RoofAction = 'roofClosed' | 'roofOpening' | 'roofOpen' | 'roofClosing';
 type CameraMode = 'first' | 'third' | 'orbit' | 'close' | 'wide' | 'cockpit';
+
+const JUMPS = { over: 'climbOver', up: 'climbUp', down: 'climbDown' } as const;
 
 export interface TouchControls {
   /** Show/hide the on-screen controls at runtime (auto = only on coarse pointers). */
@@ -38,6 +50,8 @@ export interface TouchControls {
   setHelicopter(helicopter: boolean): void;
   /** On foot, the action within reach shares the G button. */
   setCanEnter(available: boolean, action?: EntryAction): void;
+  /** What a jump climbs here; null = an ordinary jump. */
+  setJump(way: keyof typeof JUMPS | null): void;
   /** Re-reads the camera mode for its button. */
   refreshCamera(): void;
   /** Positions the floating movement stick on touch down/move/up. */
@@ -309,6 +323,9 @@ export function createTouchControls(options: TouchControlOptions): TouchControls
       canEnter = available;
       entry = action;
       applyMode();
+    },
+    setJump(way) {
+      setTouchAction(jump, way ? JUMPS[way] : 'jump');
     },
     refreshCamera,
     updateStick,

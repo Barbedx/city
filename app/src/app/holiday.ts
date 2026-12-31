@@ -2,13 +2,13 @@
 // is close, and answer to the action key. Progress is kept in this browser.
 import { isTreeWalk, treeHint } from '../nature/field-guide';
 import { treeWalk } from './tree-walk';
-import { today } from '../calendar/calendar';
+import { availableDay, today } from '../calendar/calendar';
 import { pickSpots, roadPay, routeM, type PoolSpot, type Spot } from '../calendar/placement';
 import { complete, open, parseBook, progressOf, solve, targets } from '../calendar/quest';
 import POOL from '../calendar/spots.json';
 import { formatDistanceKm } from '../drive/city-places';
 import { isPrint } from '../render/holiday-prints';
-import { setSnow } from '../render/snow';
+import { seasonNow } from '../season/state';
 import { createHolidayThings, type HolidayThings, type Placed } from '../render/holiday-mesh';
 import { createCard, createHolidayUi, type Card, type QuestLine } from '../ui/holiday-ui';
 import { wayArrow } from '../ui/way-arrow';
@@ -17,13 +17,12 @@ import type { Session } from './session';
 const KEY = 'bell.calendar';
 const DRAW_M = 160;
 const REDRAW_S = 0.3;
-/** Snow round each place of a winter quest, m: all one sees from the things. */
-const SNOW_M = 110;
 /** Reach to the middle of a thing, m. */
 const REACH_M = 1.8;
 const MARKER_M = 3.4;
 
 export interface Holiday {
+  syncSeason(): void;
   /** Once a frame. */
   frame(): void;
   /** Writes into the hint when a thing is within reach. */
@@ -49,6 +48,7 @@ export function createHoliday(s: Session, storage: Storage | null): Holiday {
       .map(([key, progress]) => [key, progress.template ?? key.slice(5)]),
   );
   const now = today(new Date(), s.params.date, s.operations.quests, started);
+  const currentDay = () => availableDay(now, seasonNow.winter);
   const progress = now ? progressOf(book, now.key) : { done: [], paid: false };
   const trees = s.params.pages && s.params.mode !== 'build' ? treeWalk(s, storage) : null;
   const botanical = !!trees && !!now && isTreeWalk(now.day.steps);
@@ -64,7 +64,7 @@ export function createHoliday(s: Session, storage: Storage | null): Holiday {
   /** Once the town's ground is known. */
   const place = (): PoolSpot[] | null => {
     const start = s.surface?.spawn;
-    if (!now || !start) return spots;
+    if (!now || !currentDay() || !start) return null;
     if (botanical) {
       const search = s.standingTrees;
       if (!search || performance.now() < checkHints) return spots;
@@ -80,17 +80,23 @@ export function createHoliday(s: Session, storage: Storage | null): Holiday {
     const goal = !!now.day.goal;
     spots = pickSpots(now.key, start, POOL, now.day.steps.length, goal);
     bonus = roadPay(routeM(start, spots, goal));
-    if (now.day.snow) setSnow(spots, SNOW_M);
     return spots;
   };
-  const card = createCard(now?.day ?? null, {
+  const card = createCard(currentDay, {
     ...(trees && { album: trees.album }),
     progress: () => progress,
     reward: () => (now ? now.day.reward + (place() ? bonus : 0) : 0),
     where: i => (place() ? where(i) : ''),
   });
   if ((!now && !trees) || s.params.mode === 'build')
-    return { frame() {}, prompt() {}, toggle: () => false, card, pins: () => [] };
+    return {
+      syncSeason: () => card.sync(),
+      frame() {},
+      prompt() {},
+      toggle: () => false,
+      card,
+      pins: () => [],
+    };
 
   const day = now?.day ?? null;
   const all = day ? targets(day) : [];
@@ -104,14 +110,22 @@ export function createHoliday(s: Session, storage: Storage | null): Holiday {
     paused: () => s.owns('settings'),
   });
   s.onDispose(() => {
-    setSnow([], 0);
     ui.dispose();
     things?.dispose();
   });
 
   const nearest = (): number => {
     const walker = s.walker;
-    if (!day || botanical || !spots || !walker || !s.onFoot() || walker.aloft() || walker.riding())
+    if (
+      !day ||
+      !currentDay() ||
+      botanical ||
+      !spots ||
+      !walker ||
+      !s.onFoot() ||
+      walker.aloft() ||
+      walker.riding()
+    )
       return -1;
     const { x, z, grounded } = walker.get();
     if (!grounded) return -1;
@@ -170,7 +184,7 @@ export function createHoliday(s: Session, storage: Storage | null): Holiday {
   };
 
   const done = (index: number, answer: number | undefined): void => {
-    if (!day) return;
+    if (!day || !currentDay()) return;
     const paid = solve(day, progress, index, answer);
     if (paid === null) return;
     progress.template = day.day;
@@ -191,6 +205,16 @@ export function createHoliday(s: Session, storage: Storage | null): Holiday {
 
   return {
     card,
+    syncSeason() {
+      if (!day?.winterOnly) return;
+      next = 0;
+      if (!currentDay()) {
+        ui.dismiss();
+        things?.dispose();
+        things = null;
+      }
+      card.sync();
+    },
     pins: () =>
       (place() ?? []).map((spot, i) => ({
         x: spot.x,

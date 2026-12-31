@@ -166,6 +166,7 @@ export async function loadPages(
   const streamer = followPlayer(s, source, city, start, options.onComplete);
   const { walker } = await ensureCityGround(s);
   markStart('drive data');
+  overlay.setStage('world', 0.75);
   const at = (!s.resume && s.friends?.spawn(s, spawn)) || spawn;
   walker.place(at.x, at.z, at.yaw);
   s.snapToWalker();
@@ -175,6 +176,7 @@ export async function loadPages(
   applyHour(s);
   await streamer.around(0, FIRST_TILE_LIMIT_MS);
   markStart('tile under the player');
+  overlay.setStage('world', 0.9);
   await streamer.around(START_VIEW_M, START_LIMIT_MS);
   if (s.contextLost) return;
   // A distant survey start has no Okhtyrka pages in range. Require actual ground there too.

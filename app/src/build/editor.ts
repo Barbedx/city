@@ -171,6 +171,30 @@ export class Editor {
       refresh: () => this.refresh(),
     });
     this.api = {
+      treePreview: (x, z) => {
+        if (!Number.isFinite(x) || !Number.isFinite(z) || this.session.inChange) return null;
+        const point = this.snapPoint([x, z]);
+        const kind = this.tools.options.tree;
+        const snap = this.snap;
+        let applied = false;
+        return {
+          x: point[0],
+          z: point[1],
+          kind,
+          apply: () => {
+            if (
+              applied ||
+              this.session.inChange ||
+              this.snap !== snap ||
+              this.tools.options.tree !== kind
+            )
+              return false;
+            this.treeRunStart();
+            applied = this.plantTree(point);
+            return applied;
+          },
+        };
+      },
       category: () => this.category,
       setCategory: id => void this.setCategory(id),
       tool: () => this.tool,

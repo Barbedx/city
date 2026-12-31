@@ -1,5 +1,6 @@
 // Pure Okhtyrka traffic: cars that live on the street network round the player. No Babylon
 // imports: driving, junctions, wrecks, level crossings and stops for people are testable alone.
+import { driverTrip, visibleBlockage } from './npc-trip';
 import { streetCars, type StreetCars } from './street-cars';
 import { roomWord } from '../net/room-time';
 import type { SurfaceHeightSource } from '../drive/surface-index';
@@ -73,6 +74,8 @@ export interface TrafficSurface {
   /** [kind, [[x,z], …]][] from the package and the OSM way of each row; absent in older ones. */
   roads?: unknown;
   roadIds?: unknown;
+  /** Transverse vehicle barriers at pedestrian crossings. */
+  carStops?: number[][];
   /** Low-detail outer-region roads, same shape as `roads`. */
   regionRoads?: unknown;
   /** `drive.json` bridge decks `[halfWidth, x, z, h, …][]`; traffic rides on top of them. */
@@ -131,7 +134,7 @@ export function createTrafficPath(
   const graph = buildTrafficGraph(source);
   const seed = options.roomSeed === undefined ? SEED : roomWord(options.roomSeed, 3);
   const heightAt = createRoadHeight(source, options.surface ?? null);
-  const pen = createPen(graph);
+  const pen = createPen(graph, (end, x, z) => visibleBlockage(cars, bodies, end, x, z));
   const drive = createDriver(options.fences);
   const collide = options.collide ?? null;
   const total = graph.edges.length > 0 ? count : 0;
@@ -161,6 +164,7 @@ export function createTrafficPath(
     reset(index);
     const { route, ribbon } = car;
     route.pace = 1 - nextRandom(route) * PACE_SPREAD;
+    route.npc = route.bus ? undefined : driverTrip(index, graph, edge, direction, distance);
     car.travel = pen.place(route, ribbon, edge, distance, direction, BEHIND_M);
     for (let k = ribbon.first; k < ribbon.end; k++) probeRibbon(ribbon, k, heightAt);
     car.speed = ribbon.limitAt(car.travel);
@@ -193,6 +197,10 @@ export function createTrafficPath(
 
   const extend = (car: TrafficCar): void => {
     const { ribbon, route } = car;
+    while (route.arrivals.length && route.arrivals[0]!.at <= car.travel) {
+      const { destination, remaining } = route.arrivals.shift()!;
+      if (route.npc) Object.assign(route.npc.plan, { destination, remaining });
+    }
     while ((ribbon.end - 1) * RIBBON_STEP_M < car.travel + RIBBON_AHEAD * RIBBON_STEP_M) {
       pen.extend(route, ribbon);
       probeRibbon(ribbon, ribbon.end - 1, heightAt);
@@ -262,6 +270,7 @@ export function createTrafficPath(
     resetTrafficCar(car);
     reset(index);
     const { route, ribbon } = car;
+    route.npc = route.bus ? undefined : driverTrip(index, graph, edge, dir, along);
     route.seed = seed;
     route.pace = pace;
     pen.place(route, ribbon, edge, along, dir, 0);

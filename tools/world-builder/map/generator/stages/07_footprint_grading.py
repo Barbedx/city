@@ -7,13 +7,12 @@
 #    until the rise is GRADE_TARGET_M, and no other building's rise grows past its old value or
 #    its own allowance. Roads, sidewalks and every building drape onto the graded grid.
 #    Carved river banks and asset landmark sites keep their nodes.
-# 2. Plinth. footprint_base() stands such a building up to GRADE_PLINTH_M above its lowest
-#    ground, so at most GRADE_BURY_M of the uphill wall is buried; the downhill side shows a
-#    plinth of at most GRADE_PLINTH_M (walls already reach 0.4 m below the base).
+# 2. Plinth. All buildings use the actual wall perimeter, not just the central ones.
+#    The downhill wall extends below the low grade even on ungraded sites.
 GRADE_CENTRE = (430.0, 700.0)
 GRADE_RADIUS_M = 900.0
 GRADE_BURY_M = 0.6         # uphill wall burial left after the plinth lift
-GRADE_PLINTH_M = 0.6       # most a central building stands above its lowest ground
+GRADE_PLINTH_M = 0.6       # target visible plinth on graded sites
 GRADE_TARGET_M = GRADE_BURY_M + GRADE_PLINTH_M   # rise the grading aims for (and triggers at)
 GRADE_HOUSE_M = 0.6        # allowance for buildings without the plinth lift
 GRADE_FOOT_M = 0.3         # a lifted wall reaches this far below its lowest ground
@@ -23,10 +22,6 @@ GRADE_ROUNDS = 12          # greedy passes over the targets
 GRADE_ACCEPT_M = GRADE_TARGET_M + 0.15   # rise a kept target must reach
 GRADE_SKIP_KINDS = {'garage', 'garages', 'shed', 'roof', 'hut', 'kiosk', 'carport',
                     'greenhouse', 'construction', 'ruins', 'container'}
-
-
-def footprint_key(poly):
-    return tuple((round(x, 2), round(z, 2)) for x, z in poly.exterior.coords)
 
 
 def perimeter_points(poly, step=2.0):
@@ -81,8 +76,6 @@ def grade_footprints():
             nodes = {node for sample in samples for node, _ in sample}
             target = (not landmark and dist <= GRADE_RADIUS_M and poly.area >= GRADE_MIN_AREA
                       and tags.get('building') not in GRADE_SKIP_KINDS)
-            if target:
-                GRADE_LIFT_KEYS.add(footprint_key(poly))
             sites.append((f"{element['type']}/{element['id']}", samples, nodes, target, landmark))
     # Microsoft houses join after this pass; they are neighbours to protect, never targets.
     for name in ('microsoft-additions.json',) if MICROSOFT else ():
@@ -206,15 +199,21 @@ def grade_footprints():
 
 def footprint_base(poly):
     """(wall base, collider row base, wall foot) for a building footprint."""
-    base = surface_height(poly, heights, cell_x, cell_z)
-    if poly.geom_type != 'Polygon' or footprint_key(poly) not in GRADE_LIFT_KEYS:
-        return base, base, base - 0.4
-    ground = [terrain_at(x, z, heights, cell_x, cell_z) for x, z in perimeter_points(poly)]
-    low = min(min(ground), base)
-    lift = min(max(max(ground) - low - GRADE_BURY_M, 0.0), GRADE_PLINTH_M)
-    wall_base = max(base, low + lift)
-    return wall_base, base, min(wall_base - 0.4, low - GRADE_FOOT_M)
+    low, high = town_grade(list(poly.exterior.coords)[:-1])
+    wall_base = building_grade.floor(low, high, GRADE_BURY_M)
+    return wall_base, low, min(wall_base - 0.4, low - GRADE_FOOT_M)
 
 
-GRADE_LIFT_KEYS = set()
+def town_grade(ring):
+    return building_grade.levels(ring, lambda x, z: terrain_at(x, z, heights, cell_x, cell_z))
+
+
+def house_grade(cx, cz, ux, uz, length, width):
+    ring = [(cx + ux * a - uz * b, cz + uz * a + ux * b)
+            for a, b in ((length / 2, width / 2), (-length / 2, width / 2),
+                         (-length / 2, -width / 2), (length / 2, -width / 2))]
+    low, high = town_grade(ring)
+    return low, building_grade.floor(low, high)
+
+
 graded_nodes = grade_footprints()

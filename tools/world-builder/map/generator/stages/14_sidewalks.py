@@ -7,7 +7,10 @@ MARKING_KINDS = {'motorway', 'trunk', 'primary', 'secondary', 'tertiary'}
 STREET_TREE_KINDS = {'residential', 'secondary', 'tertiary'}
 
 # The road polygons overlap; use a buffered union to keep trees/lamps off the asphalt.
-road_union_parts = []
+# A paved widening is open to the street, not another traffic centreline. Keep
+# kerbs, street furniture and trees out of it, and leave road UVs intact.
+paved_squares = [Polygon(zone['poly']) for zone in no_infill_zones if zone.get('surface') == 'asphalt']
+road_union_parts = list(paved_squares)
 for kind, pts, width in road_segments:
     try:
         road_union_parts.append(LineString(pts).buffer(width / 2 + 1.2, cap_style=2, join_style=2))
@@ -23,6 +26,10 @@ for kind, pts, width in road_segments:
     except Exception:
         pass
 asphalt = unary_union(asphalt_parts) if asphalt_parts else None
+if paved_squares:
+    square_ground = unary_union(paved_squares)
+    drape_polygon('asphalt_plain', square_ground.difference(asphalt) if asphalt is not None else square_ground, 0.12)
+    asphalt = unary_union([*asphalt_parts, square_ground])
 
 # WT-74: the planted median of a divided road. The two carriageways were offset from the midline
 # above, so a `MEDIAN_M` strip along it is exactly the gap; subtracting the rest of the asphalt

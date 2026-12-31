@@ -128,7 +128,8 @@ def add_shared_boundary(x1, z1, x2, z2):
     # No corner posts here: the front fence posts stand at the street corners, and the back
     # panels meet on the plot line without one (keeps the dense tile under the tri budget).
 
-def add_fence_panel(material, x1, z1, x2, z2, height, plinth=0.0):
+def add_fence_panel(material, x1, z1, x2, z2, height, plinth=0.0, pattern=0):
+    """pattern: number of the drawing on a leaf of a gate (gate_patterns.py), 0 for none."""
     y1 = terrain_at(x1, z1, heights, cell_x, cell_z) + 0.04
     y2 = terrain_at(x2, z2, heights, cell_x, cell_z) + 0.04
     if plinth:
@@ -140,13 +141,17 @@ def add_fence_panel(material, x1, z1, x2, z2, height, plinth=0.0):
         strip, tile_u = FENCE_STRIPS[material]
         v0, v1 = fence_strip_v(material)
         length = math.hypot(x2 - x1, z2 - z1)
-        u1 = length / tile_u
+        u0, u1 = 0.0, length / tile_u
+        if pattern and length >= gate_patterns.NARROWEST_M:
+            u0, u1, foot, top = gate_patterns.leaf_uv(pattern, length, height)
+            middle, strip_v = (v0 + v1) / 2, FENCE_STRIP_PX / FENCE_ATLAS_H
+            v0, v1 = middle + (foot - 0.5) * strip_v, middle + (top - 0.5) * strip_v
         p0 = (x1, y1 + plinth, z1)
         p1 = (x2, y2 + plinth, z2)
         p2 = (x2, y2 + height, z2)
         p3 = (x1, y1 + height, z1)
-        add_triangle_uv(tex, p0, p1, p2, ((0.0, v0), (u1, v0), (u1, v1)))
-        add_triangle_uv(tex, p0, p2, p3, ((0.0, v0), (u1, v1), (0.0, v1)))
+        add_triangle_uv(tex, p0, p1, p2, ((u0, v0), (u1, v0), (u1, v1)))
+        add_triangle_uv(tex, p0, p2, p3, ((u0, v0), (u1, v1), (u0, v1)))
     else:
         add_triangle(material, (x1, y1 + plinth, z1), (x2, y2 + plinth, z2), (x2, y2 + height, z2))
         add_triangle(material, (x1, y1 + plinth, z1), (x2, y2 + height, z2), (x1, y1 + height, z1))

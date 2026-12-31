@@ -181,6 +181,7 @@ export function createSections(port: SettingsPort, extra: SharedRows): Section[]
       title: 'Графіка',
       rows: [
         choiceRow('bell-settings-quality', 'Якість', QUALITY, port.quality),
+        switchRow('bell-settings-smoke', 'Дим', port.smoke, 'Над хатами взимку.'),
         fullscreenRow(),
         switchRow('bell-diag-fps', 'Кадри за секунду', port.fps),
       ],

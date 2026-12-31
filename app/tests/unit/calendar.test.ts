@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { DAYS, parseMonthDay, today } from '../../src/calendar/calendar';
+import { availableDay, DAYS, parseMonthDay, today } from '../../src/calendar/calendar';
 import {
   pickSpots,
   placeSpots,
@@ -43,6 +43,30 @@ test('the date comes from the device or the address', () => {
   expect(parseMonthDay('01-10')).toBe('01-10');
   expect(parseMonthDay('02-29')).toBe('02-29');
   for (const bad of ['13-01', '04-31', '1-10', 'x', null]) expect(parseMonthDay(bad)).toBeNull();
+});
+
+test('summer excludes winter quests, including scheduled and resumed templates', () => {
+  const summer = new Date(2027, 6, 1);
+  for (const date of [
+    '12-25',
+    '12-26',
+    '12-29',
+    '12-30',
+    '12-31',
+    '01-01',
+    '01-05',
+    '01-06',
+    '01-07',
+    '01-13',
+  ]) {
+    const quest = today(summer, date);
+    expect(availableDay(quest, false)).toBeNull();
+    expect(availableDay(quest, true)?.day).toBe(date);
+  }
+  const assignment = { '2027-07-01': '12-30' };
+  expect(availableDay(today(summer, null, assignment), false)).toBeNull();
+  expect(availableDay(today(summer, null, {}, assignment), false)).toBeNull();
+  expect(availableDay(today(summer, '01-14'), false)?.day).toBe('01-14');
 });
 
 test('the goal waits, a wrong answer does nothing, the reward is paid once', () => {

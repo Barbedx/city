@@ -10,6 +10,8 @@ export interface HandTarget {
   z: number;
   left: boolean;
   weight: number;
+  /** The hand itself must be there: the forearm turns on the way, so it is aimed twice. */
+  exact?: boolean;
 }
 
 // A pose is written synchronously one joint at a time. No per-limb allocations.
@@ -40,6 +42,11 @@ export function handleContact(
   place: Float64Array,
   turn: Float64Array,
 ) {
+  aimHand(target, scale, place, turn);
+  if (target.exact) aimHand(target, scale, place, turn);
+}
+
+function aimHand(target: HandTarget, scale: number, place: Float64Array, turn: Float64Array) {
   const arm = target.left ? BONE.upperarm_l : BONE.upperarm_r;
   contact.set(target.x, target.y, target.z).scaleInPlace(1 / scale);
   if (!target.grip) {
@@ -48,7 +55,13 @@ export function handleContact(
     contact.subtractInPlace(c.subtractInPlace(b).scaleInPlace(PALM_SHARE));
   }
   reach(arm, contact, target.weight, place, turn);
-  if (target.grip) writeTurn(turn, (arm + 2) * 4, target.grip);
+  if (!target.grip) return;
+  if (target.exact && target.weight < 1) {
+    // The wrist turns as gently as the arm comes.
+    Quaternion.FromArrayToRef(turn, (arm + 2) * 4, joint);
+    Quaternion.SlerpToRef(joint, target.grip, target.weight, rotation);
+    writeTurn(turn, (arm + 2) * 4, rotation);
+  } else writeTurn(turn, (arm + 2) * 4, target.grip);
 }
 
 function align(turn: Float64Array, j: number, before: Vector3, after: Vector3) {

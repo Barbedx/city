@@ -1,7 +1,7 @@
 // The little brick café behind the tent and the pole beside it, whitewashed as every spring. The
 // front looks along -z, so what is on the left of the visitor lies at +x.
 import type { Vec3 } from '../../cars/soup';
-import { strokesOf } from './letters';
+import { lettering } from './letters';
 import { Mesh, type Paint } from './mesh';
 
 const BRICK = { scan: 'brick_red__ffffff' } as const;
@@ -134,10 +134,8 @@ export function cafe(far: boolean): Mesh {
 
   // The name of the house, a small spruce over it.
   const ink: Vec3 = [gx, 0, gz - 0.012];
-  const write = (text: string, y: number, height: number, width: number): void => {
-    for (const stroke of strokesOf(text, height))
-      m.stroke(INK, [ink[0], y, ink[2]], [-1, 0, 0], stroke, width);
-  };
+  const write = (text: string, y: number, height: number, width: number): void =>
+    m.sign(INK, [ink[0], y, ink[2]], [-1, 0, 0], lettering(text, height, width));
   write('ПІД ЯЛИНОЮ', 2.86, 0.21, 0.036);
   write('КАФЕ', 3.18, 0.26, 0.044);
   for (const [y, w, h] of [

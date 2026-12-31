@@ -42,7 +42,7 @@ if (location.pathname === '/fly' && params.has('corridor')) {
       ? undefined
       : import('./app/world-source').then(module => module.resolveCitySource()).catch(() => null);
   // The illustration can render while the game modules and HUD are still in flight.
-  const overlay = createOverlay();
+  const overlay = createOverlay(!isBenchmarkPage(location.pathname));
   const fail = (error: unknown) => {
     console.error('Game startup failed', error);
     overlay.showError(LOAD_FAILED_TEXT, () => location.reload());
@@ -54,6 +54,13 @@ if (location.pathname === '/fly' && params.has('corridor')) {
       import('./ui/hud-regions.css'),
       import('./ui/hud-parts.css'),
     ]);
+    // Reuse the ground loader's single in-flight request. Preview roots and invitations
+    // must be resolved first; the editor reads its own mutable drive surface.
+    if (earlyWorld && (location.pathname === '/drive' || location.pathname === '/fly')) {
+      void import('./drive/drive-data')
+        .then(({ loadDriveData }) => loadDriveData('/okhtyrka/drive.json'))
+        .catch(() => undefined);
+    }
     const [{ startApp }] = await Promise.all([import('./app/app'), styles]);
     // Startup can still reject before the city's own error handling is installed.
     void startApp(canvas, overlay, earlyWorld).catch(fail);

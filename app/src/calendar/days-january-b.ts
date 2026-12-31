@@ -227,6 +227,7 @@ export const JANUARY_B: readonly Day[] = [
   },
   {
     day: '01-13',
+    winterOnly: true,
     name: 'Зимові ягоди',
     about: 'Калина, горобина та шипшина тримаються на гілках і взимку годують птахів.',
     observance: false,

@@ -5,7 +5,11 @@ import { lookRule } from '../../src/render/city/look-rules';
 import { readTile, type SourcePart } from '../../src/render/city/page-source';
 import { pitchVillageRoofs } from '../../src/render/city/village-roofs';
 import { buildGroundTile, surfaceHeightAt } from '../../src/drive/surface-arrays';
-import { addWallCoordinates, flatSides } from '../../src/render/city/wall-coordinates';
+import {
+  POLE_RADIUS_M,
+  addWallCoordinates,
+  flatSides,
+} from '../../src/render/city/wall-coordinates';
 import { box } from './city-page-fixture';
 import { FACADE_BLOCKS, facadeGlb } from './city-facade-fixture';
 
@@ -250,5 +254,54 @@ test('a shared edge with an extension or a missing wall prevents a split roof', 
     const before = structuredClone([walls, roof]);
     pitchVillageRoofs([walls, roof]);
     expect([walls, roof]).toEqual(before);
+  }
+});
+
+/** A pole of the map generator: an open prism of three sides, its foot 0.3 m under the ground. */
+function polePart(material: string, x: number, z: number, ground: number): SourcePart {
+  const positions: number[] = [];
+  const normals: number[] = [];
+  const corner = (side: number, y: number, radius: number): number[] => {
+    const turn = Math.PI / 3 + (side * 2 * Math.PI) / 3;
+    return [x + radius * Math.cos(turn), y, z + radius * Math.sin(turn)];
+  };
+  for (let side = 0; side < 3; side++) {
+    const low = [corner(side, ground - 0.3, 0.14), corner(side + 1, ground - 0.3, 0.14)];
+    const high = [corner(side, ground + 8.2, 0.085), corner(side + 1, ground + 8.2, 0.085)];
+    const facing = Math.PI / 3 + ((side + 0.5) * 2 * Math.PI) / 3;
+    positions.push(...low[0]!, ...low[1]!, ...high[1]!, ...low[0]!, ...high[1]!, ...high[0]!);
+    for (let i = 0; i < 6; i++) normals.push(Math.cos(facing), 0, Math.sin(facing));
+  }
+  return {
+    node: 'okhtyrka',
+    material,
+    look: 0,
+    positions: Float32Array.from(positions),
+    normals: Float32Array.from(normals),
+    uv: null,
+    ambient: null,
+    indices: Uint16Array.from({ length: 18 }, (_, i) => i),
+  };
+}
+
+test('only concrete poles of the streets get lime on their foot', () => {
+  expect(named('pole_concrete')).toMatchObject({
+    surface: 'panel_concrete',
+    trait: SURFACE_TRAIT.limed,
+  });
+  for (const name of ['pole_wood', 'lamp_pole', 'traffic_pole', 'sign_pole', 'panel_gray', 'pier'])
+    expect([name, named(name).trait === SURFACE_TRAIT.limed]).toEqual([name, false]);
+  expect(addWallCoordinates(polePart('pole_wood', 0, 0, 0)).uv).toBeNull();
+});
+
+test('a concrete pole knows the way around it and the height above its own ground', () => {
+  const [x, z, ground] = [692.7, 1041.5, 27.2];
+  const { positions, uv } = addWallCoordinates(polePart('pole_concrete', x, z, ground));
+  for (let v = 0; v < uv!.length / 2; v++) {
+    const [px, py, pz] = positions.subarray(v * 3, v * 3 + 3);
+    expect(uv![v * 2 + 1]!).toBeCloseTo(py! - ground, 3);
+    if (py! > ground) continue; // upwards it tapers: the turn is exact at the foot
+    const turn = Math.atan2(pz! - z, px! - x);
+    expect(Math.cos(uv![v * 2]! / POLE_RADIUS_M - turn)).toBeCloseTo(1, 3);
   }
 });

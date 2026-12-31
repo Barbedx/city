@@ -14,7 +14,8 @@ const WIDE_M = 9.2;
 const WIDE_HEIGHT_M = 3.5;
 const ORBIT_M = 4.65;
 const ORBIT_HEIGHT_M = 1.52;
-const THREE_QUARTER_RAD = -0.76;
+// Front left: see the driver through the side glass, not the rear pillar.
+const THREE_QUARTER_RAD = -2.1;
 const MIN_HEIGHT_M = 0.48;
 const MAX_HEIGHT_M = 5.5;
 const INSPECT_RAD_PER_PX = 0.009;
@@ -63,6 +64,7 @@ export interface ChaseCamera {
   snapshot(): ChaseState;
   restore(state: ChaseState): void;
   readonly view: CarView;
+  setView(view: CarView): void;
   cycle(): void;
   look(dx: number, dy: number): void;
   fit(
@@ -100,7 +102,7 @@ export function createChaseCamera(
   let cockpit: Cockpit | undefined;
   const select = (next: CarView) => {
     view = next === 'cockpit' && !cockpit ? 'close' : next;
-    cockpit?.select(view === 'cockpit');
+    cockpit?.select(view === 'cockpit', view === 'orbit');
     if (view === 'cockpit') ready = false;
   };
   let orbit = THREE_QUARTER_RAD;
@@ -149,8 +151,13 @@ export function createChaseCamera(
     get view() {
       return view;
     },
+    setView(next) {
+      select(next);
+      orbit = THREE_QUARTER_RAD;
+      height = ORBIT_HEIGHT_M;
+    },
     cycle() {
-      select(
+      this.setView(
         view === 'close'
           ? 'orbit'
           : view === 'orbit'
@@ -159,8 +166,6 @@ export function createChaseCamera(
               ? 'cockpit'
               : 'close',
       );
-      orbit = THREE_QUARTER_RAD;
-      height = ORBIT_HEIGHT_M;
     },
     look(dx, dy) {
       if (view === 'cockpit') cockpit?.look(dx, dy);

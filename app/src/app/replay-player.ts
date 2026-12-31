@@ -1,3 +1,4 @@
+import { replayDetail } from './replay-detail';
 // Shows one clip in the live town: the game stands still, stand-ins act the recording out and the
 // cameras take turns. Leaving puts everything back as it was.
 import { UniversalCamera } from '@babylonjs/core/Cameras/universalCamera';
@@ -48,6 +49,7 @@ export async function createReplayPlayer(s: Session, clip: Clip): Promise<Replay
   }
 
   const before = s.scene.activeCamera;
+  const restoreDetail = replayDetail(s);
   const source = s.playerCamera.camera;
   const camera = new UniversalCamera('replay', source.position.clone(), s.scene);
   camera.inputs.clear();
@@ -203,6 +205,7 @@ export async function createReplayPlayer(s: Session, clip: Clip): Promise<Replay
       s.respawnFocus = null;
       s.scene.activeCamera = before;
       camera.dispose();
+      restoreDetail();
     },
   };
   player.restart();

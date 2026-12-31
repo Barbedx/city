@@ -1,6 +1,7 @@
 // Vite dev only: swaps a locally baked map revision into the running editor session.
 import { connectBake, finishSwap } from '../build/bake-client';
 import { createCityCollision } from '../drive/city-collision';
+import { withFootbridge } from '../site/knezha-park/plan';
 import { hideBakedParkedCars } from '../drive/parked-mask';
 import { createWaterField } from '../drive/water-field';
 import { applyClassicLook } from '../render/classic-look';
@@ -36,7 +37,8 @@ export function connectBakeSession(
       obstacles: s.crossings?.obstacles,
       near: s.nearProbe,
     }),
-    prepare(next, surface, changed) {
+    prepare(next, rawSurface, changed) {
+      const surface = withFootbridge(rawSurface);
       // All mesh reads, graph indexing and hero configuration can still reject a bad package
       // here without invalidating a single live probe or obstacle.
       const collision = createCityCollision(surface, s.nearProbe, (x, z, r, visit) =>

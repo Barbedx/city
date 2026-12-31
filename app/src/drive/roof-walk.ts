@@ -3,7 +3,9 @@
 import { boxDistance, type GroundBox } from './city-collision';
 import { resolveQuad, type ConvexQuad } from './drive-parts';
 import { quadOfCorners, type HelicopterWorld } from './helicopter-obstacles';
+import type { Roofs } from './climb-world';
 import { WALKER_RADIUS_M, type WalkerHeights } from './onfoot';
+import { topOf } from './tops';
 
 /** Roofs this close in height are one deck, m. */
 const LEVEL_M = 0.15;
@@ -76,16 +78,20 @@ function quadOfBox(b: GroundBox): ConvexQuad | null {
 }
 
 /** Roofs and walls for a walker above the street; the parked helicopter is in the way, too. */
-export function roofHeights(
-  world: HelicopterWorld,
-  pose: RoofPose,
-  heli: GroundBox,
-): WalkerHeights {
+export function roofHeights(world: Roofs, pose: RoofPose, heli: GroundBox): WalkerHeights {
   const parked = quadOfBox(heli);
   const out = { x: 0, z: 0 };
   return {
+    roofs: world,
     ...(world.deckEdges && { deckEdges: world.deckEdges }),
     floorAt: (x, z, limit) => world.roofAt(x, z, limit)?.top ?? null,
+    blocks(x, z, limit) {
+      let higher = false;
+      world.bodies?.(x, z, 0, body => {
+        higher ||= (topOf(body, x, z) ?? -Infinity) > limit;
+      });
+      return higher;
+    },
     push(x, z, radius, y) {
       const at = world.walkPush(x, z, radius, y);
       if (

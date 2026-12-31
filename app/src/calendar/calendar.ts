@@ -39,3 +39,9 @@ export function today(
   const day = DAYS.find(entry => entry.day === template);
   return day ? { day, key } : null;
 }
+
+/** Check the resolved template, not the date it was assigned to. */
+export function availableDay(entry: Today | null, winter: boolean): Day | null {
+  if (entry?.day.winterOnly && !winter) return null;
+  return entry?.day ?? null;
+}

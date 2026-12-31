@@ -76,6 +76,10 @@ export const CRASH_MPS = 3.5;
 /** A pothole taken faster than this throws the rider, m/s. */
 export const HOLE_MPS = 5.5;
 
+const LIFT_MPS = 2.5;
+const BALANCE_RAD = 0.74;
+export const canLift = (kind: RideKind) => kind !== 'ural' && kind !== 'scooter';
+
 export interface RideState {
   x: number;
   z: number;
@@ -84,6 +88,7 @@ export interface RideState {
   speed: number;
   /** Bars, rad, positive to the right. */
   steer: number;
+  pitch?: number;
 }
 
 export interface RideInput {
@@ -92,6 +97,7 @@ export interface RideInput {
   /** −1 left … 1 right. */
   steer: number;
   sprint: boolean;
+  lift?: boolean;
 }
 
 /** One step; the move is left in `state`. True when the wheels slid from under the rider. */
@@ -124,12 +130,18 @@ export function stepRide(
     state.speed = Math.sign(state.speed) * Math.max(0, Math.abs(state.speed) - drag * dt);
   }
   const speed = Math.abs((initialSpeed + state.speed) * 0.5);
+  const lifting = canLift(kind) && input.lift && input.throttle > 0 && state.speed >= LIFT_MPS;
+  const target = lifting ? BALANCE_RAD * (1 - wet * 0.35) : 0;
+  const pitch = state.pitch ?? 0;
+  state.pitch = pitch + (target - pitch) * followShare(lifting ? 4 : braking ? 12 : 7, dt);
+  if (state.pitch < 0.001) state.pitch = 0;
   const grip =
     Math.min(Math.max(1, speed) * MAX_YAW_RAD_S, GRIP_MPS2 + speed * HIGH_SPEED_ASSIST) *
     (kind === 'ural' ? 0.78 : 1) *
     (1 - WET_GRIP_LOSS * wet);
   const limit = Math.atan((grip * spec.wheelbase) / Math.max(1, speed * speed));
-  const want = input.steer * Math.min(MAX_STEER_RAD, limit);
+  const want =
+    input.steer * (1 - (0.8 * state.pitch) / BALANCE_RAD) * Math.min(MAX_STEER_RAD, limit);
   const barChange = (want - state.steer) * followShare(STEER_PER_S, dt);
   const distance = (initialSpeed + state.speed) * 0.5 * dt;
   const turn = (Math.tan(state.steer + barChange * 0.5) * distance) / spec.wheelbase;

@@ -29,6 +29,7 @@ export const TRAFFIC_LIMIT = { low: 16, medium: 36, high: 60 } as const;
 
 /** A traffic car close enough for the walker to board. */
 export interface TrafficCarInfo {
+  npc?: import('./npc-trip').TownNpc;
   index: number;
   x: number;
   y: number;
@@ -441,6 +442,11 @@ export function createTraffic(
       const info = infoFor(index);
       if (!info || cars[index]?.incident?.attached) return null;
       const car = cars[index]!;
+      if (car.route.npc) {
+        info.npc = car.route.npc;
+        info.npc.vehicle = null;
+        car.route.npc = undefined;
+      }
       car.absent = true;
       car.absentFor = 0;
       car.active = false;

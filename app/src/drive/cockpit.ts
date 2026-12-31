@@ -9,7 +9,7 @@ import type { CarBody } from '../traffic/car-renderer';
 import { seatFrame } from './seat-frame';
 
 export interface Cockpit {
-  select(on: boolean): void;
+  select(on: boolean, orbit?: boolean): void;
   look(dx: number, dy: number): void;
   apply(camera: TargetCamera, dt: number, speed?: number, throttle?: number): void;
 }
@@ -17,8 +17,8 @@ export interface Cockpit {
 const BUS_EYE_ABOVE_HIP_M = 0.6;
 const REST_PITCH_RAD = 0.17;
 const UP_RAD = 0.53;
-const DOWN_RAD = 0.87;
-const SHOULDER_RAD = 2.2;
+const DOWN_RAD = 0.55;
+const SHOULDER_RAD = 1.48;
 const LOOK_RAD_PER_PX = 0.0045;
 const GLANCE_S = 1.15;
 const CENTRE_PER_S = 7;
@@ -37,15 +37,20 @@ export function createCockpit(mesh: Mesh, model?: string, body?: CarBody): Cockp
     glance = 0;
 
   return {
-    select(on) {
-      if (body) body.cockpit = on ? readings : undefined;
+    select(on, orbit = false) {
+      if (body) {
+        body.cockpit = on ? readings : undefined;
+        body.orbit = orbit;
+      }
       yaw = 0;
       pitch = REST_PITCH_RAD;
       glance = 0;
     },
     look(dx, dy) {
       yaw = Math.min(SHOULDER_RAD, Math.max(-SHOULDER_RAD, yaw - dx * LOOK_RAD_PER_PX));
-      pitch = Math.min(DOWN_RAD, Math.max(-UP_RAD, pitch + dy * LOOK_RAD_PER_PX));
+      // The shoulder is closer than the dashboard. Keep the side window in view.
+      const down = DOWN_RAD - 0.25 * (yaw / SHOULDER_RAD) ** 2;
+      pitch = Math.min(down, Math.max(-UP_RAD, pitch + dy * LOOK_RAD_PER_PX));
       glance = GLANCE_S;
     },
     apply(camera, dt, speed = 0, throttle = 0) {

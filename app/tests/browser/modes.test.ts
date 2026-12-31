@@ -496,3 +496,27 @@ test(
     ),
   180_000,
 );
+
+test('winter quest follows a live season change, not the calendar alone', async () => {
+  const page = await openClient(browser, { query: 'drive=0&date=12-30&season=summer&quality=low' });
+  try {
+    const card = page.locator('.bell-holiday__card h3.bell-holiday__name');
+    const chip = page.locator('#bell-holiday');
+    const select = (value: string) =>
+      page
+        .locator(`#bell-settings-season [data-value="${value}"]`)
+        .evaluate(node => (node as HTMLButtonElement).click());
+    await page.waitForSelector('#bell-loading', { state: 'detached' });
+    expect(await card.count()).toBe(0);
+    expect(await chip.isHidden()).toBeTrue();
+    await select('winter');
+    await chip.waitFor({ state: 'visible' });
+    expect(await card.textContent()).toBe('Сніг і лід');
+    await select('summer');
+    expect(await card.count()).toBe(0);
+    expect(await chip.isHidden()).toBeTrue();
+    expect(await page.locator('#bell-holiday-greeting').isHidden()).toBeTrue();
+  } finally {
+    await page.close();
+  }
+}, 120_000);

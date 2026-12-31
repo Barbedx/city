@@ -1,5 +1,4 @@
-// What people do with the whole body while they stand: talk with their hands, nod, think, and children
-// dance. Who does what and when follows from their id and the time alone. No Babylon imports.
+// Whole-body gestures require a conversation or greeting.
 import type { CrowdPose } from './avatars/crowd-pose';
 import type { ClipName, PeopleClips } from './avatars/people-clips';
 import type { PeopleCategory } from './avatars/people-variants';
@@ -8,22 +7,12 @@ import { personRoll, type Habit } from './pedestrian-traits';
 /** Time after which somebody may start something else, s. */
 const TURN_S = 5.5;
 const FADE_PER_S = 3.5;
-const SALT = { shift: 50, act: 60, speaker: 61 };
+const SALT = { act: 60, speaker: 61 };
 /** Different questions for this many turns in a row; then the answers repeat. */
 const TURNS = 24;
 
 const SPEAK: readonly ClipName[] = ['talk', 'talk', 'talk', 'shrug', 'point'];
 const LISTEN: readonly (ClipName | null)[] = ['nod_yes', null, 'think', 'nod_yes', null];
-const ALONE: readonly (ClipName | null)[] = [null, 'think', null, null, 'shrug'];
-const PLAY: readonly (ClipName | null)[] = [
-  'dance_chicken',
-  null,
-  'six_seven',
-  'jumping_jacks',
-  null,
-  'dance_charleston',
-  'clap',
-];
 const YOUNG = new Set<PeopleCategory>(['girl', 'boy', 'teenGirl', 'teenBoy']);
 /** Things that leave both hands and the back free to jump about. */
 const FREE = new Set<Habit>(['plain', 'headphones', 'backpack']);
@@ -58,8 +47,7 @@ export function actOf(who: Standing): ClipName | null {
     const roll = personRoll(id, SALT.act + turn);
     return speaks ? pick(SPEAK, roll) : pick(LISTEN, roll);
   }
-  const turn = Math.floor(timeS / TURN_S + personRoll(id, SALT.shift)) % TURNS;
-  return pick(young && free ? PLAY : ALONE, personRoll(id, SALT.act + turn));
+  return null;
 }
 
 /** Moves the pose into the wanted act; a new one starts when the old one has faded. */

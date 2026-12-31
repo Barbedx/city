@@ -24,7 +24,9 @@ import type { CityWalker } from '../drive/onfoot';
 import type { ParkedCars } from '../drive/parked-cars';
 import type { ParkedMask } from '../drive/parked-mask';
 import type { StreetLocator } from '../drive/street-locator';
+import { createLowRoofs } from '../drive/low-roofs';
 import { createSurfaceIndex } from '../drive/surface-index';
+import type { VisitTops } from '../drive/tops';
 import type { WaterField } from '../drive/water-field';
 import type { BridgeRailings } from '../render/bridge-railings';
 import type { PlayerState } from '../game/state';
@@ -61,10 +63,14 @@ import type { TreeSearch } from '../render/forest/forest-layer';
 import type { Holiday } from './holiday';
 import type { DrivingExam } from './driving-exam';
 import type { Orders } from './orders';
+import type { StadiumKicks } from './stadium-kicks';
 import type { Emotes } from './emotes';
+import type { Pumps } from './pumps';
+import type { PumpPlace } from './pump-things';
 import type { Law } from './law';
 import type { Rescue } from './rescue';
 import type { Sinking } from './sinking';
+import type { Birds } from './birds';
 import type { Boating } from './boating';
 import type { Vitals } from './vitals';
 import type { Ladders } from '../drive/climb';
@@ -97,6 +103,7 @@ export type KeyboardOwner =
   | 'bag'
   | 'orders'
   | 'exam'
+  | 'kicks'
   | 'quest'
   | 'quiz'
   | 'replay'
@@ -125,6 +132,8 @@ export class Session {
   managedSettings: ManagedSettings = {};
   friends: Awaited<ReturnType<typeof import('../friends/game').enter>> | null = null;
   readonly kiosks: { x: number; z: number; kind: 'kiosk_a' | 'kiosk_b' }[] = [];
+  /** The street pumps that are there so far (pump-things.ts). */
+  readonly pumpPlaces: PumpPlace[] = [];
   // Created before the first frame (app.ts), in this order.
   scene!: Scene;
   engine!: Engine;
@@ -175,6 +184,8 @@ export class Session {
   /** Fights with passers-by and the moves the player shows; they steer the walker too. */
   brawl: Brawl | null = null;
   emotes: Emotes | null = null;
+  /** Drinking at a street pump; it steers the walker for a moment too. */
+  pumps: Pumps | null = null;
   /** Police and the wanted level; the saved option «Поліція». */
   law: Law | null = null;
   /** What the hang glider's instruments show while it is in use (glider-play.ts). */
@@ -202,6 +213,15 @@ export class Session {
   orders: Orders | null = null;
   /** The exam of the driving school (driving-exam.ts). */
   exam: DrivingExam | null = null;
+  /** Five shots at the goal of the stadium (stadium-kicks.ts). */
+  kicks: StadiumKicks | null = null;
+  watchingFootball = false;
+  get indoors() {
+    return !!this.site && !this.boating?.aboard();
+  }
+  get localHud() {
+    return this.watchingFootball || this.indoors;
+  }
   rescue: Rescue | null = null;
   /** What the player has switched on in the list of scenarios (scenarios/scenarios.ts). */
   scenarios: ScenarioChoices = { ...DEFAULT_SCENARIOS };
@@ -222,6 +242,8 @@ export class Session {
   }[] = [];
   /** The saved option «Фізика водіння». */
   physics: PhysicsChoice = 'real';
+  /** Smoke over the chimneys in winter, by the player's settings. */
+  smoke = true;
   /** Recording and showing the epic moments (replays.ts). */
   replays: Replays | null = null;
   /** Anonymous statistics; null where nothing is counted (play-stats.ts). */
@@ -249,6 +271,10 @@ export class Session {
   streetLocator: StreetLocator | null = null;
   /** Rendered ground/road/track surfaces of the loaded tiles, shared by parked and traffic cars. */
   readonly surfaceIndex = createSurfaceIndex();
+  /** Drawn roofs of the loaded tiles that are low enough to climb. */
+  readonly lowRoofs = createLowRoofs();
+  /** Yard things that stand near a point and can be climbed; null before their library is there. */
+  thingTops: VisitTops | null = null;
   survey: SurveyStream | null = null;
   streamer: TileStreamer | null = null;
   /** Lazy full hero models swapped against tile LODs; null when the package has no heroes. */
@@ -291,6 +317,8 @@ export class Session {
   traffic: CityTraffic | null = null;
   pedestrians: CityPedestrians | null = null;
   crossings: CrossingDynamics | null = null;
+  /** Pigeons of the square and hens of the yards (birds.ts); null on the classic path. */
+  birds: Birds | null = null;
   postArm: PostArm | null = null;
   returnArm: PostArm | null = null;
   patrolArea: import('../traffic/traffic-bodies').RoadBody | null = null;

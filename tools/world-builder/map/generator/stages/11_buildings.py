@@ -276,15 +276,13 @@ for element in osm['elements']:
                 buildings += 1
                 p0_kits_built += 1
                 continue
-        base_h = surface_height(poly, heights, cell_x, cell_z)
-        top_h = base_h + height
         material = tags.get('_wall') or material
         rect = poly.minimum_rotated_rectangle
         private = is_private_house(poly, kind, height, tags)
         if private:
             # add_private_house/add_simple_house append their own drive collision; a second
             # OBB here would duplicate every private plot in drive.json.
-            add_private_house(poly, base_h, seed, tags)
+            add_private_house(poly, seed, tags)
             buildings += 1
             continue
         if KIT_CITY and poly.geom_type == 'Polygon':
@@ -390,18 +388,20 @@ for element in osm['elements']:
                     buildings += 1
                     city_kits_built += 1
                     continue
+        base_h, ground, foot = footprint_base(poly)
+        top_h = base_h + height
         if rect.geom_type == 'Polygon':
             corners = list(rect.exterior.coords)[:-1]
             if len(corners) >= 4:
                 append_drive_building(
                     [round(v, 2) for pair in corners[:4] for v in pair]
-                    + [round(base_h, 2), round(top_h, 2)], poly)
+                    + [round(ground, 2), round(top_h, 2)], poly)
         # walls
         coords = list(poly.exterior.coords)[:-1]
         for i in range(len(coords)):
             ax, az = coords[i]; bx, bz = coords[(i + 1) % len(coords)]
-            add_triangle(material, (ax, base_h - 0.4, az), (bx, base_h - 0.4, bz), (bx, top_h, bz))
-            add_triangle(material, (ax, base_h - 0.4, az), (bx, top_h, bz), (ax, top_h, az))
+            add_triangle(material, (ax, foot, az), (bx, foot, bz), (bx, top_h, bz))
+            add_triangle(material, (ax, foot, az), (bx, top_h, bz), (ax, top_h, az))
         fill = poly.area / max(rect.area, 1e-6)
         aspect = 0.0
         if rect.geom_type == 'Polygon':

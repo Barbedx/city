@@ -220,6 +220,15 @@ test('shards keep places and lay the scan as on the standing thing', () => {
   }
 });
 
+test('a concrete pole keeps the coordinates of its lime when it breaks off', () => {
+  const built = build([['pole_concrete', post(20, 5, 0.12, 7.4)]]);
+  const [shard] = readShards(openIndex(built)[0]!);
+  for (let v = 0; v < shard!.vertices.length; v += VERTEX) {
+    expect(shard!.vertices[v + 6]).toBeCloseTo(shard!.vertices[v]!, 2);
+    expect(shard!.vertices[v + 7]).toBeCloseTo(0.95, 4);
+  }
+});
+
 test('a body is written with its number, its look and half a millimetre', () => {
   const built = build(street());
   const pole = openIndex(built).find(({ kind }) => kind === 'woodPole')!;

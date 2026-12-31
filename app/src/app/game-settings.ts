@@ -64,15 +64,19 @@ export function createGameSettings(s: Session, deps: GameSettingsDeps): Settings
   });
   const applyDisplay = (): void => {
     const chosen = { ...loadPreferences(deps.storage), ...managed };
-    const { minimap, mouseSpeed, invertY, physics } = chosen;
+    const { minimap, smoke, mouseSpeed, invertY, physics } = chosen;
     applyScenarios(s, chosen);
     s.physics = physics;
+    s.smoke = smoke;
     document.body.classList.toggle('bell--no-minimap', !minimap);
     mouseLook.speed = mouseSpeed;
     mouseLook.invertY = invertY;
   };
   applyDisplay();
-  const season = (): void => applySeason(s.params.date, navigator.webdriver);
+  const season = (): void => {
+    applySeason(s.params.date, navigator.webdriver);
+    s.holiday?.syncSeason();
+  };
   seasonNow.choice = s.params.season;
   season();
   /** `?quality=` holds until the player picks another level. */
@@ -117,8 +121,19 @@ export function createGameSettings(s: Session, deps: GameSettingsDeps): Settings
       },
     },
     camera: {
-      get: () => s.playerCamera.mode,
+      get() {
+        const view = s.driveActive ? s.drive?.chase.view : undefined;
+        if (!view) return s.playerCamera.mode;
+        return view === 'cockpit' ? 'first' : view === 'orbit' ? 'orbit' : 'third';
+      },
       set(mode) {
+        if (s.driveActive && s.drive) {
+          s.drive.chase.setView(
+            mode === 'first' ? 'cockpit' : mode === 'orbit' ? 'orbit' : 'close',
+          );
+          s.touchControls.refreshCamera();
+          return;
+        }
         stored.camera.set(mode);
         dropLaunchOption('camera');
         deps.setCamera(mode);
@@ -133,6 +148,7 @@ export function createGameSettings(s: Session, deps: GameSettingsDeps): Settings
       ),
       applyDisplay,
     ),
+    smoke: live(stored.smoke, applyDisplay),
     speed: diag('speed'),
     fps: diag('fps'),
     sound: { get: () => !s.audio.muted, set: on => s.audio.setMuted(!on) },

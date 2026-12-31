@@ -1,7 +1,7 @@
 // The suspension in the running game: potholes wear the driven car, a worn one is felt and heard,
 // and a car that stops in the bay of a garage is repaired for money.
 import { playKnock } from '../audio/street';
-import { GARAGE_NAME, garageAt, GARAGES, type Garage } from '../drive/garages';
+import { GARAGE_NAME, garageAt, garagePad, GARAGES, type Garage } from '../drive/garages';
 import { missing, REPAIR_PER_S, REPAIR_PRICE, slackOf, wornBy } from '../drive/suspension';
 import { createSuspensionStore } from '../drive/suspension-store';
 import { createGarageMesh } from '../render/garage-mesh';
@@ -88,7 +88,9 @@ export function createSuspension(s: Session, storage: Storage | null): Suspensio
       const ground = s.surfaceIndex.heightAt(garage.x, garage.z);
       if (near && ground !== null && !shown.has(garage)) {
         const groundAt = (x: number, z: number) => s.surfaceIndex.heightAt(x, z) ?? ground;
-        shown.set(garage, createGarageMesh(s.scene, garage, groundAt, s.city !== null));
+        const pad = s.city ? garagePad(garage, s.surfaceIndex.heightAt) : null;
+        if (s.city && !pad) continue;
+        shown.set(garage, createGarageMesh(s.scene, garage, groundAt, pad));
       } else if (!near) {
         shown.get(garage)?.dispose();
         shown.delete(garage);

@@ -11,9 +11,11 @@ import { EQUIPMENT } from '../../src/render/city/things/equipment';
 import { furnishCafes } from './cafe';
 import { furnishCargo, type Land } from './cargo';
 import { furnishEquipment } from './equipment';
+import { furnishPump } from './pump';
 import { onHighway } from './highway';
 import { furnishBlocks, furnishLand, furnishPlaces, type Ground, type HouseRow } from './places';
 import { applyReviewedLayout, checkReviewedLayout } from './reviewed';
+import { furnishSculptures } from './sculptures';
 import { createSite } from './site';
 import { furnishStreets, type Road } from './streets';
 import { scanTown } from './town-scan';
@@ -60,6 +62,8 @@ const osm = JSON.parse(readFileSync(join(worldRoot, 'map/inputs/osm.json'), 'utf
 };
 furnishCargo(site, drive, osm.elements);
 furnishCafes(site);
+furnishPump(site);
+furnishSculptures(site);
 checkReviewedLayout(site);
 const things = Object.fromEntries(Object.entries(site.rows).sort(([a], [b]) => (a < b ? -1 : 1)));
 const text = `{"version":1,"world":${JSON.stringify(world)},"things":{\n${Object.entries(things)

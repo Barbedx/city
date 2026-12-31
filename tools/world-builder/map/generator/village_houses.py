@@ -8,6 +8,7 @@ whitewashed) cost no triangle: the wall shader of the game draws them on `facade
 buildings, village_yards.py the fences and fruit trees and ties the three together.
 """
 import math
+import building_grade
 
 from shapely.geometry import Polygon
 
@@ -240,6 +241,14 @@ def _roof(emit, house, material, gable, y, rise, hipped, overhang=OVERHANG_M):
                      house.at(side * hl, 0, ridge - 0.02), out)
 
 
+def foundation(emit, house, ground, low):
+    foot = ground - SKIRT_M
+    if low > foot:
+        for start, end, out in house.walls():
+            emit.quad(CONCRETE, house.at(*start, foot), house.at(*end, foot),
+                      house.at(*end, low), house.at(*start, low), house.dirn(*out))
+
+
 def build(corners, area, grounds, roads, blocked, porches=None, seed=None, door=True,
           taken=None):
     """(triangles by material, collision top) of one footprint.
@@ -252,7 +261,8 @@ def build(corners, area, grounds, roads, blocked, porches=None, seed=None, door=
     emit = Emit()
     ground = min(grounds)
     shed = area < SHED_M2 or house.hw * 2 < 3.6
-    low = ground - SKIRT_M
+    low = building_grade.floor(ground, max(grounds)) - SKIRT_M
+    foundation(emit, house, ground, low)
     front, _ = front_of(house, roads)
     roof = _roof_material(pick(cx, cz, 7))
 

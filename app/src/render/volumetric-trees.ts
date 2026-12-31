@@ -1,3 +1,4 @@
+import { onPitch } from '../game/naftovyk';
 // Volumetric Okhtyrka trees: pure-Uint8Array procedural foliage/bark atlases, crossed-card crown
 // geometry, a PBR foliage plugin (wind sway, card-edge fade, rounded-crown lighting normals,
 // backlit leaf translucency) and a spatial-cell thin-instance CityTreeSystem. Textures never touch
@@ -1255,6 +1256,7 @@ export function createCityTreeSystem(
     for (const row of treeRows) {
       if (!Array.isArray(row) || row.length < 6) continue;
       const [x, baseY, z, scale, speciesIdx, yaw] = row;
+      if (onPitch(x, z)) continue;
       if (
         !Number.isFinite(x) ||
         !Number.isFinite(baseY) ||

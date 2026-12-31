@@ -167,9 +167,12 @@ for plot, front in zip(private_plots, plot_fronts):
         fence_segments.extend(add_fence_run(front['ground'], end, gate_end, panel, post, post_half, height,
                                             post_step=_step, plinth=plinth))
     fence_segments.append((ga, wb))
-    add_fence_panel(gate, ga[0], ga[1], gm[0], gm[1], gate_h)
-    add_fence_panel(gate, gm[0], gm[1], gb[0], gb[1], gate_h)
-    add_fence_panel(panel, gb[0], gb[1], wb[0], wb[1], wicket_h)
+    # A sheet gate has a drawing, and its wicket is of the same sheet with the same drawing.
+    sheet = gate in gate_patterns.SHEETS
+    drawing = gate_patterns.pattern_of(house_hash(plot['seed'], 33)) if sheet else 0
+    add_fence_panel(gate, ga[0], ga[1], gm[0], gm[1], gate_h, pattern=drawing)
+    add_fence_panel(gate, gm[0], gm[1], gb[0], gb[1], gate_h, pattern=drawing)
+    add_fence_panel(gate if sheet else panel, gb[0], gb[1], wb[0], wb[1], wicket_h, pattern=drawing)
     door = plot.get('door')
     if door and house_hash(plot['seed'], 41) < 0.72:
         add_house_path((gb[0] + wb[0]) / 2, (gb[1] + wb[1]) / 2, door[0], door[1])

@@ -31,13 +31,12 @@ export interface CardFacts {
 }
 
 /** The day's card: what is celebrated, the quest and how far it is. */
-export function createCard(day: Day | null, facts: CardFacts): Card {
+export function createCard(currentDay: () => Day | null, facts: CardFacts): Card {
   const element = make('div', 'bell-holiday__card');
   const sync = (): void => {
+    const day = currentDay();
     if (!day) {
-      element.replaceChildren(
-        make('p', '', 'Сьогодні в календарі порожньо. Завдання чекають з 25 грудня до 15 січня.'),
-      );
+      element.replaceChildren(make('p', '', 'На сьогодні немає завдання.'));
       if (facts.album) element.append(albumCard(facts.album));
       return;
     }
@@ -74,6 +73,7 @@ export interface QuestLine {
 export interface HolidayUi {
   greet(): void;
   /** The quest line; null hides it. */
+  dismiss(): void;
   track(line: QuestLine | null): void;
   say(text: string): void;
   /** The window of a thing; `solved` follows the reading and the answers. */
@@ -139,6 +139,14 @@ export function createHolidayUi(
         row,
       );
       greeting.hidden = false;
+    },
+    dismiss() {
+      hideGreeting();
+      clearTimeout(greetingTimer);
+      clearTimeout(noteTimer);
+      chip.hidden = true;
+      note.hidden = true;
+      dialog.close();
     },
     track(line) {
       if (chip.hidden === !!line) chip.hidden = !line;

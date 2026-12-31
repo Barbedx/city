@@ -22,7 +22,7 @@ const SCREENS = [
   { name: 'portrait', width: 390, height: 844, touch: true },
   { name: 'landscape', width: 844, height: 390, touch: true },
 ] as const;
-type Screen = (typeof SCREENS)[number];
+type Screen = { name: string; width: number; height: number; touch: boolean };
 
 const ACTION_LIMIT_MS = 15_000;
 
@@ -141,6 +141,7 @@ for (const screen of SCREENS) {
     } else await page.keyboard.press('KeyG');
     await page.locator('#bell-radio-play').waitFor({ state: 'hidden' });
     await expectClean(page, `${name}-foot`, touch ? ['bell-touch-pad'] : ['bell-foot-hint']);
+    expect(await page.locator('.bell-speed').isVisible()).toBe(false);
     if (touch) {
       expect(await page.getByRole('button', { name: 'Біг', exact: true }).isVisible()).toBe(true);
       expect(await page.getByRole('button', { name: /Нітро/ }).count()).toBe(0);
@@ -402,3 +403,30 @@ test('two-thumb drive: brake slide, stationary hold, reverse, cancel and rotate'
   await checkWalkAndRun(page);
   await page.context().close();
 });
+
+test('watching football replaces navigation, leaving the field restores it', async () => {
+  const page = await open(
+    { ...SCREENS[0], width: 1050, height: 610 },
+    {
+      mode: 'drive',
+      query: 'quality=low&minimal=0&freecam=208,31,1464,2.17,0',
+    },
+  );
+  const score = page.locator('.bell-match-score');
+  await score.waitFor({ timeout: 60000 });
+  expect(await score.innerText()).toContain('Брісбен Рор');
+  const navigation = page.locator(
+    '.bell-speed:visible, #bell-place:visible, #bell-drive-map:visible',
+  );
+  expect(await navigation.count()).toBe(0);
+  await page.getByRole('button', { name: 'Гол', exact: true }).click();
+  await score.locator('time[data-replay]').waitFor();
+  expect(await navigation.count()).toBe(0);
+  await page.keyboard.press('Escape');
+  await page.evaluate(() =>
+    window.__bell!.camera.set({ x: 208, y: 45, z: 1210, yaw: 0, pitch: 0 }),
+  );
+  await score.waitFor({ state: 'hidden' });
+  expect(await navigation.count()).toBe(3);
+  await page.context().close();
+}, 120000);

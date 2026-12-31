@@ -78,6 +78,48 @@ export class Mesh {
     if (bottom) this.face(paint, at(-1, 0, -1), at(1, 0, -1), at(1, 0, 1), at(-1, 0, 1));
   }
 
+  /** A round body, smooth all around: `profile` gives its radius along the axis (0 x, 1 y, 2 z). */
+  lathe(
+    paint: Paint,
+    middle: Vec3,
+    axis: 0 | 1 | 2,
+    profile: readonly (readonly [along: number, radius: number])[],
+    sides: number,
+  ): void {
+    const turned = (along: number, out: number, side: number): Vec3 => {
+      const angle = ((side % sides) * 2 * Math.PI) / sides;
+      const v: Vec3 = [0, 0, 0];
+      v[axis] = along;
+      v[(axis + 1) % 3] = out * Math.cos(angle);
+      v[(axis + 2) % 3] = out * Math.sin(angle);
+      return v;
+    };
+    const at = (n: number, side: number): Vec3 =>
+      turned(...profile[n]!, side).map((v, i) => v + middle[i]!) as Vec3;
+    for (let n = 1; n < profile.length; n++) {
+      const [[a, ra], [b, rb]] = [profile[n - 1]!, profile[n]!];
+      // The way of the profile has the body on its right: from the low end to the high one.
+      const lean = [ra - rb, b - a] as const;
+      for (let side = 0; side < sides; side++) {
+        const ring = [
+          [n - 1, side],
+          [n - 1, side + 1],
+          [n, side + 1],
+          [n, side],
+        ] as const;
+        // At a point of the axis two corners are one.
+        const corners = ring.filter(([k, s]) => profile[k]![1] > 0 || s === side);
+        const first = this.#triangles.length;
+        this.face(paint, ...corners.map(([k, s]) => at(k, s)));
+        for (let i = first; i < this.#triangles.length; i++)
+          this.#triangles[i]!.corners.forEach((corner, k) => {
+            const [, s] = corners[k ? i - first + k : 0]!;
+            corner.n = unit(turned(lean[0], lean[1], s));
+          });
+      }
+    }
+  }
+
   /** A stroke of a brush on a wall: `right` runs along the wall, up is up. */
   stroke(
     paint: Paint,
@@ -104,6 +146,20 @@ export class Mesh {
         place(ax - ex - ey, ay - ey + ex),
       );
     }
+  }
+
+  /** Flat faces painted on a wall, as `stroke` lays them. */
+  sign(
+    paint: Paint,
+    [x, y, z]: Vec3,
+    right: Vec3,
+    faces: readonly (readonly (readonly [number, number])[])[],
+  ): void {
+    for (const points of faces)
+      this.face(
+        paint,
+        ...points.map(([u, v]): Vec3 => [x + right[0] * u, y + v, z + right[2] * u]),
+      );
   }
 
   async glb(title: string, canvas: string): Promise<Uint8Array> {

@@ -179,7 +179,7 @@ describe('passers-by', () => {
     }
     expect(Math.min(turns.a, turns.b)).toBeGreaterThan(3);
   });
-  test('only children with free hands dance, nobody does it walking', () => {
+  test('no spontaneous acts while standing alone or walking', () => {
     const seen = (who: Partial<Standing>) => {
       const acts = new Set<ClipName | null>();
       for (let id = 1; id < 40; id++)
@@ -187,8 +187,8 @@ describe('passers-by', () => {
           acts.add(actOf({ ...someone, ...who, id, timeS }));
       return acts;
     };
-    expect(seen({ category: 'girl' })).toContain('dance_chicken');
-    expect(seen({ category: 'oldMan' })).not.toContain('dance_chicken');
+    expect([...seen({ category: 'girl' })]).toEqual([null]);
+    expect([...seen({ category: 'oldMan' })]).toEqual([null]);
     expect(seen({ category: 'girl', habit: 'phone' })).not.toContain('jumping_jacks');
     expect([...seen({ category: 'girl', still: false })]).toEqual([null]);
   });

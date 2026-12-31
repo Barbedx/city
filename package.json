@@ -4,6 +4,8 @@
   "type": "module",
   "scripts": {
     "dev": "bun scripts/dev.ts",
+    "dev:agent": "bun app/tools/city-agent/start.ts",
+    "mcp": "bun app/tools/city-agent/mcp.ts",
     "dev:offline": "bun scripts/dev.ts --offline",
     "dev:server": "bun server/dev.ts",
     "check": "bun scripts/check.ts",

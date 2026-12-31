@@ -15,11 +15,13 @@ import ground_regions
 import assets
 import props as props_kit
 import building_parts
+import building_grade
 import house_textures
 import edits
 import infill_ids
 import near_segments
 import fence_runs
+import gate_patterns
 import sources
 import dem
 from sources import MEASURED

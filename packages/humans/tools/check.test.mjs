@@ -206,3 +206,63 @@ test('generated quality levels preserve bounded secondary-motion channels and th
     }
   }
 });
+
+test('pair scenes keep both roles in phase for every combination of bodies', async () => {
+  const { pairs, playPair } = await import('../demo/pairs.js');
+  const actors = CHARACTERS.map((id) => ({
+    _active: { info: info(id) },
+    root: {
+      position: {
+        set(x) {
+          this.x = x;
+        },
+      },
+    },
+    setVelocity(v) {
+      assert.equal(v, null);
+    },
+    play(clip, options) {
+      assert.ok(options.loop && options.restart);
+      this.period = this._active.info.clips[clip].duration / options.speed;
+    },
+  }));
+  for (const id of Object.keys(pairs)) {
+    for (const a of actors)
+      for (const model of actors) {
+        const b = { ...model, root: { position: { ...model.root.position } } };
+        playPair(a, b, id);
+        assert.ok(Math.abs(a.period - b.period) < 1e-8);
+        assert.ok(a.root.position.x < b.root.position.x);
+        assert.equal(a.root.position.x + b.root.position.x, 0);
+      }
+  }
+});
+
+test('pair contact shares a meeting point and releases both hands for every height combination', async () => {
+  const { contactSeconds, pairContact } = await import('../babylon/pair-contact.js');
+  const heights = CHARACTERS.map((name) => info(name).height);
+  for (const a of heights)
+    for (const b of heights) {
+      for (const kind of ['handshake', 'highFive', 'hug']) {
+        const place = (t, first) => pairContact(kind, t, first ? a : b, first ? b : a, 0, 0, 0.95, first);
+        const one = place(1.5, true),
+          two = place(1.5, false);
+        assert.equal(place(0, true).target.weight, 0);
+        assert.equal(place(contactSeconds, false).target.weight, 0);
+        assert.equal(one.target.weight, 1);
+        assert.equal(one.target.y, two.target.y);
+        if (kind === 'hug') {
+          assert.ok(one.secondTarget.left && two.secondTarget.left);
+          assert.ok(one.target.y > one.secondTarget.y);
+        } else {
+          assert.ok(Math.abs(one.target.z + two.target.z + one.forward + two.forward - 0.95) < 1e-6);
+          assert.equal(two.target.left, kind === 'highFive');
+        }
+      }
+      for (const x of [-0.65, 0.65]) {
+        const hand = pairContact('linked', 1, a, b, x, 0, 0, true).target;
+        assert.equal(hand.left, x > 0);
+        assert.equal(hand.weight, 1);
+      }
+    }
+});

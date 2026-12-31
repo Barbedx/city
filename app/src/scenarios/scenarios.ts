@@ -7,6 +7,7 @@ interface ScenarioControls {
   cancelInspection: (() => void) | null;
   orders: { cancel(kind: OrderKind): void } | null;
   exam: { cancel(): void } | null;
+  kicks: { cancel(): void } | null;
 }
 
 interface ScenarioEntry {
@@ -86,6 +87,16 @@ export const SCENARIOS = [
     on: true,
     stop(s) {
       s.exam?.cancel();
+    },
+  },
+  {
+    id: 'stadiumKicks',
+    title: 'П’ять ударів',
+    description:
+      'На стадіоні «Нафтовик» лежить м’яч. П’ять ударів по воротах, за гол у мішень 3 очки.',
+    on: true,
+    stop(s) {
+      s.kicks?.cancel();
     },
   },
   {

@@ -11,9 +11,12 @@ import {
 } from '../../traffic/car-cabin';
 import type { CarBody, CarList, CarDrivers } from '../../traffic/car-renderer';
 
-export const CABIN_RANGE_M = 12;
+/** Behind the glass of nearer cars there is a real cabin with its driver (cabinShare). */
+export const CABIN_RANGE_M = 42;
+/** The crowd lists a newcomer a moment later: ask for drivers before the glass clears, m. */
+const AHEAD_M = 5;
 /** Under an open roof people show from farther away. */
-const OPEN_RANGE_M = 40;
+const OPEN_RANGE_M = 70;
 // The passenger sample can be a tick behind traffic on slow frames.
 const RIDING_TOLERANCE_M = 2;
 const DOOR_AT = 3;
@@ -29,7 +32,7 @@ export function carDrivers(
     const cabin = aboard();
     const insideOnly = lean && !cabin;
     const origin = lean && cabin ? cabin : eye;
-    const radius = lean ? RIDING_TOLERANCE_M : CABIN_RANGE_M;
+    const radius = lean ? RIDING_TOLERANCE_M : CABIN_RANGE_M + AHEAD_M;
     const near = (m: ArrayLike<number>, i = 0, reach = radius) => {
       const x = m[i + 12]! - origin.x,
         y = m[i + 13]! - origin.y,
@@ -56,13 +59,14 @@ export function carDrivers(
     for (const car of bodies) {
       car.seatTravel = 0;
       const open = !!car.roof;
-      if (insideOnly && !car.cockpit && !open) continue;
+      const playerView = car.cockpit || car.orbit;
+      if (insideOnly && !playerView && !open) continue;
       const { model, mesh, lights, look, lean: body } = car;
       const seat = CAR_CABINS[model];
       if (!seat || (!lights && car.rider === undefined) || !mesh.isEnabled() || body[DOOR_AT]! > 0)
         continue;
       const m = mesh.computeWorldMatrix();
-      if (!car.cockpit && !near(m.m, 0, open ? OPEN_RANGE_M : radius)) continue;
+      if (!playerView && !near(m.m, 0, open ? OPEN_RANGE_M : radius)) continue;
       seatFrame(m, body, world);
       if (car.rider !== undefined) visit(car.rider, world, besideSeat(seat), 0, false);
       if (lights)

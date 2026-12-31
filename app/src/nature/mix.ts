@@ -22,7 +22,7 @@ const BANK_NIGHTINGALES = 0.22;
 /** Nothing is heard from this high above the ground, m. */
 export const SILENT_ABOVE_M = 60;
 
-const SHELTERS: Readonly<Record<Shelter, { gain: number; lowpassHz: number }>> = {
+export const SHELTERS: Readonly<Record<Shelter, { gain: number; lowpassHz: number }>> = {
   open: { gain: 1, lowpassHz: 16000 },
   car: { gain: 0.35, lowpassHz: 1400 },
   indoor: { gain: 0.2, lowpassHz: 800 },

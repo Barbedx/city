@@ -3,7 +3,10 @@ import { boxFromPose } from '../drive/city-collision';
 import { footOf, type Ladder } from '../drive/climb';
 import { HELI_HALF_LENGTH_M, HELI_HALF_WIDTH_M } from '../drive/helicopter-site';
 import { roofHeights } from '../drive/roof-walk';
+import { climbTime } from '../render/avatars/climb-pose';
 import type { Session } from './session';
+
+export { climbTime };
 
 const PROMPT = {
   foot: 'G — залізти на драбину',
@@ -11,15 +14,6 @@ const PROMPT = {
   on: 'W / ↑ — вгору · S / ↓ — вниз · пробіл або G — відпустити',
 } as const;
 const TOUCH_PROMPT = { foot: '', top: '', on: 'Лівий стік ↑↓ · «Стрибок» — відпустити' };
-
-/** The climbing clip goes two rungs up in one loop (Humans, build/ladder.py), m and s. */
-const CYCLE_M = 0.64;
-const CYCLE_S = 0.9;
-/** The moment of the loop for feet `rise` metres over the foot of the ladder. */
-export const climbTime = (rise: number): number => {
-  const loop = 0.25 + (rise - 0.13) / CYCLE_M;
-  return (loop - Math.floor(loop)) * CYCLE_S;
-};
 
 export interface LadderClimb {
   /** Once a frame: the body climbs while it is on a ladder. */

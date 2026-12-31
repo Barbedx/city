@@ -10,6 +10,7 @@ export function createMapSelection(
   close: () => void,
   travel: () => void,
 ) {
+  let readOnly = false;
   let selected: Waypoint | null = null;
   let active: Waypoint | null = null;
 
@@ -47,7 +48,9 @@ export function createMapSelection(
     clear.hidden = !active;
     activeName.textContent = active?.label ?? '';
     pin.hidden =
-      !canPin || (active !== null && active.x === selected?.x && active.z === selected.z);
+      readOnly ||
+      !canPin ||
+      (active !== null && active.x === selected?.x && active.z === selected.z);
     pin.textContent = active ? 'Замінити мітку' : 'Поставити мітку';
   };
   pin.addEventListener('click', () => {
@@ -62,10 +65,12 @@ export function createMapSelection(
 
   return {
     waypoint: () => active,
-    show(target: Waypoint | null, detail?: string) {
+    show(target: Waypoint | null, detail?: string, overview = false) {
       selected = target;
       bar.hidden = !target;
       if (!target) return;
+      go.hidden = overview;
+      readOnly = overview;
       title.textContent = target.label;
       subtitle.textContent = detail ?? '';
       go.textContent = detail ? 'Перейти' : 'Перейти сюди';

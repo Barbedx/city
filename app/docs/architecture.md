@@ -77,14 +77,19 @@ card, gets the classic town, and the diagnostics say why (`app/page-support.ts`)
   and memory budgets allow. Lamp halos and wet streaks join the scene before `zp-postprocess.ts` resolves it.
 - **Layers.** `app/page-layers.ts` lists them: trees (`render/forest`), grass and bushes (`render/cover`), yards
   (`city/ground-map`), water, street things, debris, landmarks (`city/heroes`), the land up to the horizon, lamps
-  and headlights (`city/night`), cars (`render/cars`). They load behind the game and join when they are ready;
-  one that throws is taken out and the town goes on.
+  and headlights (`city/night`), smoke of the chimneys in winter (`city/smoke`), cars (`render/cars`). They load
+  behind the game and join when they are ready; one that throws is taken out and the town goes on.
+- **Birds.** `app/birds.ts` keeps a flock on Успенська площа and hens in two of five private yards, near the player
+  only and at most 24 / 16 / 8 of them (high / medium / low). `nature/birds/` is their behaviour, pure: `danger.ts`
+  counts the seconds a car still needs, so a bird is always gone before it. Hens stay in the run behind the house
+  and off everything the collision knows. `render/city/birds/` draws all of them with one call; the shader moves
+  the wings and legs. The voices are synthetic; the cock crows in the first minutes of a day. `?zpOff=birds`: none.
 - **Pace.** `render/pace/` measures the frames and takes resolution, features and in the end frame rate away until
   the machine keeps up, and gives them back later. `memory-ledger.ts` knows who holds how much GPU memory.
 - **State of WebGL.** Between two frames it belongs to Babylon: work outside the pass goes through `raw()`, which
   makes Babylon forget what it remembers, and the pass sets everything it relies on itself (`setState`).
 - When the browser takes the GPU away, `app/restart.ts` starts the page again at the same place.
-- For comparisons: `?zpOff=forest,cover,lamps` leaves layers out, `?gov=0` stops the governor, and
+- For comparisons: `?zpOff=forest,cover,lamps,smoke` leaves layers out, `?gov=0` stops the governor, and
   `?debug=colour|normal|shade|sun|…` shows one ingredient of the picture (`SHOW_MODES` in `city-pass.ts`).
 
 ## People and vehicles
@@ -116,7 +121,8 @@ card, gets the classic town, and the diagnostics say why (`app/page-support.ts`)
   enters the sun map once it lies still. Everything is created and rehearsed before the first crash.
 - Things (`render/city/things/`: sheds, greenhouses, benches, swings, stops) are one library
   (`public/assets/things`, made by `tools/things/build_things.py` in Blender; the painted models of
-  `equipment.ts` lie beside it, the café tent and its fence are drawn by `tools/things/cafe/build.ts`) in one vertex buffer and one draw
+  `equipment.ts` lie beside it, the café tent and its fence are drawn by `tools/things/cafe/build.ts`,
+  the wooden figures of the park by `tools/things/sculptures/build.ts`) in one vertex buffer and one draw
   call for all of them, with a close and a far model each. `app/page-things.ts` stands them up: streets from a
   list (`things` of `world.json`, else `street.json`, planned by `tools/things/plan-street.ts`), yards from the
   plots of the ground map when they come near. The seed chooses paint and age. Solid ones get a wall in the

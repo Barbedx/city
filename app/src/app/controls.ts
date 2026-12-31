@@ -24,6 +24,7 @@ import { createDrivingExam } from './driving-exam';
 import { createOrders } from './orders';
 import { createLaw } from './law';
 import { createRescue } from './rescue';
+import { createStadiumKicks } from './stadium-kicks';
 import { createPanels, type Panels } from './panels';
 import { createReplays } from './replays';
 import { installImpacts } from './player-impacts';
@@ -46,7 +47,12 @@ function initialTouchMode(s: Session, storage: Storage | null): TouchMode {
 export function installControls(
   s: Session,
   options: ControlsOptions,
-): { driving: Driving; panels: Panels; carRadio: CarRadio } {
+): {
+  driving: Driving;
+  panels: Panels;
+  carRadio: CarRadio;
+  port: ReturnType<typeof createGameSettings>;
+} {
   const { storage } = options;
   const { playerCamera, params } = s;
   let touchMode = initialTouchMode(s, storage);
@@ -86,6 +92,7 @@ export function installControls(
     onReleaseHolds: () => s.touchControls?.releaseHolds(),
     getClimbing: () => s.walker?.climbing() ?? false,
     getBusPassenger: () => s.buses?.aboard() ?? false,
+    isAiming: () => s.kicks?.state() != null,
     getPlayerYaw: () => s.current?.yaw ?? s.input.getLook().yaw,
     onTouchStick: state => s.touchControls?.updateStick(state),
   });
@@ -132,6 +139,7 @@ export function installControls(
   if (s.params.mode !== 'build') {
     s.orders = createOrders(s);
     s.exam = createDrivingExam(s, storage);
+    s.kicks = createStadiumKicks(s, storage);
   }
   const driving = createDriving(s, { onCar: carRadio.setCar, storage });
   s.emotes = createEmotes(s);
@@ -170,21 +178,22 @@ export function installControls(
     },
   });
 
+  const port = createGameSettings(s, {
+    storage,
+    coarsePointer: options.coarsePointer,
+    getDiag: options.getDiag,
+    setDiag: options.setDiag,
+    getTouch: () => touchMode,
+    setTouch(next) {
+      touchMode = next;
+      s.touchControls.setMode(next);
+      s.input.setTouch(next);
+    },
+    setCamera,
+    carRadio,
+  });
   s.settings = createGameDashboard(s, {
-    port: createGameSettings(s, {
-      storage,
-      coarsePointer: options.coarsePointer,
-      getDiag: options.getDiag,
-      setDiag: options.setDiag,
-      getTouch: () => touchMode,
-      setTouch(next) {
-        touchMode = next;
-        s.touchControls.setMode(next);
-        s.input.setTouch(next);
-      },
-      setCamera,
-      carRadio,
-    }),
+    port,
     getDiag: options.getDiag,
     setDiag: options.setDiag,
     layersReady: options.layersReady,
@@ -201,5 +210,5 @@ export function installControls(
     appearanceEditor.dispose();
     unmountHud(s.hudTop);
   });
-  return { driving, panels, carRadio };
+  return { driving, panels, carRadio, port };
 }

@@ -2,6 +2,7 @@
 import { boxDistance, type CityCollision } from '../city-collision';
 import type { FenceThing } from '../fences';
 import type { WalkerHeights } from '../onfoot';
+import { edgeSeats } from './edge-seats';
 import { supportOf, type Support } from './support';
 
 export interface Point {
@@ -26,6 +27,7 @@ export interface Contact extends Actor {
   stand: Point;
   feet: Point;
   width: number;
+  holds?: () => boolean;
   score: number;
 }
 const REACH_M = 2,
@@ -60,6 +62,7 @@ function housesBench(t: FenceThing, s: Support) {
   );
 }
 export function stillHere(w: Ground, c: Contact) {
+  if (c.holds && !c.holds()) return false;
   if (!c.source) return Math.abs(floorAt(w, c, c.y) - c.y) < LEVEL_M;
   let present = false;
   w.city.thingsNear(c.x, c.z, 0.3, t => {
@@ -172,14 +175,22 @@ export function findSeat(w: Ground, a: Actor, scale: number, r: number) {
       if (support) offer(support, t);
     });
   if (local.length >= MAX_LOCAL) return null;
-  for (const seat of best) {
-    const route = approach(w, a, seat, r, local);
-    if (!route) continue;
+  function reserve(seat: Contact, route: Point[]) {
     const taken = claims.get(w.city) ?? new Set<Contact>();
     taken.add(seat);
     claims.set(w.city, taken);
     return { seat, route };
   }
+  for (const seat of best) {
+    const route = approach(w, a, seat, r, local);
+    if (route) return reserve(seat, route);
+  }
+  if (w.roof)
+    for (const seat of edgeSeats(w.roof, a, scale, r)) {
+      if (occupied(w.city, seat) || !clear(w, seat, seat.y, r) || !clear(w, seat.feet, seat.y, r))
+        continue;
+      return reserve(seat, []);
+    }
   return null;
 }
 

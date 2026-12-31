@@ -94,10 +94,13 @@ void main() {
   vTint = vec4(look.tint, look.layer);
   if (vMore.w > ${WEAR.paint}.0 - 0.5) {
     vTint.rgb *= vec3(aMore.x, aUv);
-    vMore.xw = vec2(1.0, 0.0);
     vScan = (model.xy + model.z) * look.repeats;
+    bool carved = vMore.w > ${WEAR.carved}.0 - 0.5;
+    // The grain runs through the log: it needs the place in it.
+    if (carved) vUv = model.xz;
+    vMore.xw = vec2(1.0, carved ? ${WEAR.carved}.0 : 0.0);
   }
-  vLook = vec4(look.rough, look.kind, look.relief, 0.0);
+  vLook = vec4(look.rough, look.kind, look.relief, abs(aMore.y * 255.0 - ${WEAR.dry}.0) < 0.5 ? 1.0 : 0.0);
   vGlow = look.glow;
 #endif
 }`);
@@ -119,6 +122,47 @@ vec3 film(Surface s, Site site, vec3 V) {
   vec3 light = litSurface(s.albedo, s.rough, s.f0, vPlace, s.normal, vAmbient, site, s.shade);
   float share = 0.5 * pow(1.0 - max(dot(s.normal, V), 0.0), 4.0);
   return mix(light + 0.4 * s.albedo * vAmbient, skyMirror(reflect(-V, s.normal), 0.3), share);
+}
+/**
+ * A log that stands outside for years: rings about its pith, fibres along it, cracks from the pith
+ * out, grey where the sun is, moss at the foot. Everything is cut out of one solid, so the pattern
+ * goes on around every corner of the figure.
+ */
+void grain(inout Surface s, float distance) {
+  vec3 p = vec3(vUv.x, vMore.y, vUv.y);
+  float seed = vMore.z * 40.0;
+  // Fine lines leave before they are thinner than two pixels.
+  float fine = 1.0 - smoothstep(2.0, 7.0, distance);
+  float middle = 1.0 - smoothstep(7.0, 24.0, distance);
+  vec2 q = p.xz + 0.035 * vec2(noise(vec2(p.y * 2.3, seed)), noise(vec2(p.y * 1.9, seed + 7.0)));
+  float ring = sin(length(q) * 270.0 + 5.0 * noise(q * 9.0 + seed));
+  vec2 lean = p.y * vec2(1.7, -1.3);
+  float fibre = noise(q * 190.0 + lean) - 0.5;
+  float strand = noise(q * 55.0 + lean + seed) - 0.5;
+  float hair = noise(q * 430.0 + lean * 3.0) - 0.5;
+  float close = 1.0 - smoothstep(1.0, 3.0, distance);
+  s.albedo *= 1.0 + middle * (0.13 * ring + 0.5 * strand) + fine * 0.62 * fibre + close * 0.6 * hair;
+  float crack = 0.0;
+  for (int i = 0; i < 4; i++) {
+    float k = float(i);
+    float a = seed + k * 1.75 + 0.22 * noise(vec2(p.y * 3.0, seed + k)) ;
+    vec2 way = vec2(cos(a), sin(a));
+    float open = 0.007 * smoothstep(0.42, 0.75, noise(vec2(p.y * 1.9 + k * 5.0, seed)));
+    float off = abs(dot(q, vec2(-way.y, way.x))) + 0.004 * fibre;
+    crack = max(crack, step(0.02, dot(q, way)) * (1.0 - smoothstep(0.5 * open, open + 0.001, off)));
+  }
+  float patches = noise(p.xy * 3.1 + p.z * 2.3 + seed);
+  float grey = 0.55 * smoothstep(0.25, 0.8, patches + 0.35 * s.normal.y);
+  s.albedo = mix(s.albedo, vec3(1.12, 1.1, 1.05) * dot(s.albedo, vec3(0.34, 0.45, 0.21)), grey);
+  float moss = smoothstep(0.42, 0.8, noise(p.xy * 7.0 + p.z * 6.0 + seed) + 0.45 * (1.0 - smoothstep(0.0, 0.5, p.y)) - 0.2);
+  s.albedo = mix(s.albedo, vec3(0.055, 0.07, 0.022), 0.5 * moss);
+  s.albedo *= 1.0 - 0.82 * crack * (0.35 + 0.65 * middle);
+  s.rough = 0.93;
+#ifndef LEAN
+  // A groove between two fibres turns the light a little.
+  vec3 T = normalize(cross(vec3(0.0, 1.0, 0.0), s.normal) + vec3(1e-4, 0.0, 0.0));
+  s.normal = normalize(s.normal + T * (fine * 0.55 * fibre + middle * 0.35 * strand + close * 0.5 * hair));
+#endif
 }
 #ifndef LEAN
 /** Rust on steel, grey wood where the paint has gone: in patches, more of both near the ground. */
@@ -155,13 +199,15 @@ void main() {
   vec4 scan = texture(uColours, vec3(vScan, vTint.a));
   s.albedo = scan.rgb * vTint.rgb;
   s.shade *= scan.a;
+  if (vMore.w > ${WEAR.carved}.0 - 0.5) grain(s, distance);
 #ifndef LEAN
   if (distance < uMisc.y) {
-    if (vMore.w > 0.5) wear(s, 1.0 - smoothstep(uMisc.y * 0.5, uMisc.y, distance));
+    if (vMore.w > 0.5 && vMore.w < ${WEAR.film}.0) wear(s, 1.0 - smoothstep(uMisc.y * 0.5, uMisc.y, distance));
     addRelief(s, vScan, vTint.a, vLook.z, distance);
   }
 #endif
   // Rain throws earth at what stands on it.
   s.albedo *= mix(0.78, 1.0, smoothstep(0.0, 0.25, vMore.y));
+  winterDone = vLook.w > 0.5;
   colour = finish(s, site, vGlow);
 }`;

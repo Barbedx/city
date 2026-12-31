@@ -61,7 +61,7 @@ def house_door(x, z, ux, uz, side, width, height, y0):
     # small step
     add_obox('foundation', gx, gz, y0 - 0.18, y0, ux, uz, width / 2 + 0.25, 0.35, OBOX_NO_BOTTOM)
 
-def add_private_house(poly, base_h, seed, tags):
+def add_private_house(poly, seed, tags):
     rect = poly.minimum_rotated_rectangle
     corners = list(rect.exterior.coords)[:-1]
     p0, p1, p2, p3 = corners[:4]
@@ -80,11 +80,12 @@ def add_private_house(poly, base_h, seed, tags):
     # 105 houses over their carriageways.
     house_l = max(side_a, side_b)
     house_w = min(side_a, side_b)
-    add_private_house_at(rect.centroid.x, rect.centroid.y, ux, uz, base_h, seed, number, house_l, house_w,
+    add_private_house_at(rect.centroid.x, rect.centroid.y, ux, uz, seed, number, house_l, house_w,
                          tags.get('_wall'), tags.get('_roof') or 'roof_slate')
 
-def add_private_house_at(cx, cz, ux, uz, base_h, seed, number, house_l=HOUSE_L, house_w=HOUSE_W, wall=None,
+def add_private_house_at(cx, cz, ux, uz, seed, number, house_l=HOUSE_L, house_w=HOUSE_W, wall=None,
                          roof='roof_slate'):
+    ground, base_h = house_grade(cx, cz, ux, uz, house_l, house_w)
     wx, wz = -uz, ux
     # WT-134: wall, trim and roof shape come from the type table (PRIVATE_TYPES).
     kind = private_house_type(seed, wall)
@@ -93,7 +94,7 @@ def add_private_house_at(cx, cz, ux, uz, base_h, seed, number, house_l=HOUSE_L, 
     y0 = base_h + HOUSE_FOUNDATION
     y1 = y0 + HOUSE_WALL_H
     hl, hw = house_l / 2, house_w / 2            # half length (along u) and half width (along w)
-    add_obox('foundation', cx, cz, base_h, y0, ux, uz, hl + 0.15, hw + 0.15, OBOX_NO_BOTTOM)
+    add_obox('foundation', cx, cz, ground - GRADE_FOOT_M, y0, ux, uz, hl + 0.15, hw + 0.15, OBOX_NO_BOTTOM)
     # Walls: the foundation ledge carries the bottom and the roof covers the top.
     add_obox(brick, cx, cz, y0, y1, ux, uz, hl, hw, 'lr+-')
     # Long-side windows: two groups of three.
@@ -157,7 +158,7 @@ def add_private_house_at(cx, cz, ux, uz, base_h, seed, number, house_l=HOUSE_L, 
         (cx + ux * hl - wx * hw, cz + uz * hl - wz * hw),
     ]
     drive_buildings.append(
-        [round(v, 2) for pair in corners4 for v in pair] + [round(base_h, 2), round(model_top, 2)])
+        [round(v, 2) for pair in corners4 for v in pair] + [round(ground, 2), round(model_top, 2)])
     private_plots.append({
         'cx': cx, 'cz': cz, 'ux': ux, 'uz': uz, 'number': number,
         'seed': seed, 'base': base_h,
@@ -165,13 +166,15 @@ def add_private_house_at(cx, cz, ux, uz, base_h, seed, number, house_l=HOUSE_L, 
     })
 
 
-def add_microsoft_house(poly, base, roof_material, seed):
+def add_microsoft_house(poly, roof_material, seed):
     # The outline comes from the source. Heights and roof profile are model assumptions.
     kind = private_house_type(seed, None)
     ring = list(shapely.orient_polygons(poly, exterior_cw=True).exterior.coords)
+    ground, high = town_grade(ring[:-1])
+    base = building_grade.floor(ground, high)
     top = base + HOUSE_PLINTH_M + HOUSE_WALL_H
     for (ax, az), (bx, bz) in zip(ring, ring[1:]):
-        low_a, low_b = (ax, base - 0.3, az), (bx, base - 0.3, bz)
+        low_a, low_b = (ax, ground - 0.3, az), (bx, ground - 0.3, bz)
         high_a, high_b = (ax, top, az), (bx, top, bz)
         add_triangle(kind['wall'], low_a, low_b, high_b)
         add_triangle(kind['wall'], low_a, high_b, high_a)
@@ -179,14 +182,15 @@ def add_microsoft_house(poly, base, roof_material, seed):
     # Existing drive/editor contract uses one oriented rectangle per building.
     corners = list(poly.minimum_rotated_rectangle.exterior.coords)[:-1]
     drive_buildings.append([round(v, 2) for point in corners for v in point]
-                           + [round(base, 2), round(top, 2)])
+                           + [round(ground, 2), round(top, 2)])
 
-def add_simple_house_at(cx, cz, ux, uz, base_h, seed, number, front, roof_mat='roof_slate', wall=None,
+def add_simple_house_at(cx, cz, ux, uz, seed, number, front, roof_mat='roof_slate', wall=None,
                          house_l=HOUSE_L, house_w=HOUSE_W, edited=False):
     """Cheap frontage house: long wall to the street, roof from the house type and a deterministic pick.
 
     The standard 10 x 8 m house takes its walls from the facade atlas (WT-134)."""
     wx, wz = -uz, ux
+    ground, base_h = house_grade(cx, cz, ux, uz, house_l, house_w)
     fx, fz = front
     # WT-134: wall, trim and roof shape come from the type table (PRIVATE_TYPES).
     kind = private_house_type(seed, wall)
@@ -208,6 +212,9 @@ def add_simple_house_at(cx, cz, ux, uz, base_h, seed, number, front, roof_mat='r
     if textured:
         # The atlas wall runs from 0.3 m below the ground to the eave, so there is no skirt.
         y_bot = base_h - 0.3
+        if ground < base_h:
+            add_obox('foundation', cx, cz, ground - GRADE_FOOT_M, y_bot, ux, uz,
+                     house_l / 2, house_w / 2, 'lr+-')
         add_facade_wall(cx + fx * house_w / 2, cz + fz * house_w / 2, ux, uz, fx, fz, y_bot, y1, kind['name'], 0)
         add_facade_wall(cx - fx * house_w / 2, cz - fz * house_w / 2, ux, uz, -fx, -fz, y_bot, y1, kind['name'], 1)
         add_facade_wall(cx + ux * house_l / 2, cz + uz * house_l / 2, wx, wz, ux, uz, y_bot, y1, kind['name'], 2)
@@ -216,7 +223,7 @@ def add_simple_house_at(cx, cz, ux, uz, base_h, seed, number, front, roof_mat='r
     # drop it (WT-134: the wall stands on the terrain there as before).
     sfx0, sfz0 = cx - ux * (house_l / 2 + 0.12), cz - uz * (house_l / 2 + 0.12)
     sfx1, sfz1 = cx + ux * (house_l / 2 + 0.12), cz + uz * (house_l / 2 + 0.12)
-    sy = base_h - 0.3
+    sy = ground - 0.3
     for side in (() if textured else (-1.0, 1.0)):
         ax = sfx0 + wx * side * (house_w / 2 + 0.12)
         az = sfz0 + wz * side * (house_w / 2 + 0.12)
@@ -339,7 +346,7 @@ def add_simple_house_at(cx, cz, ux, uz, base_h, seed, number, front, roof_mat='r
         (cx + ux * house_l / 2 - wx * house_w / 2, cz + uz * house_l / 2 - wz * house_w / 2),
     ]
     drive_buildings.append(
-        [round(v, 2) for pair in corners4 for v in pair] + [round(base_h, 2), round(model_top, 2)])
+        [round(v, 2) for pair in corners4 for v in pair] + [round(ground, 2), round(model_top, 2)])
     private_plots.append({
         'cx': cx, 'cz': cz, 'ux': ux, 'uz': uz, 'number': number,
         'seed': seed, 'base': base_h, 'simple': True, 'front': (fx, fz),

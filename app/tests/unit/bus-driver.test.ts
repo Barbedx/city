@@ -14,6 +14,7 @@ import { createCrowdRowPool } from '../../src/render/avatars/crowd-rows';
 import { BONE } from '../../src/render/avatars/people-bones';
 import { addMoves, parseClips } from '../../src/render/avatars/people-clips';
 import { PEOPLE_VARIANTS } from '../../src/render/avatars/people-variants';
+import { CAR_CABINS } from '../../src/traffic/car-cabin';
 import { driverKey } from '../../src/render/pedestrian-guests';
 import { CROWD_BUDGET } from '../../src/render/pedestrian-lod';
 import { createBusDrivers, type BusDrivers } from '../../src/render/bus-drivers';
@@ -40,6 +41,7 @@ test('the scheduled driver holds the wheel on slopes and releases the crowd row 
       rows,
       setLook() {},
       setGround() {},
+      setShare() {},
       add() {
         parts++;
       },
@@ -49,7 +51,7 @@ test('the scheduled driver holds the wheel on slopes and releases the crowd row 
       drivers = createBusDrivers(pool);
     const eye = new Vector3(3, 4, 0);
     const render = (visit: BusDrivers) => {
-      drivers.draw(visit, crowd, eye, { near: 0, mid: 0 }, CROWD_BUDGET.high, 0, false);
+      drivers.draw(visit, crowd, eye, { near: 0, mid: 0 }, CROWD_BUDGET.high, 0, 1 / 60, false);
       parts = 0;
       drivers.list(crowd);
       pool.release();
@@ -151,4 +153,56 @@ test('both sides of a bus takeover meet at the tilted seat and leave the pavemen
     scene.dispose();
     engine.dispose();
   }
+});
+
+test('a far driver of a car keeps their row while the viewer looks away and leaves nothing behind', async () => {
+  const data = await parseCrowd(await read('crowd/crowd'), MeshoptDecoder);
+  const clips = parseClips(await read('clips'));
+  addMoves(clips, parseClips(await read('moves')));
+  const rows = new Float32Array(ROW_FLOATS);
+  const renderer = {
+    rows,
+    setLook() {},
+    setGround() {},
+    setShare() {},
+    add() {},
+  } as unknown as CrowdRenderer;
+  const crowd = { data, clips, renderer };
+  const pool = createCrowdRowPool(1);
+  const drivers = createBusDrivers(pool);
+  let z = -30;
+  const render = (ahead: number, there = true) =>
+    drivers.draw(
+      () => {},
+      crowd,
+      Vector3.Zero(),
+      { near: 0, mid: 0 },
+      CROWD_BUDGET.high,
+      0,
+      0,
+      false,
+      (_, show) => {
+        if (there) show(5, Matrix.Translation(0, 0, z), CAR_CABINS.octavia!, 0, false);
+      },
+      { x: 0, z: ahead },
+    );
+  const headZ = () => rows[BONE.head * 8 + 6]!;
+  render(-1);
+  expect(drivers.appeared).toBe(true);
+  drivers.list(crowd);
+  const before = headZ();
+  z += 2;
+  render(-1);
+  expect(headZ() - before).toBeCloseTo(2, 3);
+  render(1);
+  expect(rows.every(value => value === 0)).toBe(true);
+  expect(pool.free()).toBe(0);
+  // Back in view they need no new list.
+  render(-1);
+  expect(headZ() - before).toBeCloseTo(2, 3);
+  expect(drivers.stale).toBe(false);
+  render(-1, false);
+  expect(rows.every(value => value === 0)).toBe(true);
+  expect(drivers.stale).toBe(true);
+  expect(drivers.appeared).toBe(false);
 });

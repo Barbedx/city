@@ -14,6 +14,8 @@ const ARMIISKA = {
 /** The house behind the tent and the pole under the wires before it: along and forward, m. */
 const HOUSE = { along: 1.6, front: -7.05 } as const;
 const POLE = { along: -2.29, front: 4.05 } as const;
+/** The kvass barrel: its tap looks at the tables, and there is room to walk around it. */
+const BARREL = { along: -5.4, front: 1.2 } as const;
 /** The foundation of the house is made for this much of a slope, m. */
 const HOUSE_SLOPE_M = 0.7;
 /** Sections all but touch. */
@@ -56,6 +58,7 @@ export function furnishCafes(site: Site): void {
   for (const [name, { along, front }] of [
     ['brick-cafe', HOUSE],
     ['concrete-pole', POLE],
+    ['kvass-trailer', BARREL],
   ] as const) {
     const { x, z } = spot(name, along, front);
     if (!site.put(name, x, z, yaw, SOFT, TOUCH_M, HOUSE_SLOPE_M))

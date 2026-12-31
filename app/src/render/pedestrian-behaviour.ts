@@ -24,6 +24,10 @@ export interface Mood {
   /** Time since the last hop; the arms fly up at its start, s. */
   hopS: number;
   hopTo: number;
+  /** Desired and eased offsets to pass another person, metres. */
+  passM: number;
+  shiftM: number;
+  encounterS: number;
   waveS: number;
   /** Waves again only after this, s. */
   waveRestS: number;
@@ -75,7 +79,7 @@ const TOGETHER_M = 0.36;
 /** Distance between people who talk, m. */
 export const CHAT_M = 0.95;
 
-const SHARE = { walk: 0.24, chat: 0.42, stand: 0.52, wave: 0.55, curious: 0.6 };
+const SHARE = { walk: 0.24, chat: 0.42, stand: 0.52, wave: 0.09, curious: 0.34 };
 const SALT = { company: 30, wave: 31, curious: 32, wait: 33, partner: 34, lane: 35 };
 
 export function createMood(): Mood {
@@ -89,6 +93,9 @@ export function createMood(): Mood {
     sideM: 0,
     hopS: Infinity,
     hopTo: 0,
+    passM: 0,
+    shiftM: 0,
+    encounterS: 0,
     waveS: 0,
     waveRestS: 0,
     gazing: false,
@@ -218,22 +225,32 @@ function noticeCars(who: Walker, dt: number, vehicles: readonly MovingBody[]): v
   }
 }
 
-function noticeViewer(who: Walker, viewer: Viewer): void {
+function noticeViewer(who: Walker, viewer: Viewer, dt: number): void {
   const { mood, id } = who;
   const dx = viewer.x - who.x;
   const dz = viewer.z - who.z;
   const distance = Math.hypot(dx, dz);
+  if (distance > WAVE_M + 2) mood.encounterS = 0;
   if (distance > WAVE_M || viewer.speed > CALM_VIEWER_MPS) return;
   const inFront = (-Math.sin(who.yaw) * dx - Math.cos(who.yaw) * dz) / (distance || 1);
   if (inFront < -0.1) return;
   const trait = mood.plan?.character;
   if (trait === 'private') return;
+  const before = mood.encounterS;
+  mood.encounterS += dt;
+  const delay = between(id, SALT.curious, 0.25, 0.95);
+  if (mood.encounterS < delay) return;
   if (
+    mood.encounterS < delay + 1.6 &&
     distance < LOOK_AT_VIEWER_M &&
     (trait === 'curious' || personRoll(id, SALT.curious) < SHARE.curious)
   )
     lookAt(mood, viewer.x, viewer.z);
-  if (mood.waveRestS <= 0 && (trait === 'outgoing' || personRoll(id, SALT.wave) < SHARE.wave)) {
+  if (
+    before < delay &&
+    mood.waveRestS <= 0 &&
+    personRoll(id, SALT.wave) < (trait === 'outgoing' ? 0.22 : SHARE.wave)
+  ) {
     mood.waveS = WAVE_S;
     mood.waveRestS = WAVE_REST_S * between(id, SALT.wait, 0.7, 1.4);
   }
@@ -268,11 +285,13 @@ export function stepMood(
       (mood.plan.party === 'family' && Math.hypot(who.x - partner.x, who.z - partner.z) > 1.5))
   ) {
     lookAt(mood, partner.x, partner.z);
-  } else noticeViewer(who, viewer);
+  } else noticeViewer(who, viewer, dt);
   if (vehicles?.length) noticeCars(who, dt, vehicles);
 
   mood.hopS += dt;
-  if (mood.hopS >= HOP_OUT_S + HOP_BACK_S) mood.sideM = mood.laneM;
+  const change = 1.35 * dt;
+  mood.shiftM += Math.max(-change, Math.min(change, mood.passM - mood.shiftM));
+  if (mood.hopS >= HOP_OUT_S + HOP_BACK_S) mood.sideM = mood.laneM + mood.shiftM;
   else {
     const out = Math.min(1, mood.hopS / HOP_OUT_S);
     const back = Math.max(0, (mood.hopS - HOP_OUT_S) / HOP_BACK_S);
@@ -287,5 +306,6 @@ export function interrupt(mood: Mood): void {
   mood.waveS = 0;
   mood.gazing = false;
   mood.hopS = Infinity;
+  mood.passM = mood.shiftM = 0;
   mood.sideM = mood.laneM;
 }

@@ -67,6 +67,15 @@ fight, and a child character (passer-by or player) is never shot, hit or hurt.
   over the bridges, when the river is between), cars drive by road to it, and they watch and call
   from there; shooting follows the table below. Nobody is arrested before coming ashore.
 
+## Fences, cars and low roofs
+
+- An officer who runs after somebody and is stopped by a fence climbs it with the player's own
+  planner (`drive/context/climb-over.ts`). Patrols walk round.
+- On a roof or a shed up to 5 m high (`police/perch.ts`) the player stays in sight of those
+  below. They wait by the wall and call; nobody is held or shot at up there. Higher roofs still hide.
+- Up to 1.9 m over the street, on a car for example, officers reach the player and arrest as usual.
+- Whoever is detained cannot climb.
+
 ## Shooting and panic
 
 A taser or pistol shot frightens everybody within 200 m (`PANIC_RADIUS_M`): grown passers-by run or

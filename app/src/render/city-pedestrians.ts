@@ -26,6 +26,7 @@ import {
   listFigure,
   placeInClip,
   poseFigure,
+  turnLevel,
   type Figure,
 } from './pedestrian-figure';
 import type { Guest } from './pedestrian-guests';
@@ -90,7 +91,13 @@ export interface CityPedestrians {
   /** The player says boo: they jump and run off. */
   scare(id: number, from: Spot): void;
   /** The driver of a car, for the scene that takes it; null where nobody can appear. */
-  addDriver(seed: number, x: number, z: number, role?: 'patrol' | 'bus'): Guest | null;
+  addDriver(
+    seed: number,
+    x: number,
+    z: number,
+    role?: 'patrol' | 'bus',
+    npc?: import('../traffic/npc-trip').TownNpc | undefined,
+  ): Guest | null;
   /** Another time of day: shadows at once; fewer people and other clothes for those who come from now on. */
   setTime(time: PedestrianOptions['time']): void;
   dispose(): void;
@@ -265,16 +272,27 @@ export function createCityPedestrians(
     for (const { ped, figure, distanceM } of ranked) {
       const ahead = (ped.x - viewerX) * fx + (ped.z - viewerZ) * fz;
       const visible = onScreen(ahead, distanceM);
-      figure.wanted = visible
+      const level = visible
         ? levelFor(distanceM, figure.drawn, used, budget, data.nearReady)
         : null;
       const isNew = visible && figure.drawn === null;
       appeared ||= isNew;
-      listStale ||= figure.wanted !== figure.drawn;
+      if (turnLevel(figure, level, renderer, dt)) listStale = true;
       const every = poseEvery(distanceM, visible);
       figure.sincePoseS += dt;
       if (isNew || (frame + figure.row) % every === 0) {
-        poseFigure(figure, ped, renderer, eyeY, timeS, figure.sincePoseS, observing);
+        const friend = ped.mood.company === 'none' ? undefined : sim.get(ped.mood.partner);
+        const partner = friend && figures.get(friend.id);
+        poseFigure(
+          figure,
+          ped,
+          renderer,
+          eyeY,
+          timeS,
+          figure.sincePoseS,
+          observing,
+          friend && partner ? { ped: friend, habit: partner.habit } : undefined,
+        );
         figure.sincePoseS = 0;
       }
       lastRow = Math.max(lastRow, figure.row, figure.pet?.row ?? 0);
@@ -287,26 +305,29 @@ export function createCityPedestrians(
         used,
         budget,
         timeS,
+        dt,
         hour !== 'day',
         options.carDrivers,
+        { x: fx, z: fz },
       );
       lastRow = Math.max(lastRow, drivers.lastRow);
       listStale ||= drivers.stale;
-      appeared ||= drivers.stale;
+      appeared ||= drivers.appeared;
     }
+    listAgeS += dt;
+    if (listDue(listStale, appeared, listAgeS)) {
+      listAgeS = 0;
+      listStale = false;
+      renderer.beginList();
+      for (const { figure } of ranked) listFigure(figure, data, renderer);
+      drivers.list(crowd);
+      renderer.endList();
+      rowPool.release();
+    }
+    // After the list: it starts and ends the changes of level the rows tell about.
     renderer.uploadRows(0, lastRow + 1);
     renderer.shadows.setRows(lastRow + 1);
     if (eye) renderer.shadows.setEye(eye);
-
-    listAgeS += dt;
-    if (!listDue(listStale, appeared, listAgeS)) return;
-    listAgeS = 0;
-    listStale = false;
-    renderer.beginList();
-    for (const { figure } of ranked) listFigure(figure, data, renderer);
-    drivers.list(crowd);
-    renderer.endList();
-    rowPool.release();
   };
 
   return {

@@ -1,3 +1,4 @@
+import { overviewCities } from '../../src/ui/ukraine-map';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, test } from 'bun:test';
@@ -219,4 +220,9 @@ test('the walking and driving starts clear the bus lane without changing custom 
   }
   expect(nearest).toBeGreaterThan(4);
   expect(walkClearance).toBeGreaterThan(1);
+});
+
+test('exact city name comes before a matching local street', () => {
+  const kyiv = { ...overviewCities[0]!, name: 'Київ', subtitle: 'Україна' };
+  expect(filterCityPlaces([{ ...kyiv, name: 'вул. Київська' }, kyiv], 'київ', 'all')[0]).toBe(kyiv);
 });
